@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Build Catwalk65: generate assets, assemble with KickAssembler, write PRG + D81.
+
+Usage:
+  python3 tools/build.py [--kickass PATH] [--out DIR] [--define SYMBOL ...]
+
+The KickAssembler jar (KickAss65CE02-5.25.jar) is not part of the repository.
+It is looked up via --kickass, the KICKASS_JAR environment variable,
+tools/bin/KickAss65CE02-5.25.jar or KickAss65CE02-5.25.jar in the repository
+root (all git-ignored), and its SHA-256 is checked.
+
+Structure taken from WorldFight65 Stage 10 (tools/build.py), which came from
+ShooterMega65 Stage 19.
+"""
+import argparse
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import d81            # noqa: E402
+
+KICKASS_NAME = 'KickAss65CE02-5.25.jar'
+KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
+PRG_NAME = 'CATWALK'
+DISK_NAME = 'CATWALK65.D81'
+DISK_TITLE = 'CATWALK65'
+DATA_FILES = []       # SEQ files from build/gen/<NAME>.bin, added as the stages need them
+
+
+def find_kickass(arg):
+    for cand in (arg, os.environ.get('KICKASS_JAR'), ROOT / 'tools/bin' / KICKASS_NAME, ROOT / KICKASS_NAME):
+        if cand and Path(cand).is_file():
+            return Path(cand)
+    sys.exit(f'KickAssembler not found: use --kickass or KICKASS_JAR ({KICKASS_NAME})')
+
+
+def run_step(args, what):
+    r = subprocess.run(args, cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if r.stdout.strip():
+        print(r.stdout.strip())
+    if r.returncode:
+        sys.exit(f'{what} failed')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--kickass')
+    ap.add_argument('--out', default=str(ROOT / 'build'))
+    ap.add_argument('--allow-other-kickass', action='store_true')
+    ap.add_argument('--define', action='append', default=[], help='test build: extra KickAssembler symbol')
+    a = ap.parse_args()
+    out = Path(a.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    (ROOT / 'build/gen').mkdir(parents=True, exist_ok=True)
+    jar = find_kickass(a.kickass)
+    digest = hashlib.sha256(jar.read_bytes()).hexdigest()
+    if digest != KICKASS_SHA256 and not a.allow_other_kickass:
+        sys.exit(f'unexpected KickAssembler build {digest}; pass --allow-other-kickass to continue')
+
+    run_step([sys.executable, str(ROOT / 'tools/make_assets.py')], 'asset generation')
+
+    prg = out / f'{PRG_NAME}.PRG'
+    disk = out / DISK_NAME
+    # A failed assembly must not leave a previous build looking current.
+    prg.unlink(missing_ok=True)
+    disk.unlink(missing_ok=True)
+    defines = [x for d in a.define for x in ('-define', d)]
+    run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
+                          '-symbolfile', '-odir', str(out), '-showmem'] + defines,
+                         cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    log = run.stdout
+    (out / 'assembly.txt').write_text(log)
+    if run.returncode or 'Error' in log or not prg.is_file():
+        print(log)
+        sys.exit('assembly failed')
+    for line in log.splitlines():
+        if line.startswith('  $') or 'Memory' in line:
+            print(line)
+    data = prg.read_bytes()
+    if data[:2] != b'\x01\x20':
+        sys.exit('PRG must load at $2001')
+    if 0x2001 + len(data) - 2 > 0xC000:
+        sys.exit('PRG must end below $C000')
+
+    gen = ROOT / 'build/gen'
+    files = [(PRG_NAME, data, d81.PRG)]
+    for name in DATA_FILES:
+        files.append((name, (gen / f'{name}.bin').read_bytes(), d81.SEQ))
+    image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
+    for fname, payload, _ in files:
+        if d81.read_file(image, fname) != payload:
+            sys.exit(f'D81 verification failed: {fname}')
+    disk.write_bytes(image)
+    print(f'{prg.name}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}')
+    print(f'{disk.name}: verified (' + ', '.join(f'{n} {len(p)}' for n, p, _ in files) + ' bytes)')
+
+
+if __name__ == '__main__':
+    main()
