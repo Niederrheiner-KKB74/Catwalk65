@@ -28,8 +28,8 @@ Mount `CATWALK65.D81`, then `LOAD "CATWALK",8` and `RUN` (or `DLOAD "CATWALK"` /
 | XEMU smoke test | not done (XEMU could not be built in Claude's session) |
 | **Real MEGA65** | **open – please test** |
 
-Owner's ROM: `mega65.rom`, BASIC 65 V920395 (SHA-256 `0f257ca5…f5c1`). Vyper's hardware rules were
-confirmed with ROM 920413.
+Owner's ROM: `mega65.rom`, BASIC 65 V920413 (SHA-256 `af3c447f…6fa0`), the version with which Vyper's
+hardware rules were confirmed. (Until 2026-11-29 the repository folder held V920395.)
 
 ## Hardware test checklist
 1. The disk mounts, and the directory shows the disk name `CATWALK65` and the file `CATWALK`.
