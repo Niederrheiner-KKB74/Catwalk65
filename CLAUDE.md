@@ -1,8 +1,9 @@
-# Stage 2a stable
+# Stage 2b test build
 
-Continue from the hardware-confirmed Stage 2a baseline in src/main.asm.
-Preserve releases/stage2a. Use the complete D81 with its four SEQ files.
-See docs/stage2a.md for verification and the isolated Windows Xemu test.
+Continue from src/main.asm. Preserve the hardware-confirmed releases
+through Stage 2a. Stage 2b uses a 16-bit FCM map and eight fixed views.
+Use the complete D81 with its four SEQ files. See docs/stage2b.md for
+verification, hardware status and the isolated Windows Xemu test.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

@@ -25,19 +25,12 @@ jobs:
           sha256sum CATWALK.PRG CATWALK65.D81
           python3 -u ../tools/verify.py
           python3 -u ../tools/verify_loader.py
-      - name: Export verified public game files as sparse 3 KiB blocks
+      - name: Check release and reconstructed images against the fresh build
         working-directory: build
         run: |
-          sha256sum CATWALK.PRG CATWALK65.D81 > SHA256SUMS
-          python3 - <<'PY'
-          import base64, subprocess
-          from pathlib import Path
-          for name in ('CATWALK.PRG','CATWALK65.D81','Spielbilder.png','SHA256SUMS'):
-              data = Path(name).read_bytes()
-              blob = subprocess.check_output(['git', 'hash-object', name], text=True).strip()
-              print('VerifiedFile', name, len(data), blob)
-              for i in range(0, len(data), 3072):
-                  block = data[i:i+3072]
-                  if any(block):
-                      print('GameData', name, i//3072, base64.b64encode(block).decode())
-          PY
+          sha256sum -c ../releases/stage2b/SHA256SUMS
+          cmp CATWALK.PRG ../releases/stage2b/CATWALK.PRG
+          cmp CATWALK65.D81 ../releases/stage2b/CATWALK65.D81
+          cmp Spielbilder.png ../docs/img/stage2b.png
+          cd ../releases/stage2a
+          sha256sum -c SHA256SUMS

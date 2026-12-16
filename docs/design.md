@@ -1,3 +1,27 @@
+# Stage 2b · 16-bit FCM street
+
+One 320 × 25 tile map represents 2,560 × 200 pixels. L1MAP stores a
+little-endian VIC-IV character number per cell, with 640 bytes per row.
+The character number is its physical address divided by 64. Static
+characters begin at $1000 in bank 4. The 48 temporary actor tiles retain
+their Stage 2a numbers $01D0–$01FF. See the [memory map](memory_map.md).
+
+On each transition, 25 DMA row copies gather the 40 visible columns into
+a 2,000-byte bank-0 buffer. One DMA restores the clean screen per frame.
+The HUD uses the reserved font at the start of the atlas. Each fish has
+two location-specific words, so removing it restores the exact backdrop.
+The rats and Ami copy the pixels behind each 4 × 4 block from the current
+screen by DMA before stamping the pose. This preserves earlier actors
+under transparent pixels. A jump from the highest awning clips at row 8
+without changing physics or writing over the HUD.
+
+The [asset generator](../assets/source/street2b.py) builds the atlas,
+map and collision tables from the same geometry, using the existing
+32-colour palette and glyphs. The four original platform routes lead to
+four new ones. The renderer still advances one view at a time. Pixel
+scrolling, a tracking camera, streamed cache slots and the proposed
+4,096 × 768 level are future work. [Verification](stage2b.md).
+
 # Stage 2a · disk and memory foundation
 
 Stage 2a is the hardware-confirmed baseline.
@@ -8,9 +32,7 @@ them to their established bank-0 addresses. There is no disk I/O in the
 game loop. The loader is deliberately disposable. A later level-change
 loader must run outside the active display buffers.
 
-Next, Stage 2b will replace byte tile IDs with a 16-bit FCM map and test
-a larger street. Pixel scrolling, a moving camera and on-demand tile
-replacement are subsequent milestones. The draft target is a 4096×768
+The Stage 2a plan called for a larger, 16-bit map before adding scrolling. The draft target is a 4096×768
 world with 128×128 sections and a 320×200 viewport. Reserve the DOS and
 colour windows listed in the [memory map](memory_map.md) before assigning
 cache slots. The proposed 96 KiB cache is still a design target.
