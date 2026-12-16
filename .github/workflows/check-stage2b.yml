@@ -1,0 +1,55 @@
+name: Catwalk65 Stage 2b build check
+on:
+  push:
+    branches: [build/stage2b]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Locate pinned KickAssembler 65CE02 distribution
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen
+          from urllib.parse import urljoin
+          from pathlib import Path
+          import json, re, hashlib, zipfile, io
+          api = 'https://gitlab.com/api/v4/projects/jespergravgaard%2Fkickassembler65ce02/releases'
+          project = 'https://gitlab.com/jespergravgaard/kickassembler65ce02'
+          rels = json.load(urlopen(api, timeout=30))
+          print([r['tag_name'] for r in rels])
+          for rel in rels:
+              if '5.25' not in rel['tag_name']:
+                  continue
+              print(rel['description'][:1500], rel['assets']['links'])
+              urls = [l['url'] for l in rel['assets']['links']]
+              for url in re.findall(r'\(([^) ]+\.(?:jar|zip))\)', rel['description']):
+                  urls.append(project + url if url.startswith('/uploads/') else urljoin(project+'/', url))
+              for url in urls:
+                  if not url.startswith('https://gitlab.com/'):
+                      continue
+                  try:
+                      data = urlopen(url, timeout=30).read()
+                      archive = zipfile.ZipFile(io.BytesIO(data))
+                  except Exception as e:
+                      print(e)
+                      continue
+                  for raw in [data] + [archive.read(f) for f in archive.namelist() if f.endswith('.jar')]:
+                      digest = hashlib.sha256(raw).hexdigest()
+                      print(url, len(raw), digest)
+                      if digest == '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847':
+                          Path('KickAss65CE02-5.25.jar').write_bytes(raw)
+                          raise SystemExit(0)
+          raise SystemExit("Could not verify assembler")
+          PY
+      - name: Reproduce Stage 2a
+        run: |
+          python3 -m pip install pillow py65
+          python3 tools/build.py
+          cd build
+          sha256sum -c ../releases/stage2a/SHA256SUMS
