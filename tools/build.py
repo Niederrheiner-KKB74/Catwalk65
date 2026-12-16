@@ -28,10 +28,12 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Disk name, generator output, constant suffix, size (Stage 1b asset contract).
+# L1GFX has one 64-byte glyph per distinct tile. It must fit in bank 4.
+ROOMS = 8
+FCM_BASE = 0x40000 // 64
 DATA_FILES = (
-    ('L1GFX', 'tiles.bin', 'GFX', 207 * 64),
-    ('L1MAP', 'maps.bin', 'MAP', 4 * 1000),
+    ('L1GFX', 'tiles.bin', 'GFX', None),
+    ('L1MAP', 'maps.bin', 'MAP', ROOMS * 2000),
     ('ACTORS', 'actors.bin', 'ACTORS', 10 * 576),
     ('AMIAIR', 'air.bin', 'AIR', 10 * 576),
 )
@@ -39,13 +41,22 @@ DATA_FILES = (
 
 def stage2_files(gen):
     entries = []
-    constants = []
+    count, remainder = divmod((gen / 'tiles.bin').stat().st_size, 64)
+    if remainder or not 256 < count < 1024:
+        sys.exit('Expected 257..1023 complete FCM glyphs')
+    constants = [f'.const CW_ROOMS = {ROOMS}']
     for name, source, suffix, size in DATA_FILES:
         data = (gen / source).read_bytes()
+        if size is None:
+            size = count * 64
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
         constants.append(f'.const CW_LEN_{suffix} = {size}')
+        if name == 'L1MAP':
+            ids = [int.from_bytes(data[i:i+2], 'little') for i in range(0, size, 2)]
+            if min(ids) < FCM_BASE or max(ids) >= FCM_BASE + count or max(ids) < FCM_BASE + 256:
+                sys.exit('Out-of-range FCM word or no high tile in street')
         entries.append((name, data, d81.SEQ))
     (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
     return entries

@@ -1,4 +1,36 @@
-# Stage 2a memory map
+# Stage 2b memory map
+
+Addresses are inclusive. SYS 8448 starts the one-shot loader. It checks all four
+transfers, then the first frame reclaims the loader area.
+
+| Bank 0 | During startup | During play |
+|---|---|---|
+| $FA–$FB | System | Screen pointer |
+| $2001–$200C | BASIC SYS stub | Unused |
+| $2100–$2EA6 | Engine, tables, palette and two apex poses | Resident |
+| $3000–$33E2 | Loader overlay | Screen $3000–$37CF (40 × 25 words) |
+| $3C00–$3CFF | KERNAL and DMA buffer | Pose scratch $3C00–$3E3F |
+| $4000–$47CF | Free | Clean copy of the current view |
+| $7400–$7FFF | Free | Rat 0, rat 1 and Ami, 16 tiles each |
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000–$800A47F | $40000–$4A47F | 42112 |
+| L1MAP | $8200000–$8203E7F | $50000–$53E7F | 16000 |
+| ACTORS | $8300000–$830167F | $8000–$967F | 5760 |
+| AMIAIR | $8302000–$830367F | $A800–$BE7F | 5760 |
+
+L1GFX holds 658 FCM glyphs, words $1000–$1291. L1MAP consists of 25 rows
+of 320 little-endian words. The first byte of column 40n in row r is at
+$50000 + 640r + 80n. Each copy stays within a single bank. The loader
+sets the chip bank on both destination and checksum source, including
+the switch back to bank 0 for the two pose files.
+
+Colour RAM offsets $2000–$27CF hold the 1,000 attribute pairs. The DOS
+area $10000–$11FFF, colour window $1F800–$1FFFF and ROM $20000–$3FFFF
+remain reserved. No cache eviction or mid-game loading is needed.
+
+# Stage 2a memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the one-shot loader with KERNAL
 services available. Only after validation does the game reclaim the overlay.
