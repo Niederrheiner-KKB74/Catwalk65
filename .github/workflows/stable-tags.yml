@@ -1,0 +1,30 @@
+name: Stable tags
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/stable/**'
+      - '.github/workflows/stable-tags.yml'
+      - 'tools/stable_tags.py'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: catwalk65-stable-tags
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Niederrheiner-KKB74/Catwalk65'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Verify approved releases and create missing tags
+        run: python3 -I tools/stable_tags.py --publish

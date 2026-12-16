@@ -37,6 +37,8 @@ They apply to every change.
 4. **Stages.** Every test stage ships PRG, D81 and reproducible build instructions in `releases/stageN/`
    and a `docs/stageN.md` with a hardware checklist. When the owner confirms a stage on hardware, it is
    tagged `stageN-stable` and its release folder is not changed again.
+   Follow docs/stable-tags.md. After explicit owner confirmation, record the tested commit in
+   `.github/stable/stageN` on main and verify the resulting tag. Never move an existing tag.
 5. **Reports.** Keep these separate: assembled, emulator smoke test, owner-confirmed on hardware.
    Never claim hardware success without the owner's confirmation.
 6. **Diagnosis first.** Find the cause before making large changes; prefer small, traceable commits.

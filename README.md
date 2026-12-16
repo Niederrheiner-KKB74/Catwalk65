@@ -21,3 +21,10 @@ Install Python 3 with Pillow and Java. Place KickAss65CE02-5.25.jar in tools/bin
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 
 Stage 0 tooling, artwork and [disk test](src/stage0.asm) remain available for reference. Continue development from src/main.asm.
+
+## Stable tags
+
+After the owner confirms a physical MEGA65 test, record the approved commit
+as described in [Stable releases](docs/stable-tags.md). The [Stable tags
+workflow](https://github.com/Niederrheiner-KKB74/Catwalk65/actions/workflows/stable-tags.yml) checks both game files
+and creates missing tags. A test build alone does not count as approval.
