@@ -1,10 +1,10 @@
-# Current map · Stage 1a
+# Current map · Stage 1b
 
 | Range | Purpose |
 |---|---|
 | $FA–$FB | Screen pointer |
 | $2001–$200C | SYS 8448 |
-| $2100–$2AC7 | Program and tables |
+| $2100– $2F07 | Program, tables and vertical apex pair |
 | $3000–$37CF | Screen |
 | $3800–$3BE7 | Current map |
 | $3C00–$3E3F | Pose buffer |
@@ -12,6 +12,7 @@
 | $7400–$7FFF | Two rats and Ami |
 | $8000–$967F | Ten poses |
 | $9800–$A79F | Four street maps |
+| $A800�$BE7F | Ten additional jump and landing poses |
 | Colour RAM offset $2000–$27CF | FCM attributes |
 
 Stage 1a takes over the machine until reset. The following notes apply only to the original disk test.

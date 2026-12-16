@@ -81,3 +81,48 @@ views.resize((1280,800),0).save('Spielbilder.png');print('OK')
 
 
 
+
+# Inspect every actual DMA pose across four jumps, including the landing.
+def pose():
+ call('render')
+ ptr=m[s['src']]+256*m[s['src']+1]
+ assert bytes(m[0x3c00:0x3e40])==bytes(m[ptr:ptr+576])
+ return ptr
+def address(i):
+ if i<10:return 0x8000+i*576
+ if i<20:return 0xa800+(i-10)*576
+ return s['tuck']+(i-20)*576
+for i in [2,10,11,12,13,14,20]:
+ a,b=address(i),address(i+1 if i==20 else i+5)
+ assert all(m[a+y*24+x]==m[b+y*24+23-x] for x in range(24) for y in range(24))
+for key,left,vertical in [(8,0,0),(4,1,0),(0,0,1),(0,1,1)]:
+ call('reset');tick(0)
+ m[s['rx']]=26 if key==4 else 0
+ m[s['face']]=left*5
+ for t in range(27):
+  tick(key+(32 if t==0 else 0))
+  if t<9:i=10+vertical+5*left
+  elif t<14:i=20+left if vertical else 2+5*left
+  elif t<22:i=12+vertical+5*left
+  elif t<26:i=14+5*left
+  else:i=5*left
+  if t<26:assert pose()==address(i),(key,t,i)
+  else:assert pose() in [address(i),address(i+1)]
+call('reset');tick(0);tick(5)
+assert pose()==address(16)
+tick(8);assert pose()==address(10)
+tick(0);assert pose()==address(11)
+tick(16);call('render')
+assert m[0x3c00+10*24+21]==8 and get('attack')
+print('Jump, turn, wall, air attack, mirror and landing OK')
+
+call('reset');tick(0)
+m[s['rx']]=61
+m[s['feet']]=144
+tick(8)
+assert not get('grounded')
+for _ in range(4):tick(0)
+assert pose()==address(13)
+tick(8)
+assert pose()==address(12)
+print('Walk-off and fall OK')

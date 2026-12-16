@@ -146,6 +146,7 @@ enter:
  lda #0
  sta got
  sta vy
+ sta landing
  sta attack
  sta rx
  lda #1
@@ -186,6 +187,12 @@ tick:
 !:
  rts
 play:
+ lda rx
+ sta prevX
+ lda landing
+ beq !+
+ dec landing
+!:
  lda hurt
  beq !+
  dec hurt
@@ -293,6 +300,13 @@ gravity:
  jmp collect
 land:
  sta feet
+ lda vy
+ cmp #3
+ bcc !+
+ lda #4
+ sta landing
+!:
+
  lda #0
  sta vy
  inc grounded
@@ -518,15 +532,22 @@ draw:
  sta yy
  lda #$7c
  sta base
+ jsr choosePose
+ jsr actor
+done:
+ rts
+
+// 0..4 and 5..9 are the original banks. 10..14 and 15..19 are new.
+choosePose:
+ lda grounded
+ beq inAir
  lda #3
  ldx attack
  bne !pose+
- lda #2
- ldx grounded
- beq !pose+
- lda #0
- ldx keys
- txa
+ lda #14
+ ldx landing
+ bne !pose+
+ lda keys
  and #12
  beq !pose+
  lda timer
@@ -536,8 +557,42 @@ draw:
 !pose:
  clc
  adc face
- jsr actor
-done:
+ rts
+inAir:
+ // vy is already advanced. Show the tucked pose for deltas -2..+2.
+ lda vy
+ clc
+ adc #1
+ cmp #5
+ bcc crest
+ ldx #10
+ lda vy
+ bmi !+
+ ldx #12
+!:
+ lda rx
+ cmp prevX
+ bne !+
+ inx
+!:
+ txa
+ clc
+ adc face
+ rts
+crest:
+ lda rx
+ cmp prevX
+ bne !+
+ lda #20
+ ldx face
+ beq !return+
+ lda #21
+!return:
+ rts
+!:
+ lda #2
+ clc
+ adc face
  rts
 dst: .byte $74,$78
 address:
@@ -567,6 +622,43 @@ actor:
  sta $d701
  lda #<job
  sta $d705
+ // Airborne attacks keep the body angle. Stamp claws on Ami's scratch copy.
+ lda base
+ cmp #$7c
+ bne !plain+
+ lda grounded
+ bne !plain+
+ lda attack
+ beq !plain+
+ ldx #21
+ ldy face
+ beq !+
+ ldx #2
+!:
+ lda #8
+ sta $3c00+10*24,x
+ sta $3c00+13*24,x
+ sta $3c00+16*24,x
+ // Centre of the three-pixel arc, column 22 or 1.
+ inx
+ cpy #0
+ beq !+
+ dex
+ dex
+!:
+ sta $3c00+11*24,x
+ sta $3c00+14*24,x
+ sta $3c00+17*24,x
+ inx
+ cpy #0
+ beq !+
+ dex
+ dex
+!:
+ sta $3c00+12*24,x
+ sta $3c00+15*24,x
+ sta $3c00+18*24,x
+!plain:
  jsr address
  lda base
  sta dest+2
@@ -584,7 +676,11 @@ copy:
  lda number
  sta ($fa),y
  inc number
- lda low,x
+ txa
+ ror
+ ror
+ ror
+ and #$c0 // low byte of tile index times 64
  sta background+1
  lda high,x
  sta background+2
@@ -689,14 +785,17 @@ src: .word 0
 msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
 frameLo: .fill 10,<($8000+i*576)
+ .fill 10,<($a800+i*576)
+ .byte <tuck,<(tuck+576)
 frameHi: .fill 10,>($8000+i*576)
+ .fill 10,>($a800+i*576)
+ .byte >tuck,>(tuck+576)
 maplo: .fill 4,<($9800+i*1000)
 maphi: .fill 4,>($9800+i*1000)
 offsets: .fill 16,floor(i/4)*80+mod(i,4)*2
 rowLo: .fill 25,<($3000+i*80)
 rowHi: .fill 25,>($3000+i*80)
 column: .fill 32,floor(i/8)*64+mod(i,8)
-low: .fill 256,<(i*64)
 high: .fill 256,>($4000+i*64)
 palette: .import binary "../build/gen/palette.bin"
 
@@ -710,6 +809,8 @@ feet: .byte 0
 old: .byte 0
 vy: .byte 0
 grounded: .byte 0
+prevX: .byte 0
+landing: .byte 0
 face: .byte 0
 attack: .byte 0
 hurt: .byte 0
@@ -731,6 +832,8 @@ shift: .byte 0
 line: .byte 0
 limit: .byte 0
 temp: .byte 0
+tuck: .import binary "../build/gen/tuck.bin"
+.if (*-tuck!=1152) { .error "Expected two tuck poses" }
 .if (*>$3000) { .error "code overflow" }
 *=$4000
 .import binary "../build/gen/tiles.bin"
@@ -740,6 +843,8 @@ temp: .byte 0
 .if (*>$9800) { .error "Actors overlap maps" }
 *=$9800
 .import binary "../build/gen/maps.bin"
-
-
-
+.if (*>$a800) { .error "Street maps overlap jump data" }
+*=$a800
+.import binary "../build/gen/air.bin"
+.if (*!=$be80) { .error "Expected ten additional 24x24 poses" }
+.if (*>$c000) { .error "Program exceeds bank window" }
