@@ -1,6 +1,6 @@
-# Stage 1a decisions
+# Stage 1b decisions
 
-Continue from src/main.asm, the owner-confirmed Ami prototype. Preserve releases/stage1a. The game uses joystick port 2 ($DC00 and $D419), FCM software actors, three hearts and four street screens. These decisions supersede conflicting Stage 0 plans below. The artwork workflow is documented in docs/stage1a.md.
+Continue from src/main.asm, the owner-confirmed Stage 1b baseline. Preserve releases/stage1a and releases/stage1b. The game uses joystick port 2 ($DC00 and $D419), FCM software actors, three hearts and four street screens. These decisions supersede conflicting Stage 0 plans below. The artwork workflow is documented in docs/stage1a.md and docs/stage1b.md.
 
 # Working rules for Catwalk65
 
@@ -46,4 +46,3 @@ They apply to every change.
    enemies, nine lives, treats/wool balls to collect, naps as checkpoints; levels from the flat (furniture
    seen from a cat's height) via garden and rooftops to a back yard.
 10. **Docs.** Keep `docs/design.md` (architecture and decisions) and `docs/memory_map.md` current.
-

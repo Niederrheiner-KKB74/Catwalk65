@@ -10,7 +10,9 @@ The game compares current and previous X, including blocked movement. Vertical d
 
 Build with Python 3, Pillow, Java and the pinned assembler via `python3 tools/build.py`. The build calls assets/source/jump.py. For CPU regression tests install py65, enter build and run `python3 ../tools/verify.py`.
 
-Build, disk read-back and CPU tests passed. XEMU and hardware confirmation pending.
+Build, disk read-back and CPU tests passed. On 2026-12-16 the owner confirmed that this build runs in XEMU and on a physical MEGA65 and approved the jump animations. Stage 1b is the stable baseline.
+
+## Regression checklist
 
 - Jump with and without lateral motion, facing each way. Check paws and tail.
 - Reverse direction, release the stick and attack in midair.
