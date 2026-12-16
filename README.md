@@ -1,53 +1,20 @@
-# Catwalk65
+# Catwalk65 · Ami – Heimweg
 
-A cute and colourful jump and run for the MEGA65 with a cat as the hero, written in 45GS02 assembly
-(KickAssembler 65CE02 5.25). The player character, Ami, is modelled on the owner's Ragdoll cat.
+**Stage 1a stable** · MEGA65 PAL · [PRG](releases/stage1a/CATWALK.PRG) · [D81](releases/stage1a/CATWALK65.D81)
 
-**Status:** Stage 0 – repository, working rules, build pipeline and a D81 test program.
+Guide Ami home through four street screens at sunset. Jump onto striped awnings, collect four optional fish, avoid puddles and swat rats. Reach the door with the heart at street level.
 
-![Ami: stand, walk cycle, jump; facing right and left](docs/img/ami_sprites.png)
+![Four reconstructed game screens](docs/img/Spielbilder.png)
 
-## The plan
-- Ami runs, jumps, climbs and sneaks through levels seen from a cat's height: the flat, the garden, the
-  rooftops at night and a back yard full of tomcats.
-- Cat abilities instead of plumber tricks: wall jumps, safe landings (water is the danger), sneaking past
-  sleeping enemies, nine lives, naps as checkpoints, treats and wool balls to collect.
-- Ami is 32×21 pixels: two 16-colour VIC-IV sprites side by side.
+Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts, fire 2 (C64GS POTX) or up jumps. Release before pressing again. Reset to exit.
 
-See [docs/design.md](docs/design.md) for the technical design and the roadmap.
+Mount the disk, enter `LOAD "CATWALK",8` and then `RUN`. The owner confirmed the original Ami v0.1 PRG on real MEGA65 hardware and XEMU. The renamed binary is byte-identical. The disk was verified by read-back.
 
 ## Build
-Requirements: Python 3 with Pillow, Java, and `KickAss65CE02-5.25.jar` (not part of the repository; put it
-into the repository root or `tools/bin/`, or pass `--kickass`).
-```
-python3 tools/build.py
-```
-The output is `build/CATWALK.PRG` and `build/CATWALK65.D81`.
 
-## Playing
-`LOAD "CATWALK",8` and `RUN` from `releases/stageN/CATWALK65.D81`.
+Install Python 3 and Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. No ROM or assembler is distributed.
 
-## Stages
-Every stage has a release folder `releases/stageN/` (PRG, D81, README, checksums) and notes with a hardware
-checklist in `docs/stageN.md`; confirmed stages are tagged `stageN-stable`.
+[Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 
-| Stage | Content |
-|---|---|
-| 0 | repository, working rules, design, build pipeline, D81 test program, Ami's sprites generated (not shown yet) |
+Stage 0 tooling, artwork and [disk test](src/stage0.asm) remain available for reference. Continue development from src/main.asm.
 
-## Documentation
-- [Technical design and roadmap](docs/design.md)
-- [Memory map](docs/memory_map.md)
-- [Working rules](CLAUDE.md)
-
-## Layout
-```
-src/       assembly sources
-tools/     build.py, d81.py, make_assets.py; later check scripts
-assets/    source/ holds the scripts with which Claude draws the art
-docs/      design, memory map, stage notes
-releases/  tested stage builds (PRG, D81, README, checksums)
-```
-
-## Licence
-GPL-3.0, as WorldFight65 and ShooterMega65 (see `LICENSE`).

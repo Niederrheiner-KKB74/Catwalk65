@@ -1,3 +1,9 @@
+# Stage 1a · current design
+
+The active game is Ami – Heimweg. It uses 320×200 VIC-IV FCM, a 40×25 character map, 207 static tiles and three software actors composited into 4×4 tile blocks. Each pose occupies 24×24 pixels. Four fixed screens advance to the right. Three hearts, one-way platforms, fish, puddles, two patrolling rats per screen and SID effects are implemented. Port 2 uses $DC00 and $D419. Reset exits.
+
+The following Stage 0 proposal is historical. Future features are undecided.
+
 # Catwalk65 – technical design
 
 Status: Stage 0. Decisions are marked with the stage in which they were made.
@@ -36,3 +42,4 @@ Status: Stage 0. Decisions are marked with the stage in which they were made.
 | 1 | Ami on screen: sprites, palette, joystick walking and jumping on a flat floor (palette bank test) |
 | 2 | first tiles and a scrolling test level (the flat), collisions with platforms |
 | 3+ | enemies, collectibles, lives, HUD, sound, further worlds |
+
