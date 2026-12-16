@@ -524,18 +524,18 @@ showFish:
  lda fishY,x
  sta yy
  jsr address
- lda fishTiles
+ lda room
+ asl
+ asl
+ tax
  ldy #0
+!fish:
+ lda fishTiles,x
  sta ($fa),y
+ inx
  iny
- lda #FONT_HI
- sta ($fa),y
- iny
- lda fishTiles+1
- sta ($fa),y
- iny
- lda #FONT_HI
- sta ($fa),y
+ cpy #4
+ bne !fish-
 draw:
  ldx #1
 !rat:

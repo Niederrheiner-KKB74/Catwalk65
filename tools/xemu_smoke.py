@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2a smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2b smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional --play pass sends SDL keypad events only to that child window.
@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import struct
 import tempfile
 import time
 
@@ -117,7 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
-    parser.add_argument('--wait', type=float, default=15, help='seconds for boot and disk load')
+    parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
     parser.add_argument('--play', action='store_true', help='start, move right and jump')
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
@@ -130,7 +131,13 @@ def main():
         ram = run(args, Path(temp))
     for name, (_, chip, _) in SLOTS.items():
         assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
-    assert ram[0x3001:0x37d0:2] == bytes([1]) * 1000, 'FCM screen not initialized'
+    first = b''.join(files['L1MAP'][y*640:y*640+80] for y in range(25))
+    assert ram[0x4000:0x47d0] == first, 'Incorrect street page'
+    screen = struct.unpack_from('<1000H', ram, 0x3000)
+    static = range(0x1000, 0x1000+len(files['L1GFX'])//64)
+    assert all(t in static or 0x1d0 <= t < 0x200 for t in screen), 'Invalid FCM word'
+    assert any(0x1f0 <= t < 0x200 for t in screen), 'Missing Ami'
+    assert screen[40:320] == struct.unpack_from('<280H', first, 80), 'Incorrect skyline'
     assert ram[labels['state']] == int(args.play), 'Unexpected game state'
     if args.play:
         assert ram[labels['rx']] > 0, 'No movement'
