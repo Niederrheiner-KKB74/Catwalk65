@@ -1,0 +1,180 @@
+"""Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
+
+Run from the build directory. No ROM required. This only models the services
+used by the loader, not timing or the VIC. See docs/stage2a.md for Xemu.
+"""
+import re
+from pathlib import Path
+from py65.devices.mpu6502 import MPU
+import d81
+
+# An independent expectation, including the addresses and the on-disk order.
+SLOTS = {
+    'L1GFX':  (0x8000000, 0x4000, 'tiles.bin'),
+    'L1MAP':  (0x8200000, 0x9800, 'maps.bin'),
+    'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
+    'AMIAIR': (0x8302000, 0xa800, 'air.bin'),
+}
+
+
+def assets():
+    disk = Path('CATWALK65.D81').read_bytes()
+    assert len(disk) == 819200
+    files = {}
+    for i, name in enumerate(['CATWALK', *SLOTS]):
+        entry = (39 * 40 + 3) * 256 + i * 32 + 2
+        assert disk[entry] == (d81.SEQ if i else d81.PRG)
+        assert disk[entry+3:entry+19].rstrip(b'\xa0') == name.encode()
+        files[name] = d81.read_file(disk, name)
+        expected = Path('gen', SLOTS[name][2]) if i else Path('CATWALK.PRG')
+        assert files[name] == expected.read_bytes()
+    return files
+
+
+def symbols():
+    return {k: int(v, 16) for k, v in re.findall(
+        r'\.label (\w+)=\$([a-f0-9]+)', Path('main.sym').read_text())}
+
+
+class StartupRam(list):
+    def __init__(self, no_attic=False):
+        super().__init__([0] * 65536)
+        self.attic = {}
+        self.no_attic = no_attic
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if key != 0xd705:
+            return
+        assert self[0xd702] == self[0xd704] == 0
+        j = self[0xd701] * 256 + value
+        assert 0x3000 <= j < 0x3c00 - 16
+        b = self[j:j+17]
+        assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
+        assert b[15:] == [0, 0]
+        n = b[7] + b[8] * 256
+        src = b[9] + (b[10] << 8) + (b[11] << 16) + (b[2] << 20)
+        dst = b[12] + (b[13] << 8) + (b[14] << 16) + (b[4] << 20)
+        assert n and b[11] < 16 and b[14] < 16
+        if dst >= 0x8000000:
+            assert src == 0x3c00 and n <= 256
+            assert any(a <= dst and dst+n <= a+len(self.expected[f])
+                       for f, (a, _, _) in SLOTS.items())
+            if not self.no_attic:
+                self.attic.update(enumerate(self[src:src+n], dst))
+        elif src >= 0x8000000:
+            assert (dst == 0x3c00 and n == 1) or any(
+                (src, dst, n) == (a, c, len(self.expected[f]))
+                for f, (a, c, _) in SLOTS.items())
+            self[dst:dst+n] = [self.attic.get(i, 0) for i in range(src, src+n)]
+        else:
+            assert dst == 0x3c00 and n <= 256 and 0x4000 <= src < 0xc000
+            self[dst:dst+n] = self[src:src+n]
+
+
+def boot(files, labels, fault='', device=8):
+    ram = StartupRam(fault == 'no attic')
+    ram.expected = files
+    program = files['CATWALK']
+    assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
+    ram[0x2001:0x2001+len(program)-2] = program[2:]
+    ram[0xba] = device
+    cpu = MPU(memory=ram, pc=8448)
+    cpu.p &= ~cpu.INTERRUPT
+    cpu.stPushWord(0xffe)
+    active = opened = bank_set = False
+    output = bytearray()
+    names = []
+    for _ in range(1200000):
+        pc = cpu.pc
+        if pc in (0xfff, labels['game_start']):
+            break
+        if pc < 0xff00:
+            cpu.step()
+            continue
+        assert not cpu.p & cpu.INTERRUPT
+        cpu.p &= ~cpu.CARRY
+        if pc == 0xffd2:
+            assert not active and not opened
+            output.append(cpu.a)
+        elif pc == 0xffba:
+            assert (cpu.a, cpu.x, cpu.y) == (2, max(device, 8), 2)
+            bank_set = False
+        elif pc == 0xff6b:
+            assert cpu.a == cpu.x == 0
+            bank_set = True
+        elif pc == 0xffbd:
+            assert bank_set
+            ptr = cpu.x + 256 * cpu.y
+            path = bytes(ram[ptr:ptr+cpu.a]).decode('ascii')
+            assert path.endswith(',S,R')
+            name = path[:-4]
+            names.append(name)
+        elif pc == 0xffc0:
+            assert not opened
+            if fault == 'open':
+                cpu.p |= cpu.CARRY
+            else:
+                opened = True
+                data = files[name]
+                if name == 'L1MAP':
+                    if fault == 'short':
+                        data = data[:-1]
+                    elif fault == 'page':
+                        data = data[:256]
+                    elif fault == 'long':
+                        data += b'?'
+                    elif fault == 'corrupt':
+                        data = bytes([data[0] ^ 1]) + data[1:]
+                pos = 0
+        elif pc == 0xffc6:
+            assert opened and cpu.x == 2
+            if fault == 'chkin':
+                cpu.p |= cpu.CARRY
+            else:
+                active = True
+        elif pc == 0xffcf:
+            assert active
+            cpu.a = data[pos]
+            pos += 1
+        elif pc == 0xffb7:
+            cpu.a = 0x40 if pos == len(data) else 0
+            if fault == 'read' and pos == 257:
+                cpu.a |= 2
+        elif pc == 0xffcc:
+            active = False
+        elif pc == 0xffc3:
+            assert not active and opened and cpu.a == 2
+            opened = False
+        else:
+            raise AssertionError(hex(pc))
+        cpu.pc = cpu.stPopWord() + 1
+    else:
+        raise AssertionError('loader timeout')
+    assert not active and not opened
+    text = output.decode('ascii')
+    if fault:
+        assert pc == 0xfff and cpu.p & cpu.CARRY, fault
+        return text
+    assert pc == labels['game_start'] and names == list(SLOTS) and 'CHECKSUMS OK' in text
+    for name, (attic, chip, _) in SLOTS.items():
+        data = files[name]
+        assert bytes(ram[chip:chip+len(data)]) == data
+        assert bytes(ram.attic[attic+i] for i in range(len(data))) == data
+    return ram
+
+
+if __name__ == '__main__':
+    files, labels = assets(), symbols()
+    for device in (0, 8, 9):
+        boot(files, labels, device=device)
+    for fault, error in [
+        ('no attic', 'REQUIRES ATTIC RAM'), ('open', 'DISK ERROR: L1GFX'),
+        ('chkin', 'DISK ERROR: L1GFX'), ('read', 'DISK ERROR: L1GFX'),
+        ('short', 'WRONG SIZE: L1MAP'), ('page', 'WRONG SIZE: L1MAP'),
+        ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP')
+    ]:
+        result = boot(files, labels, fault)
+        assert error in result, result
+        print(f'{fault}: {error}')
+    print('Stage 2a loader OK')

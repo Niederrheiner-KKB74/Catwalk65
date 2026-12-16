@@ -1,3 +1,9 @@
+# Stage 2a test build
+
+Stage 1b remains the hardware baseline. For Stage 2a use the whole D81.
+See docs/stage2a.md for verification and the isolated Windows Xemu test.
+Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
+
 # Stage 1b decisions
 
 Continue from src/main.asm, the owner-confirmed Stage 1b baseline. Preserve releases/stage1a and releases/stage1b. The game uses joystick port 2 ($DC00 and $D419), FCM software actors, three hearts and four street screens. These decisions supersede conflicting Stage 0 plans below. The artwork workflow is documented in docs/stage1a.md and docs/stage1b.md.

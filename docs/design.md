@@ -1,10 +1,26 @@
+# Stage 2a · disk and memory foundation
+
+The first scrolling milestone changes storage only. The four Stage 1b
+screens and 24×24 poses provide a known reference for the [startup
+loader](stage2a.md). It stages the graphics in Attic RAM, then transfers
+them to their established bank-0 addresses. There is no disk I/O in the
+game loop. The loader is deliberately disposable. A later level-change
+loader must run outside the active display buffers.
+
+Next, Stage 2b will replace byte tile IDs with a 16-bit FCM map and test
+a larger street. Pixel scrolling, a moving camera and on-demand tile
+replacement are subsequent milestones. The draft target is a 4096×768
+world with 128×128 sections and a 320×200 viewport. Reserve the DOS and
+colour windows listed in the [memory map](memory_map.md) before assigning
+cache slots. The proposed 96 KiB cache is still a design target.
+
 # Stage 1b · stable jump animations
 
 See [Stage 1b](stage1b.md). The build adds 12 frames and replaces the original jump pair in build/gen. Stage 1b is the hardware-confirmed baseline.
 
 # Stage 1a · original design
 
-The active game is Ami – Heimweg. It uses 320Ã—200 VIC-IV FCM, a 40Ã—25 character map, 207 static tiles and three software actors composited into 4Ã—4 tile blocks. Each pose occupies 24Ã—24 pixels. Four fixed screens advance to the right. Three hearts, one-way platforms, fish, puddles, two patrolling rats per screen and SID effects are implemented. Port 2 uses $DC00 and $D419. Reset exits.
+The active game is Ami – Heimweg. It uses 320×200 VIC-IV FCM, a 40×25 character map, 207 static tiles and three software actors composited into 4×4 tile blocks. Each pose occupies 24×24 pixels. Four fixed screens advance to the right. Three hearts, one-way platforms, fish, puddles, two patrolling rats per screen and SID effects are implemented. Port 2 uses $DC00 and $D419. Reset exits.
 
 The following Stage 0 proposal is historical. Future features are undecided.
 

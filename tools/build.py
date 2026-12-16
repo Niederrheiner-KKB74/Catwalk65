@@ -28,7 +28,27 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-DATA_FILES = []       # SEQ files from build/gen/<NAME>.bin, added as the stages need them
+# Disk name, generator output, constant suffix, size (Stage 1b asset contract).
+DATA_FILES = (
+    ('L1GFX', 'tiles.bin', 'GFX', 207 * 64),
+    ('L1MAP', 'maps.bin', 'MAP', 4 * 1000),
+    ('ACTORS', 'actors.bin', 'ACTORS', 10 * 576),
+    ('AMIAIR', 'air.bin', 'AIR', 10 * 576),
+)
+
+
+def stage2_files(gen):
+    entries = []
+    constants = []
+    for name, source, suffix, size in DATA_FILES:
+        data = (gen / source).read_bytes()
+        if len(data) != size:
+            sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
+        constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
+        constants.append(f'.const CW_LEN_{suffix} = {size}')
+        entries.append((name, data, d81.SEQ))
+    (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
+    return entries
 
 
 def find_kickass(arg):
@@ -68,6 +88,7 @@ def main():
     # A failed assembly must not leave a previous build looking current.
     prg.unlink(missing_ok=True)
     disk.unlink(missing_ok=True)
+    payloads = stage2_files(ROOT / 'build/gen')
     defines = [x for d in a.define for x in ('-define', d)]
     run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
                           '-symbolfile', '-odir', str(out), '-showmem'] + defines,
@@ -83,13 +104,10 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0xC000:
-        sys.exit('PRG must end below $C000')
+    if 0x2001 + len(data) - 2 > 0x3C00:
+        sys.exit('PRG must end before loader scratch at $3C00')
 
-    gen = ROOT / 'build/gen'
-    files = [(PRG_NAME, data, d81.PRG)]
-    for name in DATA_FILES:
-        files.append((name, (gen / f'{name}.bin').read_bytes(), d81.SEQ))
+    files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:

@@ -1,8 +1,8 @@
 from py65.devices.mpu6502 import MPU
 from pathlib import Path
 from PIL import Image
-import re
-s={a:int(b,16) for a,b in re.findall(r'\.label (\w+)=\$([a-f0-9]+)',Path('main.sym').read_text())}
+from verify_loader import assets, boot, symbols
+s=symbols()
 class Ram(list):
  def __setitem__(self,k,v):
   super().__setitem__(k,v)
@@ -13,8 +13,8 @@ class Ram(list):
    w=lambda a:self[j+a]+256*self[j+a+1]
    n,b,t=w(3),w(5),w(8)
    self[t:t+n]=self[b:b+n]
-m=Ram([0]*65536);cpu=MPU(memory=m)
-prg=Path('CATWALK.PRG').read_bytes()[2:];m[8193:8193+len(prg)]=prg
+m=Ram(boot(assets(),s))
+cpu=MPU(memory=m)
 def call(name):
  cpu.pc=s[name];cpu.stPushWord(0xffe)
  for _ in range(90000):
@@ -37,7 +37,7 @@ def snap():
    for x in range(8):a.putpixel((i%40*8+x,i//40*8+y),m[t+y*8+x])
  return a
 assert bytes(m[8197:8202])==b'\x9e8448'
-cpu.pc=8448
+cpu.pc=s['game_start']
 def until_loop():
  for _ in range(120000):
   cpu.step()

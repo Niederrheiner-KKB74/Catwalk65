@@ -1,0 +1,371 @@
+// Startup overlay, reclaimed by Stage 1b when the first playfield is drawn.
+// SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
+// ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
+// F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
+
+.const LD_SETLFS = $ffba
+.const LD_SETBNK = $ff6b
+.const LD_SETNAM = $ffbd
+.const LD_OPEN   = $ffc0
+.const LD_CHKIN  = $ffc6
+.const LD_CHRIN  = $ffcf
+.const LD_READST = $ffb7
+.const LD_CLRCHN = $ffcc
+.const LD_CLOSE  = $ffc3
+.const LD_CHROUT = $ffd2
+.label ld_buf = $3c00
+
+.const LD_COUNT = 7
+.const LD_SRC = 9
+.const LD_DST = 12
+.const LD_SRC_MB = 2
+.const LD_DST_MB = 4
+.const LD_STRIDE = 13
+
+.macro LdJob(srcAddr, dstAddr, bytes) {
+    .byte $0a, $80, (srcAddr >> 20) & $ff, $81, (dstAddr >> 20) & $ff, 0
+    .byte 0
+    .word bytes
+    .word srcAddr & $ffff
+    .byte (srcAddr >> 16) & $0f
+    .word dstAddr & $ffff
+    .byte (dstAddr >> 16) & $0f
+    .word 0
+}
+
+.macro LdRun(descriptor) {
+    php
+    sei
+    lda #0
+    sta $d702
+    sta $d704
+    lda #>descriptor
+    sta $d701
+    lda #<descriptor
+    sta $d705
+    plp
+}
+
+.macro LdPrint(message) {
+    lda #<message
+    ldx #>message
+    jsr ld_print
+}
+
+// Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
+load_stage2:
+    cld
+    lda $ba
+    cmp #8
+    bcs !+
+    lda #8
+!:  sta ld_device
+    lda #$47
+    sta $d02f
+    lda #$53
+    sta $d02f
+    lda #$a5
+    jsr ld_probe
+    bne ld_no_attic
+    lda #$5a
+    jsr ld_probe
+    bne ld_no_attic
+    LdPrint(ld_msg_ready)
+
+    // Load everything before reading anything back. This also exposes
+    // accidental aliasing between the different Attic RAM slots.
+    lda #0
+    sta ld_index
+ld_files:
+    jsr ld_prepare
+    LdPrint(ld_msg_load)
+    jsr ld_print_name
+    jsr ld_seq
+    bcs ld_error
+    jsr ld_next
+    bcc ld_files
+    lda #0
+    sta ld_index
+ld_copies:
+    jsr ld_prepare
+    LdRun(ld_copy)
+    jsr ld_verify
+    bcs ld_wrong_sum
+    jsr ld_next
+    bcc ld_copies
+    LdPrint(ld_msg_ok)
+    clc
+    rts
+ld_no_attic:
+    LdPrint(ld_msg_attic)
+    sec
+    rts
+ld_wrong_sum:
+    LdPrint(ld_msg_sum)
+    jmp ld_error_name
+ld_error:
+    lda ld_bad_size
+    beq !+
+    LdPrint(ld_msg_size)
+    jmp ld_error_name
+!:  LdPrint(ld_msg_io)
+ld_error_name:
+    jsr ld_print_name
+    sec
+    rts
+
+// Probe the first byte of L1GFX, which will be replaced by the file.
+// Poison the local byte before reading, so a no-op DMA cannot pass.
+ld_probe:
+    sta ld_expected
+    sta ld_buf
+    LdRun(ld_probe_out)
+    lda #0
+    sta ld_buf
+    LdRun(ld_probe_in)
+    lda ld_buf
+    cmp ld_expected
+    rts
+
+ld_next:
+    lda ld_index
+    clc
+    adc #LD_STRIDE
+    sta ld_index
+    cmp #(ld_table_end-ld_table)
+    rts
+
+// Set up transfer descriptors from the immutable, build-time file table.
+ld_prepare:
+    ldx ld_index
+    lda ld_table,x
+    sta ld_name
+    lda ld_table+1,x
+    sta ld_name+1
+    lda ld_table+2,x
+    sta ld_len
+    lda ld_table+3,x
+    sta ld_copy+LD_DST
+    sta ld_read+LD_SRC
+    lda ld_table+4,x
+    sta ld_copy+LD_DST+1
+    sta ld_read+LD_SRC+1
+    lda ld_table+5,x
+    sta ld_write+LD_DST
+    sta ld_copy+LD_SRC
+    lda ld_table+6,x
+    sta ld_write+LD_DST+1
+    sta ld_copy+LD_SRC+1
+    lda ld_table+7,x
+    sta ld_write+LD_DST+2
+    sta ld_copy+LD_SRC+2
+    lda ld_table+8,x
+    sta ld_write+LD_DST_MB
+    sta ld_copy+LD_SRC_MB
+    lda ld_table+9,x
+    sta ld_copy+LD_COUNT
+    sta ld_remaining
+    lda ld_table+10,x
+    sta ld_copy+LD_COUNT+1
+    sta ld_remaining+1
+    rts
+
+ld_seq:
+    lda #0
+    sta ld_used
+    sta ld_bad_size
+    lda #2
+    ldx ld_device
+    ldy #2
+    jsr LD_SETLFS
+    lda #0
+    ldx #0
+    jsr LD_SETBNK
+    lda ld_len
+    ldx ld_name
+    ldy ld_name+1
+    jsr LD_SETNAM
+    jsr LD_OPEN
+    bcc !+
+    jsr LD_CLRCHN
+    sec
+    rts
+!:  ldx #2
+    jsr LD_CHKIN
+    bcs ld_io_error
+ld_byte:
+    jsr LD_CHRIN
+    ldx ld_used
+    sta ld_buf,x
+    inc ld_used
+    jsr LD_READST
+    sta ld_status
+    and #$bf
+    bne ld_io_error
+    lda ld_remaining
+    bne !+
+    dec ld_remaining+1
+!:  dec ld_remaining
+    lda ld_remaining
+    ora ld_remaining+1
+    beq ld_last
+    lda ld_status
+    bne ld_wrong_size              // EOI too early
+    lda ld_used
+    bne ld_byte
+    jsr ld_flush
+    jmp ld_byte
+ld_last:
+    lda ld_status
+    beq ld_wrong_size              // no EOI on last expected byte, do not overrun
+    jsr ld_flush
+    jsr ld_close
+    clc
+    rts
+ld_wrong_size:
+    inc ld_bad_size
+ld_io_error:
+    jsr ld_close
+    sec
+    rts
+ld_close:
+    jsr LD_CLRCHN
+    lda #2
+    jmp LD_CLOSE
+
+// ld_used=0 denotes a full page, never a zero-length DMA.
+ld_flush:
+    ldx #0
+    lda ld_used
+    bne !+
+    inx
+!:  sta ld_write+LD_COUNT
+    stx ld_write+LD_COUNT+1
+    LdRun(ld_write)
+    inc ld_write+LD_DST+1         // file starts on a page boundary
+    rts
+
+// Read the final chip data via DMA in case a CPU ROM overlay is active.
+// Verify the 16-bit sum of all unsigned bytes, including any partial page.
+ld_verify:
+    lda #0
+    sta ld_sum
+    sta ld_sum+1
+ld_check_page:
+    lda ld_remaining+1
+    beq ld_partial
+    dec ld_remaining+1
+    lda #0
+    ldx #1
+    bne ld_check_block
+ld_partial:
+    lda ld_remaining
+    beq ld_check_sum
+    ldx #0
+    stx ld_remaining
+ld_check_block:
+    sta ld_read+LD_COUNT
+    stx ld_read+LD_COUNT+1
+    LdRun(ld_read)
+    inc ld_read+LD_SRC+1
+    ldx #0
+    lda ld_sum
+ld_add_byte:
+    clc
+    adc ld_buf,x
+    bcc !+
+    inc ld_sum+1
+!:  inx
+    cpx ld_read+LD_COUNT
+    bne ld_add_byte
+    sta ld_sum
+    jmp ld_check_page
+ld_check_sum:
+    ldx ld_index
+    lda ld_sum
+    cmp ld_table+11,x
+    bne !+
+    lda ld_sum+1
+    cmp ld_table+12,x
+    bne !+
+    clc
+    rts
+!:  sec
+    rts
+
+ld_print_name:
+    lda ld_name
+    ldx ld_name+1
+    jsr ld_print
+    lda #13
+    jmp LD_CHROUT
+ld_print:
+    sta ld_char+1
+    stx ld_char+2
+ld_char:
+    lda $ffff
+    beq !+
+    cmp #$2c                    // omit ",S,R" suffix in progress messages
+    beq !+
+    jsr LD_CHROUT
+    inc ld_char+1
+    bne ld_char
+    inc ld_char+2
+    jmp ld_char
+!:  rts
+
+ld_probe_out: LdJob(ld_buf, $8000000, 1)
+ld_probe_in:  LdJob($8000000, ld_buf, 1)
+ld_write:     LdJob(ld_buf, 0, 256)
+ld_copy:      LdJob(0, 0, 1)
+ld_read:      LdJob(0, ld_buf, 256)
+ld_device:    .byte 8
+ld_expected:  .byte 0
+ld_index:     .byte 0
+ld_name:      .word 0
+ld_len:       .byte 0
+ld_remaining: .word 0
+ld_status:    .byte 0
+ld_used:      .byte 0
+ld_bad_size:  .byte 0
+ld_sum:       .word 0
+
+.encoding "petscii_upper"
+ld_gfx:       .text "L1GFX,S,R"
+ld_map:       .text "L1MAP,S,R"
+ld_actors:    .text "ACTORS,S,R"
+ld_air:       .text "AMIAIR,S,R"
+ld_names_end:
+ld_msg_ready: .text "CATWALK65 2A - ATTIC OK"
+              .byte 13,0
+ld_msg_load:  .text "LOADING "
+              .byte 0
+ld_msg_ok:    .text "DMA AND CHECKSUMS OK"
+              .byte 13,0
+ld_msg_attic: .text "CATWALK65 REQUIRES ATTIC RAM"
+              .byte 13,0
+ld_msg_io:    .text "DISK ERROR: "
+              .byte 0
+ld_msg_size:  .text "WRONG SIZE: "
+              .byte 0
+ld_msg_sum:   .text "CHECKSUM ERROR: "
+              .byte 0
+
+.macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16) {
+    .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
+    .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
+    .if (chip < $4000 || chip + bytes > $c000) { .error "Invalid chip slot" }
+    .word fileName
+    .byte nameEnd-fileName
+    .word chip
+    .word attic & $ffff
+    .byte (attic >> 16) & $0f, (attic >> 20) & $ff
+    .word bytes, sum16
+}
+ld_table:
+    LdFile(ld_gfx, ld_map, $4000, $8000000, CW_LEN_GFX, CW_SUM_GFX)
+    LdFile(ld_map, ld_actors, $9800, $8200000, CW_LEN_MAP, CW_SUM_MAP)
+    LdFile(ld_actors, ld_air, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
+    LdFile(ld_air, ld_names_end, $a800, $8302000, CW_LEN_AIR, CW_SUM_AIR)
+ld_table_end:
+.if (* > $3c00) { .error "Stage 2a loader exceeds startup overlay" }

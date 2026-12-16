@@ -9,6 +9,12 @@
 end: .word 0
 *=$2100
 start:
+ // KERNAL disk access must finish before the game takes over IRQs and the CIA.
+ cld
+ jsr load_stage2
+ bcc game_start
+ rts
+game_start:
  sei
  cld
  lda #$47
@@ -835,16 +841,7 @@ temp: .byte 0
 tuck: .import binary "../build/gen/tuck.bin"
 .if (*-tuck!=1152) { .error "Expected two tuck poses" }
 .if (*>$3000) { .error "code overflow" }
-*=$4000
-.import binary "../build/gen/tiles.bin"
-.if (*>$7400) { .error "Tiles overlap actor buffers" }
-*=$8000
-.import binary "../build/gen/actors.bin"
-.if (*>$9800) { .error "Actors overlap maps" }
-*=$9800
-.import binary "../build/gen/maps.bin"
-.if (*>$a800) { .error "Street maps overlap jump data" }
-*=$a800
-.import binary "../build/gen/air.bin"
-.if (*!=$be80) { .error "Expected ten additional 24x24 poses" }
-.if (*>$c000) { .error "Program exceeds bank window" }
+// Disposable startup overlay. Never call it after resetting the game screen.
+*=$3000
+#import "../build/gen/stage2.inc"
+#import "stage2_loader.asm"
