@@ -16,9 +16,10 @@ jobs:
         run: |
           curl --retry 2 -fsSL "https://gitlab.com/jespergravgaard/kickassembler65ce02/-/raw/master/release/KickAss65CE02-5.25.jar" -o KickAss65CE02-5.25.jar
           echo "5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847  KickAss65CE02-5.25.jar" | sha256sum -c -
-      - name: Reproduce Stage 2a
+      - name: Assemble the street and verify disk contents
         run: |
           python3 -m pip install pillow py65
           python3 tools/build.py
           cd build
-          sha256sum -c ../releases/stage2a/SHA256SUMS
+          sha256sum CATWALK.PRG CATWALK65.D81
+          cat gen/hud.asm

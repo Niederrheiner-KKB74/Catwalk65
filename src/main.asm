@@ -1,5 +1,17 @@
 .cpu _45gs02
 // Ami - Heimweg. Native MEGA65 PAL
+#import "../build/gen/stage2.inc"
+.const ATLAS = $40000
+.const WORLD = $50000
+.const PAGE = $4000
+.const SCREEN = $3000
+.const VIEW_BYTES = 40*2
+.const ROW_BYTES = CW_ROOMS*VIEW_BYTES
+.const PAGE_BYTES = 25*VIEW_BYTES
+.const FONT_HI = ATLAS >> 14
+.if (CW_ROOMS < 1 || CW_ROOMS > 9 || CW_LEN_MAP != CW_ROOMS*PAGE_BYTES) { .error "Invalid street geometry" }
+.if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
+.if (PAGE+PAGE_BYTES > $7400 || SCREEN+PAGE_BYTES > $3c00) { .error "Buffers overlap" }
 *=$2001
 .word end
 .word 10
@@ -140,15 +152,38 @@ reset:
  lda #1
  sta state
 enter:
+ // Gather 40 columns from each of the 25 wide world rows, once per entry.
  ldx room
  lda maplo,x
  sta mapSrc
  lda maphi,x
  sta mapSrc+1
+ lda #<PAGE
+ sta mapDst
+ lda #>PAGE
+ sta mapDst+1
+ ldx #25
+!row:
  lda #>mapJob
  sta $d701
  lda #<mapJob
  sta $d705
+ clc
+ lda mapSrc
+ adc #<ROW_BYTES
+ sta mapSrc
+ lda mapSrc+1
+ adc #>ROW_BYTES
+ sta mapSrc+1
+ clc
+ lda mapDst
+ adc #VIEW_BYTES
+ sta mapDst
+ bcc !+
+ inc mapDst+1
+!:
+ dex
+ bne !row-
  lda #0
  sta got
  sta vy
@@ -244,7 +279,7 @@ play:
  cmp #136
  bcc vertical
  ldx room
- cpx #3
+ cpx #(CW_ROOMS-1)
  bne more
  lda feet
  cmp #176
@@ -420,7 +455,6 @@ damage:
  sta state
 survive:
  rts
-water: .byte 102,66,90,78
 next:
  dex
  bmi !+
@@ -440,22 +474,11 @@ minX: .byte 25,84
 maxX: .byte 72,126
 
 render:
- ldx #0
- ldy #0
-!:
- .for(var i=0;i<8;i++){
- lda $3800+i*125,x
- sta $3000+i*250,y
- }
- lda #1
- .for(var i=0;i<8;i++){
- sta $3001+i*250,y
- }
- iny
- iny
- inx
- cpx #125
- bne !-
+ // Restore full character words, including both bytes under previous actors.
+ lda #>pageJob
+ sta $d701
+ lda #<pageJob
+ sta $d705
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -466,6 +489,8 @@ render:
 readMsg:
  lda $ffff,x
  sta $3000,y
+ lda #FONT_HI
+ sta $3001,y
  dey
  dey
  dex
@@ -503,8 +528,13 @@ showFish:
  ldy #0
  sta ($fa),y
  iny
+ lda #FONT_HI
+ sta ($fa),y
  iny
  lda fishTiles+1
+ sta ($fa),y
+ iny
+ lda #FONT_HI
  sta ($fa),y
 draw:
  ldx #1
@@ -532,7 +562,13 @@ draw:
  bne done
  lda rx
  sta xx
+ // A jump from the highest awning can put the top of the pose at -2.
+ // Clip the source to the playfield, never index a row above the HUD.
  lda feet
+ cmp #32
+ bcs !+
+ lda #32
+!:
  sec
  sbc #24
  sta yy
@@ -667,42 +703,47 @@ actor:
 !plain:
  jsr address
  lda base
- sta dest+2
+ sta tileDst+1
  asl
  asl
  sta number
  lda #0
- sta dest+1
+ sta tileDst
  sta cell
 copy:
+ // Physical byte address = FCM word << 6. A previous actor in bank 0
+ // can already be in this cell, so read the actual screen, not the map.
  ldx cell
  ldy offsets,x
  lda ($fa),y
- tax
+ sta tileSrc+1
+ ror
+ ror
+ ror
+ and #$c0
+ sta tileSrc
  lda number
  sta ($fa),y
  inc number
- txa
- ror
- ror
- ror
- and #$c0 // low byte of tile index times 64
- sta background+1
- lda high,x
- sta background+2
- ldy #63
-background:
- lda $ffff,y
-dest:
- sta $ffff,y
- dey
- bpl background
- lda dest+1
+ iny
+ lda ($fa),y
+ lsr
+ ror tileSrc+1
+ lsr
+ ror tileSrc+1
+ sta tileSrc+2
+ lda #1                         // $7400-$7fff = FCM $01d0-$01ff
+ sta ($fa),y
+ lda #>tileJob
+ sta $d701
+ lda #<tileJob
+ sta $d705
  clc
+ lda tileDst
  adc #64
- sta dest+1
+ sta tileDst
  bcc !+
- inc dest+2
+ inc tileDst+1
 !:
  inc cell
  lda cell
@@ -722,6 +763,28 @@ dest:
  sta pixel+1
  lda #$3c
  sta pixel+2
+ lda base
+ cmp #$7c
+ bne scan
+ lda feet
+ cmp #32
+ bcs scan
+ // First visible source row = 32 - feet. Maximum is ten rows.
+ lda #32
+ sec
+ sbc feet
+ tax
+ lda feet
+ sec
+ sbc #8
+ sta limit
+ lda #0
+!skipRow:
+ clc
+ adc #24
+ dex
+ bne !skipRow-
+ sta pixel+1
 scan:
  ldx line
  txa
@@ -773,10 +836,25 @@ clear:
  .word 0
 mapJob:
  .byte $0a,0,0
- .word 1000
+ .word VIEW_BYTES
 mapSrc: .word 0
+ .byte WORLD >> 16
+mapDst: .word 0
  .byte 0
- .word $3800
+ .word 0
+pageJob:
+ .byte $0a,0,0
+ .word PAGE_BYTES,PAGE
+ .byte 0
+ .word SCREEN
+ .byte 0
+ .word 0
+tileJob:
+ .byte $0a,0,0
+ .word 64
+tileSrc: .word 0
+ .byte 0
+tileDst: .word 0
  .byte 0
  .word 0
 job:
@@ -796,13 +874,12 @@ frameLo: .fill 10,<($8000+i*576)
 frameHi: .fill 10,>($8000+i*576)
  .fill 10,>($a800+i*576)
  .byte >tuck,>(tuck+576)
-maplo: .fill 4,<($9800+i*1000)
-maphi: .fill 4,>($9800+i*1000)
+maplo: .fill CW_ROOMS,<((WORLD & $ffff)+i*VIEW_BYTES)
+maphi: .fill CW_ROOMS,>((WORLD & $ffff)+i*VIEW_BYTES)
 offsets: .fill 16,floor(i/4)*80+mod(i,4)*2
 rowLo: .fill 25,<($3000+i*80)
 rowHi: .fill 25,>($3000+i*80)
 column: .fill 32,floor(i/8)*64+mod(i,8)
-high: .fill 256,>($4000+i*64)
 palette: .import binary "../build/gen/palette.bin"
 
 state: .byte 0
@@ -843,5 +920,4 @@ tuck: .import binary "../build/gen/tuck.bin"
 .if (*>$3000) { .error "code overflow" }
 // Disposable startup overlay. Never call it after resetting the game screen.
 *=$3000
-#import "../build/gen/stage2.inc"
 #import "stage2_loader.asm"

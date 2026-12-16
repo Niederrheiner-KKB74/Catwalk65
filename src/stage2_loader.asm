@@ -1,4 +1,4 @@
-// Startup overlay, reclaimed by Stage 1b when the first playfield is drawn.
+// Startup overlay, reclaimed by the game when the first playfield is drawn.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -20,7 +20,7 @@
 .const LD_DST = 12
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
-.const LD_STRIDE = 13
+.const LD_STRIDE = 14
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
     .byte $0a, $80, (srcAddr >> 20) & $ff, $81, (dstAddr >> 20) & $ff, 0
@@ -168,6 +168,9 @@ ld_prepare:
     lda ld_table+10,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
+    lda ld_table+13,x
+    sta ld_copy+LD_DST+2
+    sta ld_read+LD_SRC+2
     rts
 
 ld_seq:
@@ -336,7 +339,7 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_air:       .text "AMIAIR,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2A - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2B - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -354,18 +357,22 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 .macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16) {
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
-    .if (chip < $4000 || chip + bytes > $c000) { .error "Invalid chip slot" }
+    .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
+    .if (chip != ATLAS && chip != WORLD && chip != $8000 && chip != $a800) { .error "Invalid chip slot" }
     .word fileName
     .byte nameEnd-fileName
-    .word chip
+    .word chip & $ffff
     .word attic & $ffff
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16
+    .byte (chip >> 16) & $0f
 }
+.if (ATLAS != $40000 || WORLD != $50000) { .error "Reserve banks 4 and 5 for graphics and map" }
+.if ($8000+CW_LEN_ACTORS > $a800 || $a800+CW_LEN_AIR > $c000) { .error "Pose bank overflow" }
 ld_table:
-    LdFile(ld_gfx, ld_map, $4000, $8000000, CW_LEN_GFX, CW_SUM_GFX)
-    LdFile(ld_map, ld_actors, $9800, $8200000, CW_LEN_MAP, CW_SUM_MAP)
+    LdFile(ld_gfx, ld_map, ATLAS, $8000000, CW_LEN_GFX, CW_SUM_GFX)
+    LdFile(ld_map, ld_actors, WORLD, $8200000, CW_LEN_MAP, CW_SUM_MAP)
     LdFile(ld_actors, ld_air, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
     LdFile(ld_air, ld_names_end, $a800, $8302000, CW_LEN_AIR, CW_SUM_AIR)
 ld_table_end:
-.if (* > $3c00) { .error "Stage 2a loader exceeds startup overlay" }
+.if (* > $3c00) { .error "Stage 2b loader exceeds startup overlay" }
