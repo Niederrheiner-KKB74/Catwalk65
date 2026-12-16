@@ -90,7 +90,7 @@ for i in range(700):
 assert get('state')==3
 tick(0);tick(16)
 # Cross all seven boundaries and collect all eight fish without losing a heart.
-jumps=[(16,58),(14,58),(14,40,80),(16,40),(18,46,86),(14,36),(16,60),(14,40)]
+jumps=[(16,58),(14,36),(14,40,80),(16,40),(18,46,86),(14,36),(16,60),(22,44,76)]
 views=Image.new("RGB",(640,800))
 for room in range(8):
  assert get('room')==room
@@ -103,6 +103,7 @@ for room in range(8):
  print(room,get('score'),get('hp'))
  assert get('score')==room+1 and get('hp')==3
 assert get('state')==2
+views.save('Street.png')
 views.resize((1280,1600),0).save('Spielbilder.png')
 print('Eight fish, full health, goal and restart OK')
 
@@ -150,3 +151,75 @@ assert pose()==address(13)
 tick(8)
 assert pose()==address(12)
 print('Walk-off and fall OK')
+
+
+# Pixel oracle independent of the compositor: decode the disk map, then
+# paste an indexed pose at the native coordinates, respecting transparency.
+def background(room):
+    expected = Image.new('L', (320, 200))
+    for k, word in enumerate(unpack('<1000H', page(room))):
+        off = (word - 0x1000)*64
+        glyph = Image.frombytes('L', (8, 8), tiles[off:off+64])
+        expected.paste(glyph, (8*(k % 40), 8*(k // 40)))
+    return expected
+
+
+def overlay(canvas, data, x, y):
+    actor = Image.frombytes('L', (24, 24), data)
+    canvas.paste(actor, (x, y), actor.point(lambda i: 255 if i else 0))
+
+
+def compare(canvas):
+    actual = snap()
+    assert actual.tobytes()[8*320:] == canvas.tobytes()[8*320:]
+    assert bytes(m[0x4000:0x47d0]) == page(get('room'))
+    return bytes(m[0x3000:0x3050])
+
+
+call('reset')
+tick(0)
+high = False
+for room in range(8):
+    m[s['room']] = room
+    call('enter')
+    m[s['got']] = 1
+    m[s['rats']:s['rats']+2] = [255, 255]
+    # Pose at both sides and on every two-pixel shift. Include cells where
+    # low bytes alias the HUD, and a full high-index tile under the actor.
+    for x in (0, 65, 98, 147):
+        m[s['rx']] = x
+        m[s['feet']] = 175
+        expected = background(room)
+        overlay(expected, files['ACTORS'][:576], x*2, 151)
+        compare(expected)
+        high |= any(word >= 0x1100 for i, word in enumerate(unpack('<1000H', page(room)))
+                    if 18 <= i//40 < 22 and 0 <= i%40-x//4 < 4)
+assert high
+
+# Both rats and Ami can occupy the same cell. Order is rat 1, rat 0, Ami.
+m[s['rats']:s['rats']+2] = [86, 93]
+m[s['rx']] = 89
+m[s['feet']] = 176
+expected = background(7)
+for frame, x in [(4, 93), (9, 86), (0, 89)]:
+    overlay(expected, files['ACTORS'][frame*576:(frame+1)*576], 2*x, 152)
+compare(expected)
+# At the apex on the 88-pixel awning the source begins above the display.
+m[s['room']] = 1
+call('enter')
+m[s['got']] = 1
+m[s['rats']:s['rats']+2] = [255, 255]
+m[s['rx']] = 100
+m[s['feet']] = 88
+call('render')
+hud = bytes(m[0x3000:0x3050])
+for t in range(12):
+    tick(32 if not t else 0)
+    expected = background(1)
+    ptr = address(11 if t < 9 else 20)
+    overlay(expected, bytes(m[ptr:ptr+576]), 200, get('feet')-24)
+    assert compare(expected) == hud
+assert get('feet') == 22
+assert bytes(m[0x40000:0x40000+len(tiles)]) == tiles
+assert bytes(m[0x50000:0x50000+len(world)]) == world
+print('Full-word background, edges, overlap, high tiles, clipped apex and HUD OK')

@@ -24,3 +24,9 @@ jobs:
           sha256sum CATWALK.PRG CATWALK65.D81
           python3 -u ../tools/verify.py
           python3 -u ../tools/verify_loader.py
+      - name: Review reconstructed views
+        if: always()
+        run: |
+          if [ -e build/Street.png ]; then 
+            base64 -w 2048 build/Street.png | sed 's/^/StreetPNG /'
+          fi
