@@ -179,11 +179,21 @@ def compare(canvas):
 call('reset')
 tick(0)
 high = False
+icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes()
 for room in range(8):
     m[s['room']] = room
     call('enter')
-    m[s['got']] = 1
     m[s['rats']:s['rats']+2] = [255, 255]
+    expected = background(room)
+    overlay(expected, files['ACTORS'][:576], 0, 152)
+    for part in range(2):
+        data = icons[(31+part)*64:(32+part)*64]
+        icon = Image.frombytes('L', (8, 8), data)
+        x = m[s['fishX']+room]*2+part*8
+        y = m[s['fishY']+room]
+        expected.paste(icon, (x, y), icon.point(lambda i: 0 if i == 4 else 255))
+    compare(expected)
+    m[s['got']] = 1
     # Pose at both sides and on every two-pixel shift. Include cells where
     # low bytes alias the HUD, and a full high-index tile under the actor.
     for x in (0, 65, 98, 147):
@@ -196,6 +206,22 @@ for room in range(8):
                     if 18 <= i//40 < 22 and 0 <= i%40-x//4 < 4)
 assert high
 
+# Walking into the centre of each puddle costs one heart. Invulnerability
+# must protect the next frame as well, even in the final street.
+for room in range(8):
+    call('reset')
+    m[s['room']] = room
+    call('enter')
+    m[s['rats']:s['rats']+2] = [255, 255]
+    m[s['rx']] = m[s['water']+room]+6
+    tick(0)
+    tick(0)
+    assert get('hp') == 2 and get('hurt')
+print('Eight fish overlays, removal and puddle damage OK')
+call('reset')
+m[s['room']] = 7
+call('enter')
+m[s['got']] = 1
 # Both rats and Ami can occupy the same cell. Order is rat 1, rat 0, Ami.
 m[s['rats']:s['rats']+2] = [86, 93]
 m[s['rx']] = 89

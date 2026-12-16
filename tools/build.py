@@ -41,14 +41,14 @@ DATA_FILES = (
 
 def stage2_files(gen):
     entries = []
+    count, remainder = divmod((gen / 'tiles.bin').stat().st_size, 64)
+    if remainder or not 256 < count < 1024:
+        sys.exit('Expected 257..1023 complete FCM glyphs')
     constants = [f'.const CW_ROOMS = {ROOMS}']
     for name, source, suffix, size in DATA_FILES:
         data = (gen / source).read_bytes()
-        if name == 'L1GFX':
-            size = len(data)
-            count = size // 64
-            if size % 64 or not 256 < count < 1024:
-                sys.exit(f'Invalid Stage 2b FCM atlas: {size} bytes')
+        if size is None:
+            size = count * 64
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
