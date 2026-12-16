@@ -1,7 +1,7 @@
 # Stage 2a · SEQ loader and Attic RAM
 
-**Status** · Xemu passed. Physical MEGA65 confirmation pending. Stage 1b
-is the last hardware-confirmed build. Graphics, controls, movement and the
+**Stable** · Xemu passed. The owner confirmed Stage 2a on a physical
+MEGA65 on 2026-12-16. Graphics, controls, movement and the
 four fixed street screens remain the same for comparison.
 
 ![Stage 2a running in Xemu](img/stage2a_xemu.png)
@@ -90,4 +90,5 @@ a busy host can vary. This does not test a physical joystick or POTX.
 - Four separate test images with L1MAP missing, truncated by one byte,
   extended by one byte or with one byte changed returned to BASIC with
   the expected file, length or checksum error. These images are not shipped.
-- A real machine has not yet been tested for Stage 2a.
+- The owner confirmed the physical MEGA65 run on 2026-12-16. The fault
+  injection tests above were performed in Xemu.

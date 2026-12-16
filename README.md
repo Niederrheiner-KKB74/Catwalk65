@@ -1,10 +1,10 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2a test disk](releases/stage2a/CATWALK65.D81)** · [Loader tests](docs/stage2a.md) · MEGA65 PAL with Attic RAM. Mount the whole D81. The new PRG needs its four SEQ files.
+**[Stage 2a stable](releases/stage2a)** · [Download CATWALK65.D81](releases/stage2a/CATWALK65.D81) · [Loader tests](docs/stage2a.md)
 
-**[Stage 1b stable](releases/stage1b)** · MEGA65 PAL · [PRG](releases/stage1b/CATWALK.PRG) · [D81](releases/stage1b/CATWALK65.D81)
+MEGA65 PAL with Attic RAM. Mount the whole D81. The PRG needs its four SEQ files.
 
-[Jump animation and validation](docs/stage1b.md) · [Previous release](releases/stage1a)
+[Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 Guide Ami home through four street screens at sunset. Jump onto striped awnings, collect four optional fish, avoid puddles and swat rats. Reach the door with the heart at street level.
 
@@ -12,7 +12,7 @@ Guide Ami home through four street screens at sunset. Jump onto striped awnings,
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts, fire 2 (C64GS POTX) or up jumps. Release before pressing again. Reset to exit.
 
-Mount the disk in drive 8, enter `LOAD "CATWALK",8` and then `RUN`. The owner confirmed Stage 1b in XEMU and on a physical MEGA65 on 2026-12-16. The disk was verified by read-back.
+Mount the disk in drive 8, enter `LOAD "CATWALK",8` and then `RUN`. Stage 2a passed in Xemu and the owner confirmed it on a physical MEGA65 on 2026-12-16. The disk was verified by read-back.
 
 ## Build
 

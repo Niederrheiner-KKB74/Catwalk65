@@ -1,5 +1,6 @@
 # Stage 2a · disk and memory foundation
 
+Stage 2a is the hardware-confirmed baseline.
 The first scrolling milestone changes storage only. The four Stage 1b
 screens and 24×24 poses provide a known reference for the [startup
 loader](stage2a.md). It stages the graphics in Attic RAM, then transfers
@@ -16,7 +17,7 @@ cache slots. The proposed 96 KiB cache is still a design target.
 
 # Stage 1b · stable jump animations
 
-See [Stage 1b](stage1b.md). The build adds 12 frames and replaces the original jump pair in build/gen. Stage 1b is the hardware-confirmed baseline.
+See [Stage 1b](stage1b.md). The build adds 12 frames and replaces the original jump pair in build/gen. Stage 2a retains these animations.
 
 # Stage 1a · original design
 
