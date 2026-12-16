@@ -22,4 +22,5 @@ jobs:
           python3 tools/build.py
           cd build
           sha256sum CATWALK.PRG CATWALK65.D81
-          cat gen/hud.asm
+          python3 -u ../tools/verify.py
+          python3 -u ../tools/verify_loader.py

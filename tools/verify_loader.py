@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2a.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2b.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -10,8 +10,8 @@ import d81
 
 # An independent expectation, including the addresses and the on-disk order.
 SLOTS = {
-    'L1GFX':  (0x8000000, 0x4000, 'tiles.bin'),
-    'L1MAP':  (0x8200000, 0x9800, 'maps.bin'),
+    'L1GFX':  (0x8000000, 0x40000, 'tiles.bin'),
+    'L1MAP':  (0x8200000, 0x50000, 'maps.bin'),
     'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
     'AMIAIR': (0x8302000, 0xa800, 'air.bin'),
 }
@@ -38,7 +38,7 @@ def symbols():
 
 class StartupRam(list):
     def __init__(self, no_attic=False):
-        super().__init__([0] * 65536)
+        super().__init__([0] * 0x60000)
         self.attic = {}
         self.no_attic = no_attic
 
@@ -68,7 +68,9 @@ class StartupRam(list):
                 for f, (a, c, _) in SLOTS.items())
             self[dst:dst+n] = [self.attic.get(i, 0) for i in range(src, src+n)]
         else:
-            assert dst == 0x3c00 and n <= 256 and 0x4000 <= src < 0xc000
+            assert dst == 0x3c00 and n <= 256
+            assert any(c <= src and src+n <= c+len(self.expected[f])
+                       for f, (_, c, _) in SLOTS.items())
             self[dst:dst+n] = self[src:src+n]
 
 
@@ -85,7 +87,7 @@ def boot(files, labels, fault='', device=8):
     active = opened = bank_set = False
     output = bytearray()
     names = []
-    for _ in range(1200000):
+    for _ in range(3600000):
         pc = cpu.pc
         if pc in (0xfff, labels['game_start']):
             break
@@ -125,7 +127,8 @@ def boot(files, labels, fault='', device=8):
                     elif fault == 'long':
                         data += b'?'
                     elif fault == 'corrupt':
-                        data = bytes([data[0] ^ 1]) + data[1:]
+                        # A single bad high byte near the last column.
+                        data = data[:-1] + bytes([data[-1] ^ 1])
                 pos = 0
         elif pc == 0xffc6:
             assert opened and cpu.x == 2
@@ -177,4 +180,4 @@ if __name__ == '__main__':
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2a loader OK')
+    print('Stage 2b loader OK')
