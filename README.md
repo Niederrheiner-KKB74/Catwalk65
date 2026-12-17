@@ -1,9 +1,9 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2d stable](releases/stage2d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2d/CATWALK65.D81) | [Hardware checklist](docs/stage2d.md)
+**[Stage 2e test build](releases/stage2e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2e/CATWALK65.D81) | [Hardware checklist](docs/stage2e.md)
 
 Guide Ami home through eight connected streets at sunset. Find eight
-optional fish, avoid puddles and swat rats. The camera now follows Ami
+optional fish, avoid puddles and swat rats. The camera follows Ami
 up to the rooftops and back down. Each section has an extra striped
 awning high above the street. To win, reach the heart door at pavement
 height in section 8.
@@ -22,15 +22,20 @@ In the first street, jump right onto the low awning, then to the one
 with the fish. Jump from its right end onto the roof awning. Jump
 straight up to see the stars or jump right again for a long fall.
 
-Stage 2d passed the build, disk, loader and gameplay checks.
-On 2026-12-17 the owner confirmed [build 55f1d7a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/55f1d7a2a0b043d43119b18fec60067b4ae955da)
-in Xemu and on a physical MEGA65.
+Stage 2e streams tiles from Attic RAM through a 96 KiB cache. The street
+and the controls are unchanged. The CPU test reproduced the Stage 2d
+preview above byte for byte. For a quick cache test, cross from 1/8
+into 2/8, turn back several times and watch the windows and kerb.
+
+Stage 2e passed the build, disk, loader, gameplay and Xemu checks.
+Physical MEGA65 confirmation is pending. **[Stage 2d stable](releases/stage2d)**
+remains the latest [hardware-confirmed build](docs/stage2d.md).
 
 [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2d tests from build as described in [the test notes](docs/stage2d.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2e tests from build as described in [the test notes](docs/stage2e.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

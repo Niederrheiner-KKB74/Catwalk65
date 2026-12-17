@@ -1,10 +1,9 @@
-# Stage 2d stable
+# Stage 2e test build
 
-Continue from the hardware-confirmed Stage 2d in src/main.asm and
-src/scroll.asm. Preserve all releases through Stage 2d. The camera
-scrolls in eight directions while the HUD stays fixed. Use the complete
-D81 with its four SEQ files. See docs/stage2d.md for test results and
-hardware confirmation.
+Stage 2e adds the Attic RAM tile cache in src/tile_cache.asm to the
+hardware-confirmed Stage 2d engine. Preserve all releases through
+Stage 2d. Use the complete D81 with its four SEQ files. See
+docs/stage2e.md for cache tests and the pending hardware checklist.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

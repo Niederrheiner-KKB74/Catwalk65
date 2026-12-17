@@ -1,4 +1,4 @@
-// Stage 2d. Camera coordinates are in logical H320 pixels.
+// Stage 2e. Camera coordinates are in logical H320 pixels.
 follow:
  jsr followY
  jmp followX
@@ -64,8 +64,8 @@ targetY: .byte 0
 coarseY: .byte 0
 fineY: .byte 0
 cachedY: .byte $ff
-rowStartLo: .fill CW_ROWS-24, <((i+1)*ROW_BYTES)
-rowStartHi: .fill CW_ROWS-24, >((i+1)*ROW_BYTES)
+rowStartLo: .fill CW_ROWS-24, <(WORLD+i*PROJ_BYTES)
+rowStartHi: .fill CW_ROWS-24, >(WORLD+i*PROJ_BYTES)
 
 // A section is 160 movement steps or 40 glyphs. Move at walking speed,
 // slowing to single pixels in the final four pixels to avoid snapping.
@@ -174,16 +174,19 @@ preparePage:
  sta byteX
  asl
  sta coarseX
+ // A vertical change only selects different projection rows.
+ lda byteX
+ cmp cached
+ bne !columns+
+ lda byteX+1
+ cmp cached+1
+ bne !columns+
  lda coarseY
  cmp cachedY
  bne !reload+
- lda byteX
- cmp cached
- bne !reload+
- lda byteX+1
- cmp cached+1
- bne !reload+
  rts
+!columns:
+ jsr cacheWindow
 !reload:
  lda coarseY
  sta cachedY
@@ -201,17 +204,17 @@ preparePage:
  ldx #80
 !count:
  stx mapCount
- // World row zero is under the HUD. Always start with the row after it.
+ // Row zero in the projection represents row one in the level.
  lda coarseY
  lsr
  lsr
  lsr
  tax
  clc
- lda byteX
+ lda ringByte
  adc rowStartLo,x
  sta mapSrc
- lda byteX+1
+ lda #0
  adc rowStartHi,x
  sta mapSrc+1
  lda #<(PAGE+PITCH+2*GUARD)
@@ -231,10 +234,10 @@ preparePage:
  sta $d705
  clc
  lda mapSrc
- adc #<ROW_BYTES
+ adc #<PROJ_BYTES
  sta mapSrc
  lda mapSrc+1
- adc #>ROW_BYTES
+ adc #>PROJ_BYTES
  sta mapSrc+1
  clc
  lda mapDst

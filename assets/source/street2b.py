@@ -304,7 +304,14 @@ def tables(fish_words):
                          ('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET]),
                          ('water', [x//2-6 for _, x in STREET])]:
         lines.append(name + ': .byte ' + ','.join(map(str, values)))
-    lines.append('fishTiles: .word ' + ','.join(map(str, fish_words)))
+    # Keep logical IDs on disk. Pin the small contiguous fish range
+    # after the HUD in chip RAM so collection never mutates the cache.
+    first, last = min(fish_words), max(fish_words)
+    if first < 0x1020 or last-first >= 32:
+        raise ValueError('Fish overlays must fit in the pinned 32-tile range')
+    lines.append(f'.const CW_FISH_FIRST = {first-0x1000}')
+    lines.append(f'.const CW_FISH_COUNT = {last-first+1}')
+    lines.append('fishTiles: .word ' + ','.join(f'(FISH >> 6)+{i-first}' for i in fish_words))
     (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 

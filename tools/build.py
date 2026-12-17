@@ -28,7 +28,7 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# L1GFX has one 64-byte glyph per distinct tile. It must fit in bank 4.
+# Each original file fits a single Attic bank. The map stores logical words.
 ROOMS = 8
 MAP_ROWS = 33
 FCM_BASE = 0x40000 // 64
@@ -40,7 +40,21 @@ DATA_FILES = (
 )
 
 
+def check_cache_geometry():
+    # The full set of possible viewports for this map. Include both
+    # partial edges and every row that can appear under the fixed HUD.
+    width = ROOMS * 40
+    if MAP_ROWS != 33 or not 48 <= width <= 360 or 48 * (MAP_ROWS-1) * 64 != 96 * 1024:
+        sys.exit('Map does not fit the 48 by 32 tile ring')
+    for left in range(width-40+1):
+        first = max(0, min(left-3, width-48))
+        owners = {i % 48: i for i in range(first, first+48)}
+        if any(owners[x % 48] != x for x in range(left, min(left+41, width))):
+            sys.exit(f'Cache collision at column {left}')
+
+
 def stage2_files(gen):
+    check_cache_geometry()
     entries = []
     count, remainder = divmod((gen / 'tiles.bin').stat().st_size, 64)
     if remainder or not 256 < count < 1024:

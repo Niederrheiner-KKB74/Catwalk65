@@ -1,4 +1,53 @@
-# Stage 2d memory map
+# Stage 2e memory map
+
+All ranges are inclusive. SYS 8448 starts the loader. The 96 KiB ring
+occupies bank 4 and the lower half of bank 5. The VIC-IV reads the
+same screen layout used in Stage 2d.
+
+| Bank 0 | Purpose |
+|---|---|
+| $FA-$FB | Tile tag pointer during refill and screen pointer during composition |
+| $2001-$200C | BASIC SYS stub |
+| $2100-$35A8 | Engine, cache code and descriptors, tables, palette and apex poses at $3129-$35A8 |
+| $3700-$3AF7 | Loader and transfer descriptors |
+| $3C00-$3E3F | First 256 bytes for loading, then first 192 for projection setup, then 576 for poses |
+| $4000-$5463 | Screen, VIC-IV start $4006, HUD at $4008 and $4116 |
+| $5500-$6963 | Clean page, street cells at $5506 + 180 × row |
+| $6C00-$7BFF | Four rat buffers, words $01B0-$01EF |
+| $7C00-$7FFF | Ami's buffer, words $01F0-$01FF |
+| $8000-$967F | ACTORS poses |
+| $9700-$A2FF | 1,536 little-endian logical tile IDs |
+| $A300-$A35F | 48 little-endian world column tags |
+| $A360-$A3FF | Padding initialised to $FF with the tag pages |
+| $A800-$BE7F | AMIAIR poses |
+
+| SEQ file | Attic RAM | Use | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000-$800B4BF | Source for glyph DMA | 46272 |
+| L1MAP | $8200000-$820527F | 320 × 33 logical words | 21120 |
+| ACTORS | $8300000-$830167F | Copied to $8000 | 5760 |
+| AMIAIR | $8302000-$830367F | Copied to $A800 | 5760 |
+
+| Chip RAM | Use |
+|---|---|
+| $40000-$57FFF | 48 columns × 32 rows × 64 bytes, FCM words $1000-$15FF |
+| $58000-$587FF | 32 pinned atlas entries for text and HUD wrap, words $1600-$161F |
+| $58800-$58A7F | 10 pinned fish glyphs from atlas entries 713–722, words $1620-$1629 |
+| $59000-$5A7FF | 32 projection rows, each 96 words or 192 bytes |
+
+For a world cell (x, y), DMA reads the logical word at
+`$8200000 + 640*y + 2*x`. The source glyph is at
+`$8000000 + 64*(word - $1000)`. Its physical destination is
+`$40000 + 2048*(x % 48) + 64*(y - 1)` for y in 1–32.
+No glyph crosses a bank. The two 16-bit counters `columnLoads` and
+`tileLoads` count fills and actual ring transfers modulo 65,536.
+
+Colour RAM offsets $2000-$3463 hold the screen attributes. The two
+GOTOX attributes remain at $2000 and $210E. The DOS area $10000-$11FFF,
+colour window $1F800-$1FFFF and ROM $20000-$3FFFF remain reserved.
+See [cache design](design.md) and [Stage 2e tests](stage2e.md).
+
+# Stage 2d memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the loader. The screen and
 clean copy each use 29 rows of 90 words. The VIC-IV reads 86 words per

@@ -2,7 +2,11 @@
 // Ami - Heimweg. Native MEGA65 PAL
 #import "../build/gen/stage2.inc"
 .const ATLAS = $40000
-.const WORLD = $50000
+.const CACHE_COLS = 48
+.const FONT = $58000
+.const FISH = $58800
+.const WORLD = $59000
+.const PROJ_BYTES = CACHE_COLS*4
 // Keep room-local physics in two-pixel units. The camera uses full pixels.
 .const SCREEN = $4000
 .const PAGE = $5500
@@ -18,7 +22,7 @@
 .const WRAP_COLOR = $2000+PITCH+45*2
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
 .const CAMERA_MAX = (CW_ROOMS-1)*320
-.const FONT_HI = ATLAS >> 14
+.const FONT_HI = FONT >> 14
 .if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
@@ -158,6 +162,7 @@ game_start:
  sta $d405
  lda #$84
  sta $d406
+ jsr initCache
  jsr reset
  lda #0
  sta state
@@ -185,6 +190,11 @@ loop:
 !:
  jsr tick
  jsr render
+ lda resumeDisplay
+ beq loop
+ sta $d011
+ lda #0
+ sta resumeDisplay
  jmp loop
 reset:
  lda #3
@@ -255,6 +265,15 @@ update:
  lda edge
  and #16
  beq !+
+ // A restart from far away can replace all 48 columns at once.
+ // Hide the old playfield until the new page and actors are complete.
+ lda state
+ beq !title+
+ lda #0
+ sta $d011
+ lda #$1b
+ sta resumeDisplay
+!title:
  jsr reset
 !:
  rts
@@ -892,8 +911,8 @@ clear:
  .byte 8
  .word 0
 hudColorJob:
- // Same H320 GOTOX encoding as WorldFight65 Stage 10. Only row 0
- // has a control word. Colour RAM starts exactly at the visible pointer.
+ // Same H320 GOTOX encoding as WorldFight65 Stage 10.
+ // Colour RAM starts exactly at the visible pointer.
  .byte $80,0,$81,$ff,$0a,0,3
  .word 1,$90
  .byte 0
@@ -943,6 +962,7 @@ src: .word 0
  .byte 0
  .word 0
 #import "../build/gen/hud.asm"
+#import "tile_cache.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
 frameLo: .fill 10,<($8000+i*576)
@@ -959,6 +979,7 @@ rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
 palette: .import binary "../build/gen/palette.bin"
 
+resumeDisplay: .byte 0
 state: .byte 0
 room: .byte 0
 hp: .byte 0

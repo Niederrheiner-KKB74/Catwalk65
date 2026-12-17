@@ -20,7 +20,8 @@
 .const LD_DST = 12
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
-.const LD_STRIDE = 14
+.const LD_STRIDE = 13
+.const LD_ATTIC_ONLY = 0
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
     .byte $0a, $80, (srcAddr >> 20) & $ff, $81, (dstAddr >> 20) & $ff, 0
@@ -88,7 +89,12 @@ ld_files:
     sta ld_index
 ld_copies:
     jsr ld_prepare
+    // Only the two pose files have permanent bank-0 destinations.
+    // Banks 4 and 5 belong to the runtime cache from the outset.
+    lda ld_copy+LD_DST+1
+    beq !verify+
     LdRun(ld_copy)
+!verify:
     jsr ld_verify
     bcs ld_wrong_sum
     jsr ld_next
@@ -146,10 +152,8 @@ ld_prepare:
     sta ld_len
     lda ld_table+3,x
     sta ld_copy+LD_DST
-    sta ld_read+LD_SRC
     lda ld_table+4,x
     sta ld_copy+LD_DST+1
-    sta ld_read+LD_SRC+1
     lda ld_table+5,x
     sta ld_write+LD_DST
     sta ld_copy+LD_SRC
@@ -168,9 +172,23 @@ ld_prepare:
     lda ld_table+10,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
-    lda ld_table+13,x
-    sta ld_copy+LD_DST+2
+    // Verify from the same address the renderer will use. Reset the
+    // source megabyte and bank when switching from L1MAP to ACTORS.
+    lda ld_copy+LD_DST+1
+    beq !attic+
+    sta ld_read+LD_SRC+1
+    lda #0
+    sta ld_read+LD_SRC_MB
     sta ld_read+LD_SRC+2
+    rts
+!attic:
+    lda ld_copy+LD_SRC_MB
+    sta ld_read+LD_SRC_MB
+    lda ld_copy+LD_SRC+2
+    sta ld_read+LD_SRC+2
+    lda ld_copy+LD_SRC+1
+    sta ld_read+LD_SRC+1
+    // Both Attic and pose slots start on page boundaries.
     rts
 
 ld_seq:
@@ -248,7 +266,7 @@ ld_flush:
     inc ld_write+LD_DST+1         // file starts on a page boundary
     rts
 
-// Read the final chip data via DMA in case a CPU ROM overlay is active.
+// Read the Attic originals or resident poses via DMA, one page at a time.
 // Verify the 16-bit sum of all unsigned bytes, including any partial page.
 ld_verify:
     lda #0
@@ -339,7 +357,7 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_air:       .text "AMIAIR,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2D - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2E - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -358,21 +376,20 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != ATLAS && chip != WORLD && chip != $8000 && chip != $a800) { .error "Invalid chip slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $a800) { .error "Invalid pose slot" }
     .word fileName
     .byte nameEnd-fileName
     .word chip & $ffff
     .word attic & $ffff
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16
-    .byte (chip >> 16) & $0f
 }
-.if (ATLAS != $40000 || WORLD != $50000) { .error "Reserve banks 4 and 5 for graphics and map" }
 .if ($8000+CW_LEN_ACTORS > $a800 || $a800+CW_LEN_AIR > $c000) { .error "Pose bank overflow" }
 ld_table:
-    LdFile(ld_gfx, ld_map, ATLAS, $8000000, CW_LEN_GFX, CW_SUM_GFX)
-    LdFile(ld_map, ld_actors, WORLD, $8200000, CW_LEN_MAP, CW_SUM_MAP)
+    LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
+    LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
     LdFile(ld_actors, ld_air, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
     LdFile(ld_air, ld_names_end, $a800, $8302000, CW_LEN_AIR, CW_SUM_AIR)
 ld_table_end:
-.if (* > $3c00) { .error "Stage 2d loader overlaps transfer buffer" }
+.if (ld_table_end-ld_table != 4*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > $3c00) { .error "Stage 2e loader overlaps transfer buffer" }

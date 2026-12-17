@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2d.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2e.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -10,8 +10,8 @@ import d81
 
 # An independent expectation, including the addresses and the on-disk order.
 SLOTS = {
-    'L1GFX':  (0x8000000, 0x40000, 'tiles.bin'),
-    'L1MAP':  (0x8200000, 0x50000, 'maps.bin'),
+    'L1GFX':  (0x8000000, None, 'tiles.bin'),
+    'L1MAP':  (0x8200000, None, 'maps.bin'),
     'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
     'AMIAIR': (0x8302000, 0xa800, 'air.bin'),
 }
@@ -40,6 +40,7 @@ class StartupRam(list):
     def __init__(self, no_attic=False):
         super().__init__([0] * 0x60000)
         self.attic = {}
+        self.reads = []
         self.no_attic = no_attic
 
     def __setitem__(self, key, value):
@@ -56,21 +57,24 @@ class StartupRam(list):
         src = b[9] + (b[10] << 8) + (b[11] << 16) + (b[2] << 20)
         dst = b[12] + (b[13] << 8) + (b[14] << 16) + (b[4] << 20)
         assert n and b[11] < 16 and b[14] < 16
+        assert dst+n <= 0x40000 or dst >= 0x8000000, 'Startup wrote into the cache'
         if dst >= 0x8000000:
             assert src == 0x3c00 and n <= 256
             assert any(a <= dst and dst+n <= a+len(self.expected[f])
                        for f, (a, _, _) in SLOTS.items())
             if not self.no_attic:
                 self.attic.update(enumerate(self[src:src+n], dst))
-        elif src >= 0x8000000:
-            assert (dst == 0x3c00 and n == 1) or any(
-                (src, dst, n) == (a, c, len(self.expected[f]))
-                for f, (a, c, _) in SLOTS.items())
+            return
+        if dst == 0x3c00:
+            assert n <= 256 and src % 256 == 0
+            self.reads.append((src, n))
+        else:
+            assert any((src, dst, n) == (a, c, len(self.expected[f]))
+                       for f, (a, c, _) in SLOTS.items() if c is not None)
+        if src >= 0x8000000:
             self[dst:dst+n] = [self.attic.get(i, 0) for i in range(src, src+n)]
         else:
-            assert dst == 0x3c00 and n <= 256
-            assert any(c <= src and src+n <= c+len(self.expected[f])
-                       for f, (_, c, _) in SLOTS.items())
+            assert dst == 0x3c00
             self[dst:dst+n] = self[src:src+n]
 
 
@@ -119,6 +123,9 @@ def boot(files, labels, fault='', device=8):
             else:
                 opened = True
                 data = files[name]
+                if name == 'L1GFX' and fault == 'corrupt_gfx':
+                    # The last, partial page must be read back from Attic RAM.
+                    data = data[:-1] + bytes([data[-1] ^ 1])
                 if name == 'L1MAP':
                     if fault == 'short':
                         data = data[:-1]
@@ -156,14 +163,22 @@ def boot(files, labels, fault='', device=8):
         raise AssertionError('loader timeout')
     assert not active and not opened
     text = output.decode('ascii')
+    assert not any(ram[0x40000:0x60000])
+    if fault != 'no attic':
+        assert 'CATWALK65 2E - ATTIC OK' in text
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
     assert pc == labels['game_start'] and names == list(SLOTS) and 'CHECKSUMS OK' in text
+    reads = [(0x8000000, 1)] * 2  # Attic presence probes
     for name, (attic, chip, _) in SLOTS.items():
         data = files[name]
-        assert bytes(ram[chip:chip+len(data)]) == data
+        source = attic if chip is None else chip
+        reads.extend((source+i, min(256, len(data)-i)) for i in range(0, len(data), 256))
+        if chip is not None:
+            assert bytes(ram[chip:chip+len(data)]) == data
         assert bytes(ram.attic[attic+i] for i in range(len(data))) == data
+    assert ram.reads == reads, 'Wrong verification source, page order or partial page length'
     return ram
 
 
@@ -175,9 +190,10 @@ if __name__ == '__main__':
         ('no attic', 'REQUIRES ATTIC RAM'), ('open', 'DISK ERROR: L1GFX'),
         ('chkin', 'DISK ERROR: L1GFX'), ('read', 'DISK ERROR: L1GFX'),
         ('short', 'WRONG SIZE: L1MAP'), ('page', 'WRONG SIZE: L1MAP'),
-        ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP')
+        ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP'),
+        ('corrupt_gfx', 'CHECKSUM ERROR: L1GFX')
     ]:
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2d loader OK')
+    print('Stage 2e loader OK')

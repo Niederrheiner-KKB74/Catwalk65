@@ -1,22 +1,33 @@
-"""Run Stage 2d from build/ with py65 and an independent pixel reference.
+"""Run Stage 2e from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops a 2,560 x 264 image from the disk, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
-from struct import unpack
+from struct import pack, unpack
 import sys
 
 from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
+import d81
 from verify_loader import assets, boot, symbols
 
 s = symbols()
 files = assets()
+# Treat the hardware-confirmed Stage 2d disk as the reference. The virtual
+# map and artwork are unchanged, only the runtime placement is different.
+reference = (Path(__file__).resolve().parents[1]/'releases/stage2d/CATWALK65.D81').read_bytes()
+for name in ('L1GFX', 'L1MAP', 'ACTORS', 'AMIAIR'):
+    assert files[name] == d81.read_file(reference, name), name
 tiles, world = files['L1GFX'], files['L1MAP']
 atlas = range(0x1000, 0x1000 + len(tiles)//64)
+cache = range(0x1000, 0x1600)
+font = range(0x1600, 0x1620)
+fish = range(0x1620, 0x162a)
 dynamic = range(0x1b0, 0x200)
+CACHE_IDS, OWNERS = 0x9700, 0xa300
+PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x4000, 0x5500, 180
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 8
@@ -25,11 +36,53 @@ assert len(world) == 33*640 and len(atlas) > 256
 map_words = unpack('<10560H', world)
 assert all(i in atlas for i in map_words)
 
+# Independent expected bytes for each world column and each projected row.
+columns = [map_words[320+x::320] for x in range(320)]
+column_pixels = [b''.join(tiles[(n-0x1000)*64:(n-0x1000+1)*64] for n in ids)
+                 for ids in columns]
+projection = [pack('<96H', *(0x1000 + (x % 48)*32 + y for x in range(96)))
+              for y in range(32)]
+
 
 class Ram(list):
-    map_rows = 0
-    high_copy = False
-    mask = None
+    def __init__(self, startup):
+        super().__init__(startup)
+        self.attic = startup.attic
+        self.map_rows = 0
+        self.high_copy = False
+        self.mask = None
+        self.indexed = []
+        self.loaded = []
+        self.pinned = []
+        self.projected = []
+        self.owners = [None]*48
+        self.column_count = self.tile_count = 0
+        # The cache must initialise even if chip RAM contains stale data.
+        self[CACHE_IDS:OWNERS+96] = [0xa5]*(OWNERS+96-CACHE_IDS)
+        self[0x40000:0x5a800] = [0x5a]*0x1a800
+
+    def attic_dma(self, j):
+        b = self[j:j+17]
+        mb = 0x82 if j == s['indexJob'] else 0x80
+        assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
+        n = self.word(j+7)
+        src = (mb << 20) + self.word(j+9) + (b[11] << 16)
+        dst = self.word(j+12) + (b[14] << 16)
+        if j == s['indexJob']:
+            row, col = divmod(src-0x8200000, 640)
+            assert n == 2 and dst == s['sourceWord'] and 1 <= row <= 32 and col % 2 == 0
+            self.indexed.append((col//2, row))
+        elif j == s['fetchJob']:
+            assert n == 64 and 0x40000 <= dst < 0x58000 and dst % 64 == 0
+            assert 0x8000000 <= src < 0x8000000+len(tiles) and src % 64 == 0
+            self.loaded.append(((dst-0x40000)//64, 0x1000 + (src-0x8000000)//64))
+        elif j == s['fontJob']:
+            assert (src, dst, n) == (0x8000000, 0x58000, 32*64)
+            self.pinned.append(j)
+        else:
+            assert (src, dst, n) == (0x8000000+713*64, 0x58800, 10*64)
+            self.pinned.append(j)
+        self[dst:dst+n] = [self.attic[src+i] for i in range(n)]
 
     def word(self, p):
         return self[p] + (self[p+1] << 8)
@@ -39,6 +92,10 @@ class Ram(list):
         if k != 0xd705:
             return
         j = self[0xd701]*256 + v
+        assert self[0xd702] == self[0xd704] == 0
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob']):
+            self.attic_dma(j)
+            return
         if j in (s['clear'], s['hudColorJob']):
             assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 3]
             assert self[j+12:j+17] == [0, 32, 8, 0, 0]
@@ -52,25 +109,31 @@ class Ram(list):
             attr, self.mask = self[s['hudMask']:s['hudMask']+2]
             assert attr == 0x98
             return
-        assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob']), hex(j)
+        assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
         dst = self.word(j+8) + (self[j+10] << 16)
+        if j == s['projectJob']:
+            row, rem = divmod(dst-PROJECTION, 192)
+            assert src == 0x3c00 and n == 192 and not rem and 0 <= row < 32
+            assert bytes(self[src:src+n]) == projection[row], row
+            self.projected.append(row)
         if j == s['mapJob']:
             self.map_rows += 1
-            row, col = divmod(src-0x50000, 640)
+            row, col = divmod(src-PROJECTION, 192)
             top = self[s['cameraY']] // 8
-            assert 1 <= row-top <= 25 and row < 33
-            assert col == self.word(s['camera'])//8*2 and col+n <= 640
-            assert n == (80 if col == 560 else 82)
-            assert dst == PAGE + (row-top)*STRIDE + 6
+            left = self.word(s['camera']) // 8
+            assert top <= row < min(top+25, 32)
+            assert col == left % 48 * 2 and col+n <= 192
+            assert n == (80 if left == 280 else 82)
+            assert dst == PAGE + (row-top+1)*STRIDE + 6
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
-            assert src//64 in atlas or src//64 in dynamic, hex(src)
-            self.high_copy |= src//64 >= 0x1100
+            assert any(src//64 in r for r in (cache, font, fish, dynamic)), hex(src)
+            self.high_copy |= 0x50000 <= src < 0x58000
         if j == s['job']:
             assert n == 576 and dst == 0x3c00
         self[dst:dst+n] = self[src:src+n]
@@ -81,7 +144,7 @@ cpu = MPU(memory=m)
 
 
 def run_until(pc):
-    for _ in range(150000):
+    for _ in range(500000):
         cpu.step()
         if cpu.pc == pc:
             return
@@ -92,6 +155,8 @@ def call(name):
     cpu.pc = s[name]
     cpu.stPushWord(0xffe)
     run_until(0xfff)
+    if name in ('preparePage', 'render'):
+        check_cache()
 
 
 def get(name, i=0):
@@ -100,6 +165,47 @@ def get(name, i=0):
 
 def camera():
     return m.word(s['camera'])
+
+
+def check_cache():
+    """Compare the transfer trace, all 1,536 slots and the visible page."""
+    left, top = camera()//8, get('cameraY')//8
+    first = max(0, min(left-3, 272))
+    expected_index, expected_loads = [], []
+    for x in range(first, first+48):
+        slot = x % 48
+        old = m.owners[slot]
+        if old != x:
+            for y, logical in enumerate(columns[x]):
+                expected_index.append((x, y+1))
+                if old is None or columns[old][y] != logical:
+                    expected_loads.append((32*slot+y, logical))
+            m.owners[slot] = x
+        assert m.word(OWNERS+2*slot) == x, (left, slot, x)
+        addr = CACHE_IDS+slot*64
+        assert bytes(m[addr:addr+64]) == pack('<32H', *columns[x]), x
+        addr = 0x40000+slot*2048
+        assert bytes(m[addr:addr+2048]) == column_pixels[x], (left, slot, x)
+
+    # Comparing complete traces catches duplicate transfers, cache hits
+    # incorrectly fetched again and transient writes to protected slots.
+    assert sorted(m.indexed) == sorted(expected_index), (left, len(m.indexed), len(expected_index))
+    assert sorted(m.loaded) == sorted(expected_loads), (left, len(m.loaded), len(expected_loads))
+    m.column_count += len(m.indexed)//32
+    m.tile_count += len(m.loaded)
+    m.indexed.clear()
+    m.loaded.clear()
+    assert m.word(s['columnLoads']) == m.column_count % 65536
+    assert m.word(s['tileLoads']) == m.tile_count % 65536
+    assert sorted(m.projected) == list(range(32))
+    assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob']))
+    assert bytes(m[0x58000:0x58800]) == tiles[:32*64]
+    assert bytes(m[0x58800:0x58a80]) == tiles[713*64:723*64]
+    for row in range(1, 25 if top == 8 else 26):
+        addr = PAGE + row*STRIDE + 6
+        offset = 2*(left % 48)
+        n = 80 if left == 280 else 82
+        assert bytes(m[addr:addr+n]) == projection[top+row-1][offset:offset+n], (left, top, row)
 
 
 def tick(keys):
@@ -117,6 +223,7 @@ def frame(joy, pot):
     cpu.step()
     m[0xd012] = 249
     run_until(s['loop'])
+    check_cache()
 
 
 def setup(room=0, rx=0, scroll=0, scrollY=64):
@@ -153,15 +260,11 @@ def snap():
     count = 40 if left == 2240 else 41
     for row in range(1, 25 if top == 64 else 26):
         offset = row*STRIDE+6
-        src = (row+top//8)*640 + 2*(left//8)
-        assert bytes(m[PAGE+offset:PAGE+offset+2*count]) == world[src:src+2*count]
         for col in range(count):
             word = m.word(SCREEN+offset+col*2)
-            if word in dynamic:
-                glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
-            else:
-                assert word in atlas, (row, col, hex(word))
-                glyph = glyphs[word-0x1000]
+            assert word in cache or word in dynamic or word in fish, (row, col, hex(word))
+            # Read the physical VIC-IV glyph, never the source atlas.
+            glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
             image.paste(glyph, (col*8-fx, row*8-fy))
 
     # The first HUD row starts fy lines above the border. Follow the
@@ -173,12 +276,12 @@ def snap():
         yoff = token >> 13
         for col in range(40):
             word = m.word(start+2*col)
-            assert word == m.word(HUD+2*col)+row and word in atlas
-            addr = (word-0x1000)*64 - 8*yoff
+            assert word == m.word(HUD+2*col)+row and word in font
+            addr = word*64 - 8*yoff
             first = 0 if row else fy
             last = m.mask.bit_count() if row else 8
             if last > first:
-                part = Image.frombytes('L', (8, last-first), tiles[addr+8*first:addr+8*last])
+                part = Image.frombytes('L', (8, last-first), bytes(m[addr+8*first:addr+8*last]))
                 image.paste(part, (8*col, row*8+first-fy))
     return image
 
@@ -193,6 +296,9 @@ assert bytes(m[8197:8202]) == b'\x9e8448'
 cpu.pc = s['game_start']
 run_until(s['loop'])
 assert get('state') == 0
+check_cache()
+assert (m.column_count, m.tile_count) == (48, 1536)
+print('Cold cache, projection and pinned HUD and fish OK')
 frame(239, 255)
 assert get('state') == 1
 frame(255, 0)
@@ -208,7 +314,16 @@ for i in range(1300):
         break
 assert get('state') == 2 and get('hp') == 3, (i, get('state'), get('hp'))
 tick(0)
-tick(16)
+# Exercise the actual joystick edge, screen re-enable and page replacement
+# when restarting a full level away from the first cache window.
+call('render')
+assert camera() == 2240
+prior = m.column_count
+cpu.pc = s['loop']
+frame(239, 255)
+check_cache()
+assert m.column_count == prior+48
+assert m[0xd011] == 0x1b and not get('resumeDisplay')
 assert get('room') == camera() == 0 and get('cameraY') == 64
 for i in range(700):
     tick(8)
@@ -216,7 +331,11 @@ for i in range(700):
         break
 assert get('state') == 3
 tick(0)
-tick(16)
+call('render')
+cpu.pc = s['loop']
+frame(239, 255)
+check_cache()
+assert m[0xd011] == 0x1b and not get('resumeDisplay')
 assert get('state') == 1 and get('hp') == 3 and get('score') == camera() == 0
 
 # Cross the street in both directions. Defeated rats and collected fish
@@ -482,13 +601,48 @@ def round_trip(preview=False):
     assert get('room') == get('rx') == camera() == 0 and get('cameraY') == 64
     assert get('state') == get('score') == 1 and get('hp') == 3
     if preview:
-        frames[0].save('stage2d.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage2e.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
         print('Preview written, frames:', len(frames))
 
 
 round_trip('--preview' in sys.argv)
 assert m.high_copy
-assert bytes(m[0x40000:0x40000+len(tiles)]) == tiles
-assert bytes(m[0x50000:0x50000+len(world)]) == world
 print('Eight scrolling directions, partial actors, overlap and long fall OK')
+
+
+def sweep_cache():
+    """Cross every column both ways and reverse around each wrap."""
+    setup()
+    call('preparePage')
+    start_cols, start_tiles = m.column_count, m.tile_count
+    positions = [0]
+    for x in range(1, 281):
+        positions.append(x)
+        if x % 48 in (0, 3) or x in (4, 255, 256, 275):
+            positions.extend((x-1, x))
+    positions += positions[-2::-1]
+    peak = 0
+    for i, x in enumerate(positions):
+        # Both axes change, including the fine offsets. At each step
+        # only an offscreen column can be replaced, never a visible one.
+        old = camera()//8
+        before = m.column_count, m.tile_count
+        m[s['camera']:s['camera']+2] = min(2240, x*8+i%8).to_bytes(2, 'little')
+        m[s['cameraY']] = i % 65
+        call('preparePage')
+        col_delta = m.column_count - before[0]
+        tile_delta = m.tile_count - before[1]
+        assert col_delta <= 1 and tile_delta <= col_delta*32
+        if col_delta:
+            incoming = x+44 if x > old else x-3
+            outgoing = incoming-48 if x > old else incoming+48
+            assert not old <= outgoing < old+41 and not x <= incoming < x+41
+        peak = max(peak, tile_delta)
+    loads, transfers = m.column_count-start_cols, m.tile_count-start_tiles
+    assert loads >= 2*(320-48) and 0 < transfers < loads*32
+    print(f'Cache sweep: {loads} columns, {transfers} tile DMAs, '
+          f'{loads*32-transfers} matching slots reused, peak {peak} transfers per step')
+
+
+sweep_cache()

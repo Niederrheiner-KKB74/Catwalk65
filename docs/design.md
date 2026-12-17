@@ -1,4 +1,58 @@
-# Stage 2d — vertical and diagonal scrolling
+# Stage 2e — dynamic FCM tile cache
+
+[Stage 2e](stage2e.md) keeps the 2,560 × 264 street, controls, game
+logic and all four SEQ payloads from [Stage 2d](stage2d.md). The change
+is how the renderer turns map entries into visible tiles. The stable
+disk serves as a byte-level reference for the artwork and map.
+
+## From disk to the VIC-IV
+
+The [loader](../src/stage2_loader.asm) stages all four files in Attic
+RAM. It verifies the original L1GFX and L1MAP in place via a 256-byte
+buffer. Only ACTORS and AMIAIR receive whole-file copies in chip RAM.
+The game starts after all four checksums pass. No disk reads occur during
+play or on restart.
+
+The [cache](../src/tile_cache.asm) has 1,536 physical FCM slots in
+chip RAM. Each slot contains an 8 × 8 tile at one byte per pixel.
+The on-disk atlas is still deduplicated. In the cache, repeated uses of
+the same logical tile at different positions can occupy different slots.
+This trades chip RAM for predictable replacement and direct addressing.
+The 96 KiB cache is larger than the current 46,272-byte atlas. Stage 2e
+tests the transfer and replacement logic with the existing level.
+The loader still limits each SEQ file to a single Attic bank.
+
+## Keeping visible cells intact
+
+The fixed HUD always covers world row zero. The 32 remaining tile rows
+fit in each cached column, so a vertical camera movement needs no new
+graphics. A view can span 41 columns. The cache holds 48, normally
+three extra on the left and four on the right. At either end the spare
+columns move to the other side. With zero-based world column x and
+world row y from 1 to 32, the renderer uses
+
+- `first = clamp(floor(cameraX / 8) - 3, 0, 272)`
+- `slot = (x % 48) * 32 + y - 1`
+- `FCM word = $1000 + slot`
+
+Each of the 48 column tags records its absolute world column. On a
+horizontal tile crossing the renderer checks the new window. It keeps
+all matching columns. For each new column, DMAgic reads 32 logical map
+words from Attic RAM. A matching slot ID keeps its existing pixels.
+Otherwise one 64-byte transfer fetches the glyph from L1GFX. The new
+column tag is published after all 32 cells have been processed. A normal
+step replaces at most one column, outside both the old and new views.
+A restart after a win or loss hides the playfield until the first frame
+has been rebuilt. Valid tags survive the restart.
+
+The [scroll code](../src/scroll.asm) copies physical words from a table
+built once during startup. Each row repeats the same 48 slot numbers
+twice. This lets one DMA span the wrap from slot column 47 to 0.
+The HUD and baked fish overlays stay in dedicated tiles outside the ring.
+Ami and the rats still composite onto the restored screen. See the
+[memory map](memory_map.md) for all buffers.
+
+# Stage 2d — vertical and diagonal scrolling (historical)
 
 [Stage 2d](stage2d.md) is the hardware-confirmed baseline. It extends
 the eight streets of [Stage 2c](stage2c.md) upwards by 64 pixels.
