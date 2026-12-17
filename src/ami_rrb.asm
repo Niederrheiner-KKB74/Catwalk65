@@ -113,32 +113,24 @@ drawAmi:
  adc #>((AMI_BASE>>6)+1)
  sta amiHi+col
  }
- ldx room
- clc
- lda roomLo,x
- adc rx
+ // Offset -4 centres the 32-pixel pose on the 24-pixel hit box.
+ // With interpolation the adjustment always lies in [-6,-2].
  sec
+ lda worldX
  sbc coarseX
- sec
- sbc #2
- bcc !clamp+
- asl
  sta amiX
- lda #0
- rol
+ lda worldX+1
+ sbc coarseX+1
  sta amiX+1
- ldx #0
  lda viewDX
- bpl !+
- dex
-!:
+ sec
+ sbc #4
  clc
  adc amiX
  sta amiX
- txa
- adc amiX+1
+ lda amiX+1
+ adc #$ff
  bpl !high+
-!clamp:
  lda #0
  sta amiX
 !high:

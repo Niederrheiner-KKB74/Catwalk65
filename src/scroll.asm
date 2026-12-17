@@ -1,142 +1,10 @@
-// Stage 2e. Camera coordinates are in logical H320 pixels.
-follow:
- jsr followY
- jmp followX
-
-// Leave street-level jumps alone. Pan up when the ears reach y=64 and
-// down when the paws pass y=152. Look ahead on long falls so the viewport
-// catches up to the pavement before Ami leaves the bottom of the display.
-followY:
- lda feet
- sec
- sbc #88
- bcs !+
- lda #0
-!:
- cmp cameraY
- bcs !below+
- sta targetY
- lda cameraY
- sec
- sbc #6
- bcc !near+
- cmp targetY
- bcs !move+
-!near:
- lda targetY
-!move:
- sta cameraY
- rts
-!below:
- lda feet
- ldx vy
- bmi !feet+
- cpx #8
- bcc !feet+
- clc
- adc fallLead-8,x
- bcs !bottom+
-!feet:
- sec
- sbc #152
- bcc !done+
- cmp #CAMERA_BOTTOM
- bcc !less+
-!bottom:
- lda #CAMERA_BOTTOM
-!less:
- cmp cameraY
- bcc !done+
- sta targetY
- lda cameraY
- clc
- adc #6
- cmp targetY
- bcs !near-
- bcc !move-
-!done:
- rts
-
-// The longest fall is from y=38 to y=240 (at most 21 px/tick).
-fallLead: .fill 16,(i+1)*5
-cameraY: .byte CAMERA_BOTTOM
-targetY: .byte 0
+// Stage 2g. The VIC-IV uses only the interpolated viewport.
+#import "camera.asm"
 coarseY: .byte 0
 fineY: .byte 0
 cachedY: .byte $ff
 rowStartLo: .fill CW_ROWS-24, <(WORLD+i*PROJ_BYTES)
 rowStartHi: .fill CW_ROWS-24, >(WORLD+i*PROJ_BYTES)
-
-// A section is 160 movement steps or 40 glyphs. Move at walking speed,
-// slowing to single pixels in the final four pixels to avoid snapping.
-followX:
- ldx room
- clc
- lda roomLo,x
- adc rx
- sta target
- lda roomHi,x
- adc #0
- sta target+1
- asl target
- rol target+1
- sec
- lda target
- sbc #148
- sta target
- lda target+1
- sbc #0
- bcs !clamp+
- lda #0
- sta target
-!clamp:
- sta target+1
- cmp #>CAMERA_MAX
- bcc !delta+
- bne !end+
- lda target
- cmp #<CAMERA_MAX
- bcc !delta+
-!end:
- lda #<CAMERA_MAX
- sta target
- lda #>CAMERA_MAX
- sta target+1
-!delta:
- sec
- lda target
- sbc camera
- tax
- lda target+1
- sbc camera+1
- bcc !west+
- bne !eastFast+
- cpx #0
- beq !done+
- cpx #5
- bcc !east+
-!eastFast:
- jsr !east+
-!east:
- inc camera
- bne !done+
- inc camera+1
-!done:
- rts
-!west:
- cmp #$ff
- bne !westFast+
- cpx #$fc
- bcs !westStep+
-!westFast:
- jsr !westStep+
-!westStep:
- lda camera
- bne !+
- dec camera+1
-!:
- dec camera
- rts
 
 // Translate camera to an even map byte offset in 0..560. Cache the
 // unmodified rows between tile crossings, including while reversing.
@@ -163,6 +31,16 @@ preparePage:
  sbc fine2
  sta $d04c
  lda viewX
+ and #$f8
+ sta coarseX
+ sec
+ sbc #24
+ sta paddedX
+ lda viewX+1
+ sta coarseX+1
+ sbc #0
+ sta paddedX+1
+ lda viewX
  sta byteX
  lda viewX+1
  lsr
@@ -173,8 +51,6 @@ preparePage:
  lda byteX
  and #$fe
  sta byteX
- asl
- sta coarseX
  // A vertical change only selects different projection rows.
  lda byteX
  cmp cached
@@ -249,8 +125,7 @@ preparePage:
 !:
  dex
  bne !row-
- // Derive the left section and its signed screen origin. Keep a clean
- // copy, because rendering also visits the following section.
+ // Visit at most two sections, chosen from the viewport, not Ami.
  lda byteX
  ldy byteX+1
  ldx #0
@@ -269,25 +144,23 @@ preparePage:
  jmp !divide-
 !found:
  stx firstSection
- asl
- sta trim
  rts
 
-// Compute padded x in movement units, rejecting offscreen objects BEFORE
-// truncating the signed sum to eight bits. Hidden guards absorb partial
-// 4x4 blocks, so a rat on either edge cannot overwrite a neighbouring row.
+// A/Y = world X in pixels. Subtract the padded camera origin before
+// switching to two-pixel units for the existing rat compositor.
 project:
- clc
- adc origin
+ sec
+ sbc paddedX
  sta xx
- lda origin+1
- adc #0
- bne !off+
+ tya
+ sbc paddedX+1
+ cmp #2
+ bcs !off+
+ lsr
+ ror xx
  lda xx
  cmp #176
- rts
 !off:
- sec
  rts
 
 drawSection:
@@ -295,6 +168,7 @@ drawSection:
  lda got,x
  bne !rats+
  lda fishX,x
+ ldy fishXHi,x
  jsr project
  bcs !rats+
  lda fishY,x
@@ -322,6 +196,7 @@ drawSection:
 !rat:
  stx index
  lda rats,x
+ ldy ratHi,x
  bmi !skip+
  jsr project
  bcs !skip+
@@ -352,13 +227,10 @@ drawSection:
 !done:
  rts
 
-camera: .word 0
-target: .word 0
 byteX: .word 0
 cached: .word $ffff
-coarseX: .byte 0
+coarseX: .word 0
 fine2: .byte 0
 firstSection: .byte 0
 section: .byte 0
-trim: .byte 0
-origin: .word 0
+paddedX: .word 0

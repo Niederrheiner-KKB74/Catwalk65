@@ -1,7 +1,7 @@
 """Independent PAL position oracle for CPU tests and Xemu memory dumps."""
 
 
-def view(get, camera, displayed):
+def view(get, word):
     def signed(n):
         return (n+128) % 256 - 128
 
@@ -12,13 +12,13 @@ def view(get, camera, displayed):
         # The low byte also suffices at camera page crossings.
         return end + round(signed(start-end) * phase / 5)
 
-    x = blended(get('fromX'), camera)
-    y = blended(get('fromY'), get('cameraY'))
-    feet = blended(get('fromFeet'), get('feet'))
-    step = (get('rx')-get('prevX')+80) % 160 - 80
-    assert not phase or abs(step) <= 1
-    dx = round(-2*step * phase / 5)
-    assert x == displayed
-    assert y == get('viewY') and feet == get('viewFeet')
+    x = blended(get('fromX'), word('camera'))
+    y = blended(get('fromY'), word('cameraY'))
+    feet = blended(get('fromFeet'), word('feet'))
+    step = word('worldX') - word('prevX')
+    assert not phase or step in (-2, 0, 2)
+    dx = round(-step * phase / 5)
+    assert x == word('viewX')
+    assert y == word('viewY') and feet == word('viewFeet')
     assert dx == signed(get('viewDX'))
     return x, y, feet, dx

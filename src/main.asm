@@ -7,7 +7,9 @@
 .const FISH = $58800
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
-// Keep room-local physics in two-pixel units. The camera uses full pixels.
+// Stage 2g. Physics and camera positions use 16-bit pixel coordinates.
+.const SCRATCH = $7c00
+.const LOADER = $3b00
 .const SCREEN = $4000
 .const PAGE = $5500
 .const PITCH = 92*2
@@ -25,8 +27,8 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
-.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
-.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > $8000) { .error "Check actor stride and guards" }
+.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+576 > $8000 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
+.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -219,14 +221,18 @@ reset:
  sta vy
  sta landing
  sta attack
- sta rx
+ sta worldX
+ sta worldX+1
  sta prevX
+ sta prevX+1
+ sta pan
+ sta cameraY+1
  sta jumping
  sta strideTick
  sta phase
  sta camera
  sta camera+1
- lda #CAMERA_BOTTOM
+ lda #<CAMERA_BOTTOM
  sta cameraY
  lda #0
  ldx #(CW_ROOMS-1)
@@ -237,24 +243,27 @@ reset:
  lda #$ff
  sta cached
  sta cached+1
- ldx #(2*CW_ROOMS-2)
+ ldx #(2*CW_ROOMS-1)
 !initPair:
- lda #60
+ lda ratStart,x
  sta rats,x
- lda #112
- sta rats+1,x
+ lda ratStartHi,x
+ sta ratHi,x
+ txa
+ and #1
+ bne !right+
  lda #$ff
+!right:
  sta dir,x
- lda #1
- sta dir+1,x
- dex
  dex
  bpl !initPair-
  lda #1
  sta state
  sta grounded
- lda #GROUND
+ lda #<GROUND
  sta feet
+ lda #>GROUND
+ sta feet+1
  rts
 #import "pace.asm"
 
@@ -294,8 +303,10 @@ update:
 !:
  rts
 play:
- lda rx
+ lda worldX
  sta prevX
+ lda worldX+1
+ sta prevX+1
  lda landing
  beq !+
  dec landing
@@ -328,231 +339,8 @@ play:
  lda #26
  jsr beep
 !:
- lda keys
- and #4
- beq !right+
- lda #5
- sta face
- lda rx
- bne !left+
- lda room
- beq !right+
- dec room
- lda #160
- sta rx
-!left:
- dec rx
-!right:
- lda keys
- and #8
- beq vertical
- lda #0
- sta face
- inc rx
- ldx room
- cpx #(CW_ROOMS-1)
- beq !door+
- lda rx
- cmp #160
- bcc vertical
- inc room
- lda #0
- sta rx
- jmp vertical
-!door:
- lda rx
- cmp #136
- bcc vertical
- lda feet
- cmp #GROUND
- beq !win+
- dec rx
- jmp vertical
-!win:
- lda #2
- sta state
- lda #60
- jmp beep
-vertical:
- lda #0
- sta grounded
- lda feet
- sta old
- clc
- adc vy
- sta feet
- lda vy
- bmi gravity
- // A long drop can cross 255 on the same tick it reaches the pavement.
- bcs !pavement+
- lda feet
- cmp #GROUND
- bcc platforms
-!pavement:
- lda #GROUND
- bne land
-platforms:
- lda room
- asl
- asl
- tax
- ldy #4
-!check:
- lda rx
- clc
- adc #6
- cmp lefts,x
- bcc !next+
- cmp rights,x
- bcs !next+
- lda tops,x
- cmp old
- bcc !next+
- cmp feet
- bcc land
- beq land
-!next:
- inx
- dey
- bne !check-
-gravity:
- inc vy
- jmp collect
-land:
- sta feet
- lda vy
- cmp #3
- bcc !+
- lda #4
- sta landing
-!:
+#import "world.asm"
 
- lda #0
- sta vy
- sta jumping
- inc grounded
-collect:
- ldx room
- lda got,x
- bne enemies
- lda rx
- sec
- sbc fishX,x
- clc
- adc #9
- cmp #15
- bcs enemies
- lda feet
- sec
- sbc fishY,x
- cmp #30
- bcs enemies
- inc score
- inc got,x
- lda #48
- jsr beep
-enemies:
- lda feet
- cmp #GROUND
- bne safe
- lda hurt
- bne safe
- ldx room
- lda rx
- sec
- sbc water,x
- cmp #12
- bcs safe
- jsr damage
-safe:
- // All patrols have a persistent slot. Bounds keep each rat far enough
- // from a seam that only the local pair can touch Ami.
- lda timer
- and #1
- bne !local+
- ldx #(2*CW_ROOMS-1)
-!patrol:
- lda rats,x
- bmi !skip+
- clc
- adc dir,x
- sta rats,x
- cmp minX,x
- bne !max+
- lda #1
- sta dir,x
-!max:
- lda rats,x
- cmp maxX,x
- bne !skip+
- lda #255
- sta dir,x
-!skip:
- dex
- bpl !patrol-
-!local:
- lda room
- asl
- sta pair
- tax
- inx
-enemy:
- lda rats,x
- bmi next
-collide:
- lda feet
- cmp #(GROUND-12)
- bcc next
- lda rats,x
- sec
- sbc rx
- sta delta
- lda attack
- beq contact
- lda delta
- ldy face
- beq !+
- eor #255
- clc
- adc #1
-!:
- clc
- adc #3
- cmp #17
- bcs contact
- lda #255
- sta rats,x
- lda #6
- jsr beep
- jmp next
-contact:
- lda hurt
- bne next
- lda delta
- clc
- adc #7
- cmp #15
- bcs next
- jsr damage
- jmp next
-damage:
- lda #90
- sta hurt
- lda #3
- jsr beep
- dec hp
- bne survive
- lda #3
- sta state
-survive:
- rts
-next:
- cpx pair
- beq !+
- dex
- jmp enemy
-!:
- rts
 beep:
  sta $d401
  lda #$10
@@ -562,9 +350,6 @@ beep:
  lda #6
  sta sound
  rts
-minX: .fill CW_ROOMS*2,25+59*mod(i,2)
-maxX: .fill CW_ROOMS*2,72+54*mod(i,2)
-
 #import "scroll.asm"
 
 render:
@@ -641,25 +426,11 @@ showFish:
  bpl !wrap-
  lda firstSection
  sta section
- sec
- lda #12
- sbc trim
- sta origin
- lda #0
- sbc #0
- sta origin+1
  jsr drawSection
  inc section
  lda section
  cmp #CW_ROOMS
  bcs !ami+
- clc
- lda origin
- adc #160
- sta origin
- lda origin+1
- adc #0
- sta origin+1
  jsr drawSection
 !ami:
  jmp drawAmi
@@ -761,7 +532,7 @@ copy:
  sta limit
  lda #0
  sta pixel+1
- lda #$3c
+ lda #>SCRATCH
  sta pixel+2
 scan:
  ldx line
@@ -781,7 +552,7 @@ scan:
  ldx shift
  ldy #0
 pixel:
- lda $3c00,y
+ lda SCRATCH,y
  beq !+
  sty temp
  ldy column,x
@@ -860,7 +631,7 @@ job:
  .word 576
 src: .word 0
  .byte 0
- .word $3c00
+ .word SCRATCH
  .byte 0
  .word 0
 #import "../build/gen/hud.asm"
@@ -871,8 +642,8 @@ msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
 frameLo: .byte <$8000,<($8000+576)
 frameHi: .byte >$8000,>($8000+576)
-roomLo: .fill CW_ROOMS,<(i*160)
-roomHi: .fill CW_ROOMS,>(i*160)
+roomLo: .fill CW_ROOMS,<(i*320)
+roomHi: .fill CW_ROOMS,>(i*320)
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
@@ -886,12 +657,13 @@ room: .byte 0
 hp: .byte 0
 score: .byte 0
 got: .fill CW_ROOMS,0
-rx: .byte 0
-feet: .byte 0
-old: .byte 0
+worldX: .word 0
+worldY:
+feet: .word 0
+old: .word 0
 vy: .byte 0
 grounded: .byte 0
-prevX: .byte 0
+prevX: .word 0
 landing: .byte 0
 face: .byte 0
 attack: .byte 0
@@ -904,6 +676,7 @@ sound: .byte 0
 delta: .byte 0
 pair: .byte 0
 rats: .fill 2*CW_ROOMS,0
+ratHi: .fill 2*CW_ROOMS,0
 dir: .fill 2*CW_ROOMS,0
 xx: .byte 0
 yy: .byte 0
@@ -915,7 +688,6 @@ shift: .byte 0
 line: .byte 0
 limit: .byte 0
 temp: .byte 0
-.if (*>$3700) { .error "code overflow" }
-// Startup loader. Leave a full page for its buffer at $3c00.
-*=$3700
+.if (*>LOADER) { .error "Engine overlaps loader" }
+*=LOADER
 #import "stage2_loader.asm"

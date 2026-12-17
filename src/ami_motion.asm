@@ -1,4 +1,4 @@
-// Stage 2f1. Presentation state only. The physics owns feet, vy and rx.
+// Stage 2f1. Presentation state only. The physics owns feet, vy and worldX.
 // Count real steps instead of wall time. One stride covers 32 pixels.
 // If the player stops, hits a wall or lands, resume from first contact.
 strideTick: .byte 0
@@ -12,7 +12,7 @@ updateStride:
  beq !stop+
  lda landing
  bne !stop+
- lda rx
+ lda worldX
  cmp prevX
  beq !stop+
  lda strideTick
@@ -94,7 +94,7 @@ inAir:
  beq !pair+
  ldx #16
 !pair:
- lda rx
+ lda worldX
  cmp prevX
  bne !select+
  inx

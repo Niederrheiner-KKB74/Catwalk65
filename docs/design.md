@@ -1,3 +1,59 @@
+# Stage 2g - Camera tracking and world coordinates
+
+[Stage 2g](stage2g.md) keeps the eight streets and timing from Stage
+2f2. It changes how the camera follows Ami and how positions are stored.
+
+## World and screen
+
+The [simulation](../src/world.asm) uses unsigned 16-bit pixel positions.
+Ami's worldX is the left edge of her 24-pixel collision box and feet
+is its lower edge. Her centre for platform tests and camera tracking
+is worldX + 12. The 32-pixel RRB art starts four pixels to the left.
+A signed vertical velocity updates the entire feet word, including on
+the fall from 236 to 256 that lands on the pavement at 240.
+
+The [level generator](../assets/source/street2b.py) emits absolute
+platform bounds, fish, puddles and patrol limits in split low and
+high byte tables. The street number is derived from worldX for the
+HUD and to select nearby objects. The current level keeps all contact
+zones inside their street. All 16 patrols run even when invisible.
+A removed rat has X = $FFFF. A signed world distance is checked before
+using a byte for contact or swat range.
+
+[PAL interpolation](../src/pace.asm) blends the full player and camera
+positions. Only the previous low bytes of the camera and feet are
+needed because no step reaches 128 pixels. The [renderer](../src/scroll.asm)
+selects the two possible visible streets from the viewport. It removes
+the coarse camera position before calculating screen addresses. The
+VIC-IV supplies the fine offset once, including for the [RRB](../src/ami_rrb.asm).
+The left clamp applies after interpolation and the four-pixel art offset.
+The fixed HUD still uses its two GOTOX spans.
+
+## Tracking
+
+The [camera](../src/camera.asm) uses the centre of Ami's collision box
+for horizontal tracking. The inner area includes X = 112 and X = 192.
+A stop or reversal cancels tracking. A short reversal stays inside
+this area, so the background remains still. Crossing a threshold starts
+tracking in that direction.
+
+| Direction | Trigger | Centre during a sustained run |
+|---|---|---|
+| Right | X > 192 | X = 144 |
+| Left | X < 112 | X = 176 |
+
+The horizontal step is at most four pixels per simulation tick. It
+falls to three within 16 pixels of the target and settles at Ami's
+two-pixel stride speed. The vertical thresholds are the top of the
+pose at Y = 64 and the paws at Y = 152. A descent at eight pixels per
+tick or faster adds a lead. Vertical speed is capped at six pixels,
+or ten if the paws reach Y = 176 at a fall speed of at least 14.
+The camera clamps to 0..2240 horizontally and 0..64 vertically.
+The larger 4096 x 768 bounds are exercised in a camera arithmetic
+test only. The loaded map remains 2560 x 264.
+
+See the [memory map](memory_map.md) for updated code and scratch ranges.
+
 # Stage 2f2 - Slower play at the PAL display rate
 
 [Stage 2f2](stage2f2.md) is the hardware-confirmed development baseline.

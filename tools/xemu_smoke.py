@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2f2 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2g smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -28,6 +28,10 @@ POSES = 84
 # Route timings count game ticks. Boot, key holds outside play and BASIC
 # still use wall-clock seconds independently of the gameplay rate.
 GAME_HZ = 40
+# A screenshot and the final RAM dump can be a frame apart. Ami moves
+# two world pixels per tick and the camera can move four in the other direction.
+MAX_PAN = 4
+MAX_SHIFT = MAX_PAN + 2
 
 
 def copy_sd(src, dst):
@@ -95,6 +99,13 @@ def play(hwnd, mode):
     def key(number, scan, up=False):
         send_key(hwnd, 0x60 + number, scan, up)
 
+    def swat(cycles):
+        for _ in range(cycles):
+            key(5, 0x4c)
+            time.sleep(5/GAME_HZ)
+            key(5, 0x4c, True)
+            time.sleep(5/GAME_HZ)
+
     key(5, 0x4c)
     time.sleep(.15)
     key(5, 0x4c, True)
@@ -140,22 +151,29 @@ def play(hwnd, mode):
             key(5, 0x4c, True)
             time.sleep(.5)
         return
+    if mode == 'settle':
+        # Reverse by about 20 pixels, inside the camera's quiet zone.
+        # Release and wait long enough to expose any automatic recentering.
+        swat(16)
+        key(6, 0x4d, True)
+        key(4, 0x4b)
+        time.sleep(10/GAME_HZ)
+        key(4, 0x4b, True)
+        time.sleep(24/GAME_HZ)
+        return
     if mode in ('scroll', 'reverse', 'turn'):
         # Keep swatting while crossing right, then optionally come back.
-        for _ in range(20):
-            key(5, 0x4c)
-            time.sleep(5/GAME_HZ)
-            key(5, 0x4c, True)
-            time.sleep(5/GAME_HZ)
+        swat(20)
         if mode == 'turn':
-            # Repeatedly replace ring columns on the same stretch.
+            # Cross both thresholds on each pass through the same dry
+            # stretch. Keep swatting to avoid the second street's patrol.
             for _ in range(4):
                 key(6, 0x4d, True)
                 key(4, 0x4b)
-                time.sleep(24/GAME_HZ)
+                swat(6)
                 key(4, 0x4b, True)
                 key(6, 0x4d)
-                time.sleep(24/GAME_HZ)
+                swat(6)
             key(6, 0x4d, True)
             time.sleep(10/GAME_HZ)
         if mode == 'reverse':
@@ -217,7 +235,7 @@ def check_basic(ram, labels, mode):
     state = {'exit-title': 0, 'exit-play': 1, 'exit-win': 2, 'exit-loss': 3}[mode]
     assert ram[labels['state']] == state, 'Unexpected game state before X'
     if mode == 'exit-play':
-        assert ram[labels['rx']] > 0, 'Joystick input did not start play'
+        assert struct.unpack_from('<H', ram, labels['worldX'])[0] > 0, 'Joystick input did not start play'
     # Derive the original BASIC screen address and format from the saved
     # VIC-IV state. Require the echo, a separate result and a fresh READY.
     def vic(reg):
@@ -256,11 +274,12 @@ def ami_lookup(strips, frames):
     return poses
 
 
-def check_rrb(ram, get, camera, top, feet, dx, poses):
+def check_rrb(ram, get, camera, top, feet, world_x, dx, poses):
     # Offsets are relative to the coarse map. The VIC-IV applies the
     # remaining camera displacement to both the street and Ami.
-    x = max(0, 320*get('room') + 2*get('rx') + dx - 4 - (camera & ~7))
+    x = max(0, world_x + dx - 4 - (camera & ~7))
     y = feet - 24 - (top & ~7)
+    assert 0 <= x < 320 and 8 <= y < 184, ('Ami outside the playfield', x, y)
     token = 0x1000 | ((y & 7) << 13) | x
     pose = None
     for row in range(1, 26):
@@ -295,7 +314,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
         frame = frames[i*768:(i+1)*768]
         wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c]
         dx, dy = pixels[0][0]-wanted[0][0], pixels[0][1]-wanted[0][1]
-        if abs(dx-ami[0]) <= 2 and abs(dy-ami[1]) <= 21:
+        if abs(dx-ami[0]) <= MAX_SHIFT and abs(dy-ami[1]) <= 21:
             if pixels == [(x+dx, y+dy, c) for x, y, c in wanted]:
                 print('Complete RRB pose', i, 'at', dx, dy)
                 return
@@ -323,7 +342,7 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
         for y in range(row*8, row*8+8):
             v = y + y0
             for x in range(320):
-                if row and 120 <= x < 200 and mode in ('vertical', 'summit'):
+                if row and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and mode in ('vertical', 'summit'):
                     continue
                 u = x + left
                 if row:
@@ -338,11 +357,11 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
 
     assert matches(0, 0, 0), 'HUD shifted or corrupted'
     # The screenshot can precede the exit dump by one game tick. Exclude
-    # the middle columns on a high jump, where Ami overlaps the skyline.
+    # Ami's projected columns on a high jump, where she overlaps the skyline.
     for y0 in (top, *(top+d for n in range(1, 7) for d in (-n, n))):
         if not 0 <= y0 <= 64:
             continue
-        for left in (camera, camera-2, camera+2, camera-1, camera+1):
+        for left in (camera, *(camera+d for n in range(1, MAX_PAN+1) for d in (-n, n))):
             if 0 <= left <= 2240 and all(matches(row, left, y0) for row in range(1, 8)):
                 print('Fixed HUD and skyline match at', left, y0)
                 if (left, y0) == (camera, top):
@@ -355,7 +374,7 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
                             u = x + camera % 8
                             cell = VISIBLE + STRIDE*(v//8) + 2*(u//8)
                             glyph = struct.unpack_from('<H', ram, cell)[0]
-                            if not fixed and ax-2 <= x < ax+34 and ay-21 <= y < ay+45:
+                            if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-21 <= y < ay+45:
                                 # One tick of horizontal motion or a long fall.
                                 continue
                             overlay = 0
@@ -380,7 +399,7 @@ def main():
     parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'climb', 'summit', 'vertical', 'fall',
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall',
                  'finish', 'restart', 'exit-title', 'exit-play', 'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
@@ -400,15 +419,21 @@ def main():
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
     get = lambda name: ram[labels[name]]
     word = lambda name: struct.unpack_from('<H', ram, labels[name])[0]
-    camera, top, feet, dx = view(get, word('camera'), word('viewX'))
-    print(args.mode, 'camera', camera, top, 'feet', get('feet'), 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
+    camera, top, feet, dx = view(get, word)
+    world_x = word('worldX')
+    centre = world_x + dx + 12 - camera
+    print(args.mode, 'camera', camera, top, 'world', world_x, word('feet'),
+          'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
+          'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
+    assert 0 <= world_x <= 2512 and world_x % 2 == 0 and get('room') == world_x//320
+    assert get('pan') in (0, 1, 255)
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'finish':
-        assert get('room') == 7 and camera == 2240 and get('hp') > 0
+        assert world_x == 2512 and get('room') == 7 and camera == 2240 and get('hp') > 0
     if args.mode in ('title', 'rerun'):
-        assert camera == get('room') == get('rx') == 0 and top == 64
-        assert get('hp') == 3 and get('score') == 0 and get('feet') == 240
+        assert camera == get('room') == world_x == 0 and top == 64
+        assert get('hp') == 3 and get('score') == 0 and word('feet') == 240
     assert 0 <= camera <= 2240 and 0 <= top <= 64
     first = max(0, min(272, camera//8 - 3))
     loads = struct.unpack_from('<H', ram, labels['columnLoads'])[0]
@@ -417,7 +442,7 @@ def main():
     if args.mode in ('reverse', 'turn'):
         assert loads > 48+first, 'No refills on reversal'
     elif args.mode == 'restart':
-        assert first == camera == get('rx') == get('room') == 0 and top == 64
+        assert first == camera == world_x == get('room') == 0 and top == 64
         assert loads == 320+48 and get('hp') == 3 and get('score') == 0
     else:
         assert loads == 48+first
@@ -453,21 +478,34 @@ def main():
         if row < (2 if args.mode in ('vertical', 'summit') else 8):
             assert ram[screen:screen+2*count] == expected, 'Incorrect skyline'
     if args.mode == 'play':
-        assert get('rx') > 0 and get('feet') < 240 and not get('grounded'), 'Jump not captured'
+        assert world_x > 0 and word('feet') < 240 and not get('grounded'), 'Jump not captured'
+        assert camera == 0 and top == 64, 'Street jump moved the camera'
     if args.mode == 'scroll':
         assert get('room') >= 1 and camera > 160, 'No right crossing'
+        assert get('pan') == 1 and abs(centre-144) <= 2, 'Right look-ahead missing'
     if args.mode == 'reverse':
         assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
+        assert get('pan') == 255 and abs(centre-176) <= 2, 'Left look-ahead missing'
+    # Only the five digital port bits come from our keypad script.
+    # Xemu with sound disabled can hold the POTX (fire 2) bit high.
+    digital = get('keys') & 31
+    if args.mode == 'turn':
+        assert get('face') == 0 and not digital and get('pan') == 0
+        assert abs(centre-144) <= 2, 'Repeated turns lost the right look-ahead'
+    if args.mode == 'settle':
+        assert get('face') == 5 and not digital and get('grounded')
+        assert get('pan') == 0 and 116 <= centre <= 132, 'Camera drifted after short turn'
+        assert camera > 0 and top == 64 and world_x == word('prevX')
     if args.mode == 'climb':
-        assert get('feet') == 112 and get('grounded') and 0 < top < 64 and top % 8
+        assert word('feet') == 112 and get('grounded') and 0 < top < 64 and top % 8
     if args.mode in ('vertical', 'summit'):
-        assert top == 0 and get('feet') < 65 and not get('grounded')
+        assert top == 0 and word('feet') < 65 and not get('grounded')
         assert bool(get('keys') & 8) == (args.mode == 'summit')
     if args.mode == 'fall':
         assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
     frames = Path('gen/ami_frames.bin').read_bytes()
     poses = ami_lookup(files['AMIRRB'], frames)
-    ami = check_rrb(ram, get, camera, top, feet, dx, poses)
+    ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses)
     check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
     print('Xemu OK: all cache slots, pinned glyphs, poses, screen, camera and input')
 

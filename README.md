@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2f2 stable](releases/stage2f2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2f2/CATWALK65.D81) | [Test results](docs/stage2f2.md)
+**[Stage 2g test build](releases/stage2g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2g/CATWALK65.D81) | [Hardware checklist](docs/stage2g.md) | [Stage 2f2 stable](releases/stage2f2)
 
 Guide Ami home through eight connected streets at sunset. Find eight
 optional fish, avoid puddles and swat rats. The camera follows Ami
@@ -8,7 +8,7 @@ up to the rooftops and back down. Each section has an extra striped
 awning high above the street. To win, reach the heart door at pavement
 height in section 8.
 
-![Same route at the original pace on the left and 80% speed on the right](docs/img/stage2f2.gif)
+![Ami climbs the awnings, jumps off the roof and turns back in the next street](docs/img/stage2g.gif)
 
 ## Play
 
@@ -22,23 +22,24 @@ In the first street, jump right onto the low awning, then to the one
 with the fish. Jump from its right end onto the roof awning. Jump
 straight up to see the stars or jump right again for a long fall.
 
-## Stage 2f2
+## Stage 2g
 
-Ami runs at 80 pixels per second, down from 100. She takes a little
-longer to jump and land while reaching the same ledges. The rats
-slow down with her. The camera, Ami's position and joystick polling
-still update at 50 Hz on PAL. All 84 poses and colours are unchanged
-from [Stage 2f1](docs/stage2f1.md).
+Ami can turn and take a few steps without moving the whole street.
+On longer runs the camera leaves more space in front of her. A jump
+from the pavement keeps the view steady. The camera follows her up
+the awnings and looks down on a long fall. The HUD stays fixed.
 
-On 2026-12-17 the owner confirmed [build f5a3726](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2f2-stable)
-on a physical MEGA65 and chose it as the new development baseline.
-The build, disk, CPU and 16 Xemu checks passed.
+Ami, patrols and level objects now share world coordinates. All eight
+streets, the 84 poses and the 80 px/s pace from [Stage 2f2](docs/stage2f2.md)
+are unchanged. The build, disk, CPU and 17 Xemu checks passed. Physical
+MEGA65 confirmation is pending. [Stage 2f2](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2f2-stable)
+is the latest hardware-confirmed version.
 
 [Stage 2f stable](releases/stage2f) · [Stage 2e stable](releases/stage2e) · [Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2f2 tests from build as described in [the test notes](docs/stage2f2.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2g tests from build as described in [the test notes](docs/stage2g.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

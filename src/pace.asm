@@ -48,9 +48,22 @@ sampleInput:
 // Render at 0.8, 1.6, 2.4, 3.2 and 4.0 ticks. Only the displayed
 // positions are blended. The physics always uses the exact endpoints.
 projectFrame:
- lda fromX
+ // Store only the old low bytes. Successive endpoints are never
+ // more than 21 pixels apart, including when a page boundary is crossed.
+ Blend(fromX, camera, viewX)
+ Blend(fromY, cameraY, viewY)
+ Blend(fromFeet, feet, viewFeet)
+ lda prevX
  sec
- sbc camera
+ sbc worldX
+ jsr fraction
+ sta viewDX
+ rts
+
+.macro Blend(previous, current, result) {
+ lda previous
+ sec
+ sbc current
  jsr fraction
  ldx #0
  cmp #$80
@@ -58,36 +71,12 @@ projectFrame:
  dex
 !:
  clc
- adc camera
- sta viewX
+ adc current
+ sta result
  txa
- adc camera+1
- sta viewX+1
- lda fromY
- sec
- sbc cameraY
- jsr fraction
- clc
- adc cameraY
- sta viewY
- lda fromFeet
- sec
- sbc feet
- jsr fraction
- clc
- adc feet
- sta viewFeet
- // One step is two pixels. The wrap at 160 keeps the low two bits
- // of a signed step, even across a street boundary.
- lda prevX
- sec
- sbc rx
- and #3
- tax
- lda stepDelta,x
- jsr fraction
- sta viewDX
- rts
+ adc current+1
+ sta result+1
+}
 
 // Return round(signed A * phase / 5). Movement deltas are at most
 // 21 pixels, so the magnitude times four plus two fits in one byte.
@@ -127,7 +116,6 @@ fraction:
  lda #0
  rts
 
-stepDelta: .byte 0,2,0,$fe
 phase: .byte 0
 fromX: .byte 0
 fromY: .byte 0
@@ -135,6 +123,6 @@ fromFeet: .byte 0
 fromPose: .byte 0
 magnitude: .byte 0
 viewX: .word 0
-viewY: .byte 0
-viewFeet: .byte 0
+viewY: .word 0
+viewFeet: .word 0
 viewDX: .byte 0

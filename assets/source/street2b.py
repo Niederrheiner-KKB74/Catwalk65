@@ -296,14 +296,23 @@ def tables(fish_words):
     msg = lines[1].split('.byte ')[1].split(',')
     msg[35] = digits[len(STREET)]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
-    for name, pos, scale in [('lefts', 0, 4), ('rights', 1, 4), ('tops', 2, 8)]:
-        offset = RISE if name == 'tops' else 0
-        values = [p[pos]*scale+offset for platforms, _ in STREET for p in platforms]
-        lines.append(name + ': .byte ' + ','.join(map(str, values)))
-    for name, values in [('fishX', [(p[1][0]+2)*4 for p, _ in STREET]),
-                         ('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET]),
-                         ('water', [x//2-6 for _, x in STREET])]:
-        lines.append(name + ': .byte ' + ','.join(map(str, values)))
+    # Stage 2g. All gameplay tables contain absolute world pixels.
+    # Split the bytes for indexed 6502 loads. The disk artwork is unchanged.
+    def positions(name, values):
+        assert all(0 <= v < 65536 for v in values)
+        for suffix, shift in (('', 0), ('Hi', 8)):
+            lines.append(name + suffix + ': .byte ' +
+                         ','.join(str((v >> shift) & 255) for v in values))
+
+    for i, name in enumerate(('lefts', 'rights', 'tops')):
+        positions(name, [(RISE if i == 2 else n*320)+p[i]*8
+                         for n, (platforms, _) in enumerate(STREET) for p in platforms])
+    positions('fishX', [n*320+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
+    positions('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET])
+    positions('water', [n*320+x-12 for n, (_, x) in enumerate(STREET)])
+    positions('ratStart', [n*320+x for n in range(len(STREET)) for x in (120, 224)])
+    positions('minX', [n*320+x for n in range(len(STREET)) for x in (50, 168)])
+    positions('maxX', [n*320+x for n in range(len(STREET)) for x in (144, 252)])
     # Keep logical IDs on disk. Pin the small contiguous fish range
     # after the HUD in chip RAM so collection never mutates the cache.
     first, last = min(fish_words), max(fish_words)

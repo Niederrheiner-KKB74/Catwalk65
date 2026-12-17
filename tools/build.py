@@ -137,8 +137,8 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x3C00:
-        sys.exit('PRG must end before loader scratch at $3C00')
+    if 0x2001 + len(data) - 2 > 0x4000:
+        sys.exit('PRG must end before the display at $4000')
 
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')

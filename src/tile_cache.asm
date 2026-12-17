@@ -5,7 +5,7 @@
 .const TILE_TAGS = $9700
 .const RING_BYTES = CACHE_COLS*2
 .const LAST_WINDOW = CW_ROOMS*40-CACHE_COLS
-.label projection = $3c00
+.label projection = SCRATCH
 .if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 33) { .error "Check ring geometry" }
 .if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+$800 != FISH) { .error "Cache overlaps pinned glyphs" }
 .if (FISH + CW_FISH_COUNT*64 > WORLD || WORLD+32*PROJ_BYTES > $60000) { .error "Projection overflow" }

@@ -1,11 +1,11 @@
-# Stage 2f2 stable
+# Stage 2g test build
 
-Use hardware-confirmed Stage 2f2 (f5a3726) as the development baseline.
-Run the simulation at 40 Hz and present Ami and the camera
-at 50 Hz on PAL. Keep gameplay positions separate from interpolated
-positions in src/pace.asm. Keep the 84 Stage 2f1 poses, X return to
-BASIC and matching PRG and four SEQ files together. Preserve all releases
-through Stage 2f2. See docs/stage2f2.md for test results.
+Stage 2g builds on hardware-confirmed Stage 2f2 (f5a3726). Use 16-bit
+world pixels for gameplay in src/world.asm. Derive the street from
+worldX and use src/camera.asm for the viewport. Keep the 40 Hz pace
+and 50 Hz PAL interpolation separate. Preserve the 84 Ami poses, X
+return to BASIC and four SEQ files. Keep releases through Stage 2f2
+intact. See docs/stage2g.md for checks and status.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

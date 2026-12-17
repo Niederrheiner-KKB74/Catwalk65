@@ -1,4 +1,74 @@
-# Stage 2f2 memory map
+# Stage 2g memory map
+
+All ranges are inclusive. SYS 8448 starts the loader. The game uses
+the original 96 KiB street cache and puts Ami's RRB strips in bank 1.
+
+| Bank 0 | Purpose |
+|---|---|
+| $FA-$FB | Indirect pointer, saved on entry and restored on exit |
+| $2001-$200C | BASIC SYS stub |
+| $2100-$38D9 | Engine, RRB and exit routines, palette, descriptors and state |
+| $3B00-$3F03 | Loader and transfer descriptors |
+| $4000-$54D7 | 29 screen rows, 184 bytes each. Visible start at $4006 |
+| $5500-$69D7 | Clean page with inactive RRB entries |
+| $6C00-$7BFF | Four rat buffers, FCM words $01B0-$01EF |
+| $7C00-$7E3F | Shared scratch for loader, projection setup and one rat pose |
+| $8000-$847F | Two 24 × 24 rat poses |
+| $9700-$A2FF | 1,536 cached logical tile IDs |
+| $A300-$A35F | 48 world column tags |
+| $A360-$A3FF | Padding cleared with the tag pages |
+| $A400-$A4B4 | 144 palette bytes, 33 VIC bytes, CIA port and direction, $FA-$FB |
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000-$800B4BF | Streamed into the cache | 46,272 |
+| L1MAP | $8200000-$820527F | Streamed one map word at a time | 21,120 |
+| ACTORS | $8300000-$830047F | $7C00-$7E3F | Shared scratch for loader, projection setup and one rat pose |
+| $8000-$847F | 1,152 |
+| AMIRRB | $8302000-$830F63F | $12000-$1F63F | 54,848 |
+
+The loader moved up to make room for the world and camera code.
+The engine leaves 550 bytes before the loader and the loader ends
+252 bytes before the display. The loader, cache projection setup
+and rat renderer reuse the aligned scratch area at different times.
+
+| Bank 0 | Purpose |
+|---|---|
+| $240A | PAL scheduler entry |
+| $2506-$2512 | Phase, previous low bytes, pose, scratch and display coordinates |
+| $2866 | Camera tracking entry |
+| $29B4-$29B7 | Camera X and Y in world pixels |
+| $29B8-$29BB | Camera limits of 2240 and 64 |
+| $29BC | Horizontal tracking direction |
+| $3501-$3650 | Four 84-byte Ami strip tables |
+| $388B-$388E | Ami's world X and feet Y, both 16-bit words |
+| $3893-$3894 | Previous world X |
+| $38A0-$38BF | Sixteen rat positions in separate low and high byte arrays |
+| $38C0-$38CF | Patrol directions |
+
+AMIRRB stores 214 pages of 256 bytes plus one 64-byte guard. The build
+and assembler check the generated size against the $1F800 boundary.
+There are 448 unused bytes before the colour window.
+
+Ami occupies FCM words $0480-$07D8. The final $07D8 is a transparent
+guard. This keeps the DOS area $10000-$11FFF, colour window
+$1F800-$1FFFF and ROM banks $20000-$3FFFF clear.
+
+| Chip RAM | Use |
+|---|---|
+| $40000-$57FFF | 48 × 32 street tiles, FCM words $1000-$15FF |
+| $58000-$587FF | 32 pinned HUD and font entries |
+| $58800-$58A7F | 10 pinned fish glyphs |
+| $59000-$5A7FF | 32 projection rows of 96 words each |
+
+The visible width is 89 words after three hidden guard words. The
+first HUD entry is at $4006 and the wrapped HUD entry is at $4110.
+Ami's first possible GOTOX is at $4162. Colour RAM offsets $2000-$34D7
+hold the attributes. The two HUD tokens use $2000 and $210A. Rows
+1-25 each have GOTOX attributes at offsets 164 and 174 from the
+start of the visible row. See [Stage 2g design](design.md).
+
+# Stage 2f2 memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the loader. The game uses
 the original 96 KiB street cache and puts Ami's RRB strips in bank 1.

@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2f2.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2g.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -51,7 +51,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert 0x3700 <= j < 0x3c00 - 16
+        assert 0x3b00 <= j and j+17 <= 0x4000
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -61,13 +61,13 @@ class StartupRam(list):
         assert n and b[11] < 16 and b[14] < 16
         assert dst+n <= 0x1f800 or dst >= 0x8000000, 'Startup wrote into the cache'
         if dst >= 0x8000000:
-            assert src == 0x3c00 and n <= 256
+            assert src == 0x7c00 and n <= 256
             assert any(a <= dst and dst+n <= a+len(self.expected[f])
                        for f, (a, _, _) in SLOTS.items())
             if not self.no_attic:
                 self.attic.update(enumerate(self[src:src+n], dst))
             return
-        if dst == 0x3c00:
+        if dst == 0x7c00:
             assert n <= 256 and src % 256 == 0
             self.reads.append((src, n))
         else:
@@ -76,7 +76,7 @@ class StartupRam(list):
         if src >= 0x8000000:
             self[dst:dst+n] = [self.attic.get(i, 0) for i in range(src, src+n)]
         else:
-            assert dst == 0x3c00
+            assert dst == 0x7c00
             self[dst:dst+n] = self[src:src+n]
 
 
@@ -167,7 +167,7 @@ def boot(files, labels, fault='', device=8):
     text = output.decode('ascii')
     assert not any(ram[0x40000:0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 2F2 - ATTIC OK' in text
+        assert 'CATWALK65 2G - ATTIC OK' in text
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
@@ -198,4 +198,4 @@ if __name__ == '__main__':
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2f2 loader OK')
+    print('Stage 2g loader OK')
