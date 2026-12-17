@@ -1,9 +1,9 @@
-# Stage 2f test build
+# Stage 2f stable
 
 Stage 2f adds a 32x24 FCM RRB Ami in src/ami_rrb.asm and an X return
 to BASIC in src/exit.asm. Keep the four Stage 2f SEQ files together
-on the D81. Preserve all releases through hardware-confirmed Stage 2e.
-See docs/stage2f.md for testing and the pending hardware checklist.
+on the D81. Preserve all releases through hardware-confirmed Stage 2f.
+See docs/stage2f.md for the test results and outstanding art feedback.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

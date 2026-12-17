@@ -1,6 +1,7 @@
 # Stage 2f — RRB Ami and X to BASIC
 
-The [Stage 2f build](stage2f.md) keeps the Stage 2e physics, collision
+[Stage 2f](stage2f.md) is the hardware-confirmed baseline.
+It keeps the Stage 2e physics, collision
 boxes, eight streets, joystick controls and tile cache. L1MAP and
 L1GFX match the stable disk byte for byte. ACTORS now contains only
 the two original rat poses. The rats still use CPU composition.
@@ -52,7 +53,7 @@ See the [memory map](memory_map.md) for all ranges.
 
 # Stage 2e — dynamic FCM tile cache (historical)
 
-[Stage 2e](stage2e.md) is the hardware-confirmed baseline.
+[Stage 2e](stage2e.md) introduced the street cache.
 It keeps the 2,560 × 264 street, controls, game
 logic and all four SEQ payloads from [Stage 2d](stage2d.md). The change
 is how the renderer turns map entries into visible tiles. The Stage 2d

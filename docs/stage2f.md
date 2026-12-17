@@ -1,8 +1,12 @@
 # Stage 2f — Ami in the raster rewrite buffer and X to BASIC
 
-**Test build, 2026-12-17.** Both builds produced identical files.
-Disk read-back, loader, CPU and Xemu checks passed. Physical MEGA65
-confirmation is pending. [Stage 2e](stage2e.md) remains the stable build.
+**Stable.** On 2026-12-17 the owner confirmed [build 97b9f82](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/97b9f8245e82a817ad2a7017fca4005fd2e99c33)
+in Xemu and on a physical MEGA65. Both builds produced identical files.
+Disk read-back, loader, CPU and Xemu checks passed. The two binaries
+match the SHA-256 manifest. The release directory retains its original notes.
+
+The owner also requested brighter, more alert eyes and more complete
+walking, jumping and falling animations for the next build.
 
 [Disk](../releases/stage2f/CATWALK65.D81) | [Checksums](../releases/stage2f/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 
@@ -88,5 +92,4 @@ sound disabled and `--wait 22`. Allow more boot time on a slower host.
 All twelve in-game captures contained one complete Ami pose matching
 the indexed pixels. Separate checks compared the street, HUD, right
 border and chip data. The four BASIC captures were checked in screen
-RAM. Physical input, sound and hardware RRB timing still need the
-owner's test.
+RAM. The owner confirmed the physical MEGA65 run separately.
