@@ -1,7 +1,7 @@
-"""Windows Xemu Stage 2b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2c smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
-The optional --play pass sends SDL keypad events only to that child window.
+The optional input passes send SDL keypad events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
 """
 import argparse
@@ -14,6 +14,8 @@ import subprocess
 import struct
 import tempfile
 import time
+
+from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
 
@@ -56,7 +58,7 @@ def game_window(proc):
     return windows[0]
 
 
-def play(hwnd):
+def play(hwnd, mode):
     def key(number, scan, up=False):
         msg = 0x101 if up else 0x100
         flags = 1 | (scan << 16) | (0xc0000000 if up else 0)
@@ -67,6 +69,34 @@ def play(hwnd):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
+    if mode == 'finish':
+        # PAL route, one attack edge every eight frames. Stop pulsing fire
+        # before the door so it cannot start a second game after victory.
+        start = time.monotonic()
+        jumps = [98, 222, 406, 554, 746, 866, 1046, 1198]
+        for frame in range(1240):
+            time.sleep(max(0, start + frame/50 - time.monotonic()))
+            if frame % 4 == 0:
+                key(5, 0x4c, bool(frame % 8))
+            if frame in jumps:
+                key(8, 0x48)
+            elif frame-5 in jumps:
+                key(8, 0x48, True)
+        time.sleep(1.0)
+        key(6, 0x4d, True)
+        return
+    if mode in ('scroll', 'reverse'):
+        # Keep swatting while crossing right, then optionally come back.
+        for _ in range(20):
+            key(5, 0x4c)
+            time.sleep(.10)
+            key(5, 0x4c, True)
+            time.sleep(.10)
+        if mode == 'reverse':
+            key(6, 0x4d, True)
+            key(4, 0x4b)
+            time.sleep(1.7)
+        return
     time.sleep(.32)
     key(8, 0x48)
     time.sleep(.12)
@@ -101,8 +131,8 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            if args.play:
-                play(hwnd)
+            if args.mode != 'title':
+                play(hwnd, args.mode)
             ctypes.windll.user32.PostMessageW(hwnd, 0x10, 0, 0)  # WM_CLOSE, flush screenshot and RAM
             if proc.wait(timeout=10) != 0:
                 raise RuntimeError('Xemu did not shut down cleanly')
@@ -110,8 +140,39 @@ def run(args, temp):
             if proc.poll() is None:
                 proc.terminate()
                 proc.wait()
-    shutil.copyfile(temp / 'shot.png', 'xemu-play.png' if args.play else 'xemu-title.png')
+    shutil.copyfile(temp / 'shot.png', f'xemu-{args.mode}.png')
     return (temp / 'ram.bin').read_bytes()
+
+
+def check_picture(mode, ram, files, camera):
+    # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
+    # first physical pixel in each pair. The VIC drops red bit zero here.
+    image = Image.open(f'xemu-{mode}.png').convert('RGB')
+    palette = Path('gen/palette.bin').read_bytes()
+    colors = [tuple(v % 16*16 + v//16 for v in palette[i::32]) for i in range(32)]
+    gfx = files['L1GFX']
+
+    def matches(row, left):
+        for y in range(row*8, row*8+8):
+            for x in range(320):
+                u = x + left
+                if row:
+                    word = struct.unpack_from('<H', files['L1MAP'], row*640 + 2*(u//8))[0]
+                else:
+                    word = struct.unpack_from('<H', ram, 0x4008 + 2*(x//8))[0]
+                offset = (word-0x1000)*64 + (y % 8)*8 + u % 8
+                rgb = image.getpixel((80+2*x, 88+2*y))
+                if any(abs(a-b) > 1 for a, b in zip(rgb, colors[gfx[offset]])):
+                    return False
+        return True
+
+    assert matches(0, 0), 'HUD shifted or corrupted'
+    # The screenshot can precede the exit dump by one game tick.
+    for left in (camera, camera-2, camera+2, camera-1, camera+1):
+        if 0 <= left <= 2240 and all(matches(row, left) for row in range(1, 8)):
+            print('Fixed HUD and skyline match at pixel', left)
+            return
+    raise AssertionError('Visible street does not match the map')
 
 
 def main():
@@ -119,7 +180,10 @@ def main():
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
-    parser.add_argument('--play', action='store_true', help='start, move right and jump')
+    modes = parser.add_mutually_exclusive_group()
+    parser.set_defaults(mode='title')
+    for mode in ('play', 'scroll', 'reverse', 'finish'):
+        modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')
@@ -131,18 +195,36 @@ def main():
         ram = run(args, Path(temp))
     for name, (_, chip, _) in SLOTS.items():
         assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
-    first = b''.join(files['L1MAP'][y*640:y*640+80] for y in range(25))
-    assert ram[0x4000:0x47d0] == first, 'Incorrect street page'
-    screen = struct.unpack_from('<1000H', ram, 0x3000)
+    get = lambda name: ram[labels[name]]
+    camera = struct.unpack_from('<H', ram, labels['camera'])[0]
+    print(args.mode, 'camera', camera, 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
+    expected_state = {'title': 0, 'finish': 2}.get(args.mode, 1)
+    assert get('state') == expected_state, f"Unexpected state {get('state')}"
+    if args.mode == 'finish':
+        assert get('room') == 7 and camera == 2240 and get('hp') > 0
+    assert 0 <= camera <= 2240
+    start = camera // 8 * 2
+    count = 80 if camera == 2240 else 82
     static = range(0x1000, 0x1000+len(files['L1GFX'])//64)
-    assert all(t in static or 0x1d0 <= t < 0x200 for t in screen), 'Invalid FCM word'
-    assert any(0x1f0 <= t < 0x200 for t in screen), 'Missing Ami'
-    assert screen[40:320] == struct.unpack_from('<280H', first, 80), 'Incorrect skyline'
-    assert ram[labels['state']] == int(args.play), 'Unexpected game state'
-    if args.play:
-        assert ram[labels['rx']] > 0, 'No movement'
-        assert ram[labels['feet']] < 176 and not ram[labels['grounded']], 'Jump not captured'
-    print('Xemu OK: all four chip copies match,', 'jump in progress' if args.play else 'title screen')
+    assert struct.unpack_from('<H', ram, 0x4006)[0] == 0x1000+(camera & 7), 'HUD fine offset'
+    for row in range(1, 25):
+        offset = row*640+start
+        expected = files['L1MAP'][offset:offset+count]
+        page = 0x4a06+row*96
+        assert ram[page:page+count] == expected, f'Incorrect cached row {row}'
+        screen = 0x4006+row*96
+        words = struct.unpack_from('<41H', ram, screen)
+        assert all(t in static or 0x1b0 <= t < 0x200 for t in words), f'Bad glyph in row {row}'
+        if row < 8:
+            assert ram[screen:screen+count] == expected, 'Incorrect skyline'
+    if args.mode == 'play':
+        assert get('rx') > 0 and get('feet') < 176 and not get('grounded'), 'Jump not captured'
+    if args.mode == 'scroll':
+        assert get('room') >= 1 and camera > 160, 'No right crossing'
+    if args.mode == 'reverse':
+        assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
+    check_picture(args.mode, ram, files, camera)
+    print('Xemu OK: all chip copies, screen, camera and input')
 
 
 if __name__ == '__main__':

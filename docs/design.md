@@ -1,4 +1,44 @@
-# Stage 2b · 16-bit FCM street
+# Stage 2c — horizontal scrolling
+
+[Stage 2c](stage2c.md) keeps the eight sections and all four data files
+from the hardware-confirmed Stage 2b. The streets now form a continuous
+2,560 × 200 playfield. The camera moves horizontally only.
+
+## Position and camera
+
+Ami's left edge in world pixels is `320 * room + 2 * rx`. Crossing a
+section wraps the local coordinate in 0–159 and updates the HUD counter.
+It preserves jump velocity, attack and damage timers. Each of the eight
+fish has a collected flag. Each rat has its own position and direction.
+Living rats patrol even off screen. Patrol limits keep contact and swat
+range within a single section. Restart resets all sections together.
+
+[The camera](../src/scroll.asm) targets `clamp(worldX - 148, 0, 2240)`,
+centering the 24-pixel pose. Each tick it moves two pixels toward the
+target, slowing to one pixel when the remaining distance is four pixels
+or less. The street stops at either end while Ami continues to move.
+
+## Display
+
+The H320 playfield shows 40 columns plus one for fine scrolling. Each
+[screen row](memory_map.md) contains three hidden cells on the left,
+41 fetched cells and four hidden cells on the right. The VIC-IV uses
+$D058 = 96, $D05E = 41 and $D05A = 120. With `fine = camera & 7`,
+$D04C is `80 - 2 * fine` and $D05C stays at 80. The first cell of row
+zero is a GOTOX to `fine` in logical pixels, followed by 40 HUD glyphs.
+$D051 bit 7 stays clear. This offsets the playfield shift for that row.
+
+When the camera enters a new tile column, 24 DMA copies refresh the clean
+playfield from bank 5. Each row uses 82 bytes, reduced to 80 at the last
+possible column to avoid reading past the map. One 2,400-byte DMA restores
+the screen each frame. Rendering projects fish and rats in both visible
+sections using signed offsets and rejects offscreen objects before reducing
+coordinates to a byte. Hidden cells let partial 4 × 4 actor blocks span
+the visible edges. Four rat buffers indexed by patrol number modulo four
+keep adjacent sections independent. Ami is composited last. The existing
+vertical clipping protects the HUD above the highest awnings.
+
+# Stage 2b · 16-bit FCM street (historical)
 
 [Stage 2b](stage2b.md) is the hardware-confirmed baseline.
 

@@ -1,9 +1,10 @@
-# Stage 2b stable
+# Stage 2c test build
 
-Continue from the hardware-confirmed Stage 2b in src/main.asm. Preserve
-all releases through Stage 2b. Stage 2b uses a 16-bit FCM map and eight fixed views.
-Use the complete D81 with its four SEQ files. See docs/stage2b.md for
-verification, hardware status and the isolated Windows Xemu test.
+Stage 2c adds continuous horizontal scrolling in src/main.asm and
+src/scroll.asm. Use the complete D81 with all four SEQ files. See
+docs/stage2c.md for verification and the pending hardware checklist.
+Stage 2b is the hardware-confirmed baseline. Preserve all releases
+through Stage 2b.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

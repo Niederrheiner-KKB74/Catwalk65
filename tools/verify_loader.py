@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2b.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2c.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -48,7 +48,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert 0x3000 <= j < 0x3c00 - 16
+        assert 0x3700 <= j < 0x3c00 - 16
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -180,4 +180,4 @@ if __name__ == '__main__':
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2b loader OK')
+    print('Stage 2c loader OK')

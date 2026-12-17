@@ -1,4 +1,4 @@
-// Startup overlay, reclaimed by the game when the first playfield is drawn.
+// Startup only. The game reuses the loader's transfer buffer for poses.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -339,7 +339,7 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_air:       .text "AMIAIR,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2B - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2C - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -375,4 +375,4 @@ ld_table:
     LdFile(ld_actors, ld_air, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
     LdFile(ld_air, ld_names_end, $a800, $8302000, CW_LEN_AIR, CW_SUM_AIR)
 ld_table_end:
-.if (* > $3c00) { .error "Stage 2b loader exceeds startup overlay" }
+.if (* > $3c00) { .error "Stage 2c loader overlaps transfer buffer" }

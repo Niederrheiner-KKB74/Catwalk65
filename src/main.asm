@@ -3,15 +3,21 @@
 #import "../build/gen/stage2.inc"
 .const ATLAS = $40000
 .const WORLD = $50000
-.const PAGE = $4000
-.const SCREEN = $3000
-.const VIEW_BYTES = 40*2
-.const ROW_BYTES = CW_ROOMS*VIEW_BYTES
-.const PAGE_BYTES = 25*VIEW_BYTES
+// Keep room-local physics in two-pixel units. The camera uses full pixels.
+.const SCREEN = $4000
+.const PAGE = $4a00
+.const PITCH = 48*2
+.const GUARD = 3
+.const VISIBLE = SCREEN+GUARD*2
+.const HUD = VISIBLE+2
+.const ROW_BYTES = CW_ROOMS*80
+.const PAGE_BYTES = 25*PITCH
+.const CAMERA_MAX = (CW_ROOMS-1)*320
 .const FONT_HI = ATLAS >> 14
-.if (CW_ROOMS < 1 || CW_ROOMS > 9 || CW_LEN_MAP != CW_ROOMS*PAGE_BYTES) { .error "Invalid street geometry" }
+.if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_LEN_MAP != 25*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
-.if (PAGE+PAGE_BYTES > $7400 || SCREEN+PAGE_BYTES > $3c00) { .error "Buffers overlap" }
+.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
+.if (PITCH != 96 || GUARD != 3 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -67,16 +73,22 @@ game_start:
  lda $d07a
  and #$ef
  sta $d07a
- lda #$30
+ lda #<VISIBLE
+ sta $d060
+ lda #>VISIBLE
  sta $d061
  lda #$20
  sta $d065
- lda #80
+ lda #PITCH
  sta $d058
+ lda #80
  sta $d04c
- lda #40
- sta $d05e
  sta $d05c
+ lda #41
+ sta $d05e
+ lda $d051
+ and #$7f
+ sta $d051
  lda #24
  sta $d07b
  lda #120
@@ -103,6 +115,25 @@ game_start:
  sta $d701
  lda #<clear
  sta $d705
+ lda #>hudColorJob
+ sta $d701
+ lda #<hudColorJob
+ sta $d705
+ // Seed both hidden margins with the blank FCM glyph.
+ ldx #0
+!blank:
+ lda #0
+ .for(var i=0;i<10;i++){
+ sta PAGE+240*i,x
+ }
+ lda #FONT_HI
+ .for(var i=0;i<10;i++){
+ sta PAGE+240*i+1,x
+ }
+ inx
+ inx
+ cpx #240
+ bne !blank-
  lda #$c0
  sta $dc02
  lda #$80
@@ -149,61 +180,44 @@ reset:
  sta score
  sta hurt
  sta face
- lda #1
- sta state
-enter:
- // Gather 40 columns from each of the 25 wide world rows, once per entry.
- ldx room
- lda maplo,x
- sta mapSrc
- lda maphi,x
- sta mapSrc+1
- lda #<PAGE
- sta mapDst
- lda #>PAGE
- sta mapDst+1
- ldx #25
-!row:
- lda #>mapJob
- sta $d701
- lda #<mapJob
- sta $d705
- clc
- lda mapSrc
- adc #<ROW_BYTES
- sta mapSrc
- lda mapSrc+1
- adc #>ROW_BYTES
- sta mapSrc+1
- clc
- lda mapDst
- adc #VIEW_BYTES
- sta mapDst
- bcc !+
- inc mapDst+1
-!:
- dex
- bne !row-
- lda #0
- sta got
  sta vy
  sta landing
  sta attack
  sta rx
+ sta prevX
+ sta camera
+ sta camera+1
+ ldx #(CW_ROOMS-1)
+!clearFish:
+ sta got,x
+ dex
+ bpl !clearFish-
+ lda #$ff
+ sta cached
+ sta cached+1
+ ldx #(2*CW_ROOMS-2)
+!initPair:
+ lda #60
+ sta rats,x
+ lda #112
+ sta rats+1,x
+ lda #$ff
+ sta dir,x
  lda #1
+ sta dir+1,x
+ dex
+ dex
+ bpl !initPair-
+ lda #1
+ sta state
  sta grounded
  lda #176
  sta feet
- lda #60
- sta rats
- lda #112
- sta rats+1
- lda #$ff
- sta dir
- lda #1
- sta dir+1
  rts
 tick:
+ jsr update
+ jmp follow
+update:
  inc timer
  lda sound
  beq !+
@@ -262,40 +276,49 @@ play:
 !:
  lda keys
  and #4
- beq !+
+ beq !right+
  lda #5
  sta face
  lda rx
- beq !+
+ bne !left+
+ lda room
+ beq !right+
+ dec room
+ lda #160
+ sta rx
+!left:
  dec rx
-!:
+!right:
  lda keys
  and #8
  beq vertical
  lda #0
  sta face
  inc rx
+ ldx room
+ cpx #(CW_ROOMS-1)
+ beq !door+
+ lda rx
+ cmp #160
+ bcc vertical
+ inc room
+ lda #0
+ sta rx
+ jmp vertical
+!door:
  lda rx
  cmp #136
  bcc vertical
- ldx room
- cpx #(CW_ROOMS-1)
- bne more
  lda feet
  cmp #176
- bne block
+ beq !win+
+ dec rx
+ jmp vertical
+!win:
  lda #2
  sta state
  lda #60
  jmp beep
-block:
- dec rx
- jmp vertical
-more:
- cmp #148
- bcc vertical
- inc room
- jmp enter
 vertical:
  lda feet
  sta old
@@ -353,7 +376,7 @@ land:
  inc grounded
 collect:
  ldx room
- lda got
+ lda got,x
  bne enemies
  lda rx
  sec
@@ -368,7 +391,7 @@ collect:
  cmp #30
  bcs enemies
  inc score
- inc got
+ inc got,x
  lda #48
  jsr beep
 enemies:
@@ -385,29 +408,40 @@ enemies:
  bcs safe
  jsr damage
 safe:
- ldx #1
-enemy:
- lda rats,x
- bpl !+
- jmp next
-!:
+ // All patrols have a persistent slot. Bounds keep each rat far enough
+ // from a seam that only the local pair can touch Ami.
  lda timer
  and #1
- bne collide
+ bne !local+
+ ldx #(2*CW_ROOMS-1)
+!patrol:
  lda rats,x
+ bmi !skip+
  clc
  adc dir,x
  sta rats,x
  cmp minX,x
- bne !+
+ bne !max+
  lda #1
  sta dir,x
-!:
+!max:
  lda rats,x
  cmp maxX,x
- bne collide
+ bne !skip+
  lda #255
  sta dir,x
+!skip:
+ dex
+ bpl !patrol-
+!local:
+ lda room
+ asl
+ sta pair
+ tax
+ inx
+enemy:
+ lda rats,x
+ bmi next
 collide:
  lda feet
  cmp #164
@@ -456,8 +490,9 @@ damage:
 survive:
  rts
 next:
+ cpx pair
+ beq !+
  dex
- bmi !+
  jmp enemy
 !:
  rts
@@ -470,15 +505,24 @@ beep:
  lda #6
  sta sound
  rts
-minX: .byte 25,84
-maxX: .byte 72,126
+minX: .fill CW_ROOMS*2,25+59*mod(i,2)
+maxX: .fill CW_ROOMS*2,72+54*mod(i,2)
+
+#import "scroll.asm"
 
 render:
+ jsr preparePage
  // Restore full character words, including both bytes under previous actors.
  lda #>pageJob
  sta $d701
  lda #<pageJob
  sta $d705
+ // One GOTOX before the HUD cancels the playfield's fine offset.
+ lda camera
+ and #7
+ sta VISIBLE
+ lda #$10
+ sta VISIBLE+1
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -488,9 +532,9 @@ render:
  ldy #78
 readMsg:
  lda $ffff,x
- sta $3000,y
+ sta HUD,y
  lda #FONT_HI
- sta $3001,y
+ sta HUD+1,y
  dey
  dey
  dex
@@ -503,7 +547,7 @@ readMsg:
  lda #HEART
  ldy #16
 !hearts:
- sta $3000,y
+ sta HUD,y
  iny
  iny
  dex
@@ -511,56 +555,46 @@ readMsg:
 !:
  ldx score
  lda msg4,x
- sta $3024
+ sta HUD+36
  ldx room
  lda msg4+1,x
- sta $3042
+ sta HUD+66
 showFish:
- lda got
- bne draw
- ldx room
- lda fishX,x
- sta xx
- lda fishY,x
- sta yy
- jsr address
- lda room
- asl
- asl
- tax
- ldy #0
-!fish:
- lda fishTiles,x
- sta ($fa),y
- inx
- iny
- cpy #4
- bne !fish-
-draw:
- ldx #1
-!rat:
- stx index
- lda rats,x
- bmi !skip+
- sta xx
- lda #152
- sta yy
- lda dst,x
- sta base
- lda #4
- ldy dir,x
- bpl !+
- lda #9
-!:
- jsr actor
-!skip:
- ldx index
- dex
- bpl !rat-
+ lda firstSection
+ sta section
+ sec
+ lda #12
+ sbc trim
+ sta origin
+ lda #0
+ sbc #0
+ sta origin+1
+ jsr drawSection
+ inc section
+ lda section
+ cmp #CW_ROOMS
+ bcs !ami+
+ clc
+ lda origin
+ adc #160
+ sta origin
+ lda origin+1
+ adc #0
+ sta origin+1
+ jsr drawSection
+!ami:
  lda hurt
  and #4
  bne done
- lda rx
+ // Two-pixel steps relative to the padded screen.
+ ldx room
+ lda roomLo,x
+ clc
+ adc rx
+ sec
+ sbc coarseX
+ clc
+ adc #12
  sta xx
  // A jump from the highest awning can put the top of the pose at -2.
  // Clip the source to the playfield, never index a row above the HUD.
@@ -636,7 +670,7 @@ crest:
  clc
  adc face
  rts
-dst: .byte $74,$78
+dst: .byte $6c,$70,$74,$78
 address:
  lda yy
  lsr
@@ -714,6 +748,11 @@ copy:
  // Physical byte address = FCM word << 6. A previous actor in bank 0
  // can already be in this cell, so read the actual screen, not the map.
  ldx cell
+ // The fourth 96-byte row is one page beyond the 8-bit Y offset.
+ cpx #12
+ bne !+
+ inc $fb
+!:
  ldy offsets,x
  lda ($fa),y
  sta tileSrc+1
@@ -732,7 +771,7 @@ copy:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda #1                         // $7400-$7fff = FCM $01d0-$01ff
+ lda #1                         // $6c00-$7fff = FCM $01b0-$01ff
  sta ($fa),y
  lda #>tileJob
  sta $d701
@@ -829,14 +868,23 @@ paint:
  rts
 clear:
  .byte $80,0,$81,$ff,$0a,0,3
- .word 2000,0
+ .word PAGE_BYTES,0
+ .byte 0
+ .word $2000
+ .byte 8
+ .word 0
+hudColorJob:
+ // Same H320 GOTOX encoding as WorldFight65 Stage 10. Only row 0
+ // has a control word. Colour RAM starts exactly at the visible pointer.
+ .byte $80,0,$81,$ff,$0a,0,3
+ .word 1,$90
  .byte 0
  .word $2000
  .byte 8
  .word 0
 mapJob:
  .byte $0a,0,0
- .word VIEW_BYTES
+mapCount: .word 82
 mapSrc: .word 0
  .byte WORLD >> 16
 mapDst: .word 0
@@ -874,11 +922,11 @@ frameLo: .fill 10,<($8000+i*576)
 frameHi: .fill 10,>($8000+i*576)
  .fill 10,>($a800+i*576)
  .byte >tuck,>(tuck+576)
-maplo: .fill CW_ROOMS,<((WORLD & $ffff)+i*VIEW_BYTES)
-maphi: .fill CW_ROOMS,>((WORLD & $ffff)+i*VIEW_BYTES)
-offsets: .fill 16,floor(i/4)*80+mod(i,4)*2
-rowLo: .fill 25,<($3000+i*80)
-rowHi: .fill 25,>($3000+i*80)
+roomLo: .fill CW_ROOMS,<(i*160)
+roomHi: .fill CW_ROOMS,>(i*160)
+offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
+rowLo: .fill 25,<(SCREEN+i*PITCH)
+rowHi: .fill 25,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
 palette: .import binary "../build/gen/palette.bin"
 
@@ -886,7 +934,7 @@ state: .byte 0
 room: .byte 0
 hp: .byte 0
 score: .byte 0
-got: .byte 0
+got: .fill CW_ROOMS,0
 rx: .byte 0
 feet: .byte 0
 old: .byte 0
@@ -903,8 +951,9 @@ last: .byte 0
 timer: .byte 0
 sound: .byte 0
 delta: .byte 0
-rats: .byte 0,0
-dir: .byte 0,0
+pair: .byte 0
+rats: .fill 2*CW_ROOMS,0
+dir: .fill 2*CW_ROOMS,0
 xx: .byte 0
 yy: .byte 0
 base: .byte 0
@@ -917,7 +966,7 @@ limit: .byte 0
 temp: .byte 0
 tuck: .import binary "../build/gen/tuck.bin"
 .if (*-tuck!=1152) { .error "Expected two tuck poses" }
-.if (*>$3000) { .error "code overflow" }
-// Disposable startup overlay. Never call it after resetting the game screen.
-*=$3000
+.if (*>$3700) { .error "code overflow" }
+// Startup loader. Leave a full page for its buffer at $3c00.
+*=$3700
 #import "stage2_loader.asm"

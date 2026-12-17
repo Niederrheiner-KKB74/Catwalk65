@@ -1,4 +1,38 @@
-# Stage 2b memory map
+# Stage 2c memory map
+
+All ranges are inclusive. SYS 8448 starts the loader. Only its transfer
+buffer is reused by the game. The two screen buffers have a 96-byte pitch.
+
+| Bank 0 | During startup | During play |
+|---|---|---|
+| $FA-$FB | System | Screen pointer |
+| $2001-$200C | BASIC SYS stub | Unused |
+| $2100-$313A | Engine, camera, tables and palette | Resident, including apex poses at $2CBB-$313A |
+| $3700-$3AE2 | Loader and descriptors | Unused |
+| $3C00-$3CFF | KERNAL and DMA buffer | Pose scratch extends through $3E3F |
+| $4000-$495F | Free | 48 × 25 screen words, VIC-IV start $4006, HUD text $4008 |
+| $4A00-$535F | Free | Clean copy, map data at $4A06 + 96 × row for rows 1–24 |
+| $6C00-$7BFF | Free | Four 16-tile rat buffers, words $01B0-$01EF |
+| $7C00-$7FFF | Free | Ami's 16 tiles, words $01F0-$01FF |
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000–$800A47F | $40000–$4A47F | 42112 |
+| L1MAP | $8200000–$8203E7F | $50000–$53E7F | 16000 |
+| ACTORS | $8300000–$830167F | $8000–$967F | 5760 |
+| AMIAIR | $8302000–$830367F | $A800–$BE7F | 5760 |
+
+The four SEQ files and their addresses are unchanged from Stage 2b.
+The atlas holds 658 FCM glyphs, words $1000-$1291. The first map byte
+for playfield row r is $50000 + 640r + 2 × floor(camera / 8). At the
+right limit the last copy ends exactly at $53E7F.
+
+Colour RAM offsets $2000-$295F cover 2,400 bytes starting at the first
+displayed cell. The first attribute pair is $90,$00 for the HUD GOTOX.
+The DOS area $10000-$11FFF, colour window $1F800-$1FFFF and ROM
+$20000-$3FFFF remain reserved. See [Stage 2c tests](stage2c.md).
+
+# Stage 2b memory map (historical)
 
 Addresses are inclusive. SYS 8448 starts the one-shot loader. It checks all four
 transfers, then the first frame reclaims the loader area.
