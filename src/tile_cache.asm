@@ -9,7 +9,7 @@
 .if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 33) { .error "Check ring geometry" }
 .if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+$800 != FISH) { .error "Cache overlaps pinned glyphs" }
 .if (FISH + CW_FISH_COUNT*64 > WORLD || WORLD+32*PROJ_BYTES > $60000) { .error "Projection overflow" }
-.if ($8000+CW_LEN_ACTORS > TILE_TAGS || TILE_TAGS+CACHE_COLS*64 != COL_TAGS || COL_TAGS+$100 > $a800) { .error "Tag overlap" }
+.if ($8000+CW_LEN_ACTORS > TILE_TAGS || TILE_TAGS+CACHE_COLS*64 != COL_TAGS || COL_TAGS+$100 > $a400) { .error "Tag overlap" }
 .if (CW_FISH_FIRST < 32 || (CW_FISH_FIRST+CW_FISH_COUNT)*64 > CW_LEN_GFX) { .error "Invalid pinned fish" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
@@ -30,6 +30,17 @@
 
 initCache:
  // Run once, after KERNAL I/O. Restarting a round keeps all valid tags.
+ // RUN after returning to BASIC reuses the loaded PRG and descriptors.
+ lda #0
+ sta ringRow
+ sta columnLoads
+ sta columnLoads+1
+ sta tileLoads
+ sta tileLoads+1
+ lda #<WORLD
+ sta projectDst
+ lda #>WORLD
+ sta projectDst+1
  lda #$ff
  ldx #0
 !invalidate:

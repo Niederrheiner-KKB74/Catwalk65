@@ -10,7 +10,7 @@
 // Keep room-local physics in two-pixel units. The camera uses full pixels.
 .const SCREEN = $4000
 .const PAGE = $5500
-.const PITCH = 90*2
+.const PITCH = 92*2
 .const BUFFER_ROWS = 29
 .const CAMERA_BOTTOM = (CW_ROWS-25)*8
 .const GROUND = CAMERA_BOTTOM+176
@@ -18,15 +18,15 @@
 .const VISIBLE = SCREEN+GUARD*2
 .const HUD = VISIBLE+2
 .const ROW_BYTES = CW_ROOMS*80
-.const HUD_WRAP = VISIBLE+PITCH+45*2
-.const WRAP_COLOR = $2000+PITCH+45*2
+.const HUD_WRAP = VISIBLE+PITCH+41*2
+.const WRAP_COLOR = $2000+PITCH+41*2
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
 .const CAMERA_MAX = (CW_ROOMS-1)*320
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
-.if (PITCH != 180 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
+.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -48,6 +48,7 @@ game_start:
  sta $d02f
  lda #$53
  sta $d02f
+ jsr system_save
  lda $d05d
  and #$7f
  sta $d05d
@@ -93,7 +94,7 @@ game_start:
  lda #80
  sta $d04c
  sta $d05c
- lda #86
+ lda #89
  sta $d05e
  lda $d051
  and #$7f
@@ -110,13 +111,13 @@ game_start:
  sta $d04e
  lda #232
  sta $d04a
- ldx #31
+ ldx #47
 !:
  lda palette,x
  sta $d100,x
- lda palette+32,x
+ lda palette+48,x
  sta $d200,x
- lda palette+64,x
+ lda palette+96,x
  sta $d300,x
  dex
  bpl !-
@@ -135,10 +136,10 @@ game_start:
  lda #0
  .for(var i=0;i<BUFFER_ROWS;i++){
  sta PAGE+PITCH*i,x
- sta PAGE+PITCH*i+90,x
+ sta PAGE+PITCH*i+PITCH/2,x
  }
  inx
- cpx #90
+ cpx #(PITCH/2)
  beq !+
  jmp !blank-
 !:
@@ -162,10 +163,16 @@ game_start:
  sta $d405
  lda #$84
  sta $d406
+ jsr initAmi
  jsr initCache
  jsr reset
  lda #0
  sta state
+ sta keys
+ sta last
+ sta timer
+ sta sound
+ sta resumeDisplay
  jsr render
  lda #$1b
  sta $d011
@@ -177,6 +184,10 @@ loop:
  lda $d012
  cmp #248
  beq !-
+ jsr poll_exit
+ bcc !+
+ jmp exit_to_basic
+!:
  lda $dc00
  eor #255
  and #31
@@ -643,33 +654,9 @@ showFish:
  sta origin+1
  jsr drawSection
 !ami:
- lda hurt
- and #4
- bne done
- // Two-pixel steps relative to the padded screen.
- ldx room
- lda roomLo,x
- clc
- adc rx
- sec
- sbc coarseX
- clc
- adc #12
- sta xx
- // The upper ledge and camera bounds keep the full pose below the HUD.
- lda feet
- sec
- sbc coarseY
- sbc #24
- sta yy
- lda #$7c
- sta base
- jsr choosePose
- jsr actor
-done:
- rts
+ jmp drawAmi
 
-// 0..4 and 5..9 are the original banks. 10..14 and 15..19 are new.
+// Preserve the jump timing. Each direction now has a dedicated idle pose.
 choosePose:
  lda grounded
  beq inAir
@@ -681,7 +668,10 @@ choosePose:
  bne !pose+
  lda keys
  and #12
- beq !pose+
+ bne !walk+
+ lda #4
+ bne !pose+
+!walk:
  lda timer
  lsr
  lsr
@@ -743,7 +733,7 @@ address:
  adc #0
  sta $fb
  rts
-// Compose a 4 by 4 block of FCM tiles, preserving the pixels under transparent fur.
+// Compose a 4 by 4 block of FCM tiles, preserving the pixels under transparent rat pixels.
 actor:
  tax
  lda frameLo,x
@@ -754,43 +744,6 @@ actor:
  sta $d701
  lda #<job
  sta $d705
- // Airborne attacks keep the body angle. Stamp claws on Ami's scratch copy.
- lda base
- cmp #$7c
- bne !plain+
- lda grounded
- bne !plain+
- lda attack
- beq !plain+
- ldx #21
- ldy face
- beq !+
- ldx #2
-!:
- lda #8
- sta $3c00+10*24,x
- sta $3c00+13*24,x
- sta $3c00+16*24,x
- // Centre of the three-pixel arc, column 22 or 1.
- inx
- cpy #0
- beq !+
- dex
- dex
-!:
- sta $3c00+11*24,x
- sta $3c00+14*24,x
- sta $3c00+17*24,x
- inx
- cpy #0
- beq !+
- dex
- dex
-!:
- sta $3c00+12*24,x
- sta $3c00+15*24,x
- sta $3c00+18*24,x
-!plain:
  jsr address
  lda base
  sta tileDst+1
@@ -804,7 +757,7 @@ copy:
  // Physical byte address = FCM word << 6. A previous actor in bank 0
  // can already be in this cell, so read the actual screen, not the map.
  ldx cell
- // The 180-byte stride wraps the low offset at rows two and three.
+ // The 184-byte stride wraps the low offset at rows two and three.
  cpx #8
  beq !carry+
  cpx #12
@@ -830,7 +783,7 @@ copy:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda #1                         // $6c00-$7fff = FCM $01b0-$01ff
+ lda #1                         // $6c00-$7bff = FCM $01b0-$01ef
  sta ($fa),y
  lda #>tileJob
  sta $d701
@@ -963,14 +916,12 @@ src: .word 0
  .word 0
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
+#import "ami_rrb.asm"
+#import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
-frameLo: .fill 10,<($8000+i*576)
- .fill 10,<($a800+i*576)
- .byte <tuck,<(tuck+576)
-frameHi: .fill 10,>($8000+i*576)
- .fill 10,>($a800+i*576)
- .byte >tuck,>(tuck+576)
+frameLo: .byte <$8000,<($8000+576)
+frameHi: .byte >$8000,>($8000+576)
 roomLo: .fill CW_ROOMS,<(i*160)
 roomHi: .fill CW_ROOMS,>(i*160)
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
@@ -978,6 +929,7 @@ rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
 palette: .import binary "../build/gen/palette.bin"
+.if (*-palette!=3*EXIT_COLOURS) { .error "Unexpected palette size" }
 
 resumeDisplay: .byte 0
 state: .byte 0
@@ -1014,8 +966,6 @@ shift: .byte 0
 line: .byte 0
 limit: .byte 0
 temp: .byte 0
-tuck: .import binary "../build/gen/tuck.bin"
-.if (*-tuck!=1152) { .error "Expected two tuck poses" }
 .if (*>$3700) { .error "code overflow" }
 // Startup loader. Leave a full page for its buffer at $3c00.
 *=$3700

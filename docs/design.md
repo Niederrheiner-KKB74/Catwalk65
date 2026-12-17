@@ -1,4 +1,56 @@
-# Stage 2e — dynamic FCM tile cache
+# Stage 2f — RRB Ami and X to BASIC
+
+The [Stage 2f build](stage2f.md) keeps the Stage 2e physics, collision
+boxes, eight streets, joystick controls and tile cache. L1MAP and
+L1GFX match the stable disk byte for byte. ACTORS now contains only
+the two original rat poses. The rats still use CPU composition.
+
+## Ami
+
+The [art generator](../assets/source/ami_rrb.py) draws Ami at 32 × 24
+using a common 17 × 15 face. The brown markings run from the eyes to
+the nose. Short horizontal whiskers, a tan muzzle and a dark chin
+separate the face from the chest. The face moves in whole pixels, so
+the eyes and mouth keep the same shape at the top and bottom of a jump.
+Palette slots 32-47 are dedicated to Ami. Index 0 is transparent.
+
+AMIRRB stores 17 poses per direction, including six airborne attacks.
+The generator mirrors the finished poses. Each of four 8-pixel-wide
+columns starts with one blank glyph and contains three FCM glyphs in
+vertical order. A final blank glyph ends the file. The loader checks
+the actual chip copies, including the last 64-byte page fragment.
+
+The [emitter](../src/ami_rrb.asm) writes a GOTOX and four FCM words
+per row. For pose p, column c and output row r the word is
+`$0481 + 16*p + 4*c + r`. The VIC-IV reads up to seven lines back
+into the preceding glyph. The fourth row reads the end of the picture
+and the following transparent guard. H320 uses CHRXSCL 120, RRB double
+buffering and logical pixel coordinates. Both axes subtract only the
+coarse camera position. The VIC-IV already applies fine scrolling.
+
+The centre of the wider pose stays on the original collision box except
+at the left stop, where the image clamps to zero. A page copy clears
+Ami during damage blinks and before each new frame. The first street
+row has room for both the masked HUD continuation and Ami at her highest
+jump. Slots 82-86 draw Ami. Slot 87 returns to X=319 and slot 88 draws
+one transparent cell. This closes the line through fine X=7 without
+clearing the street to Ami's right or leaving stale border pixels.
+
+## BASIC return
+
+After disk I/O, [exit.asm](../src/exit.asm) saves the affected VIC-IV
+registers and palette entries, CIA port A and its direction, and the two
+scratch bytes. The main loop drains the keyboard queue each frame.
+X or x silences the SID, waits for key release, restores the display
+and input state, enables IRQs and returns through the original SYS
+stack frame. The loader retains its own error return.
+
+A fresh RUN reloads the four SEQ files and resets projection addresses,
+cache counters, the RRB colour destination and input history. Fire
+after a win or loss still restarts the round with the existing cache.
+See the [memory map](memory_map.md) for all ranges.
+
+# Stage 2e — dynamic FCM tile cache (historical)
 
 [Stage 2e](stage2e.md) is the hardware-confirmed baseline.
 It keeps the 2,560 × 264 street, controls, game

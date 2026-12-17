@@ -1,9 +1,9 @@
-# Stage 2e stable
+# Stage 2f test build
 
-Continue from the hardware-confirmed Stage 2e in src/main.asm,
-src/scroll.asm and src/tile_cache.asm. Preserve all releases through
-Stage 2e. Use the complete D81 with its four SEQ files. See
-docs/stage2e.md for cache tests and hardware confirmation.
+Stage 2f adds a 32x24 FCM RRB Ami in src/ami_rrb.asm and an X return
+to BASIC in src/exit.asm. Keep the four Stage 2f SEQ files together
+on the D81. Preserve all releases through hardware-confirmed Stage 2e.
+See docs/stage2f.md for testing and the pending hardware checklist.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

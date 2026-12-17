@@ -89,9 +89,10 @@ ld_files:
     sta ld_index
 ld_copies:
     jsr ld_prepare
-    // Only the two pose files have permanent bank-0 destinations.
-    // Banks 4 and 5 belong to the runtime cache from the outset.
+    // Rats live in bank 0, Ami in bank 1. Only a zero page AND bank
+    // means Attic-only. Keep DOS below $12000 and colour RAM free.
     lda ld_copy+LD_DST+1
+    ora ld_copy+LD_DST+2
     beq !verify+
     LdRun(ld_copy)
 !verify:
@@ -150,10 +151,11 @@ ld_prepare:
     sta ld_name+1
     lda ld_table+2,x
     sta ld_len
+    // Chip slots are page-aligned. The descriptor's low byte stays 0.
     lda ld_table+3,x
-    sta ld_copy+LD_DST
-    lda ld_table+4,x
     sta ld_copy+LD_DST+1
+    lda ld_table+4,x
+    sta ld_copy+LD_DST+2
     lda ld_table+5,x
     sta ld_write+LD_DST
     sta ld_copy+LD_SRC
@@ -172,14 +174,16 @@ ld_prepare:
     lda ld_table+10,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
-    // Verify from the same address the renderer will use. Reset the
-    // source megabyte and bank when switching from L1MAP to ACTORS.
+    // Verify the exact chip bank and page used by the renderer.
     lda ld_copy+LD_DST+1
+    ora ld_copy+LD_DST+2
     beq !attic+
+    lda ld_copy+LD_DST+1
     sta ld_read+LD_SRC+1
+    lda ld_copy+LD_DST+2
+    sta ld_read+LD_SRC+2
     lda #0
     sta ld_read+LD_SRC_MB
-    sta ld_read+LD_SRC+2
     rts
 !attic:
     lda ld_copy+LD_SRC_MB
@@ -355,9 +359,9 @@ ld_sum:       .word 0
 ld_gfx:       .text "L1GFX,S,R"
 ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
-ld_air:       .text "AMIAIR,S,R"
+ld_rrb:       .text "AMIRRB,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2E - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2F - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -376,20 +380,20 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $a800) { .error "Invalid pose slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000) { .error "Invalid pose slot" }
     .word fileName
     .byte nameEnd-fileName
-    .word chip & $ffff
+    .word chip >> 8             // Page, then bank
     .word attic & $ffff
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16
 }
-.if ($8000+CW_LEN_ACTORS > $a800 || $a800+CW_LEN_AIR > $c000) { .error "Pose bank overflow" }
+.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB != 34*1024+64) { .error "Unexpected rat or Ami pose layout" }
 ld_table:
     LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
     LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
-    LdFile(ld_actors, ld_air, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
-    LdFile(ld_air, ld_names_end, $a800, $8302000, CW_LEN_AIR, CW_SUM_AIR)
+    LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
+    LdFile(ld_rrb, ld_names_end, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
 ld_table_end:
 .if (ld_table_end-ld_table != 4*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > $3c00) { .error "Stage 2e loader overlaps transfer buffer" }
+.if (* > $3c00) { .error "Stage 2f loader overlaps transfer buffer" }

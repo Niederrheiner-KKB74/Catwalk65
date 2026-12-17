@@ -335,10 +335,10 @@ drawSection:
  tay
  lda dst,y
  sta base
- lda #4
+ lda #0
  ldy dir,x
  bpl !+
- lda #9
+ lda #1
 !:
  jsr actor
 !skip:

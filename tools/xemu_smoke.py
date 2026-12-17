@@ -1,7 +1,7 @@
-"""Windows Xemu Stage 2e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2f smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
-The optional input passes send SDL keypad events only to that child window.
+The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
 """
 import argparse
@@ -18,6 +18,11 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
+
+STRIDE = 184
+VISIBLE = 0x4006
+HUD_WRAP = VISIBLE + STRIDE + 41*2
+AMI = VISIBLE + 82*2
 
 
 def copy_sd(src, dst):
@@ -58,12 +63,32 @@ def game_window(proc):
     return windows[0]
 
 
+def send_key(hwnd, vk, scan, up=False):
+    msg = 0x101 if up else 0x100
+    flags = 1 | (scan << 16) | (0xc0000000 if up else 0)
+    if not ctypes.windll.user32.PostMessageW(hwnd, msg, vk, flags):
+        raise RuntimeError('Could not send keyboard input to Xemu')
+
+
+def exit_game(hwnd, rerun):
+    # Hold X across several frames. An X leaking into the command line
+    # would cause a BASIC syntax error instead of PRINT or RUN.
+    send_key(hwnd, ord('X'), 0x2d)
+    time.sleep(.25)
+    send_key(hwnd, ord('X'), 0x2d, True)
+    time.sleep(.75)
+    scans = {'P': 0x19, 'R': 0x13, 'I': 0x17, 'N': 0x31, 'T': 0x14,
+             'U': 0x16, ' ': 0x39, '\r': 0x1c, **{str(i): i+1 for i in range(1, 6)}}
+    for ch in ('RUN\r' if rerun else 'PRINT 12345\r'):
+        send_key(hwnd, ord(ch), scans[ch])
+        time.sleep(.09)
+        send_key(hwnd, ord(ch), scans[ch], True)
+        time.sleep(.07)
+
+
 def play(hwnd, mode):
     def key(number, scan, up=False):
-        msg = 0x101 if up else 0x100
-        flags = 1 | (scan << 16) | (0xc0000000 if up else 0)
-        if not ctypes.windll.user32.PostMessageW(hwnd, msg, 0x60 + number, flags):
-            raise RuntimeError('Could not send keypad input to Xemu')
+        send_key(hwnd, 0x60 + number, scan, up)
 
     key(5, 0x4c)
     time.sleep(.15)
@@ -84,7 +109,12 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('finish', 'restart'):
+    if mode == 'exit-loss':
+        # Keep walking into hazards without jumping or attacking.
+        time.sleep(14)
+        key(6, 0x4d, True)
+        return
+    if mode in ('finish', 'restart', 'exit-win'):
         # PAL route, one attack edge every eight frames. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
@@ -162,8 +192,11 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            if args.mode != 'title':
+            if args.mode not in ('title', 'exit-title'):
                 play(hwnd, args.mode)
+            if args.mode.startswith('exit-') or args.mode == 'rerun':
+                exit_game(hwnd, args.mode == 'rerun')
+                time.sleep(args.wait if args.mode == 'rerun' else .75)
             ctypes.windll.user32.PostMessageW(hwnd, 0x10, 0, 0)  # WM_CLOSE, flush screenshot and RAM
             if proc.wait(timeout=10) != 0:
                 raise RuntimeError('Xemu did not shut down cleanly')
@@ -175,13 +208,90 @@ def run(args, temp):
     return (temp / 'ram.bin').read_bytes()
 
 
-def check_picture(mode, ram, files, camera, top):
+def check_basic(ram, labels, mode):
+    state = {'exit-title': 0, 'exit-play': 1, 'exit-win': 2, 'exit-loss': 3}[mode]
+    assert ram[labels['state']] == state, 'Unexpected game state before X'
+    if mode == 'exit-play':
+        assert ram[labels['rx']] > 0, 'Joystick input did not start play'
+    # Derive the original BASIC screen address and format from the saved
+    # VIC-IV state. Require the echo, a separate result and a fresh READY.
+    def vic(reg):
+        offset = ram.index(reg, labels['exitVicOffsets'], labels['system_save'])
+        return ram[labels['savedVic'] + offset - labels['exitVicOffsets']]
+
+    start = vic(0x60) | (vic(0x61) << 8) | (vic(0x62) << 16)
+    step = 1 + (vic(0x54) & 1)
+    screen = bytes(c & 127 for c in ram[start:start + 80*25*step:step])
+    command = bytes(ord(c) & 63 for c in 'PRINT 12345')
+    ready = bytes(ord(c) & 63 for c in 'READY.')
+    assert command in screen, f'BASIC command missing at ${start:x}'
+    result = screen.split(command, 1)[1]
+    assert b'12345' in result and ready in result.split(b'12345', 1)[1], 'No BASIC answer'
+    print('Xemu OK: X exited to BASIC, PRINT 12345 returned 12345 and READY.')
+
+
+def check_rrb(ram, get, camera, top):
+    # Offsets are relative to the coarse map. The VIC-IV applies the
+    # remaining camera displacement to both the street and Ami.
+    x = max(0, 320*get('room') + 2*get('rx') - 4 - (camera & ~7))
+    y = get('feet') - 24 - (top & ~7)
+    token = 0x1000 | ((y & 7) << 13) | x
+    pose = None
+    for row in range(1, 26):
+        goto, *glyphs = struct.unpack_from('<5H', ram, AMI+row*STRIDE)
+        relative = row - y//8
+        assert struct.unpack_from('<2H', ram, AMI+row*STRIDE+10) == (0x113f, 0x480)
+        if get('hurt') & 4 or not 0 <= relative < 4:
+            assert goto == 0x113f, ('stale Ami row', row, hex(goto))
+            continue
+        assert goto == token, ('Ami GOTOX', row, hex(goto), hex(token))
+        if relative == 0:
+            pose = (glyphs[0]-0x481)//16
+            assert 0 <= pose < 34, ('Ami pose', pose)
+        assert glyphs == [0x481 + 16*pose + 4*i + relative for i in range(4)], row
+    return x - camera % 8, y - top % 8, pose
+
+
+def check_ami_pixels(image, colors, frames, ami, blinking):
+    # A screenshot can predate the final RAM dump. Match the silhouette
+    # and every coloured pixel against a single complete pose, even in
+    # motion. Ami has a dedicated palette. Xemu drops red bit zero.
+    palette = [(r & 254, g, b) for r, g, b in colors]
+    ink = {color: i for i, color in enumerate(palette) if i >= 32}
+    assert len(ink) == 16 and set(ink).isdisjoint(palette[:32])
+    pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
+              if (c := image.getpixel((80+2*x, 88+2*y))) in ink]
+    if blinking and not pixels:
+        return
+    assert pixels, 'No RRB pixels in screenshot'
+    for i in range(34):
+        frame = frames[i*768:(i+1)*768]
+        wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c]
+        dx, dy = pixels[0][0]-wanted[0][0], pixels[0][1]-wanted[0][1]
+        if abs(dx-ami[0]) <= 2 and abs(dy-ami[1]) <= 21:
+            if pixels == [(x+dx, y+dy, c) for x, y, c in wanted]:
+                print('Complete RRB pose', i, 'at', dx, dy)
+                return
+    raise AssertionError('Ami has missing, shifted or stale pixels')
+
+
+def check_picture(mode, ram, files, camera, top, ami, blinking):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
     palette = Path('gen/palette.bin').read_bytes()
-    colors = [tuple(v % 16*16 + v//16 for v in palette[i::32]) for i in range(32)]
+    colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
+    frames = Path('gen/ami_frames.bin').read_bytes()
+    check_ami_pixels(image, colors, frames, ami, blinking)
+    border = image.getpixel((0, 0))
+    assert all(image.getpixel((719, y)) == border for y in range(88, 488)), 'Right border'
+    ax, ay, pose = ami
+    fixed = mode in ('title', 'rerun', 'restart')
+    if fixed:
+        assert pose == 4, ('Expected the idle pose', pose)
+        idle = frames[pose*768:(pose+1)*768]
+        assert len(idle) == 768 and any(idle)
 
     def matches(row, left, y0):
         for y in range(row*8, row*8+8):
@@ -217,14 +327,22 @@ def check_picture(mode, ram, files, camera, top):
                         v = y + top % 8
                         for x in range(320):
                             u = x + camera % 8
-                            cell = 0x4006 + 180*(v//8) + 2*(u//8)
+                            cell = VISIBLE + STRIDE*(v//8) + 2*(u//8)
                             glyph = struct.unpack_from('<H', ram, cell)[0]
-                            if glyph < 0x1000:
+                            if not fixed and ax-2 <= x < ax+34 and ay-21 <= y < ay+45:
+                                # One tick of horizontal motion or a long fall.
                                 continue
-                            pixel = ram[64*glyph + 8*(v % 8) + u % 8]
+                            overlay = 0
+                            if fixed and ax <= x < ax+32 and ay <= y < ay+24:
+                                overlay = idle[(y-ay)*32+x-ax]
+                            if not overlay and glyph < 0x1000:
+                                continue
+                            pixel = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
                             rgb = image.getpixel((80+2*x, 88+2*y))
                             assert all(abs(a-b) <= 1 for a, b in zip(rgb, colors[pixel])), (x, y)
                     print('Full static playfield matches chip RAM')
+                    if fixed:
+                        print('RRB Ami matches native 32x24 idle artwork')
                 return
     raise AssertionError('Visible street does not match the map')
 
@@ -236,7 +354,8 @@ def main():
     parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'climb', 'summit', 'vertical', 'fall', 'finish', 'restart'):
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'climb', 'summit', 'vertical', 'fall',
+                 'finish', 'restart', 'exit-title', 'exit-play', 'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
@@ -247,6 +366,9 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    if args.mode.startswith('exit-'):
+        check_basic(ram, labels, args.mode)
+        return
     for name, (_, chip, _) in SLOTS.items():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
@@ -254,10 +376,13 @@ def main():
     camera = struct.unpack_from('<H', ram, labels['camera'])[0]
     top = get('cameraY')
     print(args.mode, 'camera', camera, top, 'feet', get('feet'), 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
-    expected_state = {'title': 0, 'finish': 2}.get(args.mode, 1)
+    expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'finish':
         assert get('room') == 7 and camera == 2240 and get('hp') > 0
+    if args.mode in ('title', 'rerun'):
+        assert camera == get('room') == get('rx') == 0 and top == 64
+        assert get('hp') == 3 and get('score') == 0 and get('feet') == 240
     assert 0 <= camera <= 2240 and 0 <= top <= 64
     first = max(0, min(272, camera//8 - 3))
     loads = struct.unpack_from('<H', ram, labels['columnLoads'])[0]
@@ -286,19 +411,19 @@ def main():
             assert ram[dst:dst+64] == gfx[src:src+64], ('pixels', col, y)
     count = 40 if camera == 2240 else 41
     static = range(0x1000, 0x162a)
-    for addr in (0x4006, 0x4114):
+    for addr in (VISIBLE, HUD_WRAP):
         token = 0x1000 | ((top & 7) << 13) | (camera & 7)
         assert struct.unpack_from('<H', ram, addr)[0] == token, 'HUD fine offset'
     assert get('hudMask') == 0x98 and ram[labels['hudMask']+1] == (1 << (top & 7))-1
-    assert all(ram[0x4116+i] == ram[0x4008+i]+1 for i in range(0, 80, 2))
+    assert all(ram[HUD_WRAP+2+i] == ram[VISIBLE+2+i]+1 for i in range(0, 80, 2))
     for row in range(1, 25 if top == 64 else 26):
         expected = b''.join(struct.pack('<H', 0x1000 + ((camera//8+x) % 48)*32 + row+top//8-1)
                             for x in range(count))
-        page = 0x5506+row*180
+        page = 0x5506+row*STRIDE
         assert ram[page:page+2*count] == expected, f'Incorrect cached row {row}'
-        screen = 0x4006+row*180
+        screen = VISIBLE+row*STRIDE
         words = struct.unpack_from('<41H', ram, screen)
-        assert all(t in static or 0x1b0 <= t < 0x200 for t in words), f'Bad glyph in row {row}'
+        assert all(t in static or 0x1b0 <= t < 0x1f0 for t in words), f'Bad glyph in row {row}'
         if row < (2 if args.mode in ('vertical', 'summit') else 8):
             assert ram[screen:screen+2*count] == expected, 'Incorrect skyline'
     if args.mode == 'play':
@@ -314,7 +439,8 @@ def main():
         assert bool(get('keys') & 8) == (args.mode == 'summit')
     if args.mode == 'fall':
         assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
-    check_picture(args.mode, ram, files, camera, top)
+    ami = check_rrb(ram, get, camera, top)
+    check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0)
     print('Xemu OK: all cache slots, pinned glyphs, poses, screen, camera and input')
 
 

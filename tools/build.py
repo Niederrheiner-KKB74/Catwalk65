@@ -35,8 +35,8 @@ FCM_BASE = 0x40000 // 64
 DATA_FILES = (
     ('L1GFX', 'tiles.bin', 'GFX', None),
     ('L1MAP', 'maps.bin', 'MAP', ROOMS * 80 * MAP_ROWS),
-    ('ACTORS', 'actors.bin', 'ACTORS', 10 * 576),
-    ('AMIAIR', 'air.bin', 'AIR', 10 * 576),
+    ('ACTORS', 'actors.bin', 'ACTORS', 2 * 576),
+    ('AMIRRB', 'ami_rrb.bin', 'RRB', 34 * 1024 + 64),
 )
 
 

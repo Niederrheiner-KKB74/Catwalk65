@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2e.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2f.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -13,7 +13,7 @@ SLOTS = {
     'L1GFX':  (0x8000000, None, 'tiles.bin'),
     'L1MAP':  (0x8200000, None, 'maps.bin'),
     'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
-    'AMIAIR': (0x8302000, 0xa800, 'air.bin'),
+    'AMIRRB': (0x8302000, 0x12000, 'ami_rrb.bin'),
 }
 
 
@@ -28,6 +28,7 @@ def assets():
         files[name] = d81.read_file(disk, name)
         expected = Path('gen', SLOTS[name][2]) if i else Path('CATWALK.PRG')
         assert files[name] == expected.read_bytes()
+    assert len(files['ACTORS']) == 1152 and len(files['AMIRRB']) == 34880
     return files
 
 
@@ -57,7 +58,7 @@ class StartupRam(list):
         src = b[9] + (b[10] << 8) + (b[11] << 16) + (b[2] << 20)
         dst = b[12] + (b[13] << 8) + (b[14] << 16) + (b[4] << 20)
         assert n and b[11] < 16 and b[14] < 16
-        assert dst+n <= 0x40000 or dst >= 0x8000000, 'Startup wrote into the cache'
+        assert dst+n <= 0x1f800 or dst >= 0x8000000, 'Startup wrote into the cache'
         if dst >= 0x8000000:
             assert src == 0x3c00 and n <= 256
             assert any(a <= dst and dst+n <= a+len(self.expected[f])
@@ -123,8 +124,8 @@ def boot(files, labels, fault='', device=8):
             else:
                 opened = True
                 data = files[name]
-                if name == 'L1GFX' and fault == 'corrupt_gfx':
-                    # The last, partial page must be read back from Attic RAM.
+                if (name, fault) in (('L1GFX', 'corrupt_gfx'), ('AMIRRB', 'corrupt_rrb')):
+                    # Check the final partial page in Attic RAM and chip bank 1.
                     data = data[:-1] + bytes([data[-1] ^ 1])
                 if name == 'L1MAP':
                     if fault == 'short':
@@ -165,7 +166,7 @@ def boot(files, labels, fault='', device=8):
     text = output.decode('ascii')
     assert not any(ram[0x40000:0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 2E - ATTIC OK' in text
+        assert 'CATWALK65 2F - ATTIC OK' in text
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
@@ -191,9 +192,9 @@ if __name__ == '__main__':
         ('chkin', 'DISK ERROR: L1GFX'), ('read', 'DISK ERROR: L1GFX'),
         ('short', 'WRONG SIZE: L1MAP'), ('page', 'WRONG SIZE: L1MAP'),
         ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP'),
-        ('corrupt_gfx', 'CHECKSUM ERROR: L1GFX')
+        ('corrupt_gfx', 'CHECKSUM ERROR: L1GFX'), ('corrupt_rrb', 'CHECKSUM ERROR: AMIRRB')
     ]:
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2e loader OK')
+    print('Stage 2f loader OK')

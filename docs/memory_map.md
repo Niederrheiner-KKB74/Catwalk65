@@ -1,4 +1,50 @@
-# Stage 2e memory map
+# Stage 2f memory map
+
+All ranges are inclusive. SYS 8448 starts the loader. The game uses
+the original 96 KiB street cache and puts Ami's RRB strips in bank 1.
+
+| Bank 0 | Purpose |
+|---|---|
+| $FA-$FB | Indirect pointer, saved on entry and restored on exit |
+| $2001-$200C | BASIC SYS stub |
+| $2100-$33D0 | Engine, RRB and exit routines, palette, descriptors and state |
+| $3700-$3B03 | Loader and transfer descriptors |
+| $3C00-$3E3F | Shared scratch for loader, projection setup and one rat pose |
+| $4000-$54D7 | 29 screen rows, 184 bytes each. Visible start at $4006 |
+| $5500-$69D7 | Clean page with inactive RRB entries |
+| $6C00-$7BFF | Four rat buffers, FCM words $01B0-$01EF |
+| $8000-$847F | Two 24 × 24 rat poses |
+| $9700-$A2FF | 1,536 cached logical tile IDs |
+| $A300-$A35F | 48 world column tags |
+| $A360-$A3FF | Padding cleared with the tag pages |
+| $A400-$A4B4 | 144 palette bytes, 33 VIC bytes, CIA port and direction, $FA-$FB |
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000-$800B4BF | Streamed into the cache | 46,272 |
+| L1MAP | $8200000-$820527F | Streamed one map word at a time | 21,120 |
+| ACTORS | $8300000-$830047F | $8000-$847F | 1,152 |
+| AMIRRB | $8302000-$830A83F | $12000-$1A83F | 34,880 |
+
+Ami occupies FCM words $0480-$06A0. The final $06A0 is a transparent
+guard. This keeps the DOS area $10000-$11FFF, colour window
+$1F800-$1FFFF and ROM banks $20000-$3FFFF clear.
+
+| Chip RAM | Use |
+|---|---|
+| $40000-$57FFF | 48 × 32 street tiles, FCM words $1000-$15FF |
+| $58000-$587FF | 32 pinned HUD and font entries |
+| $58800-$58A7F | 10 pinned fish glyphs |
+| $59000-$5A7FF | 32 projection rows of 96 words each |
+
+The visible width is 89 words after three hidden guard words. The
+first HUD entry is at $4006 and the wrapped HUD entry is at $4110.
+Ami's first possible GOTOX is at $4162. Colour RAM offsets $2000-$34D7
+hold the attributes. The two HUD tokens use $2000 and $210A. Rows
+1-25 each have GOTOX attributes at offsets 164 and 174 from the
+start of the visible row. See [Stage 2f design](design.md).
+
+# Stage 2e memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the loader. The 96 KiB ring
 occupies bank 4 and the lower half of bank 5. The VIC-IV reads the
