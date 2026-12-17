@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2d test build](releases/stage2d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2d/CATWALK65.D81) | [Hardware checklist](docs/stage2d.md)
+**[Stage 2d stable](releases/stage2d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2d/CATWALK65.D81) | [Hardware checklist](docs/stage2d.md)
 
 Guide Ami home through eight connected streets at sunset. Find eight
 optional fish, avoid puddles and swat rats. The camera now follows Ami
@@ -22,11 +22,11 @@ In the first street, jump right onto the low awning, then to the one
 with the fish. Jump from its right end onto the roof awning. Jump
 straight up to see the stars or jump right again for a long fall.
 
-Stage 2d passed the build, disk, loader, gameplay and Xemu checks.
-Physical MEGA65 confirmation is pending. **[Stage 2c stable](releases/stage2c)**
-remains the latest [hardware-confirmed build](docs/stage2c.md).
+Stage 2d passed the build, disk, loader and gameplay checks.
+On 2026-12-17 the owner confirmed [build 55f1d7a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/55f1d7a2a0b043d43119b18fec60067b4ae955da)
+in Xemu and on a physical MEGA65.
 
-[Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
+[Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 

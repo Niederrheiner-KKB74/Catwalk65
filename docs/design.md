@@ -1,8 +1,9 @@
 # Stage 2d — vertical and diagonal scrolling
 
-[Stage 2d](stage2d.md) extends the eight streets of [Stage 2c](stage2c.md)
-upwards by 64 pixels. The 320 × 200 viewport travels over a 2,560 × 264
-map. Each section has a fourth one-way awning at roof height. The
+[Stage 2d](stage2d.md) is the hardware-confirmed baseline. It extends
+the eight streets of [Stage 2c](stage2c.md) upwards by 64 pixels.
+The 320 × 200 viewport travels over a 2,560 × 264 map.
+Each section has a fourth one-way awning at roof height. The
 [generator](../assets/source/street2b.py) draws all four ledges from the
 same geometry used for collisions. The original ground route, fish,
 patrols, jump velocities and joystick inputs remain available.
@@ -51,7 +52,7 @@ separate milestones.
 
 # Stage 2c — horizontal scrolling (historical)
 
-[Stage 2c](stage2c.md) is the hardware-confirmed baseline. It keeps the
+[Stage 2c](stage2c.md) introduced horizontal scrolling. It keeps the
 eight sections and all four data files from Stage 2b in a continuous
 2,560 × 200 playfield. The camera moves horizontally only.
 

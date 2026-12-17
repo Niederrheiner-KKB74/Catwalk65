@@ -1,9 +1,10 @@
 # Stage 2d — above the awnings
 
-**Test build, 2026-12-17.** Two builds produced identical files.
-Disk read-back, loader tests, gameplay checks and nine Xemu runs passed.
-Physical MEGA65 confirmation is pending. [Stage 2c](stage2c.md) remains
-the stable baseline.
+**Stable.** On 2026-12-17 the owner confirmed [build 55f1d7a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/55f1d7a2a0b043d43119b18fec60067b4ae955da)
+in Xemu and on a physical MEGA65. Two builds produced identical files.
+Disk read-back, loader tests, gameplay checks and nine automated Xemu
+runs passed. Both binaries match the SHA-256 manifest. The release
+directory preserves the original test package and its notes.
 
 [Disk](../releases/stage2d/CATWALK65.D81) | [Checksums](../releases/stage2d/SHA256SUMS) | [Camera and display](design.md) | [Memory](memory_map.md)
 
@@ -94,6 +95,6 @@ screen words and game state. The screenshot check compared the HUD and
 skyline with the font and map data. It allows a one-tick offset between
 the screenshot and the exit dump. All nine captures matched their exact
 camera positions, so the helper also checked every visible static tile
-against chip RAM at 320 × 200 resolution. Sound was disabled. The
-physical joystick, VIC-IV timing, HUD alignment and display edges still
-need confirmation on hardware.
+against chip RAM at 320 × 200 resolution. The automated runs used keypad
+input with sound disabled. The owner confirmed the physical MEGA65 run
+separately on 2026-12-17.
