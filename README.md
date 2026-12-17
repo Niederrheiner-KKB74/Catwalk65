@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2e test build](releases/stage2e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2e/CATWALK65.D81) | [Hardware checklist](docs/stage2e.md)
+**[Stage 2e stable](releases/stage2e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2e/CATWALK65.D81) | [Test results](docs/stage2e.md)
 
 Guide Ami home through eight connected streets at sunset. Find eight
 optional fish, avoid puddles and swat rats. The camera follows Ami
@@ -27,11 +27,11 @@ and the controls are unchanged. The CPU test reproduced the Stage 2d
 preview above byte for byte. For a quick cache test, cross from 1/8
 into 2/8, turn back several times and watch the windows and kerb.
 
-Stage 2e passed the build, disk, loader, gameplay and Xemu checks.
-Physical MEGA65 confirmation is pending. **[Stage 2d stable](releases/stage2d)**
-remains the latest [hardware-confirmed build](docs/stage2d.md).
+Stage 2e passed the build, disk, loader and gameplay checks.
+On 2026-12-17 the owner confirmed [build e4851a8](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/e4851a812d0b5eadda865ed922a744b950037ccd)
+in Xemu and on a physical MEGA65.
 
-[Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
+[Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 

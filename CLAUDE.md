@@ -1,9 +1,9 @@
-# Stage 2e test build
+# Stage 2e stable
 
-Stage 2e adds the Attic RAM tile cache in src/tile_cache.asm to the
-hardware-confirmed Stage 2d engine. Preserve all releases through
-Stage 2d. Use the complete D81 with its four SEQ files. See
-docs/stage2e.md for cache tests and the pending hardware checklist.
+Continue from the hardware-confirmed Stage 2e in src/main.asm,
+src/scroll.asm and src/tile_cache.asm. Preserve all releases through
+Stage 2e. Use the complete D81 with its four SEQ files. See
+docs/stage2e.md for cache tests and hardware confirmation.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

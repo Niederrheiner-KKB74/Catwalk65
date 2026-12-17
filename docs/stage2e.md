@@ -1,8 +1,10 @@
 # Stage 2e — streaming street tiles from Attic RAM
 
-**Test build, 2026-12-17.** Two builds produced identical binaries.
-Disk read-back, loader, CPU and Xemu tests passed. Physical MEGA65
-confirmation is pending. [Stage 2d](stage2d.md) remains the stable baseline.
+**Stable.** On 2026-12-17 the owner confirmed [build e4851a8](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/e4851a812d0b5eadda865ed922a744b950037ccd)
+in Xemu and on a physical MEGA65. Two builds produced identical binaries.
+Disk read-back, loader tests, CPU checks and eleven automated Xemu runs
+passed. Both binaries match the SHA-256 manifest. The release directory
+preserves the original test package and its notes.
 
 [Disk](../releases/stage2e/CATWALK65.D81) | [Checksums](../releases/stage2e/SHA256SUMS) | [Cache design](design.md) | [Memory](memory_map.md)
 
@@ -111,5 +113,5 @@ with the map and chip data. Counts below include the cold start.
 | `--finish` | Reached the heart door with three hearts | 320 | 7,024 |
 | `--restart` | Restarted at the first street after victory | 368 | 7,924 |
 
-The 50 Hz target and Attic RAM timing on a physical MEGA65 still need
-a hardware test.
+The owner confirmed the physical MEGA65 run separately. No frame-rate
+measurement was reported for the 50 Hz target.

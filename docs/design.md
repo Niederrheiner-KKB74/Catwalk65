@@ -1,8 +1,9 @@
 # Stage 2e — dynamic FCM tile cache
 
-[Stage 2e](stage2e.md) keeps the 2,560 × 264 street, controls, game
+[Stage 2e](stage2e.md) is the hardware-confirmed baseline.
+It keeps the 2,560 × 264 street, controls, game
 logic and all four SEQ payloads from [Stage 2d](stage2d.md). The change
-is how the renderer turns map entries into visible tiles. The stable
+is how the renderer turns map entries into visible tiles. The Stage 2d
 disk serves as a byte-level reference for the artwork and map.
 
 ## From disk to the VIC-IV
@@ -54,7 +55,7 @@ Ami and the rats still composite onto the restored screen. See the
 
 # Stage 2d — vertical and diagonal scrolling (historical)
 
-[Stage 2d](stage2d.md) is the hardware-confirmed baseline. It extends
+[Stage 2d](stage2d.md) extends
 the eight streets of [Stage 2c](stage2c.md) upwards by 64 pixels.
 The 320 × 200 viewport travels over a 2,560 × 264 map.
 Each section has a fourth one-way awning at roof height. The
