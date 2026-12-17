@@ -1,8 +1,10 @@
 # Stage 2f2 - A calmer pace for Ami
 
-**Test build.** Build, disk read-back, CPU and Xemu checks passed.
-Physical MEGA65 confirmation is pending. [Stage 2f](stage2f.md)
-remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-17 the owner confirmed [build f5a3726](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/f5a372620807e8e57988056f42098f703a2fb68b)
+on a physical MEGA65 and selected it as the new development baseline.
+Build, disk read-back, CPU and all 16 Xemu checks passed. The PRG and
+D81 match the SHA-256 manifest. The release directory retains its
+original test notes.
 
 [Disk](../releases/stage2f2/CATWALK65.D81) | [Checksums](../releases/stage2f2/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 
@@ -26,10 +28,10 @@ pixel for pixel. Actual game output remains at the PAL display rate.
 | Maximum jump height | 66 px | 66 px |
 | Joystick polls per second | 50 | 50 |
 
-The 20% speed reduction is a first tuning choice. Each action takes
-25% longer on average. Individual display times are rounded to whole
-PAL frames. The camera and Ami's position are interpolated every
-frame. Rats and gameplay timers slow down with Ami. Sound effects
+The owner reported a clear improvement in game feel at 80% speed.
+Each action takes 25% longer on average. Individual display times
+are rounded to whole PAL frames. The camera and Ami's position are
+interpolated every frame. Rats and gameplay timers slow down with Ami. Sound effects
 keep the six-frame SID gate. The RRB artwork, palette and level data
 are unchanged.
 

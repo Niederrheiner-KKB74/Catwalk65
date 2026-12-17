@@ -1,10 +1,11 @@
-# Stage 2f2 test build
+# Stage 2f2 stable
 
-Stage 2f2 runs the simulation at 40 Hz and presents Ami and the camera
+Use hardware-confirmed Stage 2f2 (f5a3726) as the development baseline.
+Run the simulation at 40 Hz and present Ami and the camera
 at 50 Hz on PAL. Keep gameplay positions separate from interpolated
 positions in src/pace.asm. Keep the 84 Stage 2f1 poses, X return to
-BASIC and matching PRG and four SEQ files together. Preserve previous
-releases. Stage 2f is hardware-confirmed. See docs/stage2f2.md for tests.
+BASIC and matching PRG and four SEQ files together. Preserve all releases
+through Stage 2f2. See docs/stage2f2.md for test results.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

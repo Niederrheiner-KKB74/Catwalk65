@@ -1,6 +1,7 @@
 # Stage 2f2 - Slower play at the PAL display rate
 
-[Stage 2f2](stage2f2.md) keeps the Stage 2f1 art and gameplay rules.
+[Stage 2f2](stage2f2.md) is the hardware-confirmed development baseline.
+It keeps the Stage 2f1 art and gameplay rules.
 [pace.asm](../src/pace.asm) schedules four simulation ticks per five
 PAL frames during play. The title, restart and X exit remain responsive
 on every frame. The first play frame after a reset advances immediately.
