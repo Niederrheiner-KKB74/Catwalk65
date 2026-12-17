@@ -1,10 +1,10 @@
-# Stage 2c test build
+# Stage 2c stable
 
-Stage 2c adds continuous horizontal scrolling in src/main.asm and
-src/scroll.asm. Use the complete D81 with all four SEQ files. See
-docs/stage2c.md for verification and the pending hardware checklist.
-Stage 2b is the hardware-confirmed baseline. Preserve all releases
-through Stage 2b.
+Continue from the hardware-confirmed Stage 2c in src/main.asm and
+src/scroll.asm. Preserve all releases through Stage 2c. The camera
+scrolls horizontally in both directions while the HUD stays fixed.
+Use the complete D81 with all four SEQ files. See docs/stage2c.md
+for verification, Xemu tests and hardware confirmation.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

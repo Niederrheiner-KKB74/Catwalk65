@@ -1,8 +1,10 @@
 # Stage 2c — Ami on a scrolling street
 
-**Test build, 2026-12-17.** Assembly, disk read-back, CPU and loader checks
-passed. Five Xemu runs passed. Physical MEGA65 confirmation is pending.
-[Stage 2b](stage2b.md) remains the stable baseline.
+**Stable.** On 2026-12-17 the owner confirmed [build 67e3cdf](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/67e3cdf3d9132fb656f1c4a3a6c6f1208545ae1d)
+in Xemu and on a physical MEGA65. Assembly, disk read-back, CPU and
+loader checks and five automated Xemu runs also passed. Both binaries
+match the SHA-256 manifest. The release directory preserves the original
+test package and its notes.
 
 [Disk](../releases/stage2c/CATWALK65.D81) | [Checksums](../releases/stage2c/SHA256SUMS) | [Camera and rendering](design.md) | [Memory](memory_map.md)
 
@@ -84,5 +86,5 @@ words and game state. The PAL screenshot check compares the HUD to the
 unshifted font row and the next 56 scanlines to the disk map. It allows
 one tick between the screenshot and the exit dump. All five screenshots
 matched the recorded camera position. The emulator ran with sound off.
-Physical joystick input, POTX, border alignment and scrolling on the real
-VIC-IV still need a hardware test.
+The automated runs used keypad input. The owner confirmed the physical
+MEGA65 run separately on 2026-12-17.

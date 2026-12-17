@@ -1,7 +1,7 @@
 # Stage 2c — horizontal scrolling
 
-[Stage 2c](stage2c.md) keeps the eight sections and all four data files
-from the hardware-confirmed Stage 2b. The streets now form a continuous
+[Stage 2c](stage2c.md) is the hardware-confirmed baseline. It keeps the
+eight sections and all four data files from Stage 2b in a continuous
 2,560 × 200 playfield. The camera moves horizontally only.
 
 ## Position and camera
@@ -40,7 +40,7 @@ vertical clipping protects the HUD above the highest awnings.
 
 # Stage 2b · 16-bit FCM street (historical)
 
-[Stage 2b](stage2b.md) is the hardware-confirmed baseline.
+[Stage 2b](stage2b.md) established the 16-bit map used by Stage 2c.
 
 One 320 × 25 tile map represents 2,560 × 200 pixels. L1MAP stores a
 little-endian VIC-IV character number per cell, with 640 bytes per row.
