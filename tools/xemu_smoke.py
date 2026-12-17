@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2f1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2f2 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -18,12 +18,16 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
+from verify_pace import view
 
 STRIDE = 184
 VISIBLE = 0x4006
 HUD_WRAP = VISIBLE + STRIDE + 41*2
 AMI = VISIBLE + 82*2
 POSES = 84
+# Route timings count game ticks. Boot, key holds outside play and BASIC
+# still use wall-clock seconds independently of the gameplay rate.
+GAME_HZ = 40
 
 
 def copy_sd(src, dst):
@@ -99,10 +103,10 @@ def play(hwnd, mode):
         # Run along the awnings to the roof. Jump again to hit the top
         # limit, either straight up or while still walking right.
         start = time.monotonic()
-        frames = {'climb': 117, 'summit': 135, 'fall': 152, 'vertical': 135}
+        ticks = {'climb': 117, 'summit': 135, 'fall': 152, 'vertical': 135}
         jumps = (16, 58, 98, 124)
-        for t in range(frames[mode]+1):
-            time.sleep(max(0, start + t/50 - time.monotonic()))
+        for t in range(ticks[mode]+1):
+            time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             if t == 116 and mode == 'vertical':
                 key(6, 0x4d, True)
             if t in jumps:
@@ -112,23 +116,23 @@ def play(hwnd, mode):
         return
     if mode == 'exit-loss':
         # Keep walking into hazards without jumping or attacking.
-        time.sleep(14)
+        time.sleep(700/GAME_HZ)
         key(6, 0x4d, True)
         return
     if mode in ('finish', 'restart', 'exit-win'):
-        # PAL route, one attack edge every eight frames. Stop pulsing fire
+        # PAL route, one attack edge every eight ticks. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
         jumps = [98, 222, 406, 554, 746, 866, 1046, 1198]
-        for frame in range(1240):
-            time.sleep(max(0, start + frame/50 - time.monotonic()))
-            if frame % 4 == 0:
-                key(5, 0x4c, bool(frame % 8))
-            if frame in jumps:
+        for t in range(1240):
+            time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
+            if t % 4 == 0:
+                key(5, 0x4c, bool(t % 8))
+            if t in jumps:
                 key(8, 0x48)
-            elif frame-5 in jumps:
+            elif t-5 in jumps:
                 key(8, 0x48, True)
-        time.sleep(1.0)
+        time.sleep(50/GAME_HZ)
         key(6, 0x4d, True)
         if mode == 'restart':
             key(5, 0x4c)
@@ -140,31 +144,31 @@ def play(hwnd, mode):
         # Keep swatting while crossing right, then optionally come back.
         for _ in range(20):
             key(5, 0x4c)
-            time.sleep(.10)
+            time.sleep(5/GAME_HZ)
             key(5, 0x4c, True)
-            time.sleep(.10)
+            time.sleep(5/GAME_HZ)
         if mode == 'turn':
             # Repeatedly replace ring columns on the same stretch.
             for _ in range(4):
                 key(6, 0x4d, True)
                 key(4, 0x4b)
-                time.sleep(.48)
+                time.sleep(24/GAME_HZ)
                 key(4, 0x4b, True)
                 key(6, 0x4d)
-                time.sleep(.48)
+                time.sleep(24/GAME_HZ)
             key(6, 0x4d, True)
-            time.sleep(.2)
+            time.sleep(10/GAME_HZ)
         if mode == 'reverse':
             key(6, 0x4d, True)
             key(4, 0x4b)
-            time.sleep(1.7)
+            time.sleep(85/GAME_HZ)
         return
-    time.sleep(.32)
+    time.sleep(16/GAME_HZ)
     key(8, 0x48)
-    time.sleep(.12)
+    time.sleep(6/GAME_HZ)
     key(8, 0x48, True)
     key(6, 0x4d, True)
-    time.sleep(.06)
+    time.sleep(3/GAME_HZ)
 
 
 def run(args, temp):
@@ -252,11 +256,11 @@ def ami_lookup(strips, frames):
     return poses
 
 
-def check_rrb(ram, get, camera, top, poses):
+def check_rrb(ram, get, camera, top, feet, dx, poses):
     # Offsets are relative to the coarse map. The VIC-IV applies the
     # remaining camera displacement to both the street and Ami.
-    x = max(0, 320*get('room') + 2*get('rx') - 4 - (camera & ~7))
-    y = get('feet') - 24 - (top & ~7)
+    x = max(0, 320*get('room') + 2*get('rx') + dx - 4 - (camera & ~7))
+    y = feet - 24 - (top & ~7)
     token = 0x1000 | ((y & 7) << 13) | x
     pose = None
     for row in range(1, 26):
@@ -395,8 +399,8 @@ def main():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
     get = lambda name: ram[labels[name]]
-    camera = struct.unpack_from('<H', ram, labels['camera'])[0]
-    top = get('cameraY')
+    word = lambda name: struct.unpack_from('<H', ram, labels[name])[0]
+    camera, top, feet, dx = view(get, word('camera'), word('viewX'))
     print(args.mode, 'camera', camera, top, 'feet', get('feet'), 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
@@ -463,7 +467,7 @@ def main():
         assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
     frames = Path('gen/ami_frames.bin').read_bytes()
     poses = ami_lookup(files['AMIRRB'], frames)
-    ami = check_rrb(ram, get, camera, top, poses)
+    ami = check_rrb(ram, get, camera, top, feet, dx, poses)
     check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
     print('Xemu OK: all cache slots, pinned glyphs, poses, screen, camera and input')
 

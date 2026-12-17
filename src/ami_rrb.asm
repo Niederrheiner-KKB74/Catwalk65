@@ -86,7 +86,15 @@ drawAmi:
  beq !visible+
  rts
 !visible:
+ // Use the pose nearest the displayed instant, particularly at touchdown.
+ lda phase
+ cmp #3
+ bcc !current+
+ lda fromPose
+ jmp !pose+
+!current:
  jsr choosePose
+!pose:
  tax
  // The 84 poses share strips. Expand four strip IDs into the FCM
  // addresses of their first picture glyphs, immediately after the guard.
@@ -113,16 +121,30 @@ drawAmi:
  sbc coarseX
  sec
  sbc #2
- bcs !+
- lda #0
-!:
+ bcc !clamp+
  asl
  sta amiX
  lda #0
  rol
  sta amiX+1
+ ldx #0
+ lda viewDX
+ bpl !+
+ dex
+!:
+ clc
+ adc amiX
+ sta amiX
+ txa
+ adc amiX+1
+ bpl !high+
+!clamp:
+ lda #0
+ sta amiX
+!high:
+ sta amiX+1
  sec
- lda feet
+ lda viewFeet
  sbc coarseY
  sbc #24
  pha

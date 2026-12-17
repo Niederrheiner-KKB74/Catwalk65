@@ -170,6 +170,7 @@ game_start:
  sta state
  sta keys
  sta last
+ sta edge
  sta timer
  sta sound
  sta resumeDisplay
@@ -199,7 +200,7 @@ loop:
  ora #32
  sta keys
 !:
- jsr tick
+ jsr palFrame
  jsr render
  lda resumeDisplay
  beq loop
@@ -222,6 +223,7 @@ reset:
  sta prevX
  sta jumping
  sta strideTick
+ sta phase
  sta camera
  sta camera+1
  lda #CAMERA_BOTTOM
@@ -254,25 +256,25 @@ reset:
  lda #GROUND
  sta feet
  rts
+#import "pace.asm"
+
 tick:
+ // Honour a one-frame direction tap unless a newer direction is held.
+ lda keys
+ and #12
+ bne !+
+ lda edge
+ and #12
+ ora keys
+ sta keys
+!:
  jsr update
+ lda #0
+ sta edge
  jsr updateStride
  jmp follow
 update:
  inc timer
- lda sound
- beq !+
- dec sound
- bne !+
- lda #$10
- sta $d404
-!:
- lda last
- eor #255
- and keys
- sta edge
- lda keys
- sta last
  lda state
  cmp #1
  beq play
@@ -573,7 +575,7 @@ render:
  lda #<pageJob
  sta $d705
  // Keep the text at (0,0) as both fine offsets move the map.
- lda camera
+ lda viewX
  and #7
  sta VISIBLE
  sta HUD_WRAP

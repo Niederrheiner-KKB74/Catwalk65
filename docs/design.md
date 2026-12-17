@@ -1,3 +1,49 @@
+# Stage 2f2 - Slower play at the PAL display rate
+
+[Stage 2f2](stage2f2.md) keeps the Stage 2f1 art and gameplay rules.
+[pace.asm](../src/pace.asm) schedules four simulation ticks per five
+PAL frames during play. The title, restart and X exit remain responsive
+on every frame. The first play frame after a reset advances immediately.
+
+## Game time and input
+
+Ami moves two pixels per horizontal tick, giving 80 pixels per second
+at 40 Hz. Gravity, collisions, patrols, attack, damage immunity, gait
+and camera tracking all advance on these ticks. This keeps jump height,
+range, rat encounters and platform routes consistent. The SID gate
+still runs for six PAL frames.
+
+Each frame samples port 2 and POTX. Rising edges accumulate until a
+game tick consumes them. A direction tap that ended during the fifth
+frame applies for one tick unless a newer direction is held. The
+previous input sample tracks the real buttons, so held fire produces
+only one edge. The main loop handles the keyboard before this scheduler.
+
+## Display coordinates
+
+The simulation owns camera, cameraY, rx and feet. For the first four
+frames of each group the renderer starts from the new endpoint and
+adds a fraction of the distance back to the previous endpoint. Frame
+five draws the exact endpoint. All rounding is to the nearest pixel.
+
+| PAL frame | Completed ticks | Display time in ticks | Horizontal travel at full speed |
+|---|---:|---:|---:|
+| 1 | 1 | 0.8 | 2 px |
+| 2 | 2 | 1.6 | 3 px |
+| 3 | 3 | 2.4 | 5 px |
+| 4 | 4 | 3.2 | 6 px |
+| 5 | 4 | 4.0 | 8 px |
+
+The camera uses the same calculation on both axes. The map cache,
+fine offsets and HUD use viewX and viewY. The RRB uses viewFeet and a
+signed horizontal correction. Since streets are 160 steps wide, the
+low two bits of a step still identify its direction across a seam.
+The RRB selects the nearest pose in time, retaining the previous pose
+on frames 3 and 4. Rat sprites remain on their discrete patrol steps.
+A collision or pickup can therefore take effect just before the
+interpolated position reaches its endpoint. The [memory map](memory_map.md)
+lists the new state and code boundaries.
+
 # Stage 2f1 - Ami's face and movement
 
 [Stage 2f1](stage2f1.md) builds on hardware-confirmed Stage 2f. It

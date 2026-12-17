@@ -141,7 +141,8 @@ followX:
 // Translate camera to an even map byte offset in 0..560. Cache the
 // unmodified rows between tile crossings, including while reversing.
 preparePage:
- lda cameraY
+ jsr projectFrame
+ lda viewY
  and #7
  sta fineY
  asl
@@ -150,10 +151,10 @@ preparePage:
  sec
  sbc fine2
  sta $d04e
- lda cameraY
+ lda viewY
  and #$f8
  sta coarseY
- lda camera
+ lda viewX
  and #7
  asl
  sta fine2
@@ -161,9 +162,9 @@ preparePage:
  sec
  sbc fine2
  sta $d04c
- lda camera
+ lda viewX
  sta byteX
- lda camera+1
+ lda viewX+1
  lsr
  ror byteX
  lsr

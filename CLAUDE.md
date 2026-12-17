@@ -1,9 +1,10 @@
-# Stage 2f1 test build
+# Stage 2f2 test build
 
-Stage 2f1 animates Ami in src/ami_motion.asm. The 32x24 RRB poses
-share strips in AMIRRB. Build the matching PRG and four SEQ files
-together. Keep X to BASIC in src/exit.asm. Preserve all releases through
-hardware-confirmed Stage 2f. See docs/stage2f1.md for checks and status.
+Stage 2f2 runs the simulation at 40 Hz and presents Ami and the camera
+at 50 Hz on PAL. Keep gameplay positions separate from interpolated
+positions in src/pace.asm. Keep the 84 Stage 2f1 poses, X return to
+BASIC and matching PRG and four SEQ files together. Preserve previous
+releases. Stage 2f is hardware-confirmed. See docs/stage2f2.md for tests.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

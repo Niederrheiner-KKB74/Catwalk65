@@ -361,7 +361,7 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2F1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2F2 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -396,4 +396,4 @@ ld_table:
     LdFile(ld_rrb, ld_names_end, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
 ld_table_end:
 .if (ld_table_end-ld_table != 4*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > $3c00) { .error "Stage 2f1 loader overlaps transfer buffer" }
+.if (* > $3c00) { .error "Stage 2f2 loader overlaps transfer buffer" }

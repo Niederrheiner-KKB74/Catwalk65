@@ -1,4 +1,4 @@
-"""Run Stage 2f1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 2f2 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops a 2,560 x 264 image from the disk, without using the game's page or
@@ -12,6 +12,7 @@ from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
 import d81
 from verify_loader import assets, boot, symbols
+from verify_pace import view
 
 s = symbols()
 files = assets()
@@ -19,6 +20,9 @@ files = assets()
 reference = (Path(__file__).resolve().parents[1]/'releases/stage2f/CATWALK65.D81').read_bytes()
 for name in ('L1GFX', 'L1MAP', 'ACTORS'):
     assert files[name] == d81.read_file(reference, name), name
+previous = (Path(__file__).resolve().parents[1]/'releases/stage2f1/CATWALK65.D81').read_bytes()
+for name in ('L1GFX', 'L1MAP', 'ACTORS', 'AMIRRB'):
+    assert files[name] == d81.read_file(previous, name), name
 rats = [files['ACTORS'][:576], files['ACTORS'][576:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
 assert len(raw) == 84*32*24 and set(raw) <= {0, *range(32, 48)}
@@ -157,8 +161,8 @@ class Ram(list):
         if j == s['mapJob']:
             self.map_rows += 1
             row, col = divmod(src-PROJECTION, 192)
-            top = self[s['cameraY']] // 8
-            left = self.word(s['camera']) // 8
+            top = self[s['viewY']] // 8
+            left = self.word(s['viewX']) // 8
             assert top <= row < min(top+25, 32)
             assert col == left % 48 * 2 and col+n <= 192
             assert n == (80 if left == 280 else 82)
@@ -202,9 +206,14 @@ def camera():
     return m.word(s['camera'])
 
 
+def displayed():
+    return view(get, camera(), m.word(s['viewX']))
+
+
 def check_cache():
     """Compare the transfer trace, all 1,536 slots and the visible page."""
-    left, top = camera()//8, get('cameraY')//8
+    x, y, _, _ = displayed()
+    left, top = x//8, y//8
     first = max(0, min(left-3, 272))
     expected_index, expected_loads = [], []
     for x in range(first, first+48):
@@ -246,6 +255,7 @@ def check_cache():
 def tick(keys):
     before = get('cameraY')
     m[s['keys']] = keys
+    call('sampleInput')
     call('tick')
     top = get('cameraY')
     assert 0 <= top <= 64 and abs(top-before) <= 6, (before, top)
@@ -265,7 +275,7 @@ def setup(room=0, rx=0, scroll=0, scrollY=64):
     call('reset')
     assert camera() == 0 and get('cameraY') == 64 and get('feet') == 240
     m[s['cameraY']] = scrollY
-    m[s['keys']] = m[s['last']] = 0
+    m[s['keys']] = m[s['last']] = m[s['edge']] = 0
     m[s['room']], m[s['rx']] = room, rx
     m[s['camera']:s['camera']+2] = scroll.to_bytes(2, 'little')
 
@@ -285,8 +295,9 @@ for k, word in enumerate(map_words):
 
 def rrb(image=None):
     """Decode the four emitted rows, including the leading/trailing guard pixels."""
-    x = max(0, get('room')*320+get('rx')*2-4-(camera() & ~7))
-    y = get('feet')-24-(get('cameraY') & ~7)
+    left, top, feet, dx = displayed()
+    x = max(0, get('room')*320+get('rx')*2+dx-4-(left & ~7))
+    y = feet-24-(top & ~7)
     start, offset = divmod(y, 8)
     assert 1 <= start <= 22 and 0 <= x < 320
     active = not (get('hurt') & 4)
@@ -308,15 +319,16 @@ def rrb(image=None):
                 # FCM with Y offset reads into the preceding glyph in this column.
                 src = word*64 - 8*(token >> 13)
                 tile = Image.frombytes('L', (8, 8), bytes(m[src:src+64]))
-                px = (token & 1023) + col*8 - camera() % 8
-                py = row*8 - get('cameraY') % 8
+                px = (token & 1023) + col*8 - left % 8
+                py = row*8 - top % 8
                 image.paste(tile, (px, py), tile.point(lambda i: 255 if i else 0))
     return index
 
 
-def snap():
-    call('render')
-    left, top = camera(), get('cameraY')
+def snap(render=True):
+    if render:
+        call('render')
+    left, top, _, _ = displayed()
     assert 0 <= left <= 2240 and 0 <= top <= 64
     fx, fy = left % 8, top % 8
     assert m[0xd04c] == 80-2*fx and m[0xd05c] == 80
@@ -383,7 +395,7 @@ def game_start():
         attributes[row*STRIDE+82*2] = 0x90
         attributes[row*STRIDE+87*2] = 0x90
     assert m.colour == attributes, 'Wrong GOTOX colours'
-    assert get('strideTick') == get('jumping') == 0
+    assert get('strideTick') == get('jumping') == get('phase') == get('edge') == 0
     assert rrb() == 0
 
 
@@ -711,18 +723,31 @@ for room in range(8):
 print('All eight rooftop jumps and unclipped vertical apexes OK')
 
 
+def route_keys(t):
+    jump = t in (16, 58, 98, 124, 220, 258, 281)
+    swat = (160 <= t < 214 or t >= 307) and t % 9 == 2
+    return (8 if t < 190 else 4) + int(jump) + 16*int(swat)
+
+
+def route_state():
+    fields = ('state', 'room', 'rx', 'feet', 'vy', 'cameraY', 'grounded',
+              'landing', 'strideTick', 'face', 'hp', 'hurt', 'score', 'attack', 'timer')
+    return (camera(), *(get(f) for f in fields), *(get('rats', i) for i in range(16)))
+
+
 def round_trip(preview=False):
     """Climb the first roof, jump off, cross to section two and return."""
     setup()
     m[s['timer']] = 0
     frames = []
+    trace = []
     directions = set()
     poses = {108: 16, 124: 12, 135: 16, 150: 22, 154: 22, 155: 10, 290: 39, 302: 43}
     for t in range(380):
-        jump = t in (16, 58, 98, 124, 220, 258, 281)
-        swat = (160 <= t < 214 or t >= 307) and t % 9 == 2
         old_x, old_y = camera(), get('cameraY')
-        tick((8 if t < 190 else 4) + int(jump) + 16*int(swat))
+        tick(route_keys(t))
+        call('choosePose')
+        trace.append((route_state(), cpu.a))
         x, y = camera(), get('cameraY')
         directions.add(((x > old_x)-(x < old_x), (y > old_y)-(y < old_y)))
         if t in poses:
@@ -737,20 +762,74 @@ def round_trip(preview=False):
             assert get('grounded') and get('feet') == 240
         if t == 189:
             assert get('room') == 1 and y == 64
-        if preview and t % 2:
-            frame = snap()
-            frame.putpalette(rgb)
-            frames.append(frame)
+        if preview and t < 200 and t % 2:
+            frames.append(snap())
     assert len(directions - {(0, 0)}) == 8
     assert get('room') == get('rx') == camera() == 0 and get('cameraY') == 64
     assert get('state') == get('score') == 1 and get('hp') == 3
-    if preview:
-        frames[0].save('stage2f1.gif', save_all=True, append_images=frames[1:],
-                       duration=40, loop=0, optimize=True)
-        print('Preview written, frames:', len(frames))
+    return trace, frames
 
 
-round_trip('--preview' in sys.argv)
+def pal_trip(trace, original):
+    """Run the same input route through the actual raster loop, including input and rendering."""
+    setup()
+    m[s['timer']] = 0
+    cpu.pc = s['loop']
+    frames = []
+    for f in range(1, 476):
+        ticks = (4*f+4)//5
+        frame(255-route_keys(ticks-1), 255)
+        assert get('phase') == f % 5 and route_state() == trace[ticks-1][0], f
+        expected = trace[round(4*f/5)-1][1]
+        assert rrb() == (None if get('hurt') & 4 else expected), f
+        x, y, feet, dx = displayed()
+        assert 32 <= feet-y <= 200
+        assert get('room')*320+get('rx')*2+dx == round(min(f, 475-f)*8/5), f
+        if original and f <= 200 and f % 2 == 0:
+            frames.append(snap(render=False))
+    assert get('timer') == 380 % 256 and get('phase') == 0
+    print('475 PAL frames, 380 matching game ticks, 80 px/s, 50 Hz camera and RRB OK')
+    if original:
+        from ami_preview import pace_comparison
+        pace_comparison(original, frames, rgb)
+
+
+def test_taps():
+    # A tap confined to the display-only fifth frame must survive key-up.
+    # Check every phase, including held fire, an opposite direction and POTX.
+    for phase in range(5):
+        for key in (1, 32, 16, 4, 8):
+            setup(rx=30)
+            no_rats()
+            cpu.pc = s['loop']
+            for _ in range(phase):
+                frame(255, 255)
+            frame(255-(key & 31), 0 if key == 32 else 255)
+            if phase == 4:
+                assert get('edge') == key and get('rx') == 30
+                frame(255, 255)
+            assert get('edge') == 0
+            assert get('feet') == (229 if key in (1, 32) else 240)
+            assert get('attack') == (11 if key == 16 else 0)
+            assert get('rx') == 30 + (key == 8) - (key == 4)
+    setup(rx=30)
+    no_rats()
+    cpu.pc = s['loop']
+    for _ in range(4):
+        frame(255, 255)
+    frame(255-4, 255)
+    frame(255-8, 255)
+    assert get('rx') == 31
+    for i in range(20):
+        frame(239, 255)
+        assert get('sound') == max(0, 6-i)
+        assert m[0xd404] == (0x11 if i < 6 else 0x10)
+    assert not get('attack')
+    print('One-frame inputs in all phases, direction change, held fire and six-frame SID gate OK')
+
+
+test_taps()
+pal_trip(*round_trip('--preview' in sys.argv))
 assert m.high_copy
 print('Eight scrolling directions, partial actors, overlap and long fall OK')
 
@@ -837,5 +916,5 @@ def preview_ami():
     ami_preview.motion(scenes, rgb)
 
 
-if '--preview' in sys.argv:
+if '--preview-2f1' in sys.argv:
     preview_ami()

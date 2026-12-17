@@ -1,10 +1,13 @@
 """Readable, nearest-pixel views of the original disk art and the CPU test."""
 
+from pathlib import Path
+
 from PIL import Image
 
 # Five rows of bit masks per glyph. M and N need room for their diagonals.
 FONT = {
-    ' ': '00000', '1': '26227', '2': '71747', 'A': '25755', 'D': '65556',
+    ' ': '00000', '0': '75557', '1': '26227', '2': '71747', '8': '75757',
+    '%': (25, 26, 4, 11, 19), 'A': '25755', 'D': '65556',
     'E': '74647', 'F': '74644', 'G': '34553', 'I': '72227', 'L': '44447',
     'M': (17, 27, 21, 17, 17), 'N': (17, 25, 21, 19, 17),
     'P': '65644', 'R': '65655', 'S': '34216',
@@ -13,7 +16,7 @@ FONT = {
 
 
 def label(canvas, centre, top, text, colour):
-    widths = [5 if ch in 'MN' else 3 for ch in text]
+    widths = [5 if ch in 'MN%' else 3 for ch in text]
     x = centre - (sum(widths) + len(text))//2
     for ch, width in zip(text, widths):
         for dy, mask in enumerate(FONT[ch]):
@@ -53,3 +56,29 @@ def motion(scenes, rgb):
         frames.append(frame.resize((900, 492), Image.Resampling.NEAREST))
     frames[0].save('ami-motion-2f1.gif', save_all=True, append_images=frames[1:],
                    duration=80, loop=0, optimize=True)
+
+
+def pace_comparison(original, paced, rgb):
+    """Four seconds of the same route at 25 frames/s per side."""
+    assert len(original) == len(paced) == 100
+    banner = Image.new('P', (324, 13), 0)
+    banner.putpalette(rgb)
+    label(banner, 81, 4, '2F1  100%', 9)
+    label(banner, 243, 4, '2F2  80%', 8)
+    banner = banner.resize((648, 26), Image.Resampling.NEAREST)
+    frames = []
+    # Verify the unpaced side against the actual Stage 2f1 recording.
+    with Image.open(Path(__file__).resolve().parents[1]/'docs/img/stage2f1.gif') as old:
+        for i, (fast, slow) in enumerate(zip(original, paced)):
+            old.seek(i)
+            fast.putpalette(rgb)
+            assert old.info['duration'] == 40 and old.convert('RGB').tobytes() == fast.convert('RGB').tobytes(), i
+            image = Image.new('P', (648, 228), 0)
+            image.putpalette(rgb)
+            image.paste(banner)
+            image.paste(fast, (2, 26))
+            image.paste(slow, (326, 26))
+            frames.append(image)
+    frames[0].save('stage2f2.gif', save_all=True, append_images=frames[1:],
+                   duration=40, loop=0, optimize=True)
+    print('Stage 2f1 matches the recorded pixels. Wrote the four-second tempo comparison.')
