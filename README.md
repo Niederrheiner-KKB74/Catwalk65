@@ -1,14 +1,14 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2c stable](releases/stage2c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2c/CATWALK65.D81) | [Hardware checklist](docs/stage2c.md)
+**[Stage 2d test build](releases/stage2d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2d/CATWALK65.D81) | [Hardware checklist](docs/stage2d.md)
 
-Guide Ami home through eight connected streets at sunset. Jump onto striped
-awnings, collect eight optional fish, avoid puddles and swat rats. The camera
-now follows Ami in both directions along the 2,560-pixel street. You can turn
-back for a missed fish. Reach the door with the heart at pavement height
-in section 8 to win.
+Guide Ami home through eight connected streets at sunset. Find eight
+optional fish, avoid puddles and swat rats. The camera now follows Ami
+up to the rooftops and back down. Each section has an extra striped
+awning high above the street. To win, reach the heart door at pavement
+height in section 8.
 
-![Ami crosses into the second section and turns back, rendered by the CPU test](docs/img/stage2c.gif)
+![Ami climbs to the roof, jumps down and turns back in the CPU test](docs/img/stage2d.gif)
 
 ## Play
 
@@ -18,15 +18,19 @@ Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 fire 2 (C64GS POTX) or up jumps. Release before pressing again. Reset to exit.
 
-Stage 2c passed the build, disk, loader and gameplay tests.
-On 2026-12-17 the owner confirmed [build 67e3cdf](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/67e3cdf3d9132fb656f1c4a3a6c6f1208545ae1d)
-in Xemu and on a physical MEGA65.
+In the first street, jump right onto the low awning, then to the one
+with the fish. Jump from its right end onto the roof awning. Jump
+straight up to see the stars or jump right again for a long fall.
+
+Stage 2d passed the build, disk, loader, gameplay and Xemu checks.
+Physical MEGA65 confirmation is pending. **[Stage 2c stable](releases/stage2c)**
+remains the latest [hardware-confirmed build](docs/stage2c.md).
 
 [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 
-Install Python 3 with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2c tests from build as described in [the test notes](docs/stage2c.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2d tests from build as described in [the test notes](docs/stage2d.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

@@ -1,4 +1,55 @@
-# Stage 2c — horizontal scrolling
+# Stage 2d — vertical and diagonal scrolling
+
+[Stage 2d](stage2d.md) extends the eight streets of [Stage 2c](stage2c.md)
+upwards by 64 pixels. The 320 × 200 viewport travels over a 2,560 × 264
+map. Each section has a fourth one-way awning at roof height. The
+[generator](../assets/source/street2b.py) draws all four ledges from the
+same geometry used for collisions. The original ground route, fish,
+patrols, jump velocities and joystick inputs remain available.
+
+## Camera
+
+[The camera](../src/scroll.asm) keeps the horizontal tracking from
+Stage 2c. Both axes update each tick. The vertical origin starts at 64
+and can rise to 0. Ordinary jumps from street level keep the camera
+still. As the top of Ami's pose passes y=64 the camera follows upwards.
+On descent it follows her feet past y=152. For fall speeds above seven
+pixels per tick it looks ahead by five times the excess speed. Vertical
+travel is capped at six pixels per tick in either direction.
+
+Ami's feet use world pixels with the pavement at y=240. A long jump
+off the roof can take the sum of height and velocity past 255. The
+falling path checks the carry before comparing the low byte to the
+pavement. The uppermost jump places the top of the pose at y=14,
+below the fixed HUD. Fish and actor positions use the same vertical
+tile origin as the street. Three extra rows hold the ends of actor
+blocks that extend past the lower edge.
+
+## VIC-IV display and fixed HUD
+
+The horizontal and vertical fine offsets are the low three bits of each
+camera coordinate. In H320/V200 the character origin is
+`(80 - 2*fx, 88 - 2*fy)` at $D04C/$D04E. The borders stay fixed.
+$D07B = 25 allows the final partial row. The [screen](memory_map.md)
+uses a 180-byte pitch, 86 fetched words per row and a three-cell left
+margin. Both screen and clean copy contain 29 rows.
+
+The first row contains a GOTOX followed by 40 HUD cells. It cancels
+the horizontal shift and subtracts `fy` scanlines from the glyph fetch.
+The top border hides the first `fy` lines of the row. This leaves the
+first `8 - fy` lines of the text visible. Row 1 draws the street first,
+then a second GOTOX and 40 cells with the glyph numbers incremented by
+one. The same negative offset reaches back into the previous glyph.
+The mask `(1 << fy) - 1` draws just the missing lines over the map.
+All HUD glyphs use nonzero colours, including their dark background.
+
+On a tile crossing in either direction one set of DMA copies refreshes
+the clean page. At the right and lower limits the last column and row
+are omitted to stay within the map. All 723 glyphs and the full map fit
+in chip RAM. The larger scrolling world and dynamic tile cache remain
+separate milestones.
+
+# Stage 2c — horizontal scrolling (historical)
 
 [Stage 2c](stage2c.md) is the hardware-confirmed baseline. It keeps the
 eight sections and all four data files from Stage 2b in a continuous

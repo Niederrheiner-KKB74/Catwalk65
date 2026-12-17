@@ -5,19 +5,24 @@
 .const WORLD = $50000
 // Keep room-local physics in two-pixel units. The camera uses full pixels.
 .const SCREEN = $4000
-.const PAGE = $4a00
-.const PITCH = 48*2
+.const PAGE = $5500
+.const PITCH = 90*2
+.const BUFFER_ROWS = 29
+.const CAMERA_BOTTOM = (CW_ROWS-25)*8
+.const GROUND = CAMERA_BOTTOM+176
 .const GUARD = 3
 .const VISIBLE = SCREEN+GUARD*2
 .const HUD = VISIBLE+2
 .const ROW_BYTES = CW_ROOMS*80
-.const PAGE_BYTES = 25*PITCH
+.const HUD_WRAP = VISIBLE+PITCH+45*2
+.const WRAP_COLOR = $2000+PITCH+45*2
+.const PAGE_BYTES = BUFFER_ROWS*PITCH
 .const CAMERA_MAX = (CW_ROOMS-1)*320
 .const FONT_HI = ATLAS >> 14
-.if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_LEN_MAP != 25*ROW_BYTES) { .error "Invalid street geometry" }
+.if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
-.if (PITCH != 96 || GUARD != 3 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
+.if (PITCH != 180 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -84,12 +89,12 @@ game_start:
  lda #80
  sta $d04c
  sta $d05c
- lda #41
+ lda #86
  sta $d05e
  lda $d051
  and #$7f
  sta $d051
- lda #24
+ lda #25
  sta $d07b
  lda #120
  sta $d05a
@@ -119,21 +124,30 @@ game_start:
  sta $d701
  lda #<hudColorJob
  sta $d705
- // Seed both hidden margins with the blank FCM glyph.
+ // Seed the 48 map and guard cells with the blank FCM glyph.
+ // The remaining cells are mono padding except for the second HUD span.
  ldx #0
 !blank:
  lda #0
- .for(var i=0;i<10;i++){
- sta PAGE+240*i,x
+ .for(var i=0;i<BUFFER_ROWS;i++){
+ sta PAGE+PITCH*i,x
+ sta PAGE+PITCH*i+90,x
  }
+ inx
+ cpx #90
+ beq !+
+ jmp !blank-
+!:
+ ldx #1
  lda #FONT_HI
- .for(var i=0;i<10;i++){
- sta PAGE+240*i+1,x
+!glyph:
+ .for(var i=0;i<BUFFER_ROWS;i++){
+ sta PAGE+PITCH*i,x
  }
  inx
  inx
- cpx #240
- bne !blank-
+ cpx #97
+ bne !glyph-
  lda #$c0
  sta $dc02
  lda #$80
@@ -187,6 +201,9 @@ reset:
  sta prevX
  sta camera
  sta camera+1
+ lda #CAMERA_BOTTOM
+ sta cameraY
+ lda #0
  ldx #(CW_ROOMS-1)
 !clearFish:
  sta got,x
@@ -211,7 +228,7 @@ reset:
  lda #1
  sta state
  sta grounded
- lda #176
+ lda #GROUND
  sta feet
  rts
 tick:
@@ -310,7 +327,7 @@ play:
  cmp #136
  bcc vertical
  lda feet
- cmp #176
+ cmp #GROUND
  beq !win+
  dec rx
  jmp vertical
@@ -320,27 +337,29 @@ play:
  lda #60
  jmp beep
 vertical:
+ lda #0
+ sta grounded
  lda feet
  sta old
  clc
  adc vy
  sta feet
- lda #0
- sta grounded
  lda vy
  bmi gravity
+ // A long drop can cross 255 on the same tick it reaches the pavement.
+ bcs !pavement+
  lda feet
- cmp #176
+ cmp #GROUND
  bcc platforms
- lda #176
+!pavement:
+ lda #GROUND
  bne land
 platforms:
  lda room
  asl
- clc
- adc room
+ asl
  tax
- ldy #3
+ ldy #4
 !check:
  lda rx
  clc
@@ -396,7 +415,7 @@ collect:
  jsr beep
 enemies:
  lda feet
- cmp #176
+ cmp #GROUND
  bne safe
  lda hurt
  bne safe
@@ -444,7 +463,7 @@ enemy:
  bmi next
 collide:
  lda feet
- cmp #164
+ cmp #(GROUND-12)
  bcc next
  lda rats,x
  sec
@@ -517,12 +536,21 @@ render:
  sta $d701
  lda #<pageJob
  sta $d705
- // One GOTOX before the HUD cancels the playfield's fine offset.
+ // Keep the text at (0,0) as both fine offsets move the map.
  lda camera
  and #7
  sta VISIBLE
- lda #$10
+ sta HUD_WRAP
+ ldx fineY
+ lda hudShift,x
  sta VISIBLE+1
+ sta HUD_WRAP+1
+ lda hudBits,x
+ sta hudMask+1
+ lda #>hudMaskJob
+ sta $d701
+ lda #<hudMaskJob
+ sta $d705
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -560,6 +588,19 @@ readMsg:
  lda msg4+1,x
  sta HUD+66
 showFish:
+ // On the next row, read the tail of each preceding glyph. The mask
+ // enables only the scanlines above the street, even when fy is zero.
+ ldx #78
+!wrap:
+ lda HUD,x
+ clc
+ adc #1
+ sta HUD_WRAP+2,x
+ lda #FONT_HI
+ sta HUD_WRAP+3,x
+ dex
+ dex
+ bpl !wrap-
  lda firstSection
  sta section
  sec
@@ -596,14 +637,10 @@ showFish:
  clc
  adc #12
  sta xx
- // A jump from the highest awning can put the top of the pose at -2.
- // Clip the source to the playfield, never index a row above the HUD.
+ // The upper ledge and camera bounds keep the full pose below the HUD.
  lda feet
- cmp #32
- bcs !+
- lda #32
-!:
  sec
+ sbc coarseY
  sbc #24
  sta yy
  lda #$7c
@@ -748,9 +785,12 @@ copy:
  // Physical byte address = FCM word << 6. A previous actor in bank 0
  // can already be in this cell, so read the actual screen, not the map.
  ldx cell
- // The fourth 96-byte row is one page beyond the 8-bit Y offset.
+ // The 180-byte stride wraps the low offset at rows two and three.
+ cpx #8
+ beq !carry+
  cpx #12
  bne !+
+!carry:
  inc $fb
 !:
  ldy offsets,x
@@ -802,28 +842,6 @@ copy:
  sta pixel+1
  lda #$3c
  sta pixel+2
- lda base
- cmp #$7c
- bne scan
- lda feet
- cmp #32
- bcs scan
- // First visible source row = 32 - feet. Maximum is ten rows.
- lda #32
- sec
- sbc feet
- tax
- lda feet
- sec
- sbc #8
- sta limit
- lda #0
-!skipRow:
- clc
- adc #24
- dex
- bne !skipRow-
- sta pixel+1
 scan:
  ldx line
  txa
@@ -882,6 +900,17 @@ hudColorJob:
  .word $2000
  .byte 8
  .word 0
+hudMaskJob:
+ // Update only the row mask and GOTOX attribute of the second span.
+ .byte $80,0,$81,$ff,$0a,0,0
+ .word 2,hudMask
+ .byte 0
+ .word WRAP_COLOR
+ .byte 8
+ .word 0
+hudMask: .byte $98,0
+hudShift: .fill 8,$10+i*32
+hudBits: .byte 0,1,3,7,15,31,63,127
 mapJob:
  .byte $0a,0,0
 mapCount: .word 82
@@ -925,8 +954,8 @@ frameHi: .fill 10,>($8000+i*576)
 roomLo: .fill CW_ROOMS,<(i*160)
 roomHi: .fill CW_ROOMS,>(i*160)
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
-rowLo: .fill 25,<(SCREEN+i*PITCH)
-rowHi: .fill 25,>(SCREEN+i*PITCH)
+rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
+rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
 palette: .import binary "../build/gen/palette.bin"
 

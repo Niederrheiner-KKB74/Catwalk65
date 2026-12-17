@@ -1,4 +1,43 @@
-# Stage 2c memory map
+# Stage 2d memory map
+
+All ranges are inclusive. SYS 8448 starts the loader. The screen and
+clean copy each use 29 rows of 90 words. The VIC-IV reads 86 words per
+row starting three words into the buffer. Rows 26–28 protect the lower
+edge of partially visible actor blocks.
+
+| Bank 0 | During startup | During play |
+|---|---|---|
+| $FA-$FB | System | Screen pointer |
+| $2001-$200C | BASIC SYS stub | Unused |
+| $2100-$332A | Engine, camera, tables and palette | Resident including apex poses at $2EAB-$332A |
+| $3700-$3AE2 | Loader and descriptors | Unused |
+| $3C00-$3CFF | KERNAL and DMA buffer | Pose scratch extends through $3E3F |
+| $4000-$5463 | Free | Screen, VIC-IV start $4006, HUD at $4008 and $4116 |
+| $5500-$6963 | Free | Clean page, street cells at $5506 + 180 × row |
+| $6C00-$7BFF | Free | Four 16-tile rat buffers, words $01B0-$01EF |
+| $7C00-$7FFF | Free | Ami's 16 tiles, words $01F0-$01FF |
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000-$800B4BF | $40000-$4B4BF | 46272 |
+| L1MAP | $8200000-$820527F | $50000-$5527F | 21120 |
+| ACTORS | $8300000-$830167F | $8000-$967F | 5760 |
+| AMIAIR | $8302000-$830367F | $A800-$BE7F | 5760 |
+
+L1GFX holds 723 FCM glyphs, words $1000-$12D2. L1MAP has 33 rows of
+320 little-endian words. Screen row r starts at
+`$50000 + 640 * (floor(cameraY / 8) + r) + 2 * floor(camera / 8)`.
+Rows 1–25 use 82 bytes each. At cameraY = 64 only rows 1–24 are copied.
+At camera = 2240 each row uses 80 bytes. At the lower right the last
+byte read is $5527F.
+
+Colour RAM offsets $2000-$3463 hold the screen attributes. The first
+GOTOX at $4006 uses $90,$00. The second at $4114 uses $98 and a row
+mask at colour offsets $210E-$210F. The DOS area $10000-$11FFF,
+colour window $1F800-$1FFFF and ROM $20000-$3FFFF remain reserved.
+See [display details](design.md) and [Stage 2d tests](stage2d.md).
+
+# Stage 2c memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the loader. Only its transfer
 buffer is reused by the game. The two screen buffers have a 96-byte pitch.

@@ -1,7 +1,75 @@
-// Stage 2c. Camera is measured in 320-mode pixels from the western edge.
+// Stage 2d. Camera coordinates are in logical H320 pixels.
+follow:
+ jsr followY
+ jmp followX
+
+// Leave street-level jumps alone. Pan up when the ears reach y=64 and
+// down when the paws pass y=152. Look ahead on long falls so the viewport
+// catches up to the pavement before Ami leaves the bottom of the display.
+followY:
+ lda feet
+ sec
+ sbc #88
+ bcs !+
+ lda #0
+!:
+ cmp cameraY
+ bcs !below+
+ sta targetY
+ lda cameraY
+ sec
+ sbc #6
+ bcc !near+
+ cmp targetY
+ bcs !move+
+!near:
+ lda targetY
+!move:
+ sta cameraY
+ rts
+!below:
+ lda feet
+ ldx vy
+ bmi !feet+
+ cpx #8
+ bcc !feet+
+ clc
+ adc fallLead-8,x
+ bcs !bottom+
+!feet:
+ sec
+ sbc #152
+ bcc !done+
+ cmp #CAMERA_BOTTOM
+ bcc !less+
+!bottom:
+ lda #CAMERA_BOTTOM
+!less:
+ cmp cameraY
+ bcc !done+
+ sta targetY
+ lda cameraY
+ clc
+ adc #6
+ cmp targetY
+ bcs !near-
+ bcc !move-
+!done:
+ rts
+
+// The longest fall is from y=38 to y=240 (at most 21 px/tick).
+fallLead: .fill 16,(i+1)*5
+cameraY: .byte CAMERA_BOTTOM
+targetY: .byte 0
+coarseY: .byte 0
+fineY: .byte 0
+cachedY: .byte $ff
+rowStartLo: .fill CW_ROWS-24, <((i+1)*ROW_BYTES)
+rowStartHi: .fill CW_ROWS-24, >((i+1)*ROW_BYTES)
+
 // A section is 160 movement steps or 40 glyphs. Move at walking speed,
 // slowing to single pixels in the final four pixels to avoid snapping.
-follow:
+followX:
  ldx room
  clc
  lda roomLo,x
@@ -73,6 +141,18 @@ follow:
 // Translate camera to an even map byte offset in 0..560. Cache the
 // unmodified rows between tile crossings, including while reversing.
 preparePage:
+ lda cameraY
+ and #7
+ sta fineY
+ asl
+ sta fine2
+ lda #88
+ sec
+ sbc fine2
+ sta $d04e
+ lda cameraY
+ and #$f8
+ sta coarseY
  lda camera
  and #7
  asl
@@ -94,6 +174,9 @@ preparePage:
  sta byteX
  asl
  sta coarseX
+ lda coarseY
+ cmp cachedY
+ bne !reload+
  lda byteX
  cmp cached
  bne !reload+
@@ -102,6 +185,8 @@ preparePage:
  bne !reload+
  rts
 !reload:
+ lda coarseY
+ sta cachedY
  lda byteX
  sta cached
  lda byteX+1
@@ -116,18 +201,29 @@ preparePage:
  ldx #80
 !count:
  stx mapCount
+ // World row zero is under the HUD. Always start with the row after it.
+ lda coarseY
+ lsr
+ lsr
+ lsr
+ tax
  clc
  lda byteX
- adc #<ROW_BYTES
+ adc rowStartLo,x
  sta mapSrc
  lda byteX+1
- adc #>ROW_BYTES
+ adc rowStartHi,x
  sta mapSrc+1
  lda #<(PAGE+PITCH+2*GUARD)
  sta mapDst
  lda #>(PAGE+PITCH+2*GUARD)
  sta mapDst+1
- ldx #24
+ // At the lower stop, row 25 is invisible and beyond the map.
+ ldx #25
+ lda coarseY
+ cmp #CAMERA_BOTTOM
+ bne !row+
+ dex
 !row:
  lda #>mapJob
  sta $d701
@@ -198,6 +294,8 @@ drawSection:
  jsr project
  bcs !rats+
  lda fishY,x
+ sec
+ sbc coarseY
  sta yy
  jsr address
  lda section
@@ -223,7 +321,11 @@ drawSection:
  bmi !skip+
  jsr project
  bcs !skip+
- lda #152
+ lda #(GROUND-24)
+ sec
+ sbc coarseY
+ cmp #208
+ bcs !skip+
  sta yy
  txa
  and #3

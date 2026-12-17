@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2c smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2d smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send SDL keypad events only to that child window.
@@ -69,6 +69,21 @@ def play(hwnd, mode):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
+    if mode in ('climb', 'summit', 'fall', 'vertical'):
+        # Run along the awnings to the roof. Jump again to hit the top
+        # limit, either straight up or while still walking right.
+        start = time.monotonic()
+        frames = {'climb': 117, 'summit': 135, 'fall': 152, 'vertical': 135}
+        jumps = (16, 58, 98, 124)
+        for t in range(frames[mode]+1):
+            time.sleep(max(0, start + t/50 - time.monotonic()))
+            if t == 116 and mode == 'vertical':
+                key(6, 0x4d, True)
+            if t in jumps:
+                key(8, 0x48)
+            elif t-5 in jumps:
+                key(8, 0x48, True)
+        return
     if mode == 'finish':
         # PAL route, one attack edge every eight frames. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
@@ -144,7 +159,7 @@ def run(args, temp):
     return (temp / 'ram.bin').read_bytes()
 
 
-def check_picture(mode, ram, files, camera):
+def check_picture(mode, ram, files, camera, top):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
@@ -152,26 +167,49 @@ def check_picture(mode, ram, files, camera):
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::32]) for i in range(32)]
     gfx = files['L1GFX']
 
-    def matches(row, left):
+    def matches(row, left, y0):
         for y in range(row*8, row*8+8):
+            v = y + y0
             for x in range(320):
+                if row and 120 <= x < 200 and mode in ('vertical', 'summit'):
+                    continue
                 u = x + left
                 if row:
-                    word = struct.unpack_from('<H', files['L1MAP'], row*640 + 2*(u//8))[0]
+                    word = struct.unpack_from('<H', files['L1MAP'], v//8*640 + 2*(u//8))[0]
                 else:
                     word = struct.unpack_from('<H', ram, 0x4008 + 2*(x//8))[0]
-                offset = (word-0x1000)*64 + (y % 8)*8 + u % 8
+                offset = (word-0x1000)*64 + (v % 8)*8 + u % 8
                 rgb = image.getpixel((80+2*x, 88+2*y))
                 if any(abs(a-b) > 1 for a, b in zip(rgb, colors[gfx[offset]])):
                     return False
         return True
 
-    assert matches(0, 0), 'HUD shifted or corrupted'
-    # The screenshot can precede the exit dump by one game tick.
-    for left in (camera, camera-2, camera+2, camera-1, camera+1):
-        if 0 <= left <= 2240 and all(matches(row, left) for row in range(1, 8)):
-            print('Fixed HUD and skyline match at pixel', left)
-            return
+    assert matches(0, 0, 0), 'HUD shifted or corrupted'
+    # The screenshot can precede the exit dump by one game tick. Exclude
+    # the middle columns on a high jump, where Ami overlaps the skyline.
+    for y0 in (top, *(top+d for n in range(1, 7) for d in (-n, n))):
+        if not 0 <= y0 <= 64:
+            continue
+        for left in (camera, camera-2, camera+2, camera-1, camera+1):
+            if 0 <= left <= 2240 and all(matches(row, left, y0) for row in range(1, 8)):
+                print('Fixed HUD and skyline match at', left, y0)
+                if (left, y0) == (camera, top):
+                    # Also check every visible static pixel, including the
+                    # bottom strip, against its actual FCM tile in chip RAM.
+                    # Animated actor blocks can change before the exit dump.
+                    for y in range(8, 200):
+                        v = y + top % 8
+                        for x in range(320):
+                            u = x + camera % 8
+                            cell = 0x4006 + 180*(v//8) + 2*(u//8)
+                            glyph = struct.unpack_from('<H', ram, cell)[0]
+                            if glyph < 0x1000:
+                                continue
+                            pixel = ram[64*glyph + 8*(v % 8) + u % 8]
+                            rgb = image.getpixel((80+2*x, 88+2*y))
+                            assert all(abs(a-b) <= 1 for a, b in zip(rgb, colors[pixel])), (x, y)
+                    print('Full static playfield matches chip RAM')
+                return
     raise AssertionError('Visible street does not match the map')
 
 
@@ -182,7 +220,7 @@ def main():
     parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'finish'):
+    for mode in ('play', 'scroll', 'reverse', 'climb', 'summit', 'vertical', 'fall', 'finish'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
@@ -197,33 +235,45 @@ def main():
         assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
     get = lambda name: ram[labels[name]]
     camera = struct.unpack_from('<H', ram, labels['camera'])[0]
-    print(args.mode, 'camera', camera, 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
+    top = get('cameraY')
+    print(args.mode, 'camera', camera, top, 'feet', get('feet'), 'room', get('room'), 'x', get('rx'), 'hp', get('hp'))
     expected_state = {'title': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'finish':
         assert get('room') == 7 and camera == 2240 and get('hp') > 0
-    assert 0 <= camera <= 2240
+    assert 0 <= camera <= 2240 and 0 <= top <= 64
     start = camera // 8 * 2
     count = 80 if camera == 2240 else 82
     static = range(0x1000, 0x1000+len(files['L1GFX'])//64)
-    assert struct.unpack_from('<H', ram, 0x4006)[0] == 0x1000+(camera & 7), 'HUD fine offset'
-    for row in range(1, 25):
-        offset = row*640+start
+    for addr in (0x4006, 0x4114):
+        token = 0x1000 | ((top & 7) << 13) | (camera & 7)
+        assert struct.unpack_from('<H', ram, addr)[0] == token, 'HUD fine offset'
+    assert get('hudMask') == 0x98 and ram[labels['hudMask']+1] == (1 << (top & 7))-1
+    assert all(ram[0x4116+i] == ram[0x4008+i]+1 for i in range(0, 80, 2))
+    for row in range(1, 25 if top == 64 else 26):
+        offset = (row+top//8)*640+start
         expected = files['L1MAP'][offset:offset+count]
-        page = 0x4a06+row*96
+        page = 0x5506+row*180
         assert ram[page:page+count] == expected, f'Incorrect cached row {row}'
-        screen = 0x4006+row*96
+        screen = 0x4006+row*180
         words = struct.unpack_from('<41H', ram, screen)
         assert all(t in static or 0x1b0 <= t < 0x200 for t in words), f'Bad glyph in row {row}'
-        if row < 8:
+        if row < (2 if args.mode in ('vertical', 'summit') else 8):
             assert ram[screen:screen+count] == expected, 'Incorrect skyline'
     if args.mode == 'play':
-        assert get('rx') > 0 and get('feet') < 176 and not get('grounded'), 'Jump not captured'
+        assert get('rx') > 0 and get('feet') < 240 and not get('grounded'), 'Jump not captured'
     if args.mode == 'scroll':
         assert get('room') >= 1 and camera > 160, 'No right crossing'
     if args.mode == 'reverse':
         assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
-    check_picture(args.mode, ram, files, camera)
+    if args.mode == 'climb':
+        assert get('feet') == 112 and get('grounded') and 0 < top < 64 and top % 8
+    if args.mode in ('vertical', 'summit'):
+        assert top == 0 and get('feet') < 65 and not get('grounded')
+        assert bool(get('keys') & 8) == (args.mode == 'summit')
+    if args.mode == 'fall':
+        assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
+    check_picture(args.mode, ram, files, camera, top)
     print('Xemu OK: all chip copies, screen, camera and input')
 
 

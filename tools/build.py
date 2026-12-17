@@ -30,10 +30,11 @@ DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
 # L1GFX has one 64-byte glyph per distinct tile. It must fit in bank 4.
 ROOMS = 8
+MAP_ROWS = 33
 FCM_BASE = 0x40000 // 64
 DATA_FILES = (
     ('L1GFX', 'tiles.bin', 'GFX', None),
-    ('L1MAP', 'maps.bin', 'MAP', ROOMS * 2000),
+    ('L1MAP', 'maps.bin', 'MAP', ROOMS * 80 * MAP_ROWS),
     ('ACTORS', 'actors.bin', 'ACTORS', 10 * 576),
     ('AMIAIR', 'air.bin', 'AIR', 10 * 576),
 )
@@ -44,7 +45,7 @@ def stage2_files(gen):
     count, remainder = divmod((gen / 'tiles.bin').stat().st_size, 64)
     if remainder or not 256 < count < 1024:
         sys.exit('Expected 257..1023 complete FCM glyphs')
-    constants = [f'.const CW_ROOMS = {ROOMS}']
+    constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}']
     for name, source, suffix, size in DATA_FILES:
         data = (gen / source).read_bytes()
         if size is None:

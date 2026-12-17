@@ -7,24 +7,26 @@ from PIL import Image, ImageDraw
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
-# Three one-way awnings (left tile, right exclusive, top) and puddle X in px.
-# Keep the first four routes. Only the last house has a heart door.
+# Stage 2d extends the street upwards. Keep the original three one-way
+# awnings in street coordinates and add a fourth at the roof in each section.
+# Platform triples are (left tile, right exclusive, top). Puddles use pixels.
+RISE = 64
 STREET = [
-    ([(8, 17, 18), (20, 28, 14), (31, 37, 18)], 216),
-    ([(5, 11, 19), (14, 20, 15), (24, 30, 11)], 144),
-    ([(6, 12, 17), (16, 23, 13), (27, 34, 17)], 192),
-    ([(6, 13, 18), (16, 22, 14), (25, 31, 18)], 168),
-    ([(7, 14, 17), (17, 24, 12), (28, 36, 16)], 232),
-    ([(5, 12, 16), (15, 22, 13), (26, 34, 18)], 152),
-    ([(8, 14, 18), (18, 26, 15), (29, 36, 11)], 200),
-    ([(6, 13, 17), (16, 23, 12), (26, 32, 16)], 176),
+    ([(8, 17, 18), (20, 28, 14), (31, 37, 18), (28, 35, 6)], 216),
+    ([(5, 11, 19), (14, 20, 15), (24, 30, 11), (29, 36, 5)], 144),
+    ([(6, 12, 17), (16, 23, 13), (27, 34, 17), (9, 16, 5)], 192),
+    ([(6, 13, 18), (16, 22, 14), (25, 31, 18), (22, 29, 6)], 168),
+    ([(7, 14, 17), (17, 24, 12), (28, 36, 16), (10, 17, 5)], 232),
+    ([(5, 12, 16), (15, 22, 13), (26, 34, 18), (22, 29, 5)], 152),
+    ([(8, 14, 18), (18, 26, 15), (29, 36, 11), (24, 30, 5)], 200),
+    ([(6, 13, 17), (16, 23, 12), (26, 32, 16), (10, 16, 5)], 176),
 ]
 # Wall shadow, midtone, lit edge, shutter. Dusk palette from street.py.
 PAINT = [(27, 28, 29, 16), (24, 25, 26, 13), (2, 17, 18, 1),
          (3, 4, 5, 27)]
 WIDTH = len(STREET) * 320
-world = Image.new('P', (WIDTH, 200), 1)
-draw = ImageDraw.Draw(world)
+city = Image.new('P', (WIDTH, 200), 1)
+draw = ImageDraw.Draw(city)
 
 
 def box(x, y, w, h, color):
@@ -126,9 +128,10 @@ def facade(x, w, roof, style, n):
         for i in range(4):
             box(u-32+8*i, roof+8-8*i, 64-16*i, 10, wall)
             box(u-32+8*i, roof+8-8*i, 64-16*i, 2, edge)
-        box(u-8, roof-4, 16, 16, 1)
+        # Leave the roof line clear for the top awning.
+        box(u-8, roof-14, 16, 14, 1)
         for dx in (-6, 1):
-            box(u+dx, roof-2, 5, 12, 8)
+            box(u+dx, roof-12, 5, 10, 8)
     for i, u in enumerate((x+16, x+w-48)):
         window(u, roof+24, (i+n) % 3 != 1, shutter, i == n % 2)
         window(u, 120, i != n % 2, shutter, False)
@@ -244,6 +247,47 @@ def street(x, n, awnings, water):
             box(u, y, 8, 1, 6 if i % 2 else 8)
 
 
+def rooftops(world):
+    # The former HUD row is now part of the sky. Dusk continues down into
+    # the sunset painted in sky(). Draw the high silhouettes across the join.
+    pen = ImageDraw.Draw(world)
+    for y, color in [(0, 1), (24, 2), (48, 30)]:
+        pen.rectangle((0, y, WIDTH-1, y+23), color)
+    for n in range(len(STREET)):
+        x = n*320
+        for i, y in enumerate((19, 52, 33, 14, 43, 61, 25, 38, 17, 58)):
+            u = x+((8+32*i+24*n) % 320)+3
+            if (n+i) % 4:
+                pen.point((u, y), 10)
+            else:
+                pen.line((u-1, y, u+1, y), 10)
+                pen.line((u, y-2, u, y+2), 10)
+                pen.point((u, y), 9)
+
+        # Thin banks of cloud with peach light on their lower edges.
+        for dx, y in [(16+32*(n % 3), 48), (176+24*((n+1) % 3), 64)]:
+            u = x+dx
+            for left, right, level, height, c in [
+                (0, 56, 1, 2, 3), (12, 49, -1, 2, 3), (23, 38, -3, 2, 3),
+                (5, 65, 3, 1, 4), (19, 46, 4, 1, 5), (72, 81, 3, 1, 4),
+                (26, 38, 4, 1, 6),
+            ]:
+                pen.rectangle((u+left, y+level, u+right, y+level+height-1), c)
+
+        if n == 5:
+            # Crescent above the alley.
+            pen.ellipse((x+172, 28, x+191, 47), 8)
+            pen.ellipse((x+177, 24, x+196, 43), 2)
+        if n % 2 == 0:
+            # Rooftop aerials. The mast meets the slate roof, with no gap
+            # when it scrolls past the former top edge of the street.
+            u, roof = x+56, RISE+32+8*(n % 3)
+            pen.line((u, roof-40, u, roof), 1, 2)
+            for i, half in enumerate((12, 9, 6)):
+                y = roof-36+i*5
+                pen.line((u-half, y, u+half, y), 1)
+
+
 def tables(fish_words):
     # Keep the frozen glyph IDs. Replace the denominator and geometry.
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
@@ -253,10 +297,11 @@ def tables(fish_words):
     msg[35] = digits[len(STREET)]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
     for name, pos, scale in [('lefts', 0, 4), ('rights', 1, 4), ('tops', 2, 8)]:
-        values = [p[pos]*scale for platforms, _ in STREET for p in platforms]
+        offset = RISE if name == 'tops' else 0
+        values = [p[pos]*scale+offset for platforms, _ in STREET for p in platforms]
         lines.append(name + ': .byte ' + ','.join(map(str, values)))
     for name, values in [('fishX', [(p[1][0]+2)*4 for p, _ in STREET]),
-                         ('fishY', [p[1][2]*8-16 for p, _ in STREET]),
+                         ('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET]),
                          ('water', [x//2-6 for _, x in STREET])]:
         lines.append(name + ': .byte ' + ','.join(map(str, values)))
     lines.append('fishTiles: .word ' + ','.join(map(str, fish_words)))
@@ -265,11 +310,14 @@ def tables(fish_words):
 
 for n, (platforms, puddle) in enumerate(STREET):
     street(320*n, n, platforms, puddle)
+world = Image.new('P', (WIDTH, city.height+RISE), 1)
+world.paste(city, (0, RISE))
+rooftops(world)
 # Seed with HUD and hearts. Deduplicate all eight views together.
 source = (SRC/'tiles.bin').read_bytes()
 atlas = {source[i*64:(i+1)*64]: i for i in range(31)}
 words = bytearray()
-for y in range(0, 200, 8):
+for y in range(0, world.height, 8):
     for x in range(0, WIDTH, 8):
         tile = world.crop((x, y, x+8, y+8)).tobytes()
         slot = atlas.setdefault(tile, len(atlas))
@@ -280,7 +328,7 @@ fish_words = []
 for n, (platforms, _) in enumerate(STREET):
     left, _, top = platforms[1]
     for part in range(2):
-        x, y = 320*n+(left+2+part)*8, top*8-16
+        x, y = 320*n+(left+2+part)*8, RISE+top*8-16
         bg = world.crop((x, y, x+8, y+8)).tobytes()
         icon = source[(31+part)*64:(32+part)*64]
         tile = bytes(b if c == 4 else c for b, c in zip(bg, icon))
@@ -288,4 +336,4 @@ for n, (platforms, _) in enumerate(STREET):
 tables(fish_words)
 (OUT/'tiles.bin').write_bytes(b''.join(atlas))
 (OUT/'maps.bin').write_bytes(words)
-print(f'{WIDTH} x 200 street, {len(atlas)} FCM tiles, {len(words)} map bytes')
+print(f'{WIDTH} x {world.height} street, {len(atlas)} FCM tiles, {len(words)} map bytes')

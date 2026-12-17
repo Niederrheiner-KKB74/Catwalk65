@@ -1,7 +1,7 @@
-"""Run Stage 2c from build/ with py65 and an independent pixel reference.
+"""Run Stage 2d from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
-scrolls a 2,560-pixel image from the disk, without using the game's page or
+crops a 2,560 x 264 image from the disk, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
@@ -17,15 +17,19 @@ files = assets()
 tiles, world = files['L1GFX'], files['L1MAP']
 atlas = range(0x1000, 0x1000 + len(tiles)//64)
 dynamic = range(0x1b0, 0x200)
-SCREEN, PAGE, STRIDE = 0x4000, 0x4a00, 96
+SCREEN, PAGE, STRIDE = 0x4000, 0x5500, 180
+PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 8
-assert len(world) == 16000 and len(atlas) > 256
-assert all(i in atlas for i in unpack('<8000H', world))
+HUD_TAIL = HUD + STRIDE + 90
+assert len(world) == 33*640 and len(atlas) > 256
+map_words = unpack('<10560H', world)
+assert all(i in atlas for i in map_words)
 
 
 class Ram(list):
     map_rows = 0
     high_copy = False
+    mask = None
 
     def word(self, p):
         return self[p] + (self[p+1] << 8)
@@ -38,8 +42,15 @@ class Ram(list):
         if j in (s['clear'], s['hudColorJob']):
             assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 3]
             assert self[j+12:j+17] == [0, 32, 8, 0, 0]
-            count, colour = (2400, 0) if j == s['clear'] else (1, 0x90)
+            count, colour = (PAGE_BYTES, 0) if j == s['clear'] else (1, 0x90)
             assert self.word(j+7) == count and self[j+9] == colour
+            return
+        if j == s['hudMaskJob']:
+            assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 0]
+            assert self.word(j+7) == 2 and self.word(j+9) == s['hudMask']
+            assert self[j+11:j+17] == [0, 14, 33, 8, 0, 0]
+            attr, self.mask = self[s['hudMask']:s['hudMask']+2]
+            assert attr == 0x98
             return
         assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
@@ -49,11 +60,13 @@ class Ram(list):
         if j == s['mapJob']:
             self.map_rows += 1
             row, col = divmod(src-0x50000, 640)
-            assert 1 <= row < 25 and col % 2 == 0 and col+n <= 640
+            top = self[s['cameraY']] // 8
+            assert 1 <= row-top <= 25 and row < 33
+            assert col == self.word(s['camera'])//8*2 and col+n <= 640
             assert n == (80 if col == 560 else 82)
-            assert dst == PAGE + row*STRIDE + 6
+            assert dst == PAGE + (row-top)*STRIDE + 6
         if j == s['pageJob']:
-            assert (n, src, dst) == (2400, PAGE, SCREEN)
+            assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
             assert src//64 in atlas or src//64 in dynamic, hex(src)
@@ -90,8 +103,13 @@ def camera():
 
 
 def tick(keys):
+    before = get('cameraY')
     m[s['keys']] = keys
     call('tick')
+    top = get('cameraY')
+    assert 0 <= top <= 64 and abs(top-before) <= 6, (before, top)
+    # Ami's whole pose must remain below the HUD and above the bottom edge.
+    assert 32 <= get('feet')-top <= 200, (get('feet'), top)
 
 
 def frame(joy, pot):
@@ -101,8 +119,10 @@ def frame(joy, pot):
     run_until(s['loop'])
 
 
-def setup(room=0, rx=0, scroll=0):
+def setup(room=0, rx=0, scroll=0, scrollY=64):
     call('reset')
+    assert camera() == 0 and get('cameraY') == 64 and get('feet') == 240
+    m[s['cameraY']] = scrollY
     m[s['keys']] = m[s['last']] = 0
     m[s['room']], m[s['rx']] = room, rx
     m[s['camera']:s['camera']+2] = scroll.to_bytes(2, 'little')
@@ -115,35 +135,51 @@ def no_rats():
 pal = Path('gen/palette.bin').read_bytes()
 rgb = bytes(x % 16*16 + x//16 for i in range(32) for x in pal[i::32])
 glyphs = [Image.frombytes('L', (8, 8), tiles[i:i+64]) for i in range(0, len(tiles), 64)]
-street = Image.new('L', (2560, 200))
-for k, word in enumerate(unpack('<8000H', world)):
+street = Image.new('L', (2560, 264))
+for k, word in enumerate(map_words):
     street.paste(glyphs[word-0x1000], (8*(k % 320), 8*(k//320)))
 
 
 def snap():
     call('render')
-    left = camera()
-    assert 0 <= left <= 2240
-    fine = left % 8
-    assert m[0xd04c] == 80-2*fine and m[0xd05c] == 80
-    assert m.word(0xd058) == STRIDE and m[0xd05e] == 41
+    left, top = camera(), get('cameraY')
+    assert 0 <= left <= 2240 and 0 <= top <= 64
+    fx, fy = left % 8, top % 8
+    assert m[0xd04c] == 80-2*fx and m[0xd05c] == 80
+    assert m[0xd04e] == 88-2*fy and m[0xd048] == 88 and m[0xd07b] == 25
+    assert m.word(0xd058) == STRIDE and m[0xd05e] == 86
     assert m.word(0xd060) == SCREEN+6
-    assert m.word(SCREEN+6) == 0x1000+fine
     image = Image.new('L', (320, 200))
-    for row in range(25):
-        n = 41 if row and left != 2240 else 40
+    count = 40 if left == 2240 else 41
+    for row in range(1, 25 if top == 64 else 26):
         offset = row*STRIDE+6
-        if row:
-            src = row*640 + 2*(left//8)
-            assert bytes(m[PAGE+offset:PAGE+offset+2*n]) == world[src:src+2*n]
-        for col in range(n):
-            word = m.word((SCREEN+offset if row else HUD)+col*2)
+        src = (row+top//8)*640 + 2*(left//8)
+        assert bytes(m[PAGE+offset:PAGE+offset+2*count]) == world[src:src+2*count]
+        for col in range(count):
+            word = m.word(SCREEN+offset+col*2)
             if word in dynamic:
                 glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
             else:
                 assert word in atlas, (row, col, hex(word))
                 glyph = glyphs[word-0x1000]
-            image.paste(glyph, (col*8-(fine if row else 0), row*8))
+            image.paste(glyph, (col*8-fx, row*8-fy))
+
+    # The first HUD row starts fy lines above the border. Follow the
+    # actual GOTOX offsets to fetch the missing lines from row 1.
+    assert m.mask == (1 << fy)-1
+    for row, start in enumerate((HUD, HUD_TAIL)):
+        token = m.word(start-2)
+        assert token == (0x1000 | fy << 13 | fx), (row, hex(token), fx, fy)
+        yoff = token >> 13
+        for col in range(40):
+            word = m.word(start+2*col)
+            assert word == m.word(HUD+2*col)+row and word in atlas
+            addr = (word-0x1000)*64 - 8*yoff
+            first = 0 if row else fy
+            last = m.mask.bit_count() if row else 8
+            if last > first:
+                part = Image.frombytes('L', (8, last-first), tiles[addr+8*first:addr+8*last])
+                image.paste(part, (8*col, row*8+first-fy))
     return image
 
 
@@ -160,7 +196,7 @@ assert get('state') == 0
 frame(239, 255)
 assert get('state') == 1
 frame(255, 0)
-assert get('feet') == 165
+assert get('feet') == 229
 frame(255, 255)
 setup()
 tick(0)
@@ -173,7 +209,7 @@ for i in range(1300):
 assert get('state') == 2 and get('hp') == 3, (i, get('state'), get('hp'))
 tick(0)
 tick(16)
-assert get('room') == camera() == 0
+assert get('room') == camera() == 0 and get('cameraY') == 64
 for i in range(700):
     tick(8)
     if get('state') != 1:
@@ -193,7 +229,7 @@ for key, positions in [(8, range(1, 1256)), (4, range(1254, -1, -1))]:
         old = camera()
         m[s['hurt']] = 2
         tick(key)
-        assert get('room')*160 + get('rx') == pos
+        assert get('room')*160 + get('rx') == pos and get('cameraY') == 64
         distance = min(2240, max(0, 2*pos-148))-old
         step = 2 if abs(distance) > 4 else min(1, abs(distance))
         assert camera() == old + (step if key == 8 else -step)
@@ -204,7 +240,7 @@ setup(3, 157, 1126)
 tick(8+32)
 for _ in range(3):
     tick(8)
-assert get('room') == 4 and get('rx') == 1 and get('feet') == 138
+assert get('room') == 4 and get('rx') == 1 and get('feet') == 202
 for _ in range(32):
     tick(0)
 assert camera() == 4*320 + 2 - 148
@@ -281,7 +317,7 @@ assert m[0x3c00+10*24+21] == 8 and get('attack')
 print('Jump, turn, wall, air attack, mirror and landing OK')
 
 setup(rx=61)
-m[s['feet']] = 144
+m[s['feet']] = 208
 tick(8)
 assert not get('grounded')
 for _ in range(4):
@@ -298,29 +334,29 @@ icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes(
 
 
 def compare(cat=0):
-    left = camera()
-    expected = street.crop((left, 0, left+320, 200))
+    left, top = camera(), get('cameraY')
+    expected = street.crop((left, top, left+320, top+200))
 
     def overlay(frame, x, y):
         p = address(frame)
         actor = Image.frombytes('L', (24, 24), bytes(m[p:p+576]))
-        expected.paste(actor, (x-left, y), actor.point(lambda i: 255 if i else 0))
+        expected.paste(actor, (x-left, y-top), actor.point(lambda i: 255 if i else 0))
 
     for room in range(8):
         if not get('got', room):
             for part in range(2):
                 icon = Image.frombytes('L', (8, 8), icons[(31+part)*64:(32+part)*64])
                 x = room*320 + get('fishX', room)*2 + part*8
-                expected.paste(icon, (x-left, get('fishY', room)), icon.point(lambda i: 0 if i == 4 else 255))
+                expected.paste(icon, (x-left, get('fishY', room)-top), icon.point(lambda i: 0 if i == 4 else 255))
         for i in (room*2+1, room*2):
             if get('rats', i) != 255:
-                overlay(9 if get('dir', i) == 255 else 4, room*320+get('rats', i)*2, 152)
+                overlay(9 if get('dir', i) == 255 else 4, room*320+get('rats', i)*2, 216)
     if not get('hurt') & 4:
         overlay(cat, get('room')*320+get('rx')*2, get('feet')-24)
     actual = snap()
     diff = ImageChops.difference(actual, expected).crop((0, 8, 320, 200)).getbbox()
-    assert not diff, (left, get('room'), get('rx'), diff)
-    return bytes(m[HUD:HUD+80])
+    assert not diff, (left, top, get('room'), get('rx'), diff)
+    return actual.crop((0, 0, 320, 8)).tobytes()
 
 
 # All offsets, partial actors and fish at either edge, wrap of the low
@@ -338,16 +374,46 @@ for left in range(1081, 1097):
     assert compare() == hud
     assert m.map_rows - previous == (24 if left % 8 == 0 else 0)
 
+# Sweep through every fine X/Y combination with the rats partly below
+# the screen, then cross all eight vertical tile boundaries. The static
+# page must only reload when a tile coordinate changes.
+setup(3, 140, 1080, 16)
+m[s['feet']] = 168
+hud = compare()
+for top in range(16, 24):
+    m[s['cameraY']] = top
+    for left in range(1080, 1088):
+        m[s['camera']:s['camera']+2] = left.to_bytes(2, 'little')
+        previous = m.map_rows
+        assert compare() == hud
+        assert m.map_rows == previous
+for top in range(23, -1, -1):
+    m[s['cameraY']] = top
+    previous = m.map_rows
+    assert compare() == hud
+    assert m.map_rows-previous == (25 if top % 8 == 7 and top != 23 else 0)
+for top in range(1, 65):
+    m[s['cameraY']] = top
+    previous = m.map_rows
+    assert compare() == hud
+    assert m.map_rows-previous == (24 if top == 64 else 25 if top % 8 == 0 else 0)
+for left in (0, 1, 2239, 2240):
+    for top in (0, 1, 63, 64):
+        setup(0 if left < 2 else 7, 0 if left < 2 else 135, left, top)
+        m[s['feet']] = top+152
+        compare()
+print('All 64 fine offsets, camera corners, page reuse and fixed HUD OK')
+
 for room in range(8):
     setup(room, 0, room*320)
     no_rats()
     compare()
     m[s['got']+room] = 1
-    m[s['feet']] = 175
+    m[s['feet']] = 239
     for rx in (0, 65, 98, 147):
         m[s['rx']] = rx
         compare()
-    m[s['feet']] = 176
+    m[s['feet']] = 240
     m[s['rx']] = get('water', room)+6
     tick(0)
     tick(0)
@@ -358,39 +424,71 @@ setup(7, 89, 2240)
 m[s['rats']+14:s['rats']+16] = [86, 93]
 compare()
 
-setup(1, 100, 372)
-m[s['feet']] = 88
-no_rats()
-hud = compare()
-for t in range(12):
-    tick(32 if not t else 0)
-    assert compare(11 if t < 9 else 20) == hud
-assert get('feet') == 22
-assert m.high_copy
-assert bytes(m[0x40000:0x40000+len(tiles)]) == tiles
-assert bytes(m[0x50000:0x50000+len(world)]) == world
-print('Scrolling, partial sprites, overlap, high tiles, clipped apex and fixed HUD OK')
+# All eight roof ledges are reachable from one of the original awnings.
+# Walk toward the fourth ledge, then jump vertically from it.
+for room in range(8):
+    roof = 4*room+3
+    start = roof-1 if room in (1, 6) else roof-2
+    right = get('lefts', roof) > get('lefts', start)
+    rx = get('rights', start)-13 if right else get('lefts', start)+1
+    setup(room, rx, min(2240, max(0, room*320+2*rx-148)))
+    m[s['feet']] = get('tops', start)
+    for t in range(24):
+        tick((8 if right else 4) + (32 if t == 0 else 0))
+        if get('grounded'):
+            break
+    assert get('grounded') and get('feet') == get('tops', roof), room
+    tick(0)
+    hud = compare(14 + get('face') if get('landing') else get('face'))
+    for t in range(12):
+        tick(32 if not t else 0)
+        if t in (0, 6, 11):
+            assert compare((11+get('face')) if t < 9 else (20+int(not right))) == hud
+    assert get('feet') == get('tops', roof)-66 and get('cameraY') == 0
+print('All eight rooftop jumps and unclipped vertical apexes OK')
 
 
-def preview():
-    """Play a short round trip using ordinary inputs on the assembled CPU."""
+def round_trip(preview=False):
+    """Climb the first roof, jump off, cross to section two and return."""
     setup()
     m[s['timer']] = 0
     frames = []
-    for t in range(420):
-        right = t < 210
-        jump = t in (16, 58, 150, 178, 252, 304)
-        swat = t in (121, 128, 191, 200, 223, 273, 285, 332, 350, 370, 390)
-        tick((8 if right else 4) + int(jump) + 16*int(swat))
-        if t % 2:
+    directions = set()
+    poses = {108: 2, 124: 10, 135: 2, 150: 12, 154: 12, 155: 14, 290: 7, 302: 17}
+    for t in range(380):
+        jump = t in (16, 58, 98, 124, 220, 258, 281)
+        swat = (160 <= t < 214 or t >= 307) and t % 9 == 2
+        old_x, old_y = camera(), get('cameraY')
+        tick((8 if t < 190 else 4) + int(jump) + 16*int(swat))
+        x, y = camera(), get('cameraY')
+        directions.add(((x > old_x)-(x < old_x), (y > old_y)-(y < old_y)))
+        if t in poses:
+            compare(poses[t])
+        if t == 112:
+            assert get('grounded') and get('feet') == 112
+        if t == 135:
+            assert y == 0 and get('feet') == 46
+        if t == 154:
+            assert get('feet') == 236 and get('vy') == 20
+        if t == 155:  # 236 + 20 crosses the 8-bit limit.
+            assert get('grounded') and get('feet') == 240
+        if t == 189:
+            assert get('room') == 1 and y == 64
+        if preview and t % 2:
             frame = snap()
             frame.putpalette(rgb)
             frames.append(frame)
-    assert get('room') == get('rx') == camera() == 0 and get('state') == 1
-    frames[0].save('stage2c.gif', save_all=True, append_images=frames[1:],
-                   duration=40, loop=0, optimize=False)
-    print('Preview written, frames:', len(frames))
+    assert len(directions - {(0, 0)}) == 8
+    assert get('room') == get('rx') == camera() == 0 and get('cameraY') == 64
+    assert get('state') == get('score') == 1 and get('hp') == 3
+    if preview:
+        frames[0].save('stage2d.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+        print('Preview written, frames:', len(frames))
 
 
-if '--preview' in sys.argv:
-    preview()
+round_trip('--preview' in sys.argv)
+assert m.high_copy
+assert bytes(m[0x40000:0x40000+len(tiles)]) == tiles
+assert bytes(m[0x50000:0x50000+len(world)]) == world
+print('Eight scrolling directions, partial actors, overlap and long fall OK')

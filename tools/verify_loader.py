@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2c.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2d.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -180,4 +180,4 @@ if __name__ == '__main__':
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2c loader OK')
+    print('Stage 2d loader OK')
