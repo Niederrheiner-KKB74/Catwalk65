@@ -1,4 +1,4 @@
-"""Run Stage 2f from build/ with py65 and an independent pixel reference.
+"""Run Stage 2f1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops a 2,560 x 264 image from the disk, without using the game's page or
@@ -16,17 +16,34 @@ from verify_loader import assets, boot, symbols
 s = symbols()
 files = assets()
 # Streets, collectibles and both rats must match the hardware-approved disk.
-reference = (Path(__file__).resolve().parents[1]/'releases/stage2e/CATWALK65.D81').read_bytes()
-for name in ('L1GFX', 'L1MAP'):
+reference = (Path(__file__).resolve().parents[1]/'releases/stage2f/CATWALK65.D81').read_bytes()
+for name in ('L1GFX', 'L1MAP', 'ACTORS'):
     assert files[name] == d81.read_file(reference, name), name
-actors = d81.read_file(reference, 'ACTORS')
-rats = [actors[i*576:(i+1)*576] for i in (4, 9)]
-assert files['ACTORS'] == b''.join(rats)
-assert len(files['AMIRRB']) == 34*1024+64
+rats = [files['ACTORS'][:576], files['ACTORS'][576:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
-assert len(raw) == 34*32*24 and max(raw) < 48
+assert len(raw) == 84*32*24 and set(raw) <= {0, *range(32, 48)}
 ami_frames = [Image.frombytes('L', (32, 24), raw[i:i+768]) for i in range(0, len(raw), 768)]
-attacks = dict(zip((2, 7, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21), range(22, 34)))
+
+# Derive the FCM words from unencoded art, independently of the generated
+# lookup tables. A repeated strip must reuse its first physical slot.
+strips = {}
+pose_words = []
+for frame_image in ami_frames:
+    words = []
+    for x in range(0, 32, 8):
+        art = frame_image.crop((x, 0, x+8, 24)).tobytes()
+        slot = strips.setdefault(art, len(strips))
+        words.append(0x481 + 4*slot)
+    pose_words.append(tuple(words))
+pose_ids = {words: i for i, words in enumerate(pose_words)}
+assert len(pose_ids) == len(ami_frames), 'Two poses have identical artwork'
+expected_rrb = b''.join(bytes(64)+art for art in strips) + bytes(64)
+assert 0x12000+len(expected_rrb) <= 0x1f800
+assert files['AMIRRB'] == expected_rrb, 'Wrong RRB strip order, padding or glyph data'
+attacks = {}
+for side in range(2):
+    attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
+    attacks.update({side*23+i: 68+side*8+i-1 for i in range(1, 9)})
 tiles, world = files['L1GFX'], files['L1MAP']
 atlas = range(0x1000, 0x1000 + len(tiles)//64)
 cache = range(0x1000, 0x1600)
@@ -283,10 +300,10 @@ def rrb(image=None):
             continue
         assert token == 0x1000 | x | offset << 13, (row, hex(token), x, y)
         if row == start:
-            index = (words[0]-0x481)//16
-            assert 0 <= index < 34, ('pose', index)
+            index = pose_ids.get(tuple(words))
+            assert index is not None, ('unknown combination of Ami strips', words)
         for col, word in enumerate(words):
-            assert word == 0x481 + index*16 + col*4 + row-start, (row, col, hex(word))
+            assert word == pose_words[index][col]+row-start, (row, col, hex(word))
             if image is not None:
                 # FCM with Y offset reads into the preceding glyph in this column.
                 src = word*64 - 8*(token >> 13)
@@ -366,7 +383,8 @@ def game_start():
         attributes[row*STRIDE+82*2] = 0x90
         attributes[row*STRIDE+87*2] = 0x90
     assert m.colour == attributes, 'Wrong GOTOX colours'
-    assert rrb() == 4
+    assert get('strideTick') == get('jumping') == 0
+    assert rrb() == 0
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
@@ -458,43 +476,14 @@ views.resize((1280, 1600), 0).save('Spielbilder.png')
 print('Eight fish, full health, goal and restart OK')
 
 
-# Match the actual file in chip RAM against unencoded pose pixels. A single
-# blank glyph between neighbouring columns is shared by both Y offsets.
-assert bytes(m[0x12000:0x12000+len(files['AMIRRB'])]) == files['AMIRRB']
-for i, frame_image in enumerate(ami_frames):
-    for col in range(4):
-        guard = 0x12000 + i*1024 + col*256
-        assert not any(m[guard:guard+64])
-        art = frame_image.crop((col*8, 0, col*8+8, 24))
-        assert bytes(m[guard+64:guard+256]) == art.tobytes(), (i, col)
-assert not any(files['AMIRRB'][-64:])
-
-
-def sprite_preview():
-    """Render the two title poses at the same pixel scale directly from the disks."""
-    strip = Image.new('L', (76, 32), 17)
-    old = Image.frombytes('L', (24, 24), actors[:576])
-    strip.paste(old, (6, 4), old.point(lambda i: 255 if i else 0))
-    for col in range(4):
-        offset = 4*1024 + col*256 + 64
-        art = Image.frombytes('L', (8, 24), files['AMIRRB'][offset:offset+192])
-        strip.paste(art, (39+col*8, 4), art.point(lambda i: 255 if i else 0))
-    strip.putpalette(rgb)
-    strip.resize((760, 320), Image.Resampling.NEAREST).save('ami-2f.png')
-
-
-if '--preview' in sys.argv:
-    sprite_preview()
-
-
-for right in (0, 1, 2, 3, 4, 10, 11, 12, 13, 14, 20):
-    left = right + (1 if right == 20 else 5)
-    pairs = [(right, left)]
+# Verify that loading and playing a complete level left every strip intact.
+assert bytes(m[0x12000:0x12000+len(expected_rrb)]) == expected_rrb
+for right in range(23):
+    left = right+23
+    assert ami_frames[right].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[left].tobytes()
     if right in attacks:
-        pairs.append((attacks[right], attacks[left]))
-        assert ami_frames[right].tobytes() != ami_frames[attacks[right]].tobytes()
-    for a, b in pairs:
-        assert ami_frames[a].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[b].tobytes()
+        mirrored = ami_frames[attacks[right]].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        assert mirrored.tobytes() == ami_frames[attacks[left]].tobytes()
 
 
 def pose():
@@ -502,44 +491,73 @@ def pose():
     return rrb()
 
 
-# Inspect the pose drawn by the game across four jumps, including landing.
-for key, left, vertical in [(8, 0, 0), (4, 1, 0), (0, 0, 1), (0, 1, 1)]:
-    setup(rx=26 if key == 4 else 0)
-    m[s['face']] = left*5
-    for t in range(27):
-        tick(key + (32 if t == 0 else 0))
-        if t < 9:
-            i = 10 + vertical + 5*left
-        elif t < 14:
-            i = 20 + left if vertical else 2 + 5*left
-        elif t < 22:
-            i = 12 + vertical + 5*left
-        elif t < 26:
-            i = 14 + 5*left
-        else:
-            i = 5*left + (4 if vertical else (get('timer') >> 2) & 1)
-        assert pose() == i, (key, t, i)
+# Start at the wall. Neither waiting nor pushing into it may cycle the legs.
+# Two ticks per pose. A swat lasts 11 ticks, including the first three
+# steps after the turn. Changing direction must mirror the active swat.
 setup()
-tick(5)
-assert pose() == 16
-tick(8)
-assert pose() == 10
+no_rats()
+for _ in range(18):
+    tick(4)
+    assert get('strideTick') == 0 and pose() == 23
+for key, side in [(8, 0), (4, 1)]:
+    for t in range(32):
+        tick(key + 16*(t in (16, 24)))
+        assert get('strideTick') == 1+t%16
+        walk = side*23 + 1 + (t % 16)//2
+        swat = t >= 16 or (side == 1 and t < 3)
+        expected = attacks[walk] if swat else walk
+        assert pose() == expected, (key, t, expected)
+assert get('rx') == 0
 tick(0)
-assert pose() == 11
-tick(16)
-assert get('attack') and pose() == attacks[11]
-print('Jump, turn, wall, air attack, mirror and landing OK')
-
-setup(rx=61)
-m[s['feet']] = 208
-tick(8)
-assert not get('grounded')
+assert get('strideTick') == 0 and pose() == 32
 for _ in range(4):
     tick(0)
-assert pose() == 13
+assert pose() == 23
+tick(8)
+assert pose() == 1
+tick(0)
+assert pose() == 0
+print('Eight-step gait, wall, reversal, moving swats and stop OK')
+
+
+# Check all 22 airborne ticks and both landing phases. The jump and landing
+# timing is independent of the animation lookup and joystick direction.
+for key, left, vertical in [(8, 0, 0), (4, 1, 0), (0, 0, 1), (0, 1, 1)]:
+    # Leave space for a moving tick after 22 air and four landing ticks.
+    setup(rx=28 if key == 4 else 0)
+    no_rats()
+    m[s['face']] = left*5
+    airborne = [12]*3 + [14]*6 + [16]*4 + [18]*4 + [20]*5
+    sequence = [p+vertical for p in airborne] + [10, 10, 11, 11, 0 if vertical else 1]
+    for t, p in enumerate(sequence):
+        tick(key + (32 if t == 0 else 0))
+        assert get('jumping') == int(t < 22), (key, t)
+        if t < 26:
+            assert get('strideTick') == 0
+        actual = pose()
+        assert actual == p+23*left, (key, t, actual, p+23*left)
+setup()
+tick(5)
+assert pose() == 13+23
 tick(8)
 assert pose() == 12
-print('Walk-off and fall OK')
+tick(0)
+assert pose() == 13
+tick(16)
+assert get('attack') and pose() == attacks[15]
+print('Launch, rise, apex, descent, fall, air attack, landing and recovery OK')
+
+# Step off the end of the first ledge. A low positive vertical speed here
+# is the start of a fall, not the apex of a jump.
+setup(rx=61)
+no_rats()
+m[s['feet']] = 208
+for key, p in [(8, 18), (0, 19), (0, 19), (0, 19), (0, 19), (8, 18), (8, 20), (0, 21)]:
+    tick(key)
+    assert not get('grounded') and not get('jumping') and pose() == p
+tick(0)
+assert get('grounded') and pose() == 10
+print('Walk-off without a false jump pose OK')
 
 
 # Pixel oracle. Paste the raw sprites and icons at their world positions on a
@@ -547,7 +565,7 @@ print('Walk-off and fall OK')
 icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes()
 
 
-def compare(cat=4):
+def compare(cat=0):
     left, top = camera(), get('cameraY')
     expected = street.crop((left, top, left+320, top+200))
 
@@ -579,34 +597,28 @@ def compare(cat=4):
 setup(rx=136, scroll=5)
 no_rats()
 seen = set()
-for left in (0, 1):
-    m[s['face']] = face = left*5
+for side in range(2):
+    m[s['face']] = side*5
     for dy in range(8):
         m[s['feet']] = 184+dy
-        for i in (0, 1, 3, 4, 14):
-            m[s['grounded']] = 1
-            m[s['keys']] = (4 if left else 8) if i < 2 else 0
-            m[s['timer']] = 4*i
-            m[s['attack']] = int(i == 3)
-            m[s['landing']] = int(i == 14)
-            compare(i+face)
-            seen.add((i+face, dy))
-        m[s['grounded']] = 0
-        for vertical in (0, 1):
-            m[s['prevX']] = get('rx') if vertical else get('rx')-1
-            for vy, i in [(-6, 10+vertical+face), (0, 20+left if vertical else 2+face),
-                          (6, 12+vertical+face)]:
-                m[s['vy']] = vy & 255
-                for attack in (0, 1):
-                    m[s['attack']] = attack
-                    which = attacks[i] if attack else i
-                    compare(which)
-                    seen.add((which, dy))
+        for p in range(23):
+            m[s['grounded']] = int(p < 12)
+            m[s['strideTick']] = 2*p if 1 <= p <= 8 else 0
+            m[s['landing']] = {10: 4, 11: 2}.get(p, 0)
+            m[s['jumping']] = int(p >= 12)
+            if p >= 12:
+                m[s['prevX']] = get('rx') if p % 2 else get('rx')-1
+                m[s['vy']] = (-8, -2, 0, 3, 7, 12)[(p-12)//2] & 255
+            base = p+side*23
+            for which in ([base, attacks[base]] if base in attacks else [base]):
+                m[s['attack']] = int(p == 9 or which != base)
+                compare(which)
+                seen.add((which, dy))
         m[s['hurt']] = 4
         compare()
         m[s['hurt']] = 0
-assert len(seen) == 34*8
-print('34 RRB poses, eight Y offsets, both directions, attack, high X and blink OK')
+assert len(seen) == 84*8
+print(f'84 RRB poses, {len(strips)} strips, eight Y offsets, attack, high X and blink OK')
 
 
 # All offsets, partial actors and fish at either edge, wrap of the low
@@ -689,11 +701,12 @@ for room in range(8):
             break
     assert get('grounded') and get('feet') == get('tops', roof), room
     tick(0)
-    hud = compare((14 if get('landing') else 4) + get('face'))
+    facing = 0 if right else 23
+    hud = compare((10 if get('landing') else 0) + facing)
     for t in range(12):
         tick(32 if not t else 0)
         if t in (0, 6, 11):
-            assert compare((11+get('face')) if t < 9 else (20+int(not right))) == hud
+            assert compare({0: 13, 6: 15, 11: 17}[t]+facing) == hud
     assert get('feet') == get('tops', roof)-66 and get('cameraY') == 0
 print('All eight rooftop jumps and unclipped vertical apexes OK')
 
@@ -704,7 +717,7 @@ def round_trip(preview=False):
     m[s['timer']] = 0
     frames = []
     directions = set()
-    poses = {108: 2, 124: 10, 135: 2, 150: 12, 154: 12, 155: 14, 290: 7, 302: 17}
+    poses = {108: 16, 124: 12, 135: 16, 150: 22, 154: 22, 155: 10, 290: 39, 302: 43}
     for t in range(380):
         jump = t in (16, 58, 98, 124, 220, 258, 281)
         swat = (160 <= t < 214 or t >= 307) and t % 9 == 2
@@ -732,7 +745,7 @@ def round_trip(preview=False):
     assert get('room') == get('rx') == camera() == 0 and get('cameraY') == 64
     assert get('state') == get('score') == 1 and get('hp') == 3
     if preview:
-        frames[0].save('stage2f.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage2f1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
         print('Preview written, frames:', len(frames))
 
@@ -784,3 +797,45 @@ setup(rx=46)
 tick(8+16)
 game_start()
 print('Second game initialisation with reused RAM OK')
+
+
+def preview_ami():
+    import ami_preview
+    idle = Image.new('L', (320, 200))
+    assert rrb(idle) == 0
+    ami_preview.comparison(d81.read_file(reference, 'AMIRRB'), idle.crop((0, 152, 32, 176)), rgb)
+    scenes = []
+    # Isolate the movements in the first street. Keep the real platforms,
+    # input, gravity, velocity, camera, pose selection and screen words.
+    for title, start, height, keys, jump in (
+        ('LAUF', 20, 240, 8, None),
+        ('STANDSPRUNG', 12, 240, 0, 3),
+        ('MIT ANLAUF', 119, 208, 8, 3),
+        ('FALL', 98, 176, 8, None),
+    ):
+        setup(rx=start, scroll=max(0, 2*start-148))
+        no_rats()
+        m[s['got']] = 1
+        m[s['feet']] = height
+        clip = []
+        poses = []
+        for t in range(32):
+            tick(keys + int(t == jump))
+            image = snap()
+            poses.append(rrb())
+            x = 2*get('rx')+12-camera()-27
+            y = 136-get('cameraY')
+            assert 0 <= x <= 265 and 8 <= y <= 89
+            clip.append(image.crop((x, y, x+55, y+111)))
+        if title == 'LAUF':
+            assert poses == [i//2+1 for i in range(16)]*2
+        else:
+            assert get('grounded') and {10, 11}.issubset(poses)
+        if title == 'FALL':
+            assert 18 in poses and 16 not in poses
+        scenes.append((title, clip))
+    ami_preview.motion(scenes, rgb)
+
+
+if '--preview' in sys.argv:
+    preview_ami()

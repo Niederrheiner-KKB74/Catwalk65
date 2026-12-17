@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2f smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2f1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -23,6 +23,7 @@ STRIDE = 184
 VISIBLE = 0x4006
 HUD_WRAP = VISIBLE + STRIDE + 41*2
 AMI = VISIBLE + 82*2
+POSES = 84
 
 
 def copy_sd(src, dst):
@@ -230,7 +231,28 @@ def check_basic(ram, labels, mode):
     print('Xemu OK: X exited to BASIC, PRINT 12345 returned 12345 and READY.')
 
 
-def check_rrb(ram, get, camera, top):
+def ami_lookup(strips, frames):
+    # Derive the glyphs for each pose independently of the assembled
+    # lookup tables. A shared column has one guard and three FCM glyphs.
+    assert len(frames) == POSES*768
+    assert len(strips) % 256 == 64 and strips[-64:] == bytes(64)
+    glyphs = {}
+    for offset in range(0, len(strips)-64, 256):
+        assert strips[offset:offset+64] == bytes(64), ('Ami guard', offset)
+        column = strips[offset+64:offset+256]
+        assert column not in glyphs, ('Repeated Ami strip', offset)
+        glyphs[column] = 0x481 + offset//64
+    poses = {}
+    for i in range(POSES):
+        frame = frames[i*768:(i+1)*768]
+        words = tuple(glyphs[b''.join(frame[j:j+8] for j in range(x, 768, 32))]
+                      for x in range(0, 32, 8))
+        assert words not in poses, ('Repeated Ami pose', i, poses.get(words))
+        poses[words] = i
+    return poses
+
+
+def check_rrb(ram, get, camera, top, poses):
     # Offsets are relative to the coarse map. The VIC-IV applies the
     # remaining camera displacement to both the street and Ami.
     x = max(0, 320*get('room') + 2*get('rx') - 4 - (camera & ~7))
@@ -246,9 +268,10 @@ def check_rrb(ram, get, camera, top):
             continue
         assert goto == token, ('Ami GOTOX', row, hex(goto), hex(token))
         if relative == 0:
-            pose = (glyphs[0]-0x481)//16
-            assert 0 <= pose < 34, ('Ami pose', pose)
-        assert glyphs == [0x481 + 16*pose + 4*i + relative for i in range(4)], row
+            first = tuple(glyphs)
+            assert first in poses, ('Unknown Ami strips', first)
+            pose = poses[first]
+        assert glyphs == [word + relative for word in first], row
     return x - camera % 8, y - top % 8, pose
 
 
@@ -264,7 +287,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
     if blinking and not pixels:
         return
     assert pixels, 'No RRB pixels in screenshot'
-    for i in range(34):
+    for i in range(POSES):
         frame = frames[i*768:(i+1)*768]
         wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c]
         dx, dy = pixels[0][0]-wanted[0][0], pixels[0][1]-wanted[0][1]
@@ -275,21 +298,20 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
     raise AssertionError('Ami has missing, shifted or stale pixels')
 
 
-def check_picture(mode, ram, files, camera, top, ami, blinking):
+def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
     palette = Path('gen/palette.bin').read_bytes()
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
-    frames = Path('gen/ami_frames.bin').read_bytes()
     check_ami_pixels(image, colors, frames, ami, blinking)
     border = image.getpixel((0, 0))
     assert all(image.getpixel((719, y)) == border for y in range(88, 488)), 'Right border'
     ax, ay, pose = ami
     fixed = mode in ('title', 'rerun', 'restart')
     if fixed:
-        assert pose == 4, ('Expected the idle pose', pose)
+        assert pose == 0, ('Expected the idle pose', pose)
         idle = frames[pose*768:(pose+1)*768]
         assert len(idle) == 768 and any(idle)
 
@@ -439,8 +461,10 @@ def main():
         assert bool(get('keys') & 8) == (args.mode == 'summit')
     if args.mode == 'fall':
         assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
-    ami = check_rrb(ram, get, camera, top)
-    check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0)
+    frames = Path('gen/ami_frames.bin').read_bytes()
+    poses = ami_lookup(files['AMIRRB'], frames)
+    ami = check_rrb(ram, get, camera, top, poses)
+    check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
     print('Xemu OK: all cache slots, pinned glyphs, poses, screen, camera and input')
 
 

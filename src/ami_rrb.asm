@@ -1,4 +1,4 @@
-// Stage 2f. Four FCM strips, following the GOTOX emitter in WorldFight65
+// Stage 2f1. Four FCM strips, following the GOTOX emitter in WorldFight65
 // Stage 10 src/pixie.asm (from ShooterMega65 Stage 19). Each column has
 // one zero glyph before its three picture glyphs. With vertical offset k,
 // the VIC reads k lines back into the previous glyph. The fourth row reads
@@ -10,7 +10,7 @@
 // at fine X = 7 and avoids starting the last fetch inside the border.
 .const AMI_SKIP = $113f
 
-.if (CW_LEN_RRB != 34*1024+64 || AMI_BASE < $12000 || AMI_BASE+CW_LEN_RRB > $1f800) { .error "Invalid RRB bank" }
+.if ((CW_LEN_RRB & $ff) != 64 || AMI_BASE < $12000 || AMI_BASE+CW_LEN_RRB > $1f800) { .error "Invalid RRB bank" }
 .if (HUD_WRAP+82 != VISIBLE+PITCH+2*AMI_SLOT || (GUARD+AMI_SLOT+7)*2 > PITCH) { .error "RRB row overflow" }
 // Row 1 must carry both the wrapped HUD and the tips of the ears at
 // the highest jump. Return the beam beyond the street after Ami, or
@@ -88,17 +88,23 @@ drawAmi:
 !visible:
  jsr choosePose
  tax
- lda attack
- beq !normal+
- lda grounded
- bne !normal+
- lda airAttack,x
- tax
-!normal:
- lda amiLo,x
- sta amiWord
- lda amiHi,x
- sta amiWord+1
+ // The 84 poses share strips. Expand four strip IDs into the FCM
+ // addresses of their first picture glyphs, immediately after the guard.
+ .for(var col=0;col<4;col++) {
+ lda #0
+ sta amiHi+col
+ lda amiColumns+84*col,x
+ asl
+ rol amiHi+col
+ asl
+ rol amiHi+col
+ clc
+ adc #<((AMI_BASE>>6)+1)
+ sta amiLo+col
+ lda amiHi+col
+ adc #>((AMI_BASE>>6)+1)
+ sta amiHi+col
+ }
  ldx room
  clc
  lda roomLo,x
@@ -130,8 +136,8 @@ drawAmi:
  lsr
  lsr
  tax
- lda #4
- sta amiRows
+ lda #0
+ sta amiPart
 !row:
  lda rowLo,x
  sta $fa
@@ -143,30 +149,31 @@ drawAmi:
  iny
  lda amiX+1
  sta ($fa),y
- // The last guard of every sixteenth frame is in the next 256-glyph page.
+ // The following guard can be in the next 256-glyph page.
  .for(var col=0;col<4;col++) {
  iny
  clc
- lda amiWord
- adc #(col*4)
+ lda amiLo+col
+ adc amiPart
  sta ($fa),y
  iny
- lda amiWord+1
+ lda amiHi+col
  adc #0
  sta ($fa),y
  }
- inc amiWord
  inx
- dec amiRows
+ inc amiPart
+ lda amiPart
+ cmp #4
  bne !row-
  rts
 
-amiWord: .word 0
+amiLo: .fill 4,0
+amiHi: .fill 4,0
 amiX: .word 0
-amiRows: .byte 0
-amiLo: .fill 34,<((AMI_BASE>>6)+16*i+1)
-amiHi: .fill 34,>((AMI_BASE>>6)+16*i+1)
-airAttack: .byte 0,1,22,3,4,5,6,23,8,9,24,25,26,27,14,28,29,30,31,19,32,33
+amiPart: .byte 0
+amiColumns: .import binary "../build/gen/ami_columns.bin"
+.if (*-amiColumns != 4*84) { .error "Unexpected Ami strip table" }
 amiColorJob:
  .byte $80,0,$81,$ff,$0a,0,3
  .word 1,$90

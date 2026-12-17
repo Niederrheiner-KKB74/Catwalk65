@@ -1,3 +1,59 @@
+# Stage 2f1 - Ami's face and movement
+
+[Stage 2f1](stage2f1.md) builds on hardware-confirmed Stage 2f. It
+keeps the physics, collision box, camera, attack duration, X exit and
+96 KiB street cache. L1MAP, L1GFX and ACTORS match the stable disk.
+The PRG and AMIRRB must come from the same build.
+
+## Pose selection
+
+The [art generator](../assets/source/ami_rrb.py) draws a common face
+with higher outer eye corners, a level lower rim and a catchlight in
+each iris. It moves the face in whole pixels, bends each leg between
+the body and its paw, and mirrors the completed 32 x 24 cells.
+
+[ami_motion.asm](../src/ami_motion.asm) advances the gait only on a
+grounded step after landing recovery. Each pose lasts two moving ticks.
+A stride spans 16 ticks or 32 pixels. A stop resets the stride. The
+first step after a turn uses the new orientation. A swat preserves the
+current running or airborne pose. On the ground a stationary swat takes
+priority over the landing frames while the attack is active.
+
+The pose selector reads the signed vertical speed after gravity. A
+flag set on takeoff and cleared on landing distinguishes a jump from
+a walk off a ledge. Horizontal displacement selects the extended or
+upright pose on each tick.
+
+| Condition | Right-facing poses | Action |
+|---|---|---|
+| At rest | 0 | Stand |
+| Moving on the ground | 1-8 | Alternate support, lift and reach |
+| Grounded swat without a step | 9 | Extend one paw |
+| Landing counter 4-3, then 2-1 | 10, 11 | Compress and recover |
+| vy <= -8 | 12, 13 | Push off |
+| vy from -7 to -2 | 14, 15 | Reach upward |
+| vy from -1 to 2 during a jump | 16, 17 | Stretch or tuck at the apex |
+| vy from 3 to 6, or 0 to 2 after walking off | 18, 19 | Unfold |
+| vy from 7 to 11 | 20, 21 | Lower the front paws |
+| vy >= 12 | 22 | Brace for a long drop |
+
+Left-facing poses add 23. Airborne swats use 46-56 and 57-67.
+Running swats use 68-75 and 76-83. A same-height jump spends 3, 6,
+4, 4 and 5 ticks in the first five airborne phases, then two ticks
+in each landing pose.
+
+## RRB strip sharing
+
+The 84 poses have 336 columns in total. The generator assigns one
+index to each distinct 8 x 24 strip in first-use order. The PRG stores
+four tables, each with one byte per pose. AMIRRB contains 214 strips,
+each preceded by a transparent glyph, and one final transparent glyph.
+The [emitter](../src/ami_rrb.asm) reads strip number n from the table
+for column c at pose p. It emits `$0481 + 4*n + r` for row r from 0 to
+3, carrying into the high byte at each step. Row 3 uses the following
+guard. The Stage 2f GOTOX, clipping, page copy and HUD layout below
+still apply. See the [memory map](memory_map.md).
+
 # Stage 2f — RRB Ami and X to BASIC
 
 [Stage 2f](stage2f.md) is the hardware-confirmed baseline.

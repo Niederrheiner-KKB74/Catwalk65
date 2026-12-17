@@ -361,7 +361,7 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2F - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2F1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -388,7 +388,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16
 }
-.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB != 34*1024+64) { .error "Unexpected rat or Ami pose layout" }
+.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 ld_table:
     LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
     LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
@@ -396,4 +396,4 @@ ld_table:
     LdFile(ld_rrb, ld_names_end, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
 ld_table_end:
 .if (ld_table_end-ld_table != 4*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > $3c00) { .error "Stage 2f loader overlaps transfer buffer" }
+.if (* > $3c00) { .error "Stage 2f1 loader overlaps transfer buffer" }

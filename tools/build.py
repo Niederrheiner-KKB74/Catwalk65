@@ -36,7 +36,7 @@ DATA_FILES = (
     ('L1GFX', 'tiles.bin', 'GFX', None),
     ('L1MAP', 'maps.bin', 'MAP', ROOMS * 80 * MAP_ROWS),
     ('ACTORS', 'actors.bin', 'ACTORS', 2 * 576),
-    ('AMIRRB', 'ami_rrb.bin', 'RRB', 34 * 1024 + 64),
+    ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
 )
 
 
@@ -62,8 +62,15 @@ def stage2_files(gen):
     constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}']
     for name, source, suffix, size in DATA_FILES:
         data = (gen / source).read_bytes()
-        if size is None:
+        if name == 'L1GFX':
             size = count * 64
+        if name == 'AMIRRB':
+            columns = (gen / 'ami_columns.bin').read_bytes()
+            strips, tail = divmod(len(data), 256)
+            if (len(columns) != 4*84 or set(columns) != set(range(strips))
+                    or len(data) > 0xd800 or tail != 64):
+                sys.exit('Invalid Ami column directory or bank overflow')
+            size = strips*256 + 64
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')

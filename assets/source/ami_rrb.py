@@ -1,4 +1,4 @@
-"""Stage 2f. Native 32x24 Ami artwork and VIC-IV FCM column encoder.
+"""Stage 2f1. Native 32x24 Ami artwork and VIC-IV FCM column encoder.
 
 The same hand-pixelled mask is used at every angle. Poses move the whole
 head by integral pixels so the eyes and muzzle never lose a pixel to rotation.
@@ -15,8 +15,8 @@ COLOURS = {
     'b': '27b4f8', 'c': '8deaff', 'n': '130f19', 'g': 'ffcf65',
 }
 INK = {name: index for index, name in enumerate(COLOURS, 32)}
-# The seal points meet at the nose. Keep whisker highlights horizontal
-# and a tan chin with a dark edge between the face and the white bib.
+# A raised outer corner and a level, three-pixel lower rim on both eyes.
+# Place each catchlight inside the iris. The cheeks frame a small W mouth.
 MASK = (
     '.D.............D.',
     '.BM...........MB.',
@@ -24,14 +24,14 @@ MASK = (
     '.BPpM.WWWWW.MpPB.',
     '.BMPPCWWCWWCPPMB.',
     '..BMCWCTWTTCWMB..',
-    '..CWCTMBTBMTCWC..',
-    '.WCMnnnBBBnnnMCW.',
-    '.TMnbnLBMBLnbnMT.',
-    '.SMbcnnBMBnncbMS.',
-    '.MBBcbBDMDBbcBBM.',
-    '..LLMMTnnnTMMLL..',
-    '...MLLCMnMCLLM...',
-    '.....SCnTnCS.....',
+    '..WWCCTMTMTCCWW..',
+    '.WCnnnMCTCMnnnCW.',
+    '.MnbLnnMBMnnLbnM.',
+    '.SncnnbBMBbnncnS.',
+    '.TMbccbMSMbccbMT.',
+    '..LLMSCnnnCSMLL..',
+    '...TLLDCnCDLLT...',
+    '.....CTDTDTC.....',
     '.......DDD.......',
 )
 # Tail and body contours are independent of the face. The dark external
@@ -60,28 +60,52 @@ BODY = (
     '....SSSSSSSS.....',
 )
 
-# rump, chest, head, tail tip, then far rear/front and near rear/front
-# paws. The two endpoints of the torso allow a sloping spine in flight.
+# Hip, shoulder, head, tail tip, then far hind/fore and near hind/fore
+# paws. Use distinct silhouettes for a travelling and a standing jump.
+# IDs 0..22 face right, 23..45 face left.
 POSES = {
-    0: ((10,13),(20,13),(15,2),(1,3), (12,21),(18,21),(6,22),(25,22)),
-    1: ((10,12),(20,12),(15,1),(1,1), (6,21),(24,21),(12,22),(18,22)),
-    2: ((10,12),(20,12),(15,2),(1,4), (9,18),(22,18),(3,17),(28,16)),
-    3: ((9,13),(18,13),(13,1),(1,3), (12,21),(21,21),(6,22),(27,16)),
-    4: ((10,13),(20,13),(15,1),(1,2), (13,21),(23,21),(8,22),(19,22)),
-    10: ((10,16),(19,10),(14,1),(1,9), (12,21),(23,17),(5,22),(28,13)),
-    11: ((12,15),(16,10),(10,1),(2,7), (16,21),(24,15),(10,22),(28,8)),
-    12: ((10,9),(20,14),(15,5),(1,1), (7,16),(21,21),(3,13),(27,22)),
-    13: ((12,9),(17,14),(11,4),(2,1), (17,9),(16,22),(6,13),(23,22)),
-    14: ((10,16),(20,16),(15,5),(1,5), (11,21),(22,21),(6,22),(25,22)),
-    20: ((11,14),(17,12),(11,2),(1,7), (15,18),(20,17),(12,19),(21,18)),
+    0: ((10,13),(20,13),(15,1),(1,2), (13,21),(23,21),(8,22),(19,22)),
+    9: ((9,13),(18,13),(13,1),(1,3), (12,21),(21,21),(6,22),(27,16)),
+    # Ground contact and rebound
+    10: ((10,16),(20,16),(15,5),(1,5), (11,21),(22,21),(6,22),(25,22)),
+    11: ((10,14),(20,14),(15,3),(1,4), (12,21),(23,21),(7,22),(22,22)),
+    # Push off, rear paws extended
+    12: ((10,15),(19,11),(14,1),(1,7), (9,21),(22,17),(4,22),(27,14)),
+    13: ((12,15),(17,11),(11,1),(2,6), (15,21),(21,17),(9,22),(27,12)),
+    # Rise, forelegs reaching, hind legs folding
+    14: ((10,14),(19,10),(14,1),(1,8), (12,19),(23,16),(6,20),(28,12)),
+    15: ((12,14),(16,10),(10,1),(2,8), (16,19),(23,14),(10,20),(28,8)),
+    # Apex, stretch or tuck
+    16: ((10,12),(20,12),(15,2),(1,5), (9,18),(22,18),(3,17),(28,16)),
+    17: ((11,14),(17,12),(11,2),(1,7), (15,18),(20,17),(12,19),(21,18)),
+    # Unfold as gravity takes over. A walk off a ledge enters here.
+    18: ((10,11),(20,13),(15,3),(1,3), (8,18),(22,19),(4,16),(28,18)),
+    19: ((11,12),(17,13),(12,3),(1,4), (15,18),(17,19),(9,18),(23,19)),
+    # Front paws drop below the chest
+    20: ((10,9),(20,14),(15,5),(1,1), (7,16),(21,21),(3,13),(27,22)),
+    21: ((11,10),(18,14),(13,4),(1,2), (14,17),(17,21),(7,15),(23,22)),
+    # Long falls only. Lift the tail and brace both front paws.
+    22: ((12,9),(17,14),(11,5),(2,1), (16,15),(15,22),(6,14),(24,22)),
 }
-MIRRORS = {i: i+5 for i in (*range(5), *range(10,15))}
-MIRRORS[20] = 21
-AIR = (2,7,10,11,12,13,15,16,17,18,20,21)
+
+
+def walk(phase):
+    # Diagonal leg pairs trade support half a stride apart. The hind
+    # feet follow the forefeet one beat later to clear the passing paws.
+    def paw(root, offset, baseline):
+        i = (phase+offset) % 8
+        travel = (5, 1, -2, -5, -5, -2, 1, 5)
+        lift = (0, 0, 0, 0, 2, 3, 3, 2)
+        return root+travel[i], baseline-lift[i]
+
+    bob = (0, 0, 1, 1, 0, 0, 1, 1)[phase]
+    tip = (2, 2, 3, 4, 4, 3, 2, 1)[phase]
+    return ((10,13-bob), (20,13-bob), (15,2-bob), (1,tip),
+            paw(10,7,21), paw(20,4,21), paw(9,3,22), paw(20,0,22))
 
 
 def sprite(pose, swat=False):
-    (hip, shoulder, head, tail, *paws) = POSES[pose]
+    hip, shoulder, head, tail, *paws = walk(pose-1) if 1 <= pose <= 8 else POSES[pose]
     grid = [['.'] * W for _ in range(H)]
 
     def put(x, y, colour):
@@ -107,7 +131,10 @@ def sprite(pose, swat=False):
         front, near = which % 2, which >= 2
         x, y = shoulder if front else hip
         u, v = paws[which]
-        knee = ((x+u)//2 + (0 if front else -1), (y+v)//2)
+        # Bend the wrist on the swing and draw the hock behind the knee.
+        swing = 1 <= pose <= 8 and v < 21
+        bend = (1 if swing else -1) if front else (-2 if swing else -1)
+        knee = ((x+u)//2 + bend, (y+v)//2)
         stroke((x+1-int(near),y), knee, 'CWW' if near else 'STS')
         stroke(knee, (u,v), 'STC' if near else 'MSS')
         stamp(u-1, v-1, ('TCW','WLW') if near else ('STC','CWW'))
@@ -123,12 +150,12 @@ def sprite(pose, swat=False):
     leg(2)
     leg(3)
     stamp(*head, MASK)
-    if pose == 11:
+    if pose == 15:
         # Keep the reaching paw outside the silhouette of the right ear.
         stroke((23,13),(27,11),'TCW')
         stroke((27,11),(28,8),'CWW')
         stamp(27,7,('WLW','WCT'))
-    if pose == 3 or swat:
+    if pose == 9 or swat:
         # Keep the arcs outside the eyes. Mirror the whole pose afterwards.
         for i in range(3):
             y = min(16, head[1]+12) + 2*i
@@ -148,17 +175,21 @@ def mirror(frame):
 
 
 def encode(frames):
-    # Four columns per frame. Offset k starts the VIC read k*8 bytes
-    # before the glyph. The next guard doubles as the fourth output row.
-    result = bytearray()
+    # Store every distinct 8x24 strip just once, including mirrored art.
+    # A strip is one page. Its first 64 bytes are the vertical RRB guard.
+    # Each record in the index gives the strip number for one screen column.
+    strips = {}
+    indices = [bytearray() for _ in range(4)]
     for frame in frames:
-        for x in range(0, W, 8):
-            result.extend(bytes(64))
-            for y in range(H):
-                start = y*W+x
-                result.extend(frame[start:start+8])
-    result.extend(bytes(64))
-    return result
+        for col in range(4):
+            strip = b''.join(frame[i:i+8] for i in range(col*8, W*H, W))
+            index = strips.setdefault(strip, len(strips))
+            indices[col].append(index)
+    data = b''.join(bytes(64) + strip for strip in strips) + bytes(64)
+    if len(data) > 0xd800:
+        raise ValueError(f'{len(strips)} strips extend into colour RAM')
+    print(f'Ami: {len(frames)} poses, {len(strips)} unique strips, {len(data)} bytes')
+    return data, b''.join(indices)
 
 
 def generate(out):
@@ -175,16 +206,18 @@ def generate(out):
             v = rgb[channel]
             planes.append((v >> 4) | ((v & 15) << 4))
     (out/'palette.bin').write_bytes(planes)
-    frames = [None]*34
-    for right, left in MIRRORS.items():
-        frames[right] = sprite(right)
-        frames[left] = mirror(frames[right])
-        if right in AIR:
-            attack = sprite(right, True)
-            frames[22+AIR.index(right)] = attack
-            frames[22+AIR.index(left)] = mirror(attack)
+    frames = []
+    # Regular poses, airborne swats and running swats. A swat can last
+    # eleven ticks, so the legs must keep cycling underneath the action.
+    for poses, attack in ((range(23), False), (range(12, 23), True), (range(1, 9), True)):
+        right = [sprite(i, attack) for i in poses]
+        frames.extend(right)
+        frames.extend(mirror(frame) for frame in right)
+    assert len(set(frames)) == len(frames) == 84
+    data, columns = encode(frames)
     (out/'ami_frames.bin').write_bytes(b''.join(frames))
-    (out/'ami_rrb.bin').write_bytes(encode(frames))
+    (out/'ami_rrb.bin').write_bytes(data)
+    (out/'ami_columns.bin').write_bytes(columns)
 
 
 if __name__ == '__main__':

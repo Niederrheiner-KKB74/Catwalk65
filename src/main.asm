@@ -26,7 +26,7 @@
 .if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || $3c00+576 > SCREEN) { .error "Buffers overlap" }
-.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+5*1024 > $8000) { .error "Check actor stride and guards" }
+.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > $8000) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -220,6 +220,8 @@ reset:
  sta attack
  sta rx
  sta prevX
+ sta jumping
+ sta strideTick
  sta camera
  sta camera+1
  lda #CAMERA_BOTTOM
@@ -254,6 +256,7 @@ reset:
  rts
 tick:
  jsr update
+ jsr updateStride
  jmp follow
 update:
  inc timer
@@ -316,6 +319,8 @@ play:
  beq !+
  lda grounded
  beq !+
+ lda #1
+ sta jumping
  lda #$f5
  sta vy
  lda #26
@@ -422,6 +427,7 @@ land:
 
  lda #0
  sta vy
+ sta jumping
  inc grounded
 collect:
  ldx room
@@ -656,66 +662,7 @@ showFish:
 !ami:
  jmp drawAmi
 
-// Preserve the jump timing. Each direction now has a dedicated idle pose.
-choosePose:
- lda grounded
- beq inAir
- lda #3
- ldx attack
- bne !pose+
- lda #14
- ldx landing
- bne !pose+
- lda keys
- and #12
- bne !walk+
- lda #4
- bne !pose+
-!walk:
- lda timer
- lsr
- lsr
- and #1
-!pose:
- clc
- adc face
- rts
-inAir:
- // vy is already advanced. Show the tucked pose for deltas -2..+2.
- lda vy
- clc
- adc #1
- cmp #5
- bcc crest
- ldx #10
- lda vy
- bmi !+
- ldx #12
-!:
- lda rx
- cmp prevX
- bne !+
- inx
-!:
- txa
- clc
- adc face
- rts
-crest:
- lda rx
- cmp prevX
- bne !+
- lda #20
- ldx face
- beq !return+
- lda #21
-!return:
- rts
-!:
- lda #2
- clc
- adc face
- rts
+#import "ami_motion.asm"
 dst: .byte $6c,$70,$74,$78
 address:
  lda yy
