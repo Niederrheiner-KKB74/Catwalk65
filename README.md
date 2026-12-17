@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2b test build](releases/stage2b)** · [Download CATWALK65.D81](releases/stage2b/CATWALK65.D81) · [Test checklist](docs/stage2b.md)
+**[Stage 2b stable](releases/stage2b)** · [Download CATWALK65.D81](releases/stage2b/CATWALK65.D81) · [Test checklist](docs/stage2b.md)
 
 MEGA65 PAL with Attic RAM. Mount the whole D81. The PRG needs its four SEQ files.
 
@@ -12,7 +12,7 @@ Guide Ami through eight streets at sunset. Jump onto striped awnings, collect ei
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts, fire 2 (C64GS POTX) or up jumps. Release before pressing again. Reset to exit.
 
-Mount the disk in drive 8, enter `LOAD "CATWALK",8` and then `RUN`. Stage 2b passed disk read-back, loader and CPU tests. Xemu and physical hardware checks are pending. The latest hardware-confirmed release is Stage 2a.
+Mount the disk in drive 8, enter `LOAD "CATWALK",8` and then `RUN`. Stage 2b passed disk read-back, loader and CPU tests. On 2026-12-17 the owner confirmed the [same build](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/94db2877fab035a3501b6e7e5df77cc118bfac41) in Xemu and on a physical MEGA65.
 
 ## Build
 

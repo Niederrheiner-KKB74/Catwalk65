@@ -1,8 +1,9 @@
 # Stage 2b · Ami's eight streets
 
-**Test build.** The D81, loader and CPU tests passed. Xemu and physical
-MEGA65 tests are pending. [Stage 2a](stage2a.md) remains the stable
-fallback. No hardware approval or stable tag has been issued for 2b.
+**Stable** · On 2026-12-17 the owner confirmed [build 94db287](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/94db2877fab035a3501b6e7e5df77cc118bfac41)
+in Xemu and on a physical MEGA65. The D81, loader and CPU tests also passed.
+The release directory preserves the original test package and its notes.
+Both game files match the [SHA-256 manifest](../releases/stage2b/SHA256SUMS).
 
 [Disk](../releases/stage2b/CATWALK65.D81) · [Layout](memory_map.md) · [Renderer](design.md)
 
@@ -33,7 +34,7 @@ fallback. No hardware approval or stable tag has been issued for 2b.
 
 From the repository root, use Java, Python 3, Pillow, py65 and
 KickAssembler 65CE02 5.25. Set KICKASS_JAR or put the pinned jar in
-tools/bin. The build checks its SHA-256. The test build used Pillow 13.0.0
+tools/bin. The build checks its SHA-256. This release used Pillow 13.0.0
 and py65 1.2.0. Leave Python assertions enabled.
 
 ```sh

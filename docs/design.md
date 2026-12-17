@@ -1,5 +1,7 @@
 # Stage 2b · 16-bit FCM street
 
+[Stage 2b](stage2b.md) is the hardware-confirmed baseline.
+
 One 320 × 25 tile map represents 2,560 × 200 pixels. L1MAP stores a
 little-endian VIC-IV character number per cell, with 640 bytes per row.
 The character number is its physical address divided by 64. Static
@@ -24,7 +26,7 @@ scrolling, a tracking camera, streamed cache slots and the proposed
 
 # Stage 2a · disk and memory foundation
 
-Stage 2a is the hardware-confirmed baseline.
+Stage 2a established the hardware-confirmed loader used by Stage 2b.
 The first scrolling milestone changes storage only. The four Stage 1b
 screens and 24×24 poses provide a known reference for the [startup
 loader](stage2a.md). It stages the graphics in Attic RAM, then transfers
