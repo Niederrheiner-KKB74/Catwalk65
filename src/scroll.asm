@@ -23,14 +23,6 @@ preparePage:
  and #$f8
  sta coarseY
  lda viewX
- and #7
- asl
- sta fine2
- lda #80
- sec
- sbc fine2
- sta $d04c
- lda viewX
  and #$f8
  sta coarseX
  sec
@@ -94,9 +86,9 @@ preparePage:
  lda #0
  adc rowStartHi,x
  sta mapSrc+1
- lda #<(PAGE+PITCH+2*GUARD)
+ lda #<(PAGE+PITCH+2*STREET_SLOT)
  sta mapDst
- lda #>(PAGE+PITCH+2*GUARD)
+ lda #>(PAGE+PITCH+2*STREET_SLOT)
  sta mapDst+1
  // At the lower stop, row 25 is invisible and beyond the map.
  ldx #25

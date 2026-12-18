@@ -1,3 +1,55 @@
+# Stage 2h1 - Three depths in one RRB display
+
+[Stage 2h1](stage2h1.md) uses the displayed camera position after PAL
+interpolation. The physics, tracking window, rat patrols and collision
+grid remain those of [Stage 2h](stage2h.md). An illustration of the
+difference is a 16-pixel pan. The sun stays in place, the church spires
+move eight pixels and the chimney moves sixteen. This applies on both
+axes, including the return journey.
+
+| Plane | Source pixel for screen (x,y) with camera (u,v) |
+|---|---|
+| Sky and stars | (x, y) |
+| Distant town | ((x + floor(u/2)) mod 512, y + floor(v/2)) |
+| Houses and ground | (x + u, y + v) |
+
+## Drawing order
+
+The [backdrop painter](../assets/source/backdrop.py) produces the
+static sky and a repeating town. They meet in a band of sunset colour
+with no detail, so the join can move by seven lines as the VIC scrolls.
+They share a single rear span. Screen rows 2 through 6 use the sky.
+Rows 7 through 24 use the town. The street covers row 25 wherever it
+enters the display. This leaves enough words in each line for the
+foreground and all four of Ami's strips.
+
+The [foreground](../assets/source/street2b.py) leaves palette index
+zero in the gaps around rooftops and between buildings. Fish and rats
+are composited into that plane. The renderer writes its GOTOX token
+after the rats have used the left guard cells, then draws Ami on top.
+Each of the 31 HUD glyphs has a solid night-sky glyph immediately
+after it. Row 1 reads back the missing lines of the HUD, then paints
+opaque sky. This clears the old line buffer under moving aerials even
+when the vertical offset is zero.
+
+## Camera offsets and transfers
+
+[Parallax code](../src/parallax.asm) places the text origin seven
+logical pixels to the left of the visible screen. Each GOTOX can then
+request X = 7 minus its plane's fine displacement. The street uses
+the original vertical VIC offset f = v mod 8. For rear row r, the
+desired source line is 8r - f plus the plane's vertical displacement.
+Select the glyph at the next multiple of eight, reading back zero to
+seven lines with the token. Adjacent A/B and B/C strips share B.
+
+The six-file loader verifies L1BACK before it enters the game. The
+five sky rows are copied once. Each town directory row holds 64
+words plus its first 40 again, so even the last starting column has
+41 consecutive words. When either coarse town coordinate changes,
+18 DMA transfers of 82 bytes rebuild that part of the clean page.
+Otherwise the renderer only adjusts its tokens. No additional disk
+reads are needed during play. See [memory map](memory_map.md).
+
 # Stage 2h - Terrain and balcony patrols
 
 [Stage 2h](stage2h.md) is the hardware-confirmed development baseline.

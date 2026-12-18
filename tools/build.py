@@ -39,6 +39,7 @@ DATA_FILES = (
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
     # One byte per 16x16 metatile. Include the last half-height row.
     ('L1COL', 'collision.bin', 'COL', ROOMS * 20 * ((MAP_ROWS + 1) // 2)),
+    ('L1BACK', 'backdrop.bin', 'BACK', None),
 )
 
 
@@ -73,6 +74,11 @@ def stage2_files(gen):
                     or len(data) > 0xd800 or tail != 64):
                 sys.exit('Invalid Ami column directory or bank overflow')
             size = strips*256 + 64
+        if name == 'L1BACK':
+            # The 27 row-directory pages precede the FCM glyphs in bank 5.
+            size = len(data)
+            if not 0x1b00+128 <= size <= 0x5800 or size % 64:
+                sys.exit('Invalid backdrop length or bank 5 overflow')
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')

@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2h.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2h1.md for Xemu.
 """
 import re
 from pathlib import Path
@@ -15,6 +15,7 @@ SLOTS = {
     'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
     'AMIRRB': (0x8302000, 0x12000, 'ami_rrb.bin'),
     'L1COL':  (0x8210000, 0x8500, 'collision.bin'),
+    'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
 }
 
 
@@ -32,6 +33,7 @@ def assets():
     assert len(files['ACTORS']) == 1152
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
     assert len(files['L1COL']) == 160 * 17
+    assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
 
@@ -41,11 +43,11 @@ def symbols():
 
 
 class StartupRam(list):
-    def __init__(self, no_attic=False):
+    def __init__(self, fault=''):
         super().__init__([0] * 0x60000)
         self.attic = {}
         self.reads = []
-        self.no_attic = no_attic
+        self.fault = fault
 
     def __setitem__(self, key, value):
         super().__setitem__(key, value)
@@ -61,12 +63,13 @@ class StartupRam(list):
         src = b[9] + (b[10] << 8) + (b[11] << 16) + (b[2] << 20)
         dst = b[12] + (b[13] << 8) + (b[14] << 16) + (b[4] << 20)
         assert n and b[11] < 16 and b[14] < 16
-        assert dst+n <= 0x1f800 or dst >= 0x8000000, 'Startup wrote into the cache'
+        assert (dst+n <= 0x1f800 or 0x5a800 <= dst < dst+n <= 0x60000
+                or dst >= 0x8000000), 'Startup wrote outside the reserved slots'
         if dst >= 0x8000000:
             assert src == 0x7c00 and n <= 256
             assert any(a <= dst and dst+n <= a+len(self.expected[f])
                        for f, (a, _, _) in SLOTS.items())
-            if not self.no_attic:
+            if self.fault != 'no attic':
                 self.attic.update(enumerate(self[src:src+n], dst))
             return
         if dst == 0x7c00:
@@ -77,13 +80,17 @@ class StartupRam(list):
                        for f, (a, c, _) in SLOTS.items() if c is not None)
         if src >= 0x8000000:
             self[dst:dst+n] = [self.attic.get(i, 0) for i in range(src, src+n)]
+            if dst == 0x5a800 and self.fault == 'bank5':
+                # Attic data is intact. Only a read-back from chip RAM
+                # can detect this damaged final byte of the backdrop.
+                self[dst+n-1] ^= 1
         else:
             assert dst == 0x7c00
             self[dst:dst+n] = self[src:src+n]
 
 
 def boot(files, labels, fault='', device=8):
-    ram = StartupRam(fault == 'no attic')
+    ram = StartupRam(fault)
     ram.expected = files
     program = files['CATWALK']
     assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
@@ -95,7 +102,7 @@ def boot(files, labels, fault='', device=8):
     active = opened = bank_set = False
     output = bytearray()
     names = []
-    for _ in range(3600000):
+    for _ in range(4500000):
         pc = cpu.pc
         if pc in (0xfff, labels['game_start']):
             break
@@ -122,16 +129,17 @@ def boot(files, labels, fault='', device=8):
             names.append(name)
         elif pc == 0xffc0:
             assert not opened
-            if fault == 'open' or (name == 'L1COL' and fault == 'missing_col'):
+            if fault == 'open' or (name, fault) in (('L1COL', 'missing_col'),
+                                                     ('L1BACK', 'missing_back')):
                 cpu.p |= cpu.CARRY
             else:
                 opened = True
                 data = files[name]
                 if (name, fault) in (('L1GFX', 'corrupt_gfx'), ('AMIRRB', 'corrupt_rrb'),
-                                     ('L1COL', 'corrupt_col')):
-                    # Check the final partial page in Attic RAM and both chip banks.
+                                     ('L1COL', 'corrupt_col'), ('L1BACK', 'corrupt_back')):
+                    # Check the final byte in Attic RAM and all three chip banks.
                     data = data[:-1] + bytes([data[-1] ^ 1])
-                if name == 'L1COL' and fault == 'short_col':
+                if (name, fault) in (('L1COL', 'short_col'), ('L1BACK', 'short_back')):
                     data = data[:-1]
                 if name == 'L1MAP':
                     if fault == 'short':
@@ -170,9 +178,12 @@ def boot(files, labels, fault='', device=8):
         raise AssertionError('loader timeout')
     assert not active and not opened
     text = output.decode('ascii')
-    assert not any(ram[0x40000:0x60000])
+    assert not any(ram[0x40000:0x5a800])
+    assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 2H - ATTIC OK' in text
+        assert 'CATWALK65 2H1 - ATTIC OK' in text
+    if fault == 'bank5':
+        assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
@@ -200,9 +211,11 @@ if __name__ == '__main__':
         ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP'),
         ('corrupt_gfx', 'CHECKSUM ERROR: L1GFX'), ('corrupt_rrb', 'CHECKSUM ERROR: AMIRRB'),
         ('missing_col', 'DISK ERROR: L1COL'), ('short_col', 'WRONG SIZE: L1COL'),
-        ('corrupt_col', 'CHECKSUM ERROR: L1COL')
+        ('corrupt_col', 'CHECKSUM ERROR: L1COL'),
+        ('missing_back', 'DISK ERROR: L1BACK'), ('short_back', 'WRONG SIZE: L1BACK'),
+        ('corrupt_back', 'CHECKSUM ERROR: L1BACK'), ('bank5', 'CHECKSUM ERROR: L1BACK')
     ]:
         result = boot(files, labels, fault)
         assert error in result, result
         print(f'{fault}: {error}')
-    print('Stage 2h loader OK')
+    print('Stage 2h1 loader OK')

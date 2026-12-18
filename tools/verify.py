@@ -1,4 +1,4 @@
-"""Run Stage 2h from build/ with py65 and an independent pixel reference.
+"""Run Stage 2h1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops a 2,560 x 264 image from the disk, without using the game's page or
@@ -18,15 +18,15 @@ s = symbols()
 files = assets()
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
-from street_layout import STREET, RISE, BINS, BALCONIES, patrols
+from street_layout import STREET, RISE, patrols
 
 # Use the level plan for scripted starting points, never read collision
 # answers from the engine. verify_collision.py checks the map separately.
 platforms = [(n*320+l*8, n*320+r*8, RISE+y*8)
              for n, (ledges, _) in enumerate(STREET) for l, r, y in ledges]
 rat_feet = [p[3] for p in patrols()]
-previous = (root/'releases/stage2g/CATWALK65.D81').read_bytes()
-for name in ('ACTORS', 'AMIRRB'):
+previous = (root/'releases/stage2h/CATWALK65.D81').read_bytes()
+for name in ('ACTORS', 'AMIRRB', 'L1COL'):
     assert files[name] == d81.read_file(previous, name), name
 old_gfx = d81.read_file(previous, 'L1GFX')
 old_map = unpack('<10560H', d81.read_file(previous, 'L1MAP'))
@@ -58,16 +58,17 @@ for side in range(2):
 tiles, world = files['L1GFX'], files['L1MAP']
 atlas = range(0x1000, 0x1000 + len(tiles)//64)
 cache = range(0x1000, 0x1600)
-font = range(0x1600, 0x1620)
-fish = range(0x1620, 0x162a)
+font = range(0x1600, 0x163e)
+fish = range(0x163e, 0x1640)
 dynamic = range(0x1b0, 0x1f0)
 CACHE_IDS, OWNERS = 0x9700, 0xa300
 PROJECTION = 0x59000
-SCREEN, PAGE, STRIDE = 0x4000, 0x5500, 184
+SCREEN, PAGE, STRIDE = 0x4000, 0x5600, 192
 PAGE_BYTES = 29*STRIDE
-HUD = SCREEN + 8
-HUD_TAIL = HUD + STRIDE + 41*2
-AMI = SCREEN + 6 + 82*2
+HUD = SCREEN + 2
+HUD_TAIL = HUD + STRIDE
+AMI = SCREEN + 89*2
+FG = 45*2
 assert len(world) == 33*640 and len(atlas) > 256
 map_words = unpack('<10560H', world)
 assert all(i in atlas for i in map_words)
@@ -86,7 +87,6 @@ class Ram(list):
         self.attic = startup.attic
         self.map_rows = 0
         self.high_copy = False
-        self.mask = None
         self.colour = bytearray([0xff])*PAGE_BYTES
         self.indexed = []
         self.loaded = []
@@ -114,10 +114,10 @@ class Ram(list):
             assert 0x8000000 <= src < 0x8000000+len(tiles) and src % 64 == 0
             self.loaded.append(((dst-0x40000)//64, 0x1000 + (src-0x8000000)//64))
         elif j == s['fontJob']:
-            assert (src, dst, n) == (0x8000000, 0x58000, 32*64)
+            assert (src, dst, n) == (0x8000000, 0x58000, 62*64)
             self.pinned.append(j)
         else:
-            assert (src, dst, n) == (0x8000000+len(tiles)-10*64, 0x58800, 10*64)
+            assert (src, dst, n) == (0x8000000+len(tiles)-2*64, 0x58f80, 2*64)
             self.pinned.append(j)
         self[dst:dst+n] = [self.attic[src+i] for i in range(n)]
 
@@ -139,23 +139,14 @@ class Ram(list):
             dst = self.word(j+12) - 0x2000
             if j == s['amiColorJob']:
                 row, offset = divmod(dst, STRIDE)
-                assert 1 <= row <= 25 and offset in (82*2, 87*2)
+                assert 1 <= row <= 25 and offset in (0, 44*2, 89*2, 94*2)
             else:
                 assert dst == 0
             count, colour = (PAGE_BYTES, 0) if j == s['clear'] else (1, 0x90)
             assert self.word(j+7) == count and self[j+9] == colour
             self.colour[dst:dst+count] = bytes([colour])*count
             return
-        if j == s['hudMaskJob']:
-            assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 0]
-            assert self.word(j+7) == 2 and self.word(j+9) == s['hudMask']
-            dst = self.word(j+12) - 0x2000
-            assert dst == STRIDE+41*2 and self[j+11] == 0 and self[j+14:j+17] == [8, 0, 0]
-            attr, self.mask = self[s['hudMask']:s['hudMask']+2]
-            assert attr == 0x98
-            self.colour[dst:dst+2] = bytes([attr, self.mask])
-            return
-        assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob']), hex(j)
+        assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
@@ -165,6 +156,17 @@ class Ram(list):
             assert src == 0x7c00 and n == 192 and not rem and 0 <= row < 32
             assert bytes(self[src:src+n]) == projection[row], row
             self.projected.append(row)
+        if j == s['backJob']:
+            row, slot = divmod(dst-PAGE, STRIDE)
+            assert slot == 2 and n == 82 and 2 <= row <= 24
+            page, col = divmod(src-0x5a800, 256)
+            if row < 7:
+                assert (page, col) == (row-2, 0)
+            else:
+                y = self.word(s['viewY'])
+                assert page == row-2+(y//2-y%8+7)//8
+                assert col == 2*((self.word(s['viewX'])//16) % 64)
+            assert src+n <= 0x5c300
         if j == s['mapJob']:
             self.map_rows += 1
             row, col = divmod(src-PROJECTION, 192)
@@ -173,12 +175,12 @@ class Ram(list):
             assert top <= row < min(top+25, 32)
             assert col == left % 48 * 2 and col+n <= 192
             assert n == (80 if left == 280 else 82)
-            assert dst == PAGE + (row-top+1)*STRIDE + 6
+            assert dst == PAGE + (row-top+1)*STRIDE + FG
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
-            assert any(src//64 in r for r in (cache, font, fish, dynamic)), hex(src)
+            assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, fish, dynamic)), hex(src)
             self.high_copy |= 0x50000 <= src < 0x58000
         if j == s['job']:
             assert n == 576 and dst == 0x7c00 and src in (0x8000, 0x8000+576)
@@ -266,10 +268,10 @@ def check_cache():
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob']))
-    assert bytes(m[0x58000:0x58800]) == tiles[:32*64]
-    assert bytes(m[0x58800:0x58a80]) == tiles[-10*64:]
+    assert bytes(m[0x58000:0x58f80]) == tiles[:62*64]
+    assert bytes(m[0x58f80:0x59000]) == tiles[-2*64:]
     for row in range(1, 25 if top == 8 else 26):
-        addr = PAGE + row*STRIDE + 6
+        addr = PAGE + row*STRIDE + FG
         offset = 2*(left % 48)
         n = 80 if left == 280 else 82
         assert bytes(m[addr:addr+n]) == projection[top+row-1][offset:offset+n], (left, top, row)
@@ -322,32 +324,71 @@ street = Image.new('L', (2560, 264))
 for k, word in enumerate(map_words):
     street.paste(glyphs[word-0x1000], (8*(k % 320), 8*(k//320)))
 
-# Logical IDs can change with deduplication. No background pixel outside
-# the new balconies and bins may differ from the hardware-approved disk.
-changes = []
-for n in BALCONIES:
-    l, r, y = platforms[4*n+2]
-    changes.append((l, y-12, r, y+11))
-for n, local in BINS.items():
-    changes.append((320*n+local, 216, 320*n+local+24, 240))
+# Transparent foreground pixels now reveal the fixed sky and the
+# half-speed city. The walkable surfaces keep their exact artwork.
 old_street = Image.new('L', street.size)
 for k, word in enumerate(old_map):
     start = (word-0x1000)*64
     old_street.paste(Image.frombytes('L', (8, 8), old_gfx[start:start+64]),
                      (8*(k % 320), 8*(k//320)))
 diff = ImageChops.difference(street, old_street)
-for box in changes:
-    assert diff.crop(box).getbbox(), box
-    diff.paste(0, box)
-assert diff.getbbox() is None and old_gfx[:32*64] == tiles[:32*64]
+for left, right, y in platforms:
+    assert not diff.crop((left, y, right, y+8)).getbbox()
+assert not diff.crop((0, 192, 2560, 264)).getbbox()
+assert not street.crop((0, 0, 2560, 71)).getbbox()
+assert street.crop((0, 192, 2560, 264)).getextrema()[0] > 0
+for i in range(31):
+    assert tiles[128*i:128*i+64] == old_gfx[64*i:64*i+64]
+    assert tiles[128*i+64:128*i+128] == bytes([1])*64
+assert files['L1BACK'][128:256] == bytes(128)
 assert files['L1COL'] == bytes(m[0x8500:0x8fa0])
-print('All Stage 2g background pixels outside four balconies and two bins preserved')
+sky = Image.frombytes('L', (320, 56), Path('gen/sky.bin').read_bytes())
+skyline = Image.frombytes('L', (512, 232), Path('gen/skyline.bin').read_bytes())
+town = Image.new('L', (1024, 232))
+for x in (0, 512):
+    town.paste(skyline, (x, 0))
+alpha = bytes([0]+[255]*255)
+
+
+def backdrop(left, top):
+    # This pixel oracle knows only the desired speeds and the raw art.
+    # It never reads GOTOX, FCM rows or the packed L1BACK directory.
+    x, y = (left//2) % 512, top//2
+    image = town.crop((x, y, x+320, y+200))
+    image.paste(sky)
+    return image
+
+
+def backdrop_rows(left, top):
+    # Decode the physical RRB words. Check the entire rear span before
+    # applying any occlusion from the front layer, including at the seam.
+    image = Image.new('L', (320, 200))
+    for row in range(2, 25):
+        addr = SCREEN + row*STRIDE
+        token = m.word(addr)
+        x, y = (0, 0) if row < 7 else (left//2, top//2)
+        assert token == (0x1000 | (7-x%8) | ((top-y) % 8) << 13), (row, left, top, hex(token))
+        for col in range(41):
+            word = m.word(addr+2+col*2)
+            start = word*64 - 8*(token >> 13)
+            assert 0x5c300 <= start and start+64 <= 0x5a800+len(files['L1BACK'])
+            glyph = Image.frombytes('L', (8, 8), bytes(m[start:start+64]))
+            image.paste(glyph, (col*8+(token & 1023)-7, row*8-top%8))
+    # Row 25 is covered by the opaque foreground.
+    area = (0, 16-top%8, 320, 200-top%8)
+    diff = ImageChops.difference(image, backdrop(left, top)).crop(area).getbbox()
+    assert not diff, ('rear span', left, top, diff)
+    return image
+
+
+print('Stage 2h platforms, pavement, actors and collision map preserved')
 
 
 def rrb(image=None):
     """Decode the four emitted rows, including the leading/trailing guard pixels."""
     left, top, feet, dx = displayed()
     x = max(0, value16('worldX')+dx-4-(left & ~7))
+    x += 7-left%8
     y = feet-24-(top & ~7)
     start, offset = divmod(y, 8)
     assert 1 <= start <= 22 and 0 <= x < 320
@@ -356,9 +397,9 @@ def rrb(image=None):
     for row in range(1, 26):
         addr = AMI + row*STRIDE
         token, *words = unpack('<5H', bytes(m[addr:addr+10]))
-        assert m.word(addr+10) == 0x113f and m.word(addr+12) == 0x480
+        assert m.word(addr+10) == 0x113f and m.word(addr+12) == 0x16a3
         if not active or not start <= row < start+4:
-            assert token == 0x113f and words == [0x480]*4, ('stale RRB', row, hex(token), words)
+            assert token == 0x113f and words == [0x16a3]*4, ('stale RRB', row, hex(token), words)
             continue
         assert token == 0x1000 | x | offset << 13, (row, hex(token), x, y)
         if row == start:
@@ -370,7 +411,7 @@ def rrb(image=None):
                 # FCM with Y offset reads into the preceding glyph in this column.
                 src = word*64 - 8*(token >> 13)
                 tile = Image.frombytes('L', (8, 8), bytes(m[src:src+64]))
-                px = (token & 1023) + col*8 - left % 8
+                px = (token & 1023) + col*8 - 7
                 py = row*8 - top % 8
                 image.paste(tile, (px, py), tile.point(lambda i: 255 if i else 0))
     return index
@@ -382,38 +423,38 @@ def snap(render=True):
     left, top, _, _ = displayed()
     assert 0 <= left <= 2240 and 0 <= top <= 64
     fx, fy = left % 8, top % 8
-    assert m[0xd04c] == 80-2*fx and m[0xd05c] == 80
+    assert m[0xd04c] == 66 and m[0xd05c] == 80
     assert m[0xd04e] == 88-2*fy and m[0xd048] == 88 and m[0xd07b] == 25
-    assert m.word(0xd058) == STRIDE and m[0xd05e] == 89
+    assert m.word(0xd058) == STRIDE and m[0xd05e] == 96
     assert m[0xd05a] == 120 and m[0xd051] & 128 == 0
-    assert m.word(0xd060) == SCREEN+6
-    image = Image.new('L', (320, 200))
+    assert m.word(0xd060) == SCREEN
+    image = backdrop_rows(left, top)
+    # The first HUD row starts fy lines above the border. Follow the
+    # actual GOTOX offsets to fetch the missing lines from row 1.
+    for row, start in enumerate((HUD, HUD_TAIL)):
+        token = m.word(start-2)
+        assert token == (0x1000 | fy << 13 | 7), (row, hex(token), fx, fy)
+        yoff = token >> 13
+        for col in range(40):
+            word = m.word(start+2*col)
+            assert word == m.word(HUD+2*col)+row and word in font and word%2 == row
+            addr = word*64 - 8*yoff
+            first = 0 if row else fy
+            last = 8
+            if last > first:
+                part = Image.frombytes('L', (8, last-first), bytes(m[addr+8*first:addr+8*last]))
+                image.paste(part, (8*col, row*8+first-fy))
     count = 40 if left == 2240 else 41
     for row in range(1, 25 if top == 64 else 26):
-        offset = row*STRIDE+6
+        offset = row*STRIDE+FG
+        assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
         for col in range(count):
             word = m.word(SCREEN+offset+col*2)
             assert word in cache or word in dynamic or word in fish, (row, col, hex(word))
             # Read the physical VIC-IV glyph, never the source atlas.
             glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
-            image.paste(glyph, (col*8-fx, row*8-fy))
+            image.paste(glyph, (col*8-fx, row*8-fy), glyph.point(alpha))
 
-    # The first HUD row starts fy lines above the border. Follow the
-    # actual GOTOX offsets to fetch the missing lines from row 1.
-    assert m.mask == (1 << fy)-1
-    for row, start in enumerate((HUD, HUD_TAIL)):
-        token = m.word(start-2)
-        assert token == (0x1000 | fy << 13 | fx), (row, hex(token), fx, fy)
-        yoff = token >> 13
-        for col in range(40):
-            word = m.word(start+2*col)
-            assert word == m.word(HUD+2*col)+row and word in font
-            addr = word*64 - 8*yoff
-            first = 0 if row else fy
-            last = m.mask.bit_count() if row else 8
-            if last > first:
-                part = Image.frombytes('L', (8, last-first), bytes(m[addr+8*first:addr+8*last]))
-                image.paste(part, (8*col, row*8+first-fy))
     rrb(image)
     return image
 
@@ -441,10 +482,9 @@ def game_start():
         assert bytes(m[base:base+48]) == pal[channel*48:(channel+1)*48]
     attributes = bytearray(PAGE_BYTES)
     attributes[0] = 0x90
-    attributes[STRIDE+41*2] = 0x98
     for row in range(1, 26):
-        attributes[row*STRIDE+82*2] = 0x90
-        attributes[row*STRIDE+87*2] = 0x90
+        for slot in (0, 44, 89, 94):
+            attributes[row*STRIDE+2*slot] = 0x90
     assert m.colour == attributes, 'Wrong GOTOX colours'
     assert get('strideTick') == get('jumping') == get('phase') == get('edge') == 0
     assert rrb() == 0
@@ -642,7 +682,9 @@ icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes(
 
 def compare(cat=0):
     left, top = camera(), value16('cameraY')
-    expected = street.crop((left, top, left+320, top+200))
+    expected = backdrop(left, top)
+    front = street.crop((left, top, left+320, top+200))
+    expected.paste(front, (0, 0), front.point(alpha))
 
     def overlay(actor, x, y):
         expected.paste(actor, (x-left, y-top), actor.point(lambda i: 255 if i else 0))
@@ -845,11 +887,12 @@ def round_trip():
     return trace
 
 
-def pal_trip(trace):
+def pal_trip(trace, preview):
     """Run the same input route through the actual raster loop, including input and rendering."""
     setup()
     m[s['timer']] = 0
     cpu.pc = s['loop']
+    frames = []
     for f in range(1, 476):
         ticks = (4*f+4)//5
         frame(255-route_keys(ticks-1), 255)
@@ -863,6 +906,13 @@ def pal_trip(trace):
         # background must wait while Ami crosses this part of the band.
         if 238 <= f <= 257:
             assert x == 248, (f, x)
+        if preview and f % 2:
+            image = snap(render=False)
+            image.putpalette(rgb)
+            frames.append(image)
+    if preview:
+        frames[0].save('stage2h1.gif', save_all=True, append_images=frames[1:],
+                       duration=[40]*(len(frames)-1)+[20], loop=0, optimize=True)
     assert get('timer') == 380 % 256 and get('phase') == 0
     print('475 PAL frames, 380 matching game ticks, 80 px/s, 50 Hz camera and RRB OK')
 
@@ -940,8 +990,8 @@ def test_taps():
 
 
 test_taps()
-pal_trip(round_trip())
-balcony_trip('--preview' in sys.argv)
+pal_trip(round_trip(), '--preview' in sys.argv)
+balcony_trip('--preview-2h' in sys.argv)
 assert m.high_copy
 print('Eight scrolling directions, partial actors, overlap and long fall OK')
 

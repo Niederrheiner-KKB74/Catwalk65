@@ -4,7 +4,7 @@
 .const ATLAS = $40000
 .const CACHE_COLS = 48
 .const FONT = $58000
-.const FISH = $58800
+.const FISH = $58f80
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2h. Load the collision grid between the rats and the cache tags.
@@ -12,24 +12,30 @@
 .const SCRATCH = $7c00
 .const LOADER = $3b00
 .const SCREEN = $4000
-.const PAGE = $5500
-.const PITCH = 92*2
+.const PAGE = $5600
+.const PITCH = 96*2
+.const BACKDROP = $5a800
+// The first sky directory page ends in two zero glyphs. The second
+// stays transparent even when a vertical offset reads into the first.
+.const BLANK = (BACKDROP+$c0)>>6
+.const AMI_BASE = $12000
 .const BUFFER_ROWS = 29
 .const CAMERA_BOTTOM = (CW_ROWS-25)*8
 .const GROUND = CAMERA_BOTTOM+176
 .const GUARD = 3
-.const VISIBLE = SCREEN+GUARD*2
+.const STREET_SLOT = 45
+.const VISIBLE = SCREEN
+.const BIAS = 7
 .const HUD = VISIBLE+2
 .const ROW_BYTES = CW_ROOMS*80
-.const HUD_WRAP = VISIBLE+PITCH+41*2
-.const WRAP_COLOR = $2000+PITCH+41*2
+.const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
 .const CAMERA_MAX = (CW_ROOMS-1)*320
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+576 > $8000 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 184 || PAGE-SCREEN != $1500 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
+.if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -94,10 +100,11 @@ game_start:
  sta $d065
  lda #PITCH
  sta $d058
- lda #80
+ lda #(80-2*BIAS)
  sta $d04c
+ lda #80
  sta $d05c
- lda #89
+ lda #(PITCH/2)
  sta $d05e
  lda $d051
  and #$7f
@@ -132,30 +139,28 @@ game_start:
  sta $d701
  lda #<hudColorJob
  sta $d705
- // Seed the 48 map and guard cells with the blank FCM glyph.
- // The remaining cells are mono padding except for the second HUD span.
+ // Initialise every row to the padded transparent glyph.
  ldx #0
 !blank:
- lda #0
- .for(var i=0;i<BUFFER_ROWS;i++){
- sta PAGE+PITCH*i,x
- sta PAGE+PITCH*i+PITCH/2,x
- }
+ lda rowLo,x
+ sta $fa
+ clc
+ lda rowHi,x
+ adc #>(PAGE-SCREEN)
+ sta $fb
+ ldy #0
+!cell:
+ lda #<BLANK
+ sta ($fa),y
+ iny
+ lda #>BLANK
+ sta ($fa),y
+ iny
+ cpy #PITCH
+ bne !cell-
  inx
- cpx #(PITCH/2)
- beq !+
- jmp !blank-
-!:
- ldx #1
- lda #FONT_HI
-!glyph:
- .for(var i=0;i<BUFFER_ROWS;i++){
- sta PAGE+PITCH*i,x
- }
- inx
- inx
- cpx #97
- bne !glyph-
+ cpx #BUFFER_ROWS
+ bne !blank-
  lda #$c0
  sta $dc02
  lda #$80
@@ -168,6 +173,7 @@ game_start:
  sta $d406
  jsr initAmi
  jsr initCache
+ jsr initDepth
  jsr reset
  lda #0
  sta state
@@ -352,29 +358,24 @@ beep:
  sta sound
  rts
 #import "scroll.asm"
+#import "parallax.asm"
 
 render:
  jsr preparePage
+ jsr depthPage
  // Restore full character words, including both bytes under previous actors.
  lda #>pageJob
  sta $d701
  lda #<pageJob
  sta $d705
- // Keep the text at (0,0) as both fine offsets move the map.
- lda viewX
- and #7
+ // The display origin is fixed seven logical pixels before the border.
+ lda #BIAS
  sta VISIBLE
  sta HUD_WRAP
  ldx fineY
  lda hudShift,x
  sta VISIBLE+1
  sta HUD_WRAP+1
- lda hudBits,x
- sta hudMask+1
- lda #>hudMaskJob
- sta $d701
- lda #<hudMaskJob
- sta $d705
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -412,8 +413,8 @@ readMsg:
  lda msg4+1,x
  sta HUD+66
 showFish:
- // On the next row, read the tail of each preceding glyph. The mask
- // enables only the scanlines above the street, even when fy is zero.
+ // Each font glyph is followed by a solid sky glyph. The offset reads
+ // the HUD tail and then covers every remaining line under the street.
  ldx #78
 !wrap:
  lda HUD,x
@@ -434,6 +435,7 @@ showFish:
  bcs !ami+
  jsr drawSection
 !ami:
+ jsr streetTokens
  jmp drawAmi
 
 #import "ami_motion.asm"
@@ -447,6 +449,8 @@ address:
  lda xx
  lsr
  and #$fe
+ clc
+ adc #(2*(STREET_SLOT-GUARD))
  clc
  adc rowLo,x
  sta $fa
@@ -478,7 +482,7 @@ copy:
  // Physical byte address = FCM word << 6. A previous actor in bank 0
  // can already be in this cell, so read the actual screen, not the map.
  ldx cell
- // The 184-byte stride wraps the low offset at rows two and three.
+ // The 192-byte stride wraps the low offset at rows two and three.
  cpx #8
  beq !carry+
  cpx #12
@@ -593,17 +597,7 @@ hudColorJob:
  .word $2000
  .byte 8
  .word 0
-hudMaskJob:
- // Update only the row mask and GOTOX attribute of the second span.
- .byte $80,0,$81,$ff,$0a,0,0
- .word 2,hudMask
- .byte 0
- .word WRAP_COLOR
- .byte 8
- .word 0
-hudMask: .byte $98,0
 hudShift: .fill 8,$10+i*32
-hudBits: .byte 0,1,3,7,15,31,63,127
 mapJob:
  .byte $0a,0,0
 mapCount: .word 82

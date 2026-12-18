@@ -89,8 +89,8 @@ ld_files:
     sta ld_index
 ld_copies:
     jsr ld_prepare
-    // Rats and collisions live in bank 0, Ami in bank 1. A zero page AND bank
-    // means Attic-only. Keep DOS below $12000 and colour RAM free.
+    // Rats and collisions use bank 0, Ami uses bank 1 and the backdrop
+    // uses bank 5. A zero page AND bank means Attic-only.
     lda ld_copy+LD_DST+1
     ora ld_copy+LD_DST+2
     beq !verify+
@@ -361,8 +361,9 @@ ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
+ld_back:      .text "L1BACK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2H - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2H1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -381,7 +382,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION) { .error "Invalid chip slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
     .word fileName
     .byte nameEnd-fileName
     .word chip >> 8             // Page, then bank
@@ -392,12 +393,15 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 .if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (CW_LEN_COL != CW_ROOMS*20*ceil(CW_ROWS/2)) { .error "Expected one byte per 16x16 metatile" }
 .if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > TILE_TAGS) { .error "Collision map overlaps actors or tile IDs" }
+.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
+.if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
 ld_table:
     LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
     LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
     LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
     LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
-    LdFile(ld_col, ld_names_end, COLLISION, $8210000, CW_LEN_COL, CW_SUM_COL)
+    LdFile(ld_col, ld_back, COLLISION, $8210000, CW_LEN_COL, CW_SUM_COL)
+    LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK)
 ld_table_end:
-.if (ld_table_end-ld_table != 5*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2h loader overlaps screen" }
+.if (ld_table_end-ld_table != 6*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 2h1 loader overlaps screen" }

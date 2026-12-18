@@ -1,18 +1,25 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2h stable](releases/stage2h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h/CATWALK65.D81) | [Test results](docs/stage2h.md)
+**[Stage 2h1 test build](releases/stage2h1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h1/CATWALK65.D81) | [Hardware checklist](docs/stage2h1.md) | [Stage 2h stable](releases/stage2h)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
 or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
 
-![Ami passes under a patrolling rat, swats it on her jump to the balcony and lands on the bin](docs/img/stage2h.gif)
+![Ami climbs the first roof and heads back under a fixed sunset as the distant town moves more slowly than the houses](docs/img/stage2h1.gif)
+
+## Stage 2h1
+
+Watch the star above the rooftops as Ami runs and jumps. The sky,
+stars and setting sun stay fixed. The distant town moves half as far
+as the houses in both directions. The camera, movement and collisions
+use the confirmed Stage 2h rules. [Physical testing is pending](docs/stage2h1.md).
 
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The PRG requires all five SEQ files, including L1COL.
+`LOAD "CATWALK",8` and then `RUN`. The PRG requires all six SEQ files, including the new backdrop file L1BACK.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 fire 2 (C64GS POTX) or up jumps. Release before pressing again. Press **X** to return to BASIC. Enter `RUN` to play again.
@@ -21,7 +28,7 @@ In the first street, jump right onto the low awning, then to the one
 with the fish. Jump from its right end onto the roof awning. Jump
 straight up to see the stars or jump right again for a long fall.
 
-## Stage 2h
+## Stage 2h stable
 
 In streets 1, 3, 5 and 7, one rat patrols an iron balcony. Ami can
 pass safely underneath it or jump up and swat. The green bins in
@@ -39,7 +46,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2h tests from build as described in [the test notes](docs/stage2h.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2h1 tests from build as described in [the test notes](docs/stage2h1.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

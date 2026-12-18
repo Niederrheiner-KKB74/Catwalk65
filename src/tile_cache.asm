@@ -7,10 +7,10 @@
 .const LAST_WINDOW = CW_ROOMS*40-CACHE_COLS
 .label projection = SCRATCH
 .if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 33) { .error "Check ring geometry" }
-.if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+$800 != FISH) { .error "Cache overlaps pinned glyphs" }
+.if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+62*64 != FISH) { .error "Cache overlaps pinned glyphs" }
 .if (FISH + CW_FISH_COUNT*64 > WORLD || WORLD+32*PROJ_BYTES > $60000) { .error "Projection overflow" }
 .if ($8000+CW_LEN_ACTORS > TILE_TAGS || TILE_TAGS+CACHE_COLS*64 != COL_TAGS || COL_TAGS+$100 > $a400) { .error "Tag overlap" }
-.if (CW_FISH_FIRST < 32 || (CW_FISH_FIRST+CW_FISH_COUNT)*64 > CW_LEN_GFX) { .error "Invalid pinned fish" }
+.if (CW_FISH_FIRST < 62 || (CW_FISH_FIRST+CW_FISH_COUNT)*64 > CW_LEN_GFX) { .error "Invalid pinned fish" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
 .macro FromAttic(source,dest,count) {
@@ -303,7 +303,7 @@ projectJob:
 projectDst: .word WORLD & $ffff
  .byte WORLD >> 16
  .word 0
-fontJob: FromAttic($8000000,FONT,32*64)
+fontJob: FromAttic($8000000,FONT,62*64)
 fishJob: FromAttic($8000000+CW_FISH_FIRST*64,FISH,CW_FISH_COUNT*64)
 indexJob: FromAttic($8200000,sourceWord,2)
 fetchJob: FromAttic($8000000,ATLAS,64)

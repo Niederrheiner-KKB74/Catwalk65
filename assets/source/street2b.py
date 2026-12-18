@@ -4,6 +4,7 @@ import struct
 import sys
 
 from PIL import Image, ImageDraw
+import backdrop
 from street_layout import BALCONIES, BINS, RISE, STREET, collision_map, patrols
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
@@ -12,7 +13,7 @@ OUT = Path(sys.argv[1])
 PAINT = [(27, 28, 29, 16), (24, 25, 26, 13), (2, 17, 18, 1),
          (3, 4, 5, 27)]
 WIDTH = len(STREET) * 320
-city = Image.new('P', (WIDTH, 200), 1)
+city = Image.new('P', (WIDTH, 200), 0)
 draw = ImageDraw.Draw(city)
 
 
@@ -20,31 +21,8 @@ def box(x, y, w, h, color):
     draw.rectangle((x, y, x+w-1, y+h-1), color)
 
 
-def sky(x, n):
-    for row, color in enumerate([30, 3, 31, 4, 5, 6, 7, 7, 7, 6, 6, 5, 4]):
-        box(x, 8+row*8, 320, 8, color)
-    for dx, y in [(21, 20), (93, 26), (154, 14), (196, 23), (275, 16), (303, 30)]:
-        box(x+dx-1, y, 3, 1, 8)
-        box(x+dx, y-1, 1, 3, 8)
-    for dx, y in [(128, 45), (168, 37), (96, 51)]:
-        box(x+dx, y, 24, 2, 6)
-        box(x+dx+5, y-2, 9, 2, 6)
-    if n == 0:
-        draw.ellipse((x+144, 56, x+175, 87), 8)
-    for i in range(20):
-        u, y = x+16*i, 80+8*((n+i) % 4)
-        box(u, y, 16, 176-y, 4)
-        box(u+3, y-4, 4, 4, 4)
-        for v in range(y+4, 131, 8):
-            box(u+3, v, 3, 3, 6)
-            box(u+10, v, 3, 3, 5)
-    if n in (2, 6):
-        # Silhouettes of the old town, further away than the window ledges.
-        for u, y in [(x+136, 64), (x+168, 48)]:
-            box(u, y, 16, 64, 3)
-            draw.polygon([(u-2, y), (u+7, y-22), (u+17, y)], 3)
-            for dx in (3, 10):
-                box(u+dx, y+5, 3, 7, 7)
+def street_details(x, n):
+    # Index zero lets the rear RRB span show through gaps in the street.
     if n in (1, 5, 7):
         # String of multi-colour bulbs across the alley.
         for i in range(120):
@@ -240,7 +218,7 @@ def wheelie_bin(x):
 
 
 def street(x, n, awnings, water):
-    sky(x, n)
+    street_details(x, n)
     w = [120, 104, 128, 112][n % 4]
     facade(x, w, 32+8*(n % 3), n % 4, n)
     facade(x+w+72, 248-w, 48-8*(n % 3), (n+1+n//4) % 4, n+1)
@@ -254,6 +232,7 @@ def street(x, n, awnings, water):
         lantern(x+w+(48 if n in (2, 5, 7) else 8))
     if n == len(STREET)-1:
         door(x+264)
+    box(x, 176, 320, 24, 1)
     for u in range(x, x+320, 8):
         box(u, 176, 8, 8, 2)
         box(u, 176, 7, 6, 11)
@@ -281,54 +260,30 @@ def street(x, n, awnings, water):
 
 
 def rooftops(world):
-    # The former HUD row is now part of the sky. Dusk continues down into
-    # the sunset painted in sky(). Draw the high silhouettes across the join.
+    # Aerials stay with the foreground. Leave world rows 0..70 clear
+    # for the tail of the fixed HUD at maximum camera Y.
     pen = ImageDraw.Draw(world)
-    for y, color in [(0, 1), (24, 2), (48, 30)]:
-        pen.rectangle((0, y, WIDTH-1, y+23), color)
-    for n in range(len(STREET)):
-        x = n*320
-        for i, y in enumerate((19, 52, 33, 14, 43, 61, 25, 38, 17, 58)):
-            u = x+((8+32*i+24*n) % 320)+3
-            if (n+i) % 4:
-                pen.point((u, y), 10)
-            else:
-                pen.line((u-1, y, u+1, y), 10)
-                pen.line((u, y-2, u, y+2), 10)
-                pen.point((u, y), 9)
-
-        # Thin banks of cloud with peach light on their lower edges.
-        for dx, y in [(16+32*(n % 3), 48), (176+24*((n+1) % 3), 64)]:
-            u = x+dx
-            for left, right, level, height, c in [
-                (0, 56, 1, 2, 3), (12, 49, -1, 2, 3), (23, 38, -3, 2, 3),
-                (5, 65, 3, 1, 4), (19, 46, 4, 1, 5), (72, 81, 3, 1, 4),
-                (26, 38, 4, 1, 6),
-            ]:
-                pen.rectangle((u+left, y+level, u+right, y+level+height-1), c)
-
-        if n == 5:
-            # Crescent above the alley.
-            pen.ellipse((x+172, 28, x+191, 47), 8)
-            pen.ellipse((x+177, 24, x+196, 43), 2)
-        if n % 2 == 0:
-            # Rooftop aerials. The mast meets the slate roof, with no gap
-            # when it scrolls past the former top edge of the street.
-            u, roof = x+56, RISE+32+8*(n % 3)
-            pen.line((u, roof-40, u, roof), 1, 2)
-            for i, half in enumerate((12, 9, 6)):
-                y = roof-36+i*5
-                pen.line((u-half, y, u+half, y), 1)
+    for n in range(0, len(STREET), 2):
+        u, roof = n*320+56, RISE+32+8*(n % 3)
+        tip = max(72, roof-40)
+        pen.line((u, tip, u, roof), 1, 2)
+        for i, half in enumerate((12, 9, 6)):
+            y = tip+4+i*5
+            pen.line((u-half, y, u+half, y), 1)
 
 
 def tables(fish_words):
-    # Keep the frozen glyph IDs. Replace the denominator and geometry.
+    # Each HUD glyph now occupies an even slot, followed by solid sky.
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
     lines = hud.splitlines()
     digits = lines[4].split('.byte ')[1].split(',')
     msg = lines[1].split('.byte ')[1].split(',')
     msg[35] = digits[len(STREET)]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
+    for n in range(5):
+        label, glyphs = lines[n].split('.byte ')
+        lines[n] = label + '.byte ' + ','.join(str(2*int(i)) for i in glyphs.split(','))
+    lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
         assert all(0 <= v < 65536 for v in values)
@@ -348,8 +303,8 @@ def tables(fish_words):
     # Keep logical IDs on disk. Pin the small contiguous fish range
     # after the HUD in chip RAM so collection never mutates the cache.
     first, last = min(fish_words), max(fish_words)
-    if first < 0x1020 or last-first >= 32:
-        raise ValueError('Fish overlays must fit in the pinned 32-tile range')
+    if first < 0x103e or last-first >= 2:
+        raise ValueError('Fish overlays must fit in the pinned two-tile range')
     lines.append(f'.const CW_FISH_FIRST = {first-0x1000}')
     lines.append(f'.const CW_FISH_COUNT = {last-first+1}')
     lines.append('fishTiles: .word ' + ','.join(f'(FISH >> 6)+{i-first}' for i in fish_words))
@@ -358,17 +313,23 @@ def tables(fish_words):
 
 for n, (platforms, puddle) in enumerate(STREET):
     street(320*n, n, platforms, puddle)
-world = Image.new('P', (WIDTH, city.height+RISE), 1)
+backdrop.pack(OUT)
+world = Image.new('P', (WIDTH, city.height+RISE), 0)
 world.paste(city, (0, RISE))
 rooftops(world)
 # Seed with HUD and hearts. Deduplicate all eight views together.
 source = (SRC/'tiles.bin').read_bytes()
-atlas = {source[i*64:(i+1)*64]: i for i in range(31)}
+font = [source[i*64:(i+1)*64] for i in range(31)]
+# GOTOX reads the preceding glyph for the top of the second HUD row.
+# Fill the rest opaquely so moving aerials leave no line-buffer traces.
+guard = bytes([1])*64
+pinned = b''.join(glyph + guard for glyph in font)
+atlas = {}
 words = bytearray()
 for y in range(0, world.height, 8):
     for x in range(0, WIDTH, 8):
         tile = world.crop((x, y, x+8, y+8)).tobytes()
-        slot = atlas.setdefault(tile, len(atlas))
+        slot = atlas.setdefault(tile, 62+len(atlas))
         words.extend(struct.pack('<H', 0x1000+slot))
 # Fish corners are transparent. Bake only two overlay tiles per location
 # against its actual backdrop, leaving the map intact for collection.
@@ -380,9 +341,9 @@ for n, (platforms, _) in enumerate(STREET):
         bg = world.crop((x, y, x+8, y+8)).tobytes()
         icon = source[(31+part)*64:(32+part)*64]
         tile = bytes(b if c == 4 else c for b, c in zip(bg, icon))
-        fish_words.append(0x1000+atlas.setdefault(tile, len(atlas)))
+        fish_words.append(0x1000+atlas.setdefault(tile, 62+len(atlas)))
 tables(fish_words)
-(OUT/'tiles.bin').write_bytes(b''.join(atlas))
+(OUT/'tiles.bin').write_bytes(pinned + b''.join(atlas))
 (OUT/'maps.bin').write_bytes(words)
 (OUT/'collision.bin').write_bytes(collision_map())
-print(f'{WIDTH} x {world.height} street, {len(atlas)} FCM tiles, {len(words)} map bytes')
+print(f'{WIDTH} x {world.height} street, {62+len(atlas)} FCM tiles, {len(words)} map bytes')

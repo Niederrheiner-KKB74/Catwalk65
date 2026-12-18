@@ -3,22 +3,20 @@
 // one zero glyph before its three picture glyphs. With vertical offset k,
 // the VIC reads k lines back into the previous glyph. The fourth row reads
 // the following guard, shared with the next column or frame.
-.const AMI_BASE = $12000
-.const AMI_SLOT = 82
+.const AMI_SLOT = 89
 .const AMI_FIRST = $2000 + PITCH + 2*AMI_SLOT
 // End with a transparent cell at 319. It reaches the right edge even
 // at fine X = 7 and avoids starting the last fetch inside the border.
 .const AMI_SKIP = $113f
 
 .if ((CW_LEN_RRB & $ff) != 64 || AMI_BASE < $12000 || AMI_BASE+CW_LEN_RRB > $1f800) { .error "Invalid RRB bank" }
-.if (HUD_WRAP+82 != VISIBLE+PITCH+2*AMI_SLOT || (GUARD+AMI_SLOT+7)*2 > PITCH) { .error "RRB row overflow" }
-// Row 1 must carry both the wrapped HUD and the tips of the ears at
-// the highest jump. Return the beam beyond the street after Ami, or
-// the VIC background fill erases the remainder of an active line.
+.if (STREET_SLOT+44 > AMI_SLOT || (AMI_SLOT+7)*2 > PITCH) { .error "RRB row overflow" }
+// Transparent cells already occupy the clean page. Initialise the two
+// inactive Ami tokens and mark four GOTOX positions per visible row.
 initAmi:
- lda #<AMI_FIRST
+ lda #<($2000+PITCH)
  sta amiColorDst
- lda #>AMI_FIRST
+ lda #>($2000+PITCH)
  sta amiColorDst+1
  ldx #1
 !row:
@@ -28,58 +26,34 @@ initAmi:
  lda rowHi,x
  adc #>(PAGE-SCREEN)
  sta $fb
- ldy #((GUARD+AMI_SLOT)*2)
+ .for(var col=AMI_SLOT; col<=AMI_SLOT+5; col+=5) {
+ ldy #(col*2)
  lda #<AMI_SKIP
  sta ($fa),y
  iny
  lda #>AMI_SKIP
- sta ($fa),y
- .for(var i=0;i<4;i++) {
- iny
- lda #<(AMI_BASE >> 6)
- sta ($fa),y
- iny
- lda #>(AMI_BASE >> 6)
  sta ($fa),y
  }
- iny
- lda #<AMI_SKIP
- sta ($fa),y
- iny
- lda #>AMI_SKIP
- sta ($fa),y
- iny
- lda #<(AMI_BASE >> 6)
- sta ($fa),y
- iny
- lda #>(AMI_BASE >> 6)
- sta ($fa),y
+ ldy #0
+!tag:
  CacheRun(amiColorJob)
  clc
  lda amiColorDst
- adc #10
+ adc tokenStep,y
  sta amiColorDst
  bcc !+
  inc amiColorDst+1
 !:
- CacheRun(amiColorJob)
- clc
- lda amiColorDst
- adc #(PITCH-10)
- sta amiColorDst
- bcc !+
- inc amiColorDst+1
-!:
+ iny
+ cpy #4
+ bne !tag-
  inx
  cpx #26
- beq !+
- jmp !row-
-!:
+ bne !row-
  rts
+tokenStep: .byte 2*(STREET_SLOT-1),2*(AMI_SLOT-STREET_SLOT+1),10,PITCH-2*(AMI_SLOT+5)
 
-// The full page DMA removes the previous frame, including on hurt blinks.
-// Camera fine movement has already shifted the VIC-IV origin. Position
-// relative to the coarse tile only. Centre 32px on the old 24px hit box.
+// Apply the same foreground fine shift to Ami's own GOTOX.
 drawAmi:
  lda hurt
  and #4
@@ -135,6 +109,13 @@ drawAmi:
  sta amiX
 !high:
  sta amiX+1
+ clc
+ lda amiX
+ adc streetX
+ sta amiX
+ bcc !+
+ inc amiX+1
+!:
  sec
  lda viewFeet
  sbc coarseY
@@ -157,7 +138,7 @@ drawAmi:
  sta $fa
  lda rowHi,x
  sta $fb
- ldy #((GUARD+AMI_SLOT)*2)
+ ldy #(AMI_SLOT*2)
  lda amiX
  sta ($fa),y
  iny

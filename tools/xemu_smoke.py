@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2h smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2h1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -20,10 +20,14 @@ from PIL import Image
 from verify_loader import SLOTS, assets, symbols
 from verify_pace import view
 
-STRIDE = 184
-VISIBLE = 0x4006
-HUD_WRAP = VISIBLE + STRIDE + 41*2
-AMI = VISIBLE + 82*2
+STRIDE = 192
+SCREEN = 0x4000
+PAGE = 0x5600
+HUD_WRAP = SCREEN + STRIDE
+STREET = SCREEN + 45*2
+AMI = SCREEN + 89*2
+ORIGIN = 7  # The VIC starts seven logical pixels before the left border.
+BLANK = 0x16a3  # Unused 64-byte block in the backdrop directory.
 POSES = 84
 # Route timings count game ticks. Boot, key holds outside play and BASIC
 # still use wall-clock seconds independently of the gameplay rate.
@@ -289,19 +293,18 @@ def ami_lookup(strips, frames):
 
 
 def check_rrb(ram, get, camera, top, feet, world_x, dx, poses):
-    # Offsets are relative to the coarse map. The VIC-IV applies the
-    # remaining camera displacement to both the street and Ami.
-    x = max(0, world_x + dx - 4 - (camera & ~7))
+    # The street and Ami use the same fine X. The sky has its own token.
+    x = max(0, world_x + dx - 4 - (camera & ~7)) - camera % 8
     y = feet - 24 - (top & ~7)
     assert 0 <= x < 320 and 8 <= y < 184, ('Ami outside the playfield', x, y)
-    token = 0x1000 | ((y & 7) << 13) | x
+    token = 0x1000 | ((y & 7) << 13) | (x + ORIGIN)
     pose = None
     for row in range(1, 26):
         goto, *glyphs = struct.unpack_from('<5H', ram, AMI+row*STRIDE)
         relative = row - y//8
-        assert struct.unpack_from('<2H', ram, AMI+row*STRIDE+10) == (0x113f, 0x480)
+        assert struct.unpack_from('<2H', ram, AMI+row*STRIDE+10) == (0x113f, BLANK)
         if get('hurt') & 4 or not 0 <= relative < 4:
-            assert goto == 0x113f, ('stale Ami row', row, hex(goto))
+            assert goto == 0x113f and glyphs == [BLANK]*4, ('stale Ami row', row, hex(goto))
             continue
         assert goto == token, ('Ami GOTOX', row, hex(goto), hex(token))
         if relative == 0:
@@ -309,7 +312,7 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses):
             assert first in poses, ('Unknown Ami strips', first)
             pose = poses[first]
         assert glyphs == [word + relative for word in first], row
-    return x - camera % 8, y - top % 8, pose
+    return x, y - top % 8, pose
 
 
 def check_ami_pixels(image, colors, frames, ami, blinking):
@@ -352,58 +355,101 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
         idle = frames[pose*768:(pose+1)*768]
         assert len(idle) == 768 and any(idle)
 
-    def matches(row, left, y0):
-        for y in range(row*8, row*8+8):
-            v = y + y0
-            for x in range(320):
-                if row and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and mode in ('vertical', 'summit'):
-                    continue
-                u = x + left
-                if row:
-                    word = struct.unpack_from('<H', files['L1MAP'], v//8*640 + 2*(u//8))[0]
-                else:
-                    word = struct.unpack_from('<H', ram, 0x4008 + 2*(x//8))[0]
-                offset = (word-(0x1000 if row else 0x1600))*64 + (v % 8)*8 + u % 8
-                rgb = image.getpixel((80+2*x, 88+2*y))
-                if any(abs(a-b) > 1 for a, b in zip(rgb, colors[gfx[offset]])):
-                    return False
-        return True
+    # Resolve the original sky and skyline pixels independently of the
+    # packed backdrop data. The fixed sky and the first city rows share
+    # a flat colour band, so the reference has a fixed seam at y = 56.
+    sky = Path('gen/sky.bin').read_bytes()
+    skyline = Path('gen/skyline.bin').read_bytes()
+    assert len(sky) == 320*56 and len(skyline) == 512*232
 
-    assert matches(0, 0, 0), 'HUD shifted or corrupted'
-    # The screenshot can precede the exit dump by one game tick. Exclude
-    # Ami's projected columns on a high jump, where she overlaps the skyline.
-    for y0 in (top, *(top+d for n in range(1, 7) for d in (-n, n))):
+    def matches(x, y, index):
+        rgb = image.getpixel((80+2*x, 88+2*y))
+        return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
+
+    for y in range(8):
+        for x in range(320):
+            word = struct.unpack_from('<H', ram, SCREEN+2+2*(x//8))[0]
+            assert word in range(0x1600, 0x163e, 2)
+            assert matches(x, y, gfx[(word-0x1600)*64+y*8+x%8]), ('HUD shifted', x, y)
+
+    def sample(left, y0):
+        sky_count = city_count = front_count = 0
+        # A few representative rows first reject an adjacent wrong pose.
+        probes = (48, 65, 92, 113, 127)
+        for y in (*probes, *(j for j in range(8, 200) if j not in probes)):
+            v = y + y0 - (top & ~7)
+            if v < 8 or v >= (200 if top == 64 else 208):
+                continue  # Exposed strip outside the RAM frame.
+            for x in range(320):
+                u = x + left - (camera & ~7)
+                if u < 0 or u >= (320 if camera == 2240 else 328):
+                    continue
+                if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-21 <= y < ay+45:
+                    continue  # Ami is independently checked above.
+                overlay = 0
+                if fixed and ax <= x < ax+32 and ay <= y < ay+24:
+                    overlay = idle[(y-ay)*32+x-ax]
+                cell = STREET + STRIDE*(v//8) + 2*(u//8)
+                glyph = struct.unpack_from('<H', ram, cell)[0]
+                if not overlay and glyph < 0x1000:
+                    continue  # A moving rat may have advanced since the screenshot.
+                index = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
+                if index:
+                    front_count += 1
+                elif y < 56:
+                    index = sky[y*320+x]
+                    sky_count += 1
+                else:
+                    index = skyline[(y+y0//2)*512 + (x+left//2) % 512]
+                    city_count += 1
+                if not matches(x, y, index):
+                    return x, y, colors[index], image.getpixel((80+2*x, 88+2*y))
+        assert min(sky_count, city_count, front_count) > 0
+        print('Fixed sky, half-speed city and street verified at', left, y0,
+              'pixels', sky_count, city_count, front_count)
+        if fixed:
+            print('RRB Ami matches native 32x24 idle artwork')
+
+    # The RAM dump and screenshot can differ by one step. All unmasked
+    # pixels must agree with the same view, including the fractional edges.
+    for y0 in (top, *(top+d for n in range(1, 11) for d in (-n, n))):
         if not 0 <= y0 <= 64:
             continue
         for left in (camera, *(camera+d for n in range(1, MAX_PAN+1) for d in (-n, n))):
-            if 0 <= left <= 2240 and all(matches(row, left, y0) for row in range(1, 8)):
-                print('Fixed HUD and skyline match at', left, y0)
-                if (left, y0) == (camera, top):
-                    # Also check every visible static pixel, including the
-                    # bottom strip, against its actual FCM tile in chip RAM.
-                    # Animated actor blocks can change before the exit dump.
-                    for y in range(8, 200):
-                        v = y + top % 8
-                        for x in range(320):
-                            u = x + camera % 8
-                            cell = VISIBLE + STRIDE*(v//8) + 2*(u//8)
-                            glyph = struct.unpack_from('<H', ram, cell)[0]
-                            if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-21 <= y < ay+45:
-                                # One tick of horizontal motion or a long fall.
-                                continue
-                            overlay = 0
-                            if fixed and ax <= x < ax+32 and ay <= y < ay+24:
-                                overlay = idle[(y-ay)*32+x-ax]
-                            if not overlay and glyph < 0x1000:
-                                continue
-                            pixel = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
-                            rgb = image.getpixel((80+2*x, 88+2*y))
-                            assert all(abs(a-b) <= 1 for a, b in zip(rgb, colors[pixel])), (x, y)
-                    print('Full static playfield matches chip RAM')
-                    if fixed:
-                        print('RRB Ami matches native 32x24 idle artwork')
+            if not 0 <= left <= 2240:
+                continue
+            mismatch = sample(left, y0)
+            if mismatch is None:
                 return
-    raise AssertionError('Visible street does not match the map')
+            if (left, y0) == (camera, top):
+                first = mismatch
+            if fixed:
+                raise AssertionError(('Wrong static pixel', mismatch))
+    raise AssertionError(('No matching parallax view, first mismatch at RAM view', first))
+
+
+def check_layers(ram, backdrop, camera, top):
+    # The assembly selects 41 contiguous FCM words from a 256-byte
+    # row. Decode the X and Y displacement directly in screen pixels.
+    for row in range(1, 26):
+        addr = SCREEN + row*STRIDE
+        front = struct.unpack_from('<H', ram, addr+44*2)[0]
+        assert front == 0x1000 + ORIGIN - camera % 8, ('Street GOTOX', row, hex(front))
+        if row == 1:
+            continue  # The first row contains the wrapped HUD.
+        sx, sy = (0, 0) if row < 7 else (camera//2, top//2)
+        first_y = 8*row - top % 8 + sy
+        tile_y, offset = divmod(first_y+7, 8)
+        token = struct.unpack_from('<H', ram, addr)[0]
+        want = 0x1000 | ((7-offset) << 13) | (ORIGIN - sx % 8)
+        assert token == want, ('Backdrop GOTOX', row, hex(token), hex(want))
+        if row == 25:
+            # Last row is obscured by the pavement or the lower border.
+            assert ram[addr+2:addr+84] == struct.pack('<41H', *([BLANK]*41))
+            continue
+        source = (tile_y-2)*256 + 2*((sx//8) % 64)
+        assert 0 <= source and source+82 <= 0x1b00
+        assert ram[addr+2:addr+84] == backdrop[source:source+82], ('Backdrop words', row)
 
 
 def check_collision(data, x, feet, grounded):
@@ -429,7 +475,7 @@ def check_balcony(ram, labels):
     # above ground. Check its actual screen location and buffer selection.
     x = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
     assert 248 <= x <= 272
-    start = VISIBLE + (208-24-64)//8*STRIDE + 2*(x//8)
+    start = STREET + (208-24-64)//8*STRIDE + 2*(x//8)
     for row in range(4):
         actual = struct.unpack_from('<4H', ram, start+row*STRIDE)
         first = 0x1c0+4*row
@@ -440,7 +486,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
-    parser.add_argument('--wait', type=float, default=25, help='seconds for boot and disk load')
+    parser.add_argument('--wait', type=float, default=32, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall',
@@ -495,8 +541,9 @@ def main():
         assert loads == 48+first
     assert 1536 <= tiles <= loads*32
     gfx = files['L1GFX']
-    assert ram[0x58000:0x58800] == gfx[:2048]
-    assert ram[0x58800:0x58a80] == gfx[-640:]
+    assert ram[0x58000:0x58f80] == gfx[:62*64]
+    assert ram[0x58f80:0x59000] == gfx[-128:]
+    assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
     for col in range(first, first+48):
         ring = col % 48
         assert struct.unpack_from('<H', ram, 0xa300+2*ring)[0] == col, ('owner', col)
@@ -508,22 +555,28 @@ def main():
             dst = 0x40000 + idx*64
             assert ram[dst:dst+64] == gfx[src:src+64], ('pixels', col, y)
     count = 40 if camera == 2240 else 41
-    static = range(0x1000, 0x162a)
-    for addr in (VISIBLE, HUD_WRAP):
-        token = 0x1000 | ((top & 7) << 13) | (camera & 7)
+    for addr in (SCREEN, HUD_WRAP):
+        token = 0x1000 | ((top & 7) << 13) | ORIGIN
         assert struct.unpack_from('<H', ram, addr)[0] == token, 'HUD fine offset'
-    assert get('hudMask') == 0x98 and ram[labels['hudMask']+1] == (1 << (top & 7))-1
-    assert all(ram[HUD_WRAP+2+i] == ram[VISIBLE+2+i]+1 for i in range(0, 80, 2))
+    # Each text glyph is followed by solid sky. After reading the tail
+    # of the preceding glyph the VIC must paint over the entire old row.
+    for col in range(40):
+        text = struct.unpack_from('<H', ram, SCREEN+2+2*col)[0]
+        tail = struct.unpack_from('<H', ram, HUD_WRAP+2+2*col)[0]
+        assert text in range(0x1600, 0x163e, 2) and tail == text+1
+        assert ram[64*tail:64*(tail+1)] == bytes([1])*64
+    check_layers(ram, files['L1BACK'], camera, top)
     for row in range(1, 25 if top == 64 else 26):
         expected = b''.join(struct.pack('<H', 0x1000 + ((camera//8+x) % 48)*32 + row+top//8-1)
                             for x in range(count))
-        page = 0x5506+row*STRIDE
+        page = PAGE+45*2+row*STRIDE
         assert ram[page:page+2*count] == expected, f'Incorrect cached row {row}'
-        screen = VISIBLE+row*STRIDE
-        words = struct.unpack_from('<41H', ram, screen)
-        assert all(t in static or 0x1b0 <= t < 0x1f0 for t in words), f'Bad glyph in row {row}'
-        if row < (2 if args.mode in ('vertical', 'summit') else 8):
-            assert ram[screen:screen+2*count] == expected, 'Incorrect skyline'
+        screen = STREET+row*STRIDE
+        words = struct.unpack_from(f'<{count}H', ram, screen)
+        for col, glyph in enumerate(words):
+            if row >= 8 and (0x1b0 <= glyph < 0x1f0 or glyph in (0x163e, 0x163f)):
+                continue  # Overlay slots occur only in the lower rows.
+            assert glyph == struct.unpack_from('<H', expected, col*2)[0], ('Street tile', col, row)
     if args.mode == 'play':
         assert world_x > 0 and word('feet') < 240 and not get('grounded'), 'Jump not captured'
         assert camera == 0 and top == 64, 'Street jump moved the camera'
@@ -562,7 +615,7 @@ def main():
     poses = ami_lookup(files['AMIRRB'], frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses)
     check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
-    print('Xemu OK: collision map, cache slots, pinned glyphs, poses, screen, camera and input')
+    print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 
 
 if __name__ == '__main__':

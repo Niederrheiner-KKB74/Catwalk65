@@ -1,12 +1,14 @@
-# Stage 2h stable
+# Stage 2h1 parallax test build
 
 Use hardware-confirmed Stage 2h (4c03436) as the development baseline.
 Keep the 40 Hz simulation, 50 Hz PAL interpolation, camera, fire 2 jump,
 84 Ami poses and X return to BASIC. The shared layout in
 assets/source/street_layout.py feeds both art and collision data.
 Use src/collision.asm for terrain and src/world.asm for actors.
-Keep the PRG with all five SEQ files, including L1COL. Preserve
-releases through Stage 2h. See docs/stage2h.md for test results.
+In Stage 2h1, src/parallax.asm uses the interpolated viewport for the
+fixed sky, half-speed town and full-speed street. Keep the matching PRG
+and six SEQ files together, including L1COL and L1BACK. Preserve releases
+through Stage 2h. See docs/stage2h1.md for the hardware checklist.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions
