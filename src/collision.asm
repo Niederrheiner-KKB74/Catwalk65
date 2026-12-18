@@ -1,0 +1,231 @@
+// Stage 2h. Each byte covers a 16x16 metatile, with two bits per 8x8
+// quadrant in reading order. L1COL is immutable and independent of the
+// VIC-IV display, tile cache, camera and the current HUD section.
+.const ONE_WAY = 1
+.const SOLID = 2
+.const WATER = 3
+.const META_WIDTH = CW_ROOMS*20
+.const META_ROWS = ceil(CW_ROWS/2)
+.if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
+rowBaseLo: .fill META_ROWS, <(COLLISION+i*META_WIDTH)
+rowBaseHi: .fill META_ROWS, >(COLLISION+i*META_WIDTH)
+probeX: .word 0
+probeY: .word 0
+surface: .byte 0
+
+// A = floor(pixel / 16). Carry selects the second half of a metatile.
+// ORA preserves the bit shifted out in the final LSR.
+.macro MetaIndex(pixel) {
+ lda pixel+1
+ asl
+ asl
+ asl
+ asl
+ sta indexBits
+ lda pixel
+ lsr
+ lsr
+ lsr
+ lsr
+ ora indexBits
+}
+indexBits: .byte 0
+
+// A = material at probeX,probeY. Both coordinates are world pixels.
+material:
+ MetaIndex(probeY)
+ php
+ tax
+ lda rowBaseLo,x
+ sta $fa
+ lda rowBaseHi,x
+ sta $fb
+ MetaIndex(probeX)
+ tay
+ lda ($fa),y
+ bcc !left+
+ lsr
+ lsr
+!left:
+ plp
+ bcc !upper+
+ lsr
+ lsr
+ lsr
+ lsr
+!upper:
+ and #3
+ rts
+
+// Add an unsigned X offset to Ami's 16-bit position.
+probeAt:
+ clc
+ adc worldX
+ sta probeX
+ lda worldX+1
+ adc #0
+ sta probeX+1
+ rts
+
+// The leading column of the 24x24 box cannot enter solid scenery.
+// Four samples cover every 8-pixel row even between tile boundaries.
+checkSide:
+ lda worldX
+ cmp prevX
+ beq !done+
+ // At a two-pixel stride, only these two offsets enter a new
+ // column. A vertical sweep already checked the occupied columns.
+ and #7
+ ldx face
+ bne !left+
+ cmp #2
+ bne !done+
+ lda #23
+ bne !test+
+!left:
+ cmp #6
+ bne !done+
+ lda #0
+!test:
+ jsr probeAt
+ lda #3
+ sta sample
+!point:
+ ldx sample
+ sec
+ lda feet
+ sbc bodyOffsets,x
+ sta probeY
+ lda feet+1
+ sbc #0
+ sta probeY+1
+ jsr material
+ cmp #SOLID
+ beq !wall+
+ dec sample
+ bpl !point-
+ rts
+!wall:
+ lda prevX
+ sta worldX
+ lda prevX+1
+ sta worldX+1
+!done:
+ rts
+bodyOffsets: .byte 1,9,17,24
+sample: .byte 0
+
+// Check every tile touched by the 24-pixel head or foot edge.
+// Return Z set on a solid hit. The centre handles one-way surfaces.
+solidRow:
+ lda #3
+ sta sample
+!point:
+ ldx sample
+ lda bodyOffsets,x
+ sec
+ sbc #1
+ jsr probeAt
+ jsr material
+ cmp #SOLID
+ beq !done+
+ dec sample
+ bpl !point-
+ // On exhaustion sample is $ff, hence Z is clear.
+!done:
+ rts
+
+// Sweep all tile tops from the old feet through the proposed endpoint,
+// including a zero-speed standing tick. The first hit wins. In particular
+// a 20-pixel rooftop fall can cross two rows and carry into the high byte.
+downward:
+ clc
+ lda old
+ adc #7
+ and #$f8
+ sta probeY
+ lda old+1
+ adc #0
+ sta probeY+1
+!row:
+ lda feet
+ cmp probeY
+ lda feet+1
+ sbc probeY+1
+ bcc fall
+ lda #12
+ jsr probeAt
+ jsr material
+ bne land
+ jsr solidRow
+ beq land
+ clc
+ lda probeY
+ adc #8
+ sta probeY
+ bcc !row-
+ inc probeY+1
+ jmp !row-
+land:
+ sta surface
+ lda probeY
+ sta feet
+ lda probeY+1
+ sta feet+1
+ lda vy
+ cmp #3
+ bcc !+
+ lda #4
+ sta landing
+!:
+ lda #0
+ sta vy
+ sta jumping
+ inc grounded
+ jmp collect
+fall:
+ inc vy
+ jmp collect
+
+// A rising head only hits the underside of solid tiles. Scan the
+// possible contact heights in descending order, using the last pixel
+// below each tile boundary. One-way ledges allow passage from below.
+upward:
+ lda old
+ and #$f8
+ sta ceiling
+ lda old+1
+ sta ceiling+1
+!row:
+ lda feet
+ cmp ceiling
+ lda feet+1
+ sbc ceiling+1
+ bcs fall
+ sec
+ lda ceiling
+ sbc #25
+ sta probeY
+ lda ceiling+1
+ sbc #0
+ sta probeY+1
+ bcc fall
+ jsr solidRow
+ beq !stop+
+ sec
+ lda ceiling
+ sbc #8
+ sta ceiling
+ bcs !row-
+ dec ceiling+1
+ jmp !row-
+!stop:
+ lda ceiling
+ sta feet
+ lda ceiling+1
+ sta feet+1
+ lda #0
+ sta vy
+ sta jumping
+ jmp collect
+ceiling: .word 0

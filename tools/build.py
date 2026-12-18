@@ -37,6 +37,8 @@ DATA_FILES = (
     ('L1MAP', 'maps.bin', 'MAP', ROOMS * 80 * MAP_ROWS),
     ('ACTORS', 'actors.bin', 'ACTORS', 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
+    # One byte per 16x16 metatile. Include the last half-height row.
+    ('L1COL', 'collision.bin', 'COL', ROOMS * 20 * ((MAP_ROWS + 1) // 2)),
 )
 
 

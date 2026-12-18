@@ -89,7 +89,7 @@ ld_files:
     sta ld_index
 ld_copies:
     jsr ld_prepare
-    // Rats live in bank 0, Ami in bank 1. Only a zero page AND bank
+    // Rats and collisions live in bank 0, Ami in bank 1. A zero page AND bank
     // means Attic-only. Keep DOS below $12000 and colour RAM free.
     lda ld_copy+LD_DST+1
     ora ld_copy+LD_DST+2
@@ -174,7 +174,7 @@ ld_prepare:
     lda ld_table+10,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
-    // Verify the exact chip bank and page used by the renderer.
+    // Verify the exact chip bank and page used during play.
     lda ld_copy+LD_DST+1
     ora ld_copy+LD_DST+2
     beq !attic+
@@ -192,7 +192,7 @@ ld_prepare:
     sta ld_read+LD_SRC+2
     lda ld_copy+LD_SRC+1
     sta ld_read+LD_SRC+1
-    // Both Attic and pose slots start on page boundaries.
+    // Both Attic and chip slots start on page boundaries.
     rts
 
 ld_seq:
@@ -270,7 +270,7 @@ ld_flush:
     inc ld_write+LD_DST+1         // file starts on a page boundary
     rts
 
-// Read the Attic originals or resident poses via DMA, one page at a time.
+// Read the Attic originals or resident chip data via DMA, one page at a time.
 // Verify the 16-bit sum of all unsigned bytes, including any partial page.
 ld_verify:
     lda #0
@@ -360,8 +360,9 @@ ld_gfx:       .text "L1GFX,S,R"
 ld_map:       .text "L1MAP,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
+ld_col:       .text "L1COL,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2G - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2H - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -380,7 +381,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000) { .error "Invalid pose slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION) { .error "Invalid chip slot" }
     .word fileName
     .byte nameEnd-fileName
     .word chip >> 8             // Page, then bank
@@ -389,11 +390,14 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .word bytes, sum16
 }
 .if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
+.if (CW_LEN_COL != CW_ROOMS*20*ceil(CW_ROWS/2)) { .error "Expected one byte per 16x16 metatile" }
+.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > TILE_TAGS) { .error "Collision map overlaps actors or tile IDs" }
 ld_table:
     LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
     LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
     LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
-    LdFile(ld_rrb, ld_names_end, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
+    LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
+    LdFile(ld_col, ld_names_end, COLLISION, $8210000, CW_LEN_COL, CW_SUM_COL)
 ld_table_end:
-.if (ld_table_end-ld_table != 4*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2g loader overlaps screen" }
+.if (ld_table_end-ld_table != 5*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 2h loader overlaps screen" }

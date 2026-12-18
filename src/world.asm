@@ -1,4 +1,4 @@
-// Stage 2g. worldX is the left of Ami's 24-pixel collision box. feet
+// Stage 2h. worldX is the left of Ami's 24-pixel collision box. feet
 // is its bottom edge. Neither the camera nor a room crossing moves it.
 .const GOAL_X = CAMERA_MAX + 272
  lda keys
@@ -13,7 +13,7 @@
 !right:
  lda keys
  and #8
- beq findRoom
+ beq moved
  lda #0
  sta face
  clc
@@ -27,7 +27,7 @@
  cmp #<GOAL_X
  lda worldX+1
  sbc #>GOAL_X
- bcc findRoom
+ bcc moved
  lda feet
  cmp #<GROUND
  bne !air+
@@ -40,6 +40,8 @@
  jmp beep
 !air:
  jsr stepLeft
+moved:
+ jsr checkSide
 // Sections are an index into nearby objects and the HUD, never a
 // component of the player's coordinates.
 findRoom:
@@ -57,6 +59,7 @@ findRoom:
 vertical:
  lda #0
  sta grounded
+ sta surface
  lda feet
  sta old
  clc
@@ -68,77 +71,13 @@ vertical:
  bmi !up+
  adc #0
  sta feet+1
- lda feet
- cmp #<GROUND
- lda feet+1
- sbc #>GROUND
- bcc platforms
- lda #>GROUND
- sta feet+1
- lda #<GROUND
- jmp land
+ jmp downward
 !up:
  adc #$ff
  sta feet+1
- jmp gravity
+ jmp upward
 
-platforms:
- clc
- lda worldX
- adc #12
- sta centre
- lda worldX+1
- adc #0
- sta centre+1
- lda room
- asl
- asl
- tax
- ldy #4
-!check:
- lda centre
- cmp lefts,x
- lda centre+1
- sbc leftsHi,x
- bcc !next+
- lda centre
- cmp rights,x
- lda centre+1
- sbc rightsHi,x
- bcs !next+
- lda tops,x
- cmp old
- lda topsHi,x
- sbc old+1
- bcc !next+
- lda feet
- cmp tops,x
- lda feet+1
- sbc topsHi,x
- bcs !hit+
-!next:
- inx
- dey
- bne !check-
-gravity:
- inc vy
- jmp collect
-!hit:
- lda topsHi,x
- sta feet+1
- lda tops,x
-land:
- sta feet
- lda vy
- cmp #3
- bcc !+
- lda #4
- sta landing
-!:
- lda #0
- sta vy
- sta jumping
- inc grounded
+#import "collision.asm"
 
 collect:
  ldx room
@@ -175,24 +114,11 @@ collect:
  lda #48
  jsr beep
 enemies:
- lda feet
- cmp #<GROUND
- bne safe
- lda feet+1
- cmp #>GROUND
+ lda surface
+ cmp #WATER
  bne safe
  lda hurt
  bne safe
- ldx room
- sec
- lda worldX
- sbc water,x
- tay
- lda worldX+1
- sbc waterHi,x
- bne safe
- cpy #24
- bcs safe
  jsr damage
 safe:
  // Keep all 16 patrols active off-screen. $ffff marks a removed rat.
@@ -256,11 +182,15 @@ next:
 enemy:
  lda ratHi,x
  bmi next
+ // Both contact and a swat require the same height band. Feet stay
+ // within 0..240 after landing. The four raised patrols can pass above.
  lda feet
- cmp #<(GROUND-12)
- lda feet+1
- sbc #>(GROUND-12)
- bcc next
+ sec
+ sbc ratY,x
+ clc
+ adc #12
+ cmp #25
+ bcs next
  // Reject distant objects before reducing the signed gap to a byte.
  sec
  lda rats,x

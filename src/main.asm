@@ -7,7 +7,8 @@
 .const FISH = $58800
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
-// Stage 2g. Physics and camera positions use 16-bit pixel coordinates.
+// Stage 2h. Load the collision grid between the rats and the cache tags.
+.const COLLISION = $8500
 .const SCRATCH = $7c00
 .const LOADER = $3b00
 .const SCREEN = $4000

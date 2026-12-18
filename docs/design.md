@@ -1,3 +1,57 @@
+# Stage 2h - Terrain and balcony patrols
+
+[Stage 2h](stage2h.md) adds terrain collision to the eight streets
+of Stage 2g. The camera, 40 Hz simulation, 50 Hz presentation,
+jump arc and 84 poses are unchanged.
+
+## One level plan, two maps
+
+The [level plan](../assets/source/street_layout.py) defines each ledge,
+puddle, bin and patrol. The [painter](../assets/source/street2b.py)
+draws the street and emits the same logical FCM map format as before.
+The fifth disk file, L1COL, supplies collision data. Image deduplication
+and scrolling cannot change what supports Ami.
+
+Each 16 x 16 metatile takes one byte. Its four 8 x 8 quadrants occupy
+bits 0-1, 2-3, 4-5 and 6-7 in reading order. An entry at world (x,y)
+is at byte offset (y div 16) * 160 + (x div 16). The 2560 x 264 map
+takes 160 x 17 bytes. The unused bottom half of the last row is zero.
+
+| Value | Material | Contact |
+|---|---|---|
+| 0 | Air | Free motion |
+| 1 | Awning or balcony | Supports the centre of the paws on descent only |
+| 2 | Solid pavement or bin | Blocks the leading side, head and full foot edge |
+| 3 | Puddle | Supports the paws and costs one heart on contact unless protected |
+
+## Movement and combat
+
+The [collision routine](../src/collision.asm) checks the leading
+column when Ami's two-pixel step enters a new tile. A blocked move
+restores the previous X before the camera and walk cycle run. Four
+samples cover each 24-pixel edge, including partial tiles. The vertical
+sweep visits crossed 8-pixel boundaries in travel order. This prevents
+fast falls from skipping narrow ledges. Zero velocity also rechecks
+support, so walking off an edge starts a fall. The underside check
+ignores one-way platforms. A solid ceiling stops the rise.
+
+The [world update](../src/world.asm) uses the centre of the feet
+for water and one-way surfaces. Bin sides and lids match the drawn
+24 x 24 obstacle. There are 28 striped awnings, four balconies,
+eight puddles and two bins. A bin begins at local X = 280 in streets
+3 and 6. Its lid is at Y = 216 and the pavement at Y = 240.
+
+All 16 patrols still advance off screen. In streets 1, 3, 5 and 7
+the second rat turns at the edges of the balcony, keeping all 24
+pixels supported. Its feet are at Y = 208, 200, 192 and 152 respectively.
+The compositor and collision routine use the same height. A swat
+or contact requires the two foot heights to be within 12 pixels.
+Horizontal reach, recovery time and persistence are unchanged.
+Patrol height remains a byte for this level. A taller map will need
+a wider patrol Y and corresponding projection changes.
+
+See the [memory map](memory_map.md) for the resident data and loader.
+
 # Stage 2g - Camera tracking and world coordinates
 
 [Stage 2g](stage2g.md) is the hardware-confirmed development baseline.

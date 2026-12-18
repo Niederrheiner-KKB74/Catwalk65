@@ -1,12 +1,12 @@
-# Stage 2g stable
+# Stage 2h test build
 
-Use hardware-confirmed Stage 2g (603008c) as the development baseline.
-Preserve the camera behaviour and fire 2 jump confirmed on MEGA65.
-Use 16-bit world pixels in src/world.asm. Derive the street from worldX
-and use src/camera.asm for the viewport. Keep the 40 Hz pace
-and 50 Hz PAL interpolation separate. Preserve the 84 Ami poses, X
-return to BASIC and four SEQ files. Keep releases through Stage 2g
-intact. See docs/stage2g.md for test results.
+Stage 2h builds on hardware-confirmed Stage 2g (603008c). Keep the
+40 Hz simulation, 50 Hz PAL interpolation, camera, fire 2 jump,
+84 Ami poses and X return to BASIC. The shared layout in
+assets/source/street_layout.py feeds both art and collision data.
+Use src/collision.asm for terrain and src/world.asm for actors.
+Keep the PRG with all five SEQ files, including L1COL. Preserve
+releases through Stage 2g. See docs/stage2h.md for test results.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

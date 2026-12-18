@@ -200,7 +200,9 @@ drawSection:
  bmi !skip+
  jsr project
  bcs !skip+
- lda #(GROUND-24)
+ lda ratY,x
+ sec
+ sbc #24
  sec
  sbc coarseY
  cmp #208

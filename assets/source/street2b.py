@@ -4,23 +4,10 @@ import struct
 import sys
 
 from PIL import Image, ImageDraw
+from street_layout import BALCONIES, BINS, RISE, STREET, collision_map, patrols
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
-# Stage 2d extends the street upwards. Keep the original three one-way
-# awnings in street coordinates and add a fourth at the roof in each section.
-# Platform triples are (left tile, right exclusive, top). Puddles use pixels.
-RISE = 64
-STREET = [
-    ([(8, 17, 18), (20, 28, 14), (31, 37, 18), (28, 35, 6)], 216),
-    ([(5, 11, 19), (14, 20, 15), (24, 30, 11), (29, 36, 5)], 144),
-    ([(6, 12, 17), (16, 23, 13), (27, 34, 17), (9, 16, 5)], 192),
-    ([(6, 13, 18), (16, 22, 14), (25, 31, 18), (22, 29, 6)], 168),
-    ([(7, 14, 17), (17, 24, 12), (28, 36, 16), (10, 17, 5)], 232),
-    ([(5, 12, 16), (15, 22, 13), (26, 34, 18), (22, 29, 5)], 152),
-    ([(8, 14, 18), (18, 26, 15), (29, 36, 11), (24, 30, 5)], 200),
-    ([(6, 13, 17), (16, 23, 12), (26, 32, 16), (10, 16, 5)], 176),
-]
 # Wall shadow, midtone, lit edge, shutter. Dusk palette from street.py.
 PAINT = [(27, 28, 29, 16), (24, 25, 26, 13), (2, 17, 18, 1),
          (3, 4, 5, 27)]
@@ -211,6 +198,47 @@ def door(x):
     box(x+18, 149, 3, 2, 9)
 
 
+def balcony(x, y, width):
+    # Wrought iron against the lit windows. The brass lip is the walking line.
+    box(x, y-11, width, 2, 1)
+    box(x+1, y-11, width-2, 1, 25)
+    for dx in range(0, width, 8):
+        box(x+dx, y-12, 2, 12, 1)
+        box(x+dx, y-12, 1, 2, 23)
+        box(x+dx+4, y-9, 1, 9, 2)
+    box(x+width-2, y-12, 2, 12, 1)
+    box(x+width-1, y-12, 1, 2, 23)
+    for dx, step in ((4, 1), (width-6, -1)):
+        for dy in range(6):
+            box(x+dx+step*dy, y+10-dy, 2, 1, 1)
+    box(x, y, width, 5, 1)
+    box(x+1, y, width-2, 1, 8)
+    box(x+1, y+1, width-2, 1, 26)
+    box(x+3, y+3, width-6, 1, 17)
+
+
+def wheelie_bin(x):
+    # A 24x24 solid obstacle, with the rim exactly 24 px above the pavement.
+    y = 176-24
+    for dx in (3, 17):
+        box(x+dx, y+20, 4, 4, 1)
+        box(x+dx+1, y+21, 2, 2, 11)
+    box(x+1, y+2, 22, 20, 1)
+    box(x+2, y+4, 20, 17, 16)
+    box(x+3, y+5, 15, 15, 17)
+    box(x+3, y+5, 2, 14, 18)
+    for dx in (7, 11, 15, 19):
+        box(x+dx, y+8, 1, 11, 16)
+        box(x+dx-1, y+8, 1, 10, 18)
+    box(x, y, 24, 4, 1)
+    box(x+1, y, 22, 3, 18)
+    box(x+2, y, 17, 1, 19)
+    box(x+9, y+2, 6, 2, 16)
+    box(x+9, y+8, 7, 6, 8)
+    box(x+10, y+9, 5, 1, 22)
+    box(x+11, y+11, 3, 2, 25)
+
+
 def street(x, n, awnings, water):
     sky(x, n)
     w = [120, 104, 128, 112][n % 4]
@@ -238,7 +266,12 @@ def street(x, n, awnings, water):
     box(u, 177, 24, 3, 15)
     for dx, y, length, color in [(1, 176, 22, 14), (4, 177, 6, 9), (14, 179, 7, 14)]:
         box(u+dx, y, length, 1, color)
-    for left, right, row in awnings:
+    if n in BINS:
+        wheelie_bin(x+BINS[n])
+    for index, (left, right, row) in enumerate(awnings):
+        if n in BALCONIES and index == 2:
+            balcony(x+left*8, row*8, (right-left)*8)
+            continue
         for i in range(left, right):
             u, y = x+i*8, row*8
             box(u, y, 8, 8, 1)
@@ -296,23 +329,22 @@ def tables(fish_words):
     msg = lines[1].split('.byte ')[1].split(',')
     msg[35] = digits[len(STREET)]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
-    # Stage 2g. All gameplay tables contain absolute world pixels.
-    # Split the bytes for indexed 6502 loads. The disk artwork is unchanged.
+    # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
         assert all(0 <= v < 65536 for v in values)
         for suffix, shift in (('', 0), ('Hi', 8)):
             lines.append(name + suffix + ': .byte ' +
                          ','.join(str((v >> shift) & 255) for v in values))
 
-    for i, name in enumerate(('lefts', 'rights', 'tops')):
-        positions(name, [(RISE if i == 2 else n*320)+p[i]*8
-                         for n, (platforms, _) in enumerate(STREET) for p in platforms])
     positions('fishX', [n*320+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
     positions('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET])
-    positions('water', [n*320+x-12 for n, (_, x) in enumerate(STREET)])
-    positions('ratStart', [n*320+x for n in range(len(STREET)) for x in (120, 224)])
-    positions('minX', [n*320+x for n in range(len(STREET)) for x in (50, 168)])
-    positions('maxX', [n*320+x for n in range(len(STREET)) for x in (144, 252)])
+    start, lo, hi, floor = zip(*patrols())
+    positions('ratStart', start)
+    positions('minX', lo)
+    positions('maxX', hi)
+    if max(floor) > 255:
+        raise ValueError('Rat compositor expects a byte for patrol height')
+    lines.append('ratY: .byte ' + ','.join(map(str, floor)))
     # Keep logical IDs on disk. Pin the small contiguous fish range
     # after the HUD in chip RAM so collection never mutates the cache.
     first, last = min(fish_words), max(fish_words)
@@ -352,4 +384,5 @@ for n, (platforms, _) in enumerate(STREET):
 tables(fish_words)
 (OUT/'tiles.bin').write_bytes(b''.join(atlas))
 (OUT/'maps.bin').write_bytes(words)
+(OUT/'collision.bin').write_bytes(collision_map())
 print(f'{WIDTH} x {world.height} street, {len(atlas)} FCM tiles, {len(words)} map bytes')

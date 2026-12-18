@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2g smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2h smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -130,12 +130,15 @@ def play(hwnd, mode):
         time.sleep(700/GAME_HZ)
         key(6, 0x4d, True)
         return
-    if mode in ('finish', 'restart', 'exit-win'):
+    if mode in ('finish', 'restart', 'exit-win', 'bin', 'bin-jump'):
         # PAL route, one attack edge every eight ticks. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
-        jumps = [98, 222, 406, 554, 746, 866, 1046, 1198]
-        for t in range(1240):
+        stop_at_bin = mode in ('bin', 'bin-jump')
+        # Walk through the third puddle in both bin tests. Jumping there
+        # can put Ami on the awning and let her drop onto the bin from it.
+        jumps = (98, 222) if stop_at_bin else (98, 222, 406, 443, 554, 746, 866, 923, 1046, 1198)
+        for t in range(480 if stop_at_bin else 1240):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             if t % 4 == 0:
                 key(5, 0x4c, bool(t % 8))
@@ -143,6 +146,17 @@ def play(hwnd, mode):
                 key(8, 0x48)
             elif t-5 in jumps:
                 key(8, 0x48, True)
+        if stop_at_bin:
+            # Push into the solid side first, then jump from rest and
+            # release right above the lid. Let the paw animation settle.
+            if mode == 'bin-jump':
+                key(8, 0x48)
+                time.sleep(5/GAME_HZ)
+                key(8, 0x48, True)
+                time.sleep(8/GAME_HZ)
+            key(6, 0x4d, True)
+            time.sleep(30/GAME_HZ)
+            return
         time.sleep(50/GAME_HZ)
         key(6, 0x4d, True)
         if mode == 'restart':
@@ -392,6 +406,36 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
     raise AssertionError('Visible street does not match the map')
 
 
+def check_collision(data, x, feet, grounded):
+    # Test the simulation position, not the interpolated RRB position.
+    # Each 16x16 byte contains four 8x8 quadrants, left to right then down.
+    def surface(u, v):
+        assert 0 <= u < 2560 and 0 <= v < 264
+        cell = data[(v//16)*160 + u//16]
+        shift = 2*((u//8) % 2 + 2*((v//8) % 2))
+        return (cell >> shift) & 3
+
+    for row in range((feet-24)//8, (feet-1)//8+1):
+        for col in range(x//8, (x+23)//8+1):
+            assert surface(8*col, 8*row) != 2, ('Inside solid tile', col, row)
+    if grounded:
+        assert feet % 8 == 0
+        assert (surface(x+12, feet) in (1, 2, 3) or surface(x, feet) == 2 or
+                surface(x+23, feet) == 2), ('No supporting tile', x, feet)
+
+
+def check_balcony(ram, labels):
+    # In the first street, the second rat patrols the awning 32 pixels
+    # above ground. Check its actual screen location and buffer selection.
+    x = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
+    assert 248 <= x <= 272
+    start = VISIBLE + (208-24-64)//8*STRIDE + 2*(x//8)
+    for row in range(4):
+        actual = struct.unpack_from('<4H', ram, start+row*STRIDE)
+        first = 0x1c0+4*row
+        assert actual == tuple(range(first, first+4)), ('Balcony rat', x, row, actual)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
@@ -400,7 +444,8 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall',
-                 'finish', 'restart', 'exit-title', 'exit-play', 'exit-win', 'exit-loss', 'rerun'):
+                 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
+                 'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
@@ -411,12 +456,12 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
-    if args.mode.startswith('exit-'):
-        check_basic(ram, labels, args.mode)
-        return
     for name, (_, chip, _) in SLOTS.items():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
+    if args.mode.startswith('exit-'):
+        check_basic(ram, labels, args.mode)
+        return
     get = lambda name: ram[labels[name]]
     word = lambda name: struct.unpack_from('<H', ram, labels[name])[0]
     camera, top, feet, dx = view(get, word)
@@ -426,6 +471,7 @@ def main():
           'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
           'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
     assert 0 <= world_x <= 2512 and world_x % 2 == 0 and get('room') == world_x//320
+    check_collision(files['L1COL'], world_x, word('feet'), get('grounded'))
     assert get('pan') in (0, 1, 255)
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
@@ -434,6 +480,7 @@ def main():
     if args.mode in ('title', 'rerun'):
         assert camera == get('room') == world_x == 0 and top == 64
         assert get('hp') == 3 and get('score') == 0 and word('feet') == 240
+        check_balcony(ram, labels)
     assert 0 <= camera <= 2240 and 0 <= top <= 64
     first = max(0, min(272, camera//8 - 3))
     loads = struct.unpack_from('<H', ram, labels['columnLoads'])[0]
@@ -489,6 +536,14 @@ def main():
     # Only the five digital port bits come from our keypad script.
     # Xemu with sound disabled can hold the POTX (fire 2) bit high.
     digital = get('keys') & 31
+    if args.mode in ('bin', 'bin-jump'):
+        assert get('room') == 2 and get('grounded') and not digital
+        assert get('hp') == 2 and not get('hurt'), 'Expected one puddle hit and recovery'
+        assert world_x == word('prevX') and get('pan') == 0
+        if args.mode == 'bin':
+            assert world_x == 896 and word('feet') == 240, 'Bin side did not stop Ami'
+        else:
+            assert 920 <= world_x+12 < 944 and word('feet') == 216, 'Missed bin lid'
     if args.mode == 'turn':
         assert get('face') == 0 and not digital and get('pan') == 0
         assert abs(centre-144) <= 2, 'Repeated turns lost the right look-ahead'
@@ -507,7 +562,7 @@ def main():
     poses = ami_lookup(files['AMIRRB'], frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses)
     check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
-    print('Xemu OK: all cache slots, pinned glyphs, poses, screen, camera and input')
+    print('Xemu OK: collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 
 
 if __name__ == '__main__':
