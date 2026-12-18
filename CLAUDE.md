@@ -1,11 +1,12 @@
-# Stage 2g test build
+# Stage 2g stable
 
-Stage 2g builds on hardware-confirmed Stage 2f2 (f5a3726). Use 16-bit
-world pixels for gameplay in src/world.asm. Derive the street from
-worldX and use src/camera.asm for the viewport. Keep the 40 Hz pace
+Use hardware-confirmed Stage 2g (603008c) as the development baseline.
+Preserve the camera behaviour and fire 2 jump confirmed on MEGA65.
+Use 16-bit world pixels in src/world.asm. Derive the street from worldX
+and use src/camera.asm for the viewport. Keep the 40 Hz pace
 and 50 Hz PAL interpolation separate. Preserve the 84 Ami poses, X
-return to BASIC and four SEQ files. Keep releases through Stage 2f2
-intact. See docs/stage2g.md for checks and status.
+return to BASIC and four SEQ files. Keep releases through Stage 2g
+intact. See docs/stage2g.md for test results.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

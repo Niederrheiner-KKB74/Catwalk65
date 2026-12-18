@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2g test build](releases/stage2g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2g/CATWALK65.D81) | [Hardware checklist](docs/stage2g.md) | [Stage 2f2 stable](releases/stage2f2)
+**[Stage 2g stable](releases/stage2g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2g/CATWALK65.D81) | [Test results](docs/stage2g.md)
 
 Guide Ami home through eight connected streets at sunset. Find eight
 optional fish, avoid puddles and swat rats. The camera follows Ami
@@ -31,11 +31,13 @@ the awnings and looks down on a long fall. The HUD stays fixed.
 
 Ami, patrols and level objects now share world coordinates. All eight
 streets, the 84 poses and the 80 px/s pace from [Stage 2f2](docs/stage2f2.md)
-are unchanged. The build, disk, CPU and 17 Xemu checks passed. Physical
-MEGA65 confirmation is pending. [Stage 2f2](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2f2-stable)
-is the latest hardware-confirmed version.
+are unchanged. The build, disk, CPU and all 17 Xemu checks passed.
 
-[Stage 2f stable](releases/stage2f) · [Stage 2e stable](releases/stage2e) · [Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
+On 2026-12-18 the owner confirmed [build 603008c](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2g-stable)
+in Xemu and on a physical MEGA65. The camera and the second joystick
+button for jumping both worked as intended.
+
+[Stage 2f2 stable](releases/stage2f2) · [Stage 2f stable](releases/stage2f) · [Stage 2e stable](releases/stage2e) · [Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 

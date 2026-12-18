@@ -1,7 +1,8 @@
 # Stage 2g - Camera tracking and world coordinates
 
-[Stage 2g](stage2g.md) keeps the eight streets and timing from Stage
-2f2. It changes how the camera follows Ami and how positions are stored.
+[Stage 2g](stage2g.md) is the hardware-confirmed development baseline.
+It keeps the eight streets and timing from Stage 2f2 and changes how
+the camera follows Ami and how positions are stored.
 
 ## World and screen
 
@@ -56,8 +57,7 @@ See the [memory map](memory_map.md) for updated code and scratch ranges.
 
 # Stage 2f2 - Slower play at the PAL display rate
 
-[Stage 2f2](stage2f2.md) is the hardware-confirmed development baseline.
-It keeps the Stage 2f1 art and gameplay rules.
+[Stage 2f2](stage2f2.md) keeps the Stage 2f1 art and gameplay rules.
 [pace.asm](../src/pace.asm) schedules four simulation ticks per five
 PAL frames during play. The title, restart and X exit remain responsive
 on every frame. The first play frame after a reset advances immediately.

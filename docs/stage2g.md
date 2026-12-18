@@ -1,8 +1,10 @@
 # Stage 2g - A camera that gives Ami room to turn
 
-**Test build.** Build, disk read-back, CPU and 17 Xemu checks passed.
-Physical MEGA65 confirmation is pending. [Stage 2f2](stage2f2.md)
-remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-18 the owner confirmed [build 603008c](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/603008c43c81b6048b0b0c55526bf8b4bffd6b85)
+in Xemu and on a physical MEGA65. The camera and second fire button
+worked as intended. Build, disk read-back, CPU and all 17 Xemu checks
+passed. The PRG and D81 match the SHA-256 manifest. The release
+directory retains its original test notes.
 
 [Disk](../releases/stage2g/CATWALK65.D81) | [Checksums](../releases/stage2g/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 
@@ -93,5 +95,5 @@ ROM, keypad input, sound disabled and `--wait 26`.
 
 The stationary checks inspect the five digital joystick bits. Xemu
 reported POTX active even when the keypad was released. The separate
-CPU tests cover short POTX presses. A physical joystick still needs
-the hardware check above.
+CPU tests cover short POTX presses. The owner confirmed that fire 2
+triggers a jump on the physical MEGA65.
