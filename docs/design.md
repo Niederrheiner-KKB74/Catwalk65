@@ -1,7 +1,7 @@
 # Stage 2h - Terrain and balcony patrols
 
-[Stage 2h](stage2h.md) adds terrain collision to the eight streets
-of Stage 2g. The camera, 40 Hz simulation, 50 Hz presentation,
+[Stage 2h](stage2h.md) is the hardware-confirmed development baseline.
+It adds terrain collision to the eight streets of Stage 2g. The camera, 40 Hz simulation, 50 Hz presentation,
 jump arc and 84 poses are unchanged.
 
 ## One level plan, two maps
@@ -54,8 +54,7 @@ See the [memory map](memory_map.md) for the resident data and loader.
 
 # Stage 2g - Camera tracking and world coordinates
 
-[Stage 2g](stage2g.md) is the hardware-confirmed development baseline.
-It keeps the eight streets and timing from Stage 2f2 and changes how
+[Stage 2g](stage2g.md) keeps the eight streets and timing from Stage 2f2 and changes how
 the camera follows Ami and how positions are stored.
 
 ## World and screen

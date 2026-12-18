@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2h test build](releases/stage2h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h/CATWALK65.D81) | [Hardware checklist](docs/stage2h.md) | [Stage 2g stable](releases/stage2g)
+**[Stage 2h stable](releases/stage2h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h/CATWALK65.D81) | [Test results](docs/stage2h.md)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -30,11 +30,12 @@ the direction above it to stand on its lid.
 
 The [collision map](docs/design.md) gives Ami solid obstacles and
 one-way ledges while keeping the speed, camera and all 84 poses from
-[Stage 2g](docs/stage2g.md). Stage 2h awaits physical MEGA65 testing.
-[Stage 2g](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2g-stable)
-is the latest hardware-confirmed build.
+[Stage 2g](docs/stage2g.md). On 2026-12-18 the owner confirmed
+[build 4c03436](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2h-stable)
+in Xemu and on a physical MEGA65. Landings and encounters with rats
+worked as intended.
 
-[Stage 2f2 stable](releases/stage2f2) · [Stage 2f stable](releases/stage2f) · [Stage 2e stable](releases/stage2e) · [Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
+[Stage 2g stable](releases/stage2g) · [Stage 2f2 stable](releases/stage2f2) · [Stage 2f stable](releases/stage2f) · [Stage 2e stable](releases/stage2e) · [Stage 2d stable](releases/stage2d) · [Stage 2c stable](releases/stage2c) · [Stage 2b stable](releases/stage2b) · [Stage 2a stable](releases/stage2a) · [Stage 1b](releases/stage1b) · [Jump animation](docs/stage1b.md) · [Stage 1a](releases/stage1a)
 
 ## Build
 

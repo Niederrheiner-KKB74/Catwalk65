@@ -1,12 +1,12 @@
-# Stage 2h test build
+# Stage 2h stable
 
-Stage 2h builds on hardware-confirmed Stage 2g (603008c). Keep the
-40 Hz simulation, 50 Hz PAL interpolation, camera, fire 2 jump,
+Use hardware-confirmed Stage 2h (4c03436) as the development baseline.
+Keep the 40 Hz simulation, 50 Hz PAL interpolation, camera, fire 2 jump,
 84 Ami poses and X return to BASIC. The shared layout in
 assets/source/street_layout.py feeds both art and collision data.
 Use src/collision.asm for terrain and src/world.asm for actors.
 Keep the PRG with all five SEQ files, including L1COL. Preserve
-releases through Stage 2g. See docs/stage2h.md for test results.
+releases through Stage 2h. See docs/stage2h.md for test results.
 Keep ROM, local SD images, emulator binaries and RAM dumps outside Git.
 
 # Stage 1b decisions

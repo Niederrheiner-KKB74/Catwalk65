@@ -1,8 +1,10 @@
 # Stage 2h - Balconies, bins and a collision map
 
-**Test build.** The repeat build, disk read-back, CPU checks and all
-19 Xemu runs passed. Physical MEGA65 confirmation is pending.
-[Stage 2g](stage2g.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-18 the owner confirmed [build 4c03436](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/4c03436bf7fd15260076fa415e3182fe93f35746)
+in Xemu and on a physical MEGA65. Landings and encounters with rats
+worked as intended. The repeat build, disk read-back, CPU checks and
+all 19 Xemu runs passed. The PRG and D81 match the SHA-256 manifest.
+The release directory retains its original test notes.
 
 [Disk](../releases/stage2h/CATWALK65.D81) | [Checksums](../releases/stage2h/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 
