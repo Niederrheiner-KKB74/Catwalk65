@@ -1,8 +1,15 @@
 # Stage 2i - From the bakery to the rooftops
 
-**Test build.** The clean build, CPU checks and 19 Xemu runs passed.
-Physical MEGA65 confirmation is pending. [Stage 2h1](stage2h1.md)
-remains the hardware baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 12c5dc3](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/12c5dc39f737d964e7fcffc01af561f5b799615d)
+in Xemu and on a physical MEGA65. Vertical scrolling during long falls
+from the rooftops worked smoothly. The clean build, CPU checks and
+19 Xemu runs passed. The PRG and disk match their SHA-256 manifest.
+The release directory retains its original test notes.
+
+**Known input issue.** The owner also observed that fire 2 triggers
+the jump when released. Use joystick up for a jump on press in this
+build. The automated Xemu runs used up.
 
 [Disk](../releases/stage2i/CATWALK65.D81) | [Checksums](../releases/stage2i/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 

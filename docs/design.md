@@ -1,6 +1,10 @@
 # Stage 2i - The full street
 
-[Stage 2i](stage2i.md) keeps the 320 x 200 PAL view and changes the
+[Stage 2i](stage2i.md) is the hardware-confirmed development baseline.
+The owner confirmed vertical tracking during long falls and reported
+a separate issue with the fire 2 trigger on release.
+
+Stage 2i keeps the 320 x 200 PAL view and changes the
 world scale. Each of the eight streets is 512 pixels wide, or four
 128-pixel sections. The twelve houses are 224 to 288 pixels wide.
 Their three or four storeys are each 136 pixels high. Ami still uses

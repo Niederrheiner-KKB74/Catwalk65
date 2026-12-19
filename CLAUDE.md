@@ -1,7 +1,8 @@
-# Stage 2i test build
+# Stage 2i stable
 
-Stage 2i is under test. Stage 2h1 (af25e7a) remains the last hardware
-baseline. See docs/stage2i.md and docs/memory_map.md. Keep the nine
+Use Stage 2i (12c5dc3) as the hardware-confirmed baseline. Long falls
+scroll correctly. The owner observed fire 2 jumping on release.
+See docs/stage2i.md and docs/memory_map.md. Keep the nine
 SEQ files with their matching PRG. The shared 4096 x 768 layout drives
 both the facades and the collision grid. The 48 x 32 tile cache in
 src/tile_cache.asm wraps on both axes. Preserve the HUD mask on row 1

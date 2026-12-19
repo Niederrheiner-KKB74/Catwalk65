@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i test build](releases/stage2i)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i/CATWALK65.D81) | [Hardware checklist](docs/stage2i.md) | [Stage 2h1 stable](releases/stage2h1)
+**[Stage 2i stable](releases/stage2i)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i/CATWALK65.D81) | [Test results](docs/stage2i.md) | [Stage 2h1 stable](releases/stage2h1)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -9,13 +9,17 @@ in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
 
-## Stage 2i
+## Stage 2i stable
 
 Ami's route now spans 4,096 by 768 pixels. Look for cats in the lit
 windows, follow the striped awnings past the upper floors and jump
 above the chimneys. The [eight street views](docs/img/stage2i-street.png)
 show the new scale. Ami keeps her size, pace and jump height.
-All 19 Xemu tests passed. Physical MEGA65 confirmation is pending.
+On 2026-12-19 the owner confirmed
+[build 12c5dc3](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2i-stable)
+in Xemu and on a physical MEGA65, including smooth vertical scrolling
+during long falls. All 19 Xemu tests passed. The owner also noticed
+that fire 2 jumps on release. Up jumps on press.
 
 ## Stage 2h1 stable
 
