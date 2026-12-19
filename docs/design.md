@@ -1,6 +1,9 @@
 # Stage 2i1 - Fire 2 on press
 
-[Stage 2i1](stage2i1.md) changes the port 2 sample before the PAL
+[Stage 2i1](stage2i1.md) is the hardware-confirmed development baseline.
+The owner confirmed that fire 2 now jumps on press.
+
+Stage 2i1 changes the port 2 sample before the PAL
 input latch. Stage 2i counted every $D419 reading below $40 as a
 press. With a low resting signal, that left bit 5 set while idle.
 Pressing cleared it and releasing it created the rising edge.
@@ -15,7 +18,7 @@ saved mask. Returning through BASIC to the title samples it again.
 
 # Stage 2i - The full street
 
-[Stage 2i](stage2i.md) is the hardware-confirmed development baseline.
+[Stage 2i](stage2i.md) introduced the full-size street.
 The owner confirmed vertical tracking during long falls and reported
 a separate issue with the fire 2 trigger on release.
 

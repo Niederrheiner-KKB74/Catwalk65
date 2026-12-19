@@ -1,13 +1,15 @@
-# Stage 2i1 test build
+# Stage 2i1 stable
 
-Stage 2i1 is under test. On port 2, sample the idle side of the
+Use Stage 2i1 (9e3abb6) as the hardware-confirmed baseline. Fire 2
+jumps on press. The owner reported an intermittent stripe at the
+top of the screen on upward jumps. On port 2, sample the idle side of the
 $D419 threshold on the title screen. Keep keys bit 5 active on press
 for both polarities. Preserve the independent up and fire 1 edges.
 See docs/stage2i1.md and the raw POTX tests in tools/verify.py.
 
-# Stage 2i stable
+# Stage 2i stable (historical)
 
-Use Stage 2i (12c5dc3) as the hardware-confirmed baseline. Long falls
+In Stage 2i (12c5dc3), long falls
 scroll correctly. The owner observed fire 2 jumping on release.
 See docs/stage2i.md and docs/memory_map.md. Keep the nine
 SEQ files with their matching PRG. The shared 4096 x 768 layout drives

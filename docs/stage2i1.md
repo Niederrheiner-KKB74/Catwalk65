@@ -1,9 +1,15 @@
 # Stage 2i1 - Jump when fire 2 is pressed
 
-**Test build.** The clean build, CPU tests and six Xemu runs passed.
-The physical joystick check is pending. [Stage 2i](stage2i.md) remains
-the hardware-confirmed baseline, including vertical scrolling during
-long falls.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 9e3abb6](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/9e3abb6743a4a124e427d3211772529b1a4d931b)
+in Xemu and on a physical MEGA65. Fire 2 triggers the jump on press.
+The clean build, CPU tests and six Xemu runs passed. Both binaries
+match the SHA-256 manifest. The release directory retains its original
+test notes.
+
+**Display observation.** The owner occasionally saw a single line of
+pixels at the top of the screen when jumping to a higher ledge. Its
+colour appeared to match a nearby awning.
 
 [Disk](../releases/stage2i1/CATWALK65.D81) | [Checksums](../releases/stage2i1/SHA256SUMS) | [Input design](design.md) | [Memory](memory_map.md)
 

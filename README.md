@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i1 test build](releases/stage2i1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i1/CATWALK65.D81) | [Fire 2 test](docs/stage2i1.md) | [Stage 2i stable](releases/stage2i)
+**[Stage 2i1 stable](releases/stage2i1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i1/CATWALK65.D81) | [Test results](docs/stage2i1.md) | [Stage 2i stable](releases/stage2i)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -9,12 +9,15 @@ in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
 
-## Stage 2i1
+## Stage 2i1 stable
 
 **Leave fire 2 released when starting with fire 1.** The game learns
 the idle signal on the title screen. Press fire 2 to jump. Holding it
 through landing and then letting go should leave Ami on the ground.
-Physical MEGA65 confirmation is pending.
+On 2026-12-19 the owner confirmed
+[build 9e3abb6](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2i1-stable)
+in Xemu and on a physical MEGA65. Fire 2 jumps on press. The owner
+also noticed an intermittent stripe at the top during upward jumps.
 
 ## Stage 2i stable
 
