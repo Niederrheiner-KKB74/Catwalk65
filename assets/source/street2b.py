@@ -1,4 +1,4 @@
-"""Stage 3e1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3e2. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -322,11 +322,12 @@ def tables():
     items = []
     for kind in range(3):
         for n, (platforms, _) in enumerate(STREET):
-            shelf, offset = ((1, 2), (0, 6), (n+2, 2))[kind]
+            # Anchor the pictures to the walkable edge. On the first
+            # ledge with yarn, start just beyond the opening viewport
+            # so the HUD does not cut the ball in half at spawn.
+            shelf, offset, height = ((1, 2, 8), (0, 6, 16), (n+2, 5 if n == 0 else 2, 16))[kind]
             left, right, row = platforms[shelf]
             assert left+offset+2 <= right
-            # Keep the first ball entirely above the street-level HUD.
-            height = 24 if kind == 2 else 16
             items.append((n*SECTION+(left+offset)*8, row*8-height))
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])

@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3e2 test build](releases/stage3e2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3e2/releases/stage3e2/CATWALK65.D81) | [Screenshots and hardware checklist](docs/stage3e2.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3e1 stable](releases/stage3e1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e1/CATWALK65.D81) | [Release notes](docs/stage3e1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3e stable](releases/stage3e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e/CATWALK65.D81) | [Release notes](docs/stage3e.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e-stable) | [Roadmap](docs/roadmap.md)
@@ -19,6 +21,14 @@
 Guide Ami home through eight connected streets at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at
 street level in section 8 opens with any number of collectibles.
+
+## Stage 3e2 - Fish and yarn on the ledge
+
+![Ami collects a biscuit, fish and yarn above the bakery](docs/img/stage3e2.gif)
+
+Fish and balls of yarn now rest on the awnings and balconies.
+Look for the first ball beside the lamp, a little farther right
+on the third awning. [Compare the screenshots](docs/stage3e2.md#xemu-comparison).
 
 ## Stage 3e1 - Transparent collectibles
 
@@ -173,7 +183,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3e1 PRG requires all thirteen SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3e2 PRG requires all thirteen SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -208,7 +218,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3e1 tests from build as described in [the test notes](docs/stage3e1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3e2 tests from build as described in [the test notes](docs/stage3e2.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

@@ -1,4 +1,4 @@
-"""Stage 3e1. Mask static collectibles against their own street cells.
+"""Stage 3e2. Mask static collectibles against their own street cells.
 
 A zero in the street reveals the scrolling backdrop. Preserve those
 zeros along with all details of the facade behind the silhouette.
@@ -28,7 +28,10 @@ BISCUIT = (
     '................',
 )
 
+# Both the ball and the loose end touch the bottom row.
 YARN = (
+    '................',
+    '................',
     '................',
     '....nndddnn.....',
     '...ndaaamadn....',
@@ -40,11 +43,9 @@ YARN = (
     '.ndaaaddaddadn..',
     '.ndddaaddadddn..',
     '..naadddaaddn...',
-    '..ndddaaddddn...',
-    '...nnddddann..a.',
-    '.....nnnn..aaa..',
-    '..........ndddn.',
-    '................',
+    '..ndddaaddddn.a.',
+    '...nnddddannaaa.',
+    '.....nnnn.ndddn.',
 )
 
 ICONS = (

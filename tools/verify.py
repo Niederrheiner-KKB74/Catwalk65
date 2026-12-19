@@ -1,4 +1,4 @@
-"""Run Stage 3e1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 3e2 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,13 +32,17 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Keep the approved gameplay, actors, HUD and parallax data. The street
-# banks and map are checked as pixels below because tile IDs can change.
+# Only the position tables, masked fish and yarn, and loader metadata
+# change. Compare the clean street, biscuit tiles and HUD with Stage 3e1.
+approved = (root/'releases/stage3e1/CATWALK65.D81').read_bytes()
+approved_loot = decode_wz(d81.read_file(approved, 'LOOT'))
+for name in files.keys() - {'CATWALK', 'LOOT'}:
+    assert files[name] == decode_wz(d81.read_file(approved, name)), name
+assert files['LOOT'][16*64:48*64] == approved_loot[16*64:48*64]
+assert files['LOOT'][80*64:] == approved_loot[80*64:]
+# Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
-assert files['LOOT'][80*64:] == old_loot[512:]
-for name in files.keys() - {'CATWALK', 'LOOT', 'L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW'}:
-    assert files[name] == decode_wz(d81.read_file(baseline, name)), name
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
@@ -432,6 +436,30 @@ for k, word in enumerate(map_words):
 assert ImageChops.difference(street, decoded).getbbox() is None
 
 
+def grounded_yarn(original):
+    """Move the approved ball down two pixels and the loose end down one."""
+    out = bytearray([1]*256)
+    for i, pixel in enumerate(original):
+        if pixel == 1:
+            continue
+        tile, p = divmod(i, 64)
+        x, y = 8*(tile % 2)+p % 8, 8*(tile//2)+p//8
+        if x >= 10 and (y >= 13 or (y == 12 and x == 14)):
+            # Route the bend past the lower right edge of the ball.
+            x += int(y == 13)
+            y += 1
+        else:
+            y += 2
+        j = (y//8*2+x//8)*64 + y % 8*8 + x % 8
+        assert out[j] == 1
+        out[j] = pixel
+    assert sorted(out) == sorted(original)
+    return bytes(out)
+
+
+yarn_art = grounded_yarn(old_loot[256:512])
+
+
 def check_cutouts():
     # Tile numbering changes when the picture changes. Restore the eight
     # old rectangles in a copy and compare every cell against Stage 3e.
@@ -439,7 +467,7 @@ def check_cutouts():
            for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')}
     restored = street.copy()
     for room in range(8):
-        x, y = coord('fishX', room), coord('fishY', room)
+        x, y = room*SECTION+192, 624  # Location of the original Stage 3e inset
         area = x-2, y-2, x+18, y+10
         assert set(street.crop(area).tobytes()) - {1, 2}, room
         restored.paste(1, area)
@@ -454,9 +482,23 @@ def check_cutouts():
     # dark eye inside the fish and actual holes through to the skyline.
     fish = (root/'src/street/tiles.bin').read_bytes()[31*64:33*64]
     offset = masked = sky_pixels = 0
-    for kind, (art, key) in enumerate(((fish, 4), (old_loot[:256], 1), (old_loot[256:512], 1))):
+    for kind, (art, key) in enumerate(((fish, 4), (old_loot[:256], 1), (yarn_art, 1))):
         for slot in range(8*kind, 8*kind+8):
             x, y = coord('fishX', slot), coord('fishY', slot)
+            if kind != 1:
+                room = slot % 8
+                left, right, row = STREET[room][0][1 if kind == 0 else room+2]
+                floor = row*8
+                assert room*SECTION+left*8 <= x <= room*SECTION+right*8-16
+                assert y+len(art)//16 == floor
+                # Check the tail and fin, or the ball itself and its thread,
+                # against the actual cream awning or brass balcony edge.
+                contacts = (0, 11) if kind == 0 else (5, 6, 7, 8, 10, 14)
+                for col in contacts:
+                    index = len(art)-128 + 64*(col//8)+56+col % 8
+                    assert art[index] != key and street.getpixel((x+col, floor)) in (8, 9), slot
+                if slot == 16:
+                    assert x >= 320, 'Half a ball visible under the opening HUD'
             for i, pixel in enumerate(art):
                 tile, p = divmod(i, 64)
                 bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
@@ -466,7 +508,7 @@ def check_cutouts():
                 masked += pixel == key
                 sky_pixels += pixel == key and bg == 0
     assert offset == 80*64 and 0 < sky_pixels < masked
-    print(f'24 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+    print(f'16 grounded items, 24 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
 check_cutouts()
@@ -764,7 +806,7 @@ def pickup_trip(preview):
     assert changes == [(0, 1, 0), (1, 1, 0), (1, 1, 1)], changes
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage3e1.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3e2.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('235 PAL frames through biscuit, fish and yarn with all hearts OK')
 
@@ -1247,11 +1289,11 @@ def compare(cat=0):
             i = room+kind*8
             if get('got', i):
                 continue
+            art = old_loot[:256] if kind == 1 else yarn_art
             for part in range(4):
-                offset = 256*(kind-1)+64*part
-                # Start with the unmodified Stage 3e silhouette, independent
-                # of the new per-position tiles. Only colour 1 is the key.
-                stamp = Image.frombytes('L', (8, 8), old_loot[offset:offset+64])
+                offset = 64*part
+                # The reference does not use the masked per-street tiles.
+                stamp = Image.frombytes('L', (8, 8), art[offset:offset+64])
                 stamp = stamp.point(lambda p: 0 if p == 1 else p)
                 overlay(stamp, coord('fishX', i)+8*(part%2), coord('fishY', i)+8*(part//2))
         for i in (room*2+1, room*2):

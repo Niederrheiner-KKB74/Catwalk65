@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3e1.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3e2.md for Xemu.
 """
 import re
 import struct
@@ -239,7 +239,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3E1 - ATTIC OK' in text
+        assert 'CATWALK65 3E2 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -358,4 +358,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3e1 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3e2 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

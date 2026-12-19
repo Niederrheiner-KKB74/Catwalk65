@@ -1,3 +1,23 @@
+# Stage 3e2 — Fish and yarn on the ledge
+
+The walkable edge of a platform is the first pixel row of its
+surface. The last visible row of each fish and ball of yarn now
+touches the row directly above that edge.
+
+The generator subtracts the picture height from the platform Y.
+For a fish that is eight pixels, for yarn it is sixteen. Both
+pictures move down one tile. Inside the yarn picture the ball also
+moves down two pixels and the loose end moves down one. Both reach
+row 15. The fish keeps its original pixels, including its eye.
+
+The first ball sits 24 pixels farther right on the same awning.
+This keeps it outside the starting view, where the HUD would cover
+its upper half. All other horizontal positions stay the same.
+The new coordinates feed both the tile masks and the pickup checks.
+The contact range and all three pickup tones stay the same.
+
+[Comparison and hardware checklist](stage3e2.md) · [Memory map](memory_map.md)
+
 # Stage 3e1 — Transparent collectibles
 
 A street tile replaces the previous foreground cell. A transparent

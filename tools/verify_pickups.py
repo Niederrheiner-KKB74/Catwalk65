@@ -1,4 +1,4 @@
-"""Stage 3e. Exercise pickup logic from the assembled disk. Run in build/."""
+"""Stage 3e2. Exercise pickup logic from the assembled disk. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
@@ -8,7 +8,7 @@ LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
 SECTION, GROUND, GOAL = 512, 744, 4048
 COUNTERS = ('score', 'treats', 'yarn')
 PITCHES = (48, 60, 72)
-YARN_X = (296, 400, 112, 200, 112, 400, 112, 200)
+YARN_X = (320, 400, 112, 200, 112, 400, 112, 200)
 
 # Independent joystick routes. Each number is the local launch position
 # on the way to a ball of yarn. A minus sign means jump to the left.
@@ -74,7 +74,7 @@ def verify():
     positions = []
     for kind in range(3):
         for room in range(8):
-            dx, y = ((192, 624), (112, 680), (YARN_X[room], 560-56*room))[kind]
+            dx, y = ((192, 632), (112, 680), (YARN_X[room], 568-56*room))[kind]
             i = len(positions)
             target = room*SECTION+dx, y
             assert (coord('fishX', i), coord('fishY', i)) == target, i
@@ -104,7 +104,7 @@ def verify():
         for room in (reversed(range(8)) if kind == 2 else range(8)):
             i = 8*kind+room
             x, y = positions[i]
-            place(x, y+16)
+            place(x, y+(8 if kind == 0 else 16))
             ram[s['grounded']] = int(kind != 2)
             call('collect')
             taken.add(i)

@@ -1,3 +1,12 @@
+# Stage 3e2 memory map
+
+The [Stage 3e1 layout](#stage-3e1-memory-map) is unchanged. The new
+coordinates occupy the same four arrays at $33E0-$343F. The updated
+fish and yarn use their existing FCM words at $56800-$56BFF and
+$57400-$57BFF. LOOT still unpacks to 5,632 bytes at $8340000.
+The disk payload for LOOT grew from 1,870 to 1,925 bytes. Both
+versions occupy eight disk blocks.
+
 # Stage 3e1 memory map
 
 Changes from [Stage 3e](#stage-3e-memory-map), with inclusive addresses.

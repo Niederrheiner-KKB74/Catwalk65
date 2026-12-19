@@ -1,3 +1,12 @@
+# Stage 3e2 test build
+
+Stage 3e1 remains the hardware-confirmed baseline. See docs/stage3e2.md
+for the comparison. The lower fin, the ball and the loose thread sit
+directly above the walkable pixel row. Keep the first ball clear of
+the HUD at spawn. Run verify_pickups.py, verify.py --preview and the
+Xemu --restart, --trellis-top and --collect routes after placement
+or artwork changes.
+
 # Stage 3e1 stable
 
 Use Stage 3e1 (3970424) as the hardware-confirmed baseline. The owner

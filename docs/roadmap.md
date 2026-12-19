@@ -1,7 +1,8 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3e1](stage3e1.md)
-is the hardware-confirmed baseline.
+is the hardware-confirmed baseline. [Stage 3e2](stage3e2.md) tests the
+placement of fish and yarn on the platforms.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -15,6 +16,7 @@ is the hardware-confirmed baseline.
 | [3d1](stage3d1.md) | Continuous crow dive, bank and return to the balcony |
 | [3e](stage3e.md) | Optional biscuits, fish and yarn in all eight streets |
 | [3e1](stage3e1.md) | Transparent pickup backgrounds |
+| [3e2](stage3e2.md) | Fish and yarn resting on awnings and balconies |
 | 3f | Nine lives, energy and damage |
 | 3g | Sleeping spots as checkpoints |
 | 3h | HUD and scoring |
