@@ -1,0 +1,40 @@
+# Catwalk65 roadmap
+
+The owner agreed to this sequence on 2026-12-19. [Stage 2j](stage2j.md)
+is the hardware-confirmed baseline. [Stage 3a](stage3a.md) is the
+first test build in the next phase. Later entries describe planned work.
+
+## Stage 3 — Cat movement and game rules
+
+| Stage | Goal |
+|---|---|
+| 3a | Wall jumps and controlled slides on marked walls |
+| 3b | Climbing on suitable surfaces |
+| 3c | Crouching and sneaking |
+| 3d | Enemy behaviour and additional enemy types |
+| 3e | Collectibles |
+| 3f | Nine lives, energy and damage |
+| 3g | Sleeping spots as checkpoints |
+| 3h | HUD and scoring |
+| 3i | Balance and hardware playtesting |
+
+## Stage 4 — Multiple levels
+
+| Stage | Goal |
+|---|---|
+| 4a | Level data format and loading levels on demand |
+| 4b | Level transitions and carrying progress forward |
+| 4c | Shared graphics and enemy libraries |
+| 4d | Expand the street level |
+| 4e | Additional worlds |
+| 4f | Memory optimisation and hardware tests |
+
+## Stages 5 to 7
+
+| Stage | Goal |
+|---|---|
+| 5 | Music and sound |
+| 6 | Presentation and game flow |
+| 7 | Final testing and release of version 1.0 |
+
+[Release history](../README.md) · [Hardware approval](stable-tags.md)

@@ -1,3 +1,12 @@
+# Stage 3a test build
+
+Stage 3a adds two marked walls and two optional canopies. Physical
+MEGA65 testing is pending. Stage 2j remains the stable baseline.
+See docs/roadmap.md for the agreed sequence and docs/stage3a.md for
+reproduction and test instructions. Keep the 40 Hz kick, the PAL
+edge latch and both POTX polarities under test. Run verify_wall.py,
+verify_collision.py and the Xemu --wall route after movement changes.
+
 # Stage 2j stable
 
 Use Stage 2j (4ed18f0) as the hardware-confirmed baseline. The owner

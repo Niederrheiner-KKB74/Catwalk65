@@ -1,6 +1,12 @@
 """Shared PAL replay inputs and independent position oracle for CPU and Xemu."""
 
 
+def wall_keys(t, hold=1):
+    """From the pavement to the bakery wall and its green canopy."""
+    stick = 8 if t < 38 or 73 <= t < 95 else 4 if 52 <= t < 73 else 0
+    return stick | int(any(0 <= t-start < hold for start in (22, 52, 69)))
+
+
 def awning_keys(t, hold=1):
     """40 Hz route from the start to the high awnings in street 3."""
     # Take off eight pixels inside the ledge to tolerate keypad jitter.

@@ -1,3 +1,25 @@
+# Stage 3a memory map
+
+The [Stage 2j memory map](#stage-2j-memory-map) still applies outside
+the following ranges. Each of the 48 collision rows occupies one
+aligned page. Computing the row address replaces two 48-byte tables.
+
+| Address | Purpose |
+|---|---|
+| $2100-$3A3F | Engine, including the wall code and data below |
+| $288C-$288F | Contact time, rebound direction, previous kick direction and remaining forced steps |
+| $2890-$291B | Clear, jump, wall contact and two vertical probe offsets |
+| $2E6A-$2E6D | Cached HUD mode, street, hearts and fish count |
+| $3A0D-$3A3F | PAL sampler |
+| $3A40-$3A7F | 64 bytes free before the loader |
+| $8000000-$800F73F | Expanded L1GFX, 63,296 bytes |
+| $8010000-$801F73F | Expanded L1GFX2, 63,296 bytes |
+| $8020000-$802F73F | Expanded L1GFX3, 63,296 bytes |
+
+The loader still occupies $3A80-$3F91. The 2,967 tiles fit in three
+banks of 989 glyphs. The collision map remains at $8500-$B4FF and
+the peak line count at $B600-$B601.
+
 # Stage 2j memory map
 
 The [Stage 2i file destinations](#stage-2i-memory-map) and the

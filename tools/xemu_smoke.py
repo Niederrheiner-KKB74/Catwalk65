@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2j smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3a smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -18,7 +18,7 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
-from verify_pace import awning_keys, view
+from verify_pace import awning_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
@@ -119,14 +119,15 @@ def play(hwnd, mode):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
-    if mode == 'awning':
-        # Leave ample time for each key edge. Stop after turning left
-        # on the upper route, with the awning tile in cache slot $15ff.
+    if mode in ('awning', 'wall'):
+        route, duration = (wall_keys, 116) if mode == 'wall' else (awning_keys, 828)
+        # Leave ample time for each key edge. The longer route ends
+        # with the street 3 awning tile in cache slot $15ff.
         start = time.monotonic()
         old = 8
-        for t in range(828):
+        for t in range(duration):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
-            new = awning_keys(t, hold=4)
+            new = route(t, hold=4)
             for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
@@ -577,7 +578,7 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall', 'awning',
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'climb', 'summit', 'vertical', 'fall', 'awning',
                  'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -670,6 +671,10 @@ def main():
         assert get('face') == 5 and not digital and get('grounded')
         assert get('pan') == 0 and 116 <= centre <= 132, 'Camera drifted after short turn'
         assert camera > 0 and top == BOTTOM and world_x == word('prevX')
+    if args.mode == 'wall':
+        assert 88 <= world_x+12 < 160 and word('feet') == 584, 'Missed wall jump'
+        assert get('grounded') and get('hp') == 3 and not get('score')
+        assert not any(get(k) for k in ('kickTicks', 'lastWall', 'wallTime'))
     if args.mode == 'awning':
         assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
         assert ram[0x57ff8:0x58000] == bytes([24])*8, 'Awning missing at the font boundary'

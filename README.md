@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3a test build](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Hardware checklist](docs/stage3a.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 2j stable](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Release notes](docs/stage2j.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2j-stable)
 
 Guide Ami home through eight connected streets at sunset. Collect up
@@ -7,7 +9,18 @@ to eight fish, jump across puddles and swat rats. Follow the pavement
 or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
 
-![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
+## Stage 3a — Wall jumps
+
+![Ami jumps from the bakery awning to the paw marks and springs to the green canopy](docs/img/stage3a.gif)
+
+From the left end of the first red awning, jump left towards the paw
+marks. Release fire 2 while keeping left held. When Ami slides, press
+fire 2 again and centre the stick. She rebounds to the green canopy.
+Up works too. Try the opposite direction above the last awning in
+street 2. Both detours are optional.
+
+The test disk uses 327 blocks. Stage 2j remains the hardware-confirmed
+release until the new movement has been tested on a physical MEGA65.
 
 ## Stage 2j stable
 
@@ -87,7 +100,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2j tests from build as described in [the test notes](docs/stage2j.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3a tests from build as described in [the test notes](docs/stage3a.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

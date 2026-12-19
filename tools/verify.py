@@ -1,4 +1,4 @@
-"""Run Stage 2j from build/ with py65 and an independent pixel reference.
+"""Run Stage 3a from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
 import d81
 from verify_loader import assets, boot, symbols
-from verify_pace import awning_keys, view
+from verify_pace import awning_keys, view, wall_keys
 import verify_perf
 
 s = symbols()
@@ -630,10 +630,38 @@ def test_fire2():
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
 
 
+def wall_trip(preview):
+    """Use real PAL input samples, including active-low fire 2."""
+    game_start()
+    frame(239, 255)
+    frames = []
+    for f in range(1, 151):
+        t = (4*f+4)//5 - 1
+        keys = wall_keys(t, hold=4)
+        frame(255-(keys & 12), 0 if keys & 1 else 255)
+        if t == 49:
+            assert get('grounded') and value16('feet') == 696
+        if t == 67:
+            assert get('wallTime') and value16('worldX') == 56
+        if t == 69:
+            assert get('lastWall') == 8 and get('vy') == 246
+        if preview and f % 2:
+            image = snap(render=False)
+            image.putpalette(rgb)
+            frames.append(image)
+    assert get('grounded') and value16('feet') == 584 and get('hp') == 3
+    assert 88 <= value16('worldX')+12 < 160 and not get('score')
+    if preview:
+        frames[0].save('stage3a.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print('150 PAL frames from the pavement to the bakery wall and green canopy OK')
+
+
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)
+wall_trip('--preview' in sys.argv)
 verify_perf.check_raster(sys.modules[__name__])
 test_hud_edge()
 test_fire2()

@@ -239,6 +239,7 @@ reset:
  sta prevX+1
  sta pan
  sta jumping
+ jsr clearWall
  sta strideTick
  sta phase
  sta camera
@@ -344,19 +345,22 @@ play:
  lda #10
  jsr beep
 !:
- lda edge
- and #33
+ jsr tryJump
+ lda wallTime
  beq !+
- lda grounded
+ dec wallTime
+!:
+ lda kickTicks
  beq !+
- lda #1
- sta jumping
- lda #$f5
- sta vy
- lda #26
- jsr beep
+ dec kickTicks
+ // sampleInput already captured the physical stick in last.
+ lda keys
+ and #$f3
+ ora lastWall
+ sta keys
 !:
 #import "world.asm"
+#import "wall_jump.asm"
 
 beep:
  sta $d401

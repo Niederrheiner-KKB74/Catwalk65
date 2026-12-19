@@ -314,6 +314,9 @@ def shop_sign(draw, x, y, width, title):
             b(x+dx-n, y+12+i, 2*n+1, 1, 26)
         b(x+dx-1, y+11, 3, 3, 8)
     x += width//2-6*len(title)+1
+    if title == 'BACKSTUBE':
+        # Centre the lettering between the new pilaster and right ornament.
+        x += 16
     for ch in title:
         for i, mask in enumerate(LETTERS[ch]):
             for j in range(5):

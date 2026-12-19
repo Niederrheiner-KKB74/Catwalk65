@@ -1,4 +1,4 @@
-"""Stage 2i. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3a. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 from street_layout import (BALCONIES, BINS, GROUND, HEIGHT, HOUSES, SECTION,
-                           STREET, WIDTH, collision_map, patrols)
+                           LANDINGS, STREET, WALLS, WIDTH, collision_map, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
@@ -87,6 +87,18 @@ def alley(x, right, n):
                 box(x+i-1, v, 3, 5, 1)
                 box(x+i-2, v+4, 5, 5, [22, 8, 19, 21][i//16 % 4])
                 box(x+i-1, v+5, 2, 2, 9)
+    # The second jump wall takes the place of this alley's lamp.
+    for left, top, end, bottom in WALLS:
+        if x <= left and end <= right:
+            for y in (top+3, bottom-5):
+                box(end, y-2, right-end+3, 5, 1)
+                box(end, y-1, right-end+2, 1, 11)
+                box(right-2, y-3, 5, 7, 1)
+                box(right-1, y-1, 3, 3, 26)
+                sign = 1 if y < (top+bottom)//2 else -1
+                pen.line((end, y+sign*16, right-3, y+sign*2), 1, 3)
+                pen.line((end, y+sign*15, right-3, y+sign), 17)
+            return
     centre = (x+right)//2
     if n in (1, 3, 5, 7, 9):
         tree(centre)
@@ -151,6 +163,33 @@ def balcony(x, y, width):
     box(x+1, y, width-2, 1, 8)
     box(x+1, y+1, width-2, 1, 26)
     box(x+3, y+3, width-6, 1, 17)
+
+
+def jump_wall(x, top, right, bottom):
+    """Projecting brick pilaster with brass paw plaques and stone caps."""
+    w = right-x
+    box(x, top, w, bottom-top, 1)
+    for i, y in enumerate(range(top+8, bottom-8, 8)):
+        box(x+1, y, w-2, 7, 24)
+        box(x+2, y, w-5, 5, 25)
+        box(x+2, y, w-6, 1, 26)
+        box(x+2, y, 1, 6, 7)
+        for dx in ((6, 17) if i % 2 else (11,)):
+            box(x+dx, y, 1, 7, 13)
+            box(x+dx+1, y, 1, 5, 26)
+    for y in (top, bottom-8):
+        box(x+1, y+1, w-2, 6, 12)
+        box(x+1, y+1, w-2, 2, 10)
+        box(x+2, y+1, w-6, 1, 9)
+        box(x+3, y+4, w-6, 1, 11)
+    for y in range(top+20, bottom-20, 40):
+        box(x+4, y, 16, 16, 1)
+        box(x+5, y+1, 14, 14, 23)
+        box(x+6, y+2, 12, 12, 16)
+        for dx, dy in ((7, 6), (9, 4), (13, 4), (15, 6)):
+            box(x+dx, y+dy, 2, 2, 9)
+        box(x+9, y+10, 6, 2, 8)
+        box(x+10, y+8, 4, 3, 9)
 
 
 def wheelie_bin(x):
@@ -261,6 +300,11 @@ def draw_street():
         x, y = base+(ledges[1][0]+2)*8, ledges[1][2]*8-16
         box(x-2, y-2, 20, 12, 1)
         box(x, y, 16, 8, 2)
+
+    for wall in WALLS:
+        jump_wall(*wall)
+    for left, right, top in LANDINGS:
+        canopy(left, top, right-left, (18, 16, 19))
 
 
 def compile_map():

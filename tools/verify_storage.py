@@ -1,4 +1,4 @@
-"""Run in build/. Check Stage 2j space savings and trial D81 layouts in memory.
+"""Run in build/. Check Stage 3a space savings and trial D81 layouts in memory.
 
 Use the actual Level 1 payloads as stand-ins. This measures file allocation
 only. The game loads one level and the published disk contains one copy.
@@ -48,7 +48,12 @@ def capacity(files, shared):
 
 
 def verify():
-    old = (Path(__file__).resolve().parents[1]/'releases/stage2i3/CATWALK65.D81').read_bytes()
+    # Same program and current level for both layouts. The raw disk
+    # is a capacity comparison only. The loader expects WZ streams.
+    raw = [('CATWALK', Path('CATWALK.PRG').read_bytes(), d81.PRG)]
+    raw.extend((name, Path('gen', slot[2]).read_bytes(), d81.SEQ)
+               for name, slot in SLOTS.items())
+    old = d81.build_disk(raw)
     new = Path('CATWALK65.D81').read_bytes()
     assert len(old) == len(new) == 819200
     before, after = {}, {}

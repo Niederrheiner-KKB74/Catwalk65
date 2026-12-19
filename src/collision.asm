@@ -7,8 +7,7 @@
 .const META_WIDTH = CW_COLS/2
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
-rowBaseLo: .fill META_ROWS, <(COLLISION+i*META_WIDTH)
-rowBaseHi: .fill META_ROWS, >(COLLISION+i*META_WIDTH)
+.if (META_WIDTH != 256 || (COLLISION & 255) != 0) { .error "material requires one aligned page per row" }
 probeX: .word 0
 probeY: .word 0
 surface: .byte 0
@@ -35,11 +34,12 @@ indexBits: .byte 0
 material:
  MetaIndex(probeY)
  php
- tax
- lda rowBaseLo,x
- sta $fa
- lda rowBaseHi,x
+ // Exactly one page per metatile row. Leave X available to callers.
+ clc
+ adc #>COLLISION
  sta $fb
+ lda #0
+ sta $fa
  MetaIndex(probeX)
  tay
  lda ($fa),y
@@ -110,6 +110,7 @@ checkSide:
  sta worldX
  lda prevX+1
  sta worldX+1
+ jmp touchWall
 !done:
  rts
 bodyOffsets: .byte 1,9,17,24
@@ -181,6 +182,7 @@ land:
  lda #0
  sta vy
  sta jumping
+ jsr clearWall
  inc grounded
  jmp collect
 fall:

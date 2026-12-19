@@ -1,4 +1,4 @@
-"""Exercise the Stage 2i collision code directly from the assembled disk.
+"""Exercise the Stage 3a collision code directly from the assembled disk.
 
 Run from build/ after tools/build.py. The oracle expands L1COL without
 using the generator or any of the engine's lookup tables.
@@ -92,7 +92,8 @@ def verify():
             left = right
     assert puddles == [room*SECTION+320 for room in range(8)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    assert len(ledges) == 96
+    landings = {(88, 160, 584), (896, 952, 584)}
+    assert len(ledges) == 98 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 104
 
     # One-way support depends on the centre, even when both paws span
@@ -121,10 +122,12 @@ def verify():
 
     # Derive a route from the disk, with no imported platform table.
     # Each street has a launch awning on the left and another low
-    # platform on the right. Above them is one shelf per height.
+    # platform on the right. Keep the original route through each street
+    # independent of the two new wall jumps checked in verify_wall.py.
     for room in range(8):
         base = room*SECTION
-        route = sorted((span for span in ledges if span[0]//SECTION == room),
+        route = sorted((span for span in ledges
+                        if span[0]//SECTION == room and span not in landings),
                        key=lambda span: -span[2])
         assert route[0][2] == route[1][2] == 696
         del route[1]

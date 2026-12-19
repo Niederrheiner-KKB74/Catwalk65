@@ -361,7 +361,7 @@ ld_table:
     LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
 ld_table_end:
 .if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2j loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 3a loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit all startup strings in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -377,7 +377,7 @@ ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2J - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3A - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

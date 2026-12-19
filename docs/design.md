@@ -1,3 +1,37 @@
+# Stage 3a — Wall jumps
+
+The [roadmap](roadmap.md) separates jumping from climbing. Stage 3a
+lets Ami slow a descent and spring away from a wall. It adds no new
+button or climbing state. [The test route](stage3a.md) is optional.
+
+[street_layout.py](../assets/source/street_layout.py) defines two
+rectangles for both the artwork and the solid map cells. Each has
+a striped one-way landing. The bakery wall projects from the facade.
+The second hangs from brackets at the end of street 2. Their lower
+edges at Y=648 clear a full jump from the pavement by six pixels.
+
+[checkSide](../src/collision.asm) restores the previous X on a solid
+hit. [touchWall](../src/wall_jump.asm) then tests the blocked column
+at feet minus 8 and 32 while airborne. The separation excludes the
+24-pixel bins. A world limit, one-way awning or decorative facade
+cannot grant a jump. The 256-byte metatile rows now map directly to
+pages. The reader preserves X for the contact loop.
+
+Holding towards the wall caps downward displacement at one pixel per
+tick. Ascent is unchanged. Contact stays valid for four simulation
+ticks (100 ms) after the last blocked step. A fresh up or fire 2 edge
+can also trigger on the first blocked step. The ordinary jump impulse
+of −11 gives 66 pixels of rise. For the next 14 moving ticks the
+horizontal input points away from the wall, covering 28 pixels.
+Control then returns to the player. The physical button history was
+sampled before the override. Fire 1, the 50 Hz input latch, normal
+40 Hz physics, camera and the 84 poses retain their previous roles.
+
+The last outward direction blocks another kick on that side until
+landing, reset or a kick from an opposing wall. This prevents climbing
+a single column by repeatedly pressing jump. No map coordinates are
+hard-coded in the motion routines.
+
 # Stage 2j - Smaller disks and less work per frame
 
 The [build](../tools/build.py) produces the original binary assets,

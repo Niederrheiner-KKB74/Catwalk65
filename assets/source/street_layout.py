@@ -1,9 +1,14 @@
-"""Single source for Stage 2i play surfaces, objects and street furniture."""
+"""Single source for Stage 3a play surfaces, objects and street furniture."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
 BALCONIES = (0, 2, 4, 6)
 BINS = {2: 448, 5: 448}
+
+# World pixels, right and bottom exclusive. Each wall has a striped
+# landing canopy. The lower edges clear a full jump from the pavement.
+WALLS = [(32, 512, 56, 648), (984, 512, 1008, 648)]
+LANDINGS = [(88, 160, 584), (896, 952, 584)]
 
 # Building origin, width, storeys and facade style. Each block contains
 # four 128px sections. The alleys between buildings expose the skyline.
@@ -80,4 +85,11 @@ def collision_map():
             for dx in range(0, 24, 8):
                 for dy in range(8, 25, 8):
                     put(base+BINS[n]+dx, GROUND-dy, SOLID)
+    for left, top, right, bottom in WALLS:
+        for x in range(left, right, 8):
+            for y in range(top, bottom, 8):
+                put(x, y, SOLID)
+    for left, right, top in LANDINGS:
+        for x in range(left, right, 8):
+            put(x, top, LEDGE)
     return bytes(data)
