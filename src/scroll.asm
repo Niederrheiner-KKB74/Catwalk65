@@ -116,13 +116,14 @@ drawSection:
  bcs !next+
  stx index
  jsr address
- lda index
- and #$18                 // one eight-byte tile list per type
+ ldx index
+ lda pickupTiles,x        // first glyph for this item's own background
  tax
  ldy #0
  jsr pickupRow
- cpx #4                   // the fish occupies only the first row
- beq !restore+
+ lda index
+ cmp #CW_ROOMS            // the fish occupies only the first row
+ bcc !restore+
  ldy #PITCH
  jsr pickupRow
 !restore:
@@ -181,18 +182,24 @@ drawSection:
 !done:
  rts
 
+// All pickup words share the same high byte. Only store the low byte
+// of each picture's first glyph in the per-slot table.
+.if ((LOOT >> 14) != ((LOOT + LOOT_BYTES - 1) >> 14)) { .error "Pickup glyphs cross a page" }
 pickupRow:
- .for (var j=0; j<4; j++) {
- lda pickupTiles,x
+ .for (var j=0; j<2; j++) {
+ txa
  sta ($fa),y
- inx
  iny
+ lda #>(LOOT>>6)
+ sta ($fa),y
+ iny
+ inx
  }
  rts
 
 pickupTiles:
- .word (FISH>>6),(FISH>>6)+1,0,0
- .for (var k=0; k<8; k++) { .word (LOOT>>6)+k }
+ .fill CW_ROOMS, <((LOOT>>6)+2*i)
+ .fill 2*CW_ROOMS, <((LOOT>>6)+2*CW_ROOMS+4*i)
 
 byteX: .word 0
 cached: .word $ffff

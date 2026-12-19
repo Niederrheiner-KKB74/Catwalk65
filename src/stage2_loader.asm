@@ -347,8 +347,8 @@ ld_sum:       .word 0
 .if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
-.if (CW_LEN_LOOT != 1024 || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
-.if (LOOT < FOE_BASE+384 || LOOT+512 > $c000 || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
+.if (CW_LEN_LOOT != LOOT_BYTES+512 || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
+.if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
 .if (BACKDROP+CW_LEN_BACK > ICONS || ICONS != $5fd00 || ICONS+512 > $60000) { .error "HUD icon overlap" }
 ld_table:
     LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
@@ -371,7 +371,7 @@ ld_table_end:
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3e loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 3e1 loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -391,7 +391,7 @@ ld_sneak:     .text "AMISNEAK,S,R"
 ld_foes:      .text "FOES,S,R"
 ld_loot:      .text "LOOT,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3E - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3E1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

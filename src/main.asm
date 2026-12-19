@@ -2,12 +2,13 @@
 // Ami - Heimweg. Native MEGA65 PAL
 #import "../build/gen/stage2.inc"
 .const ATLAS = $40000
-.const CACHE_COLS = 48
+.const CACHE_COLS = 45
 .const FONT = $58000
-.const FISH = $58f80
-// Stage 3e. Two 16x16 pickup pictures and a guarded HUD icon strip.
+// Stage 3e1. Reserve three columns of the old cache for the 80
+// masked FCM cells. No per-frame pixel work or new scroll transfers.
 .const LOOT_SOURCE = $8340000
-.const LOOT = $be00
+.const LOOT = $56800
+.const LOOT_BYTES = CW_ROOMS*(2+4+4)*64
 .const ICONS = $5fd00
 .const PICKUPS = 3*CW_ROOMS
 .const WORLD = $59000
@@ -321,7 +322,7 @@ update:
  lda edge
  and #16
  beq !+
- // A restart from far away can replace all 48 columns at once.
+ // A restart from far away can replace all visible columns at once.
  // Hide the old playfield until the new page and actors are complete.
  lda state
  bne !restart+
@@ -465,7 +466,7 @@ readMsg:
 showFish:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
- // at $1600, never the changing street cache at $15ff.
+ // at $1600, clear of the cell at $15ff.
  ldx #78
 !wrap:
  lda HUD,x

@@ -1,3 +1,14 @@
+# Stage 3e1 test build
+
+Stage 3e is the hardware-confirmed baseline. See docs/stage3e1.md.
+Build the street and LOOT together. The pickup silhouettes are masked
+against the street at their actual coordinates. Preserve the fish eye,
+the holes that reveal the skyline and the separate sky guards in the HUD.
+The tile cache now has 45 columns and the projection uses 180 bytes
+per row. Keep the 192-byte screen pitch and the map split at row 48.
+Run verify.py --preview and the Xemu --collect, --trellis-top and
+--awning tests after changes.
+
 # Stage 3e stable
 
 Use Stage 3e (b108c58) as the hardware-confirmed baseline. The owner

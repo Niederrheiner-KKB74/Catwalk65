@@ -1,3 +1,41 @@
+# Stage 3e1 memory map
+
+Changes from [Stage 3e](#stage-3e-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FD | Loader names and 3E1 banner |
+| $2100-$3DC7 | Engine, state, renderer, exit and PAL sampler |
+| $2E74-$2E88 | Pickup row writer |
+| $2E89-$2EA0 | First FCM word per pickup, low byte only |
+| $30F5-$30FA | Last displayed state, street, hearts and three totals |
+| $33E0-$343F | Four 24-byte coordinate arrays |
+| $3716-$3726 | DMA descriptor for all 80 pickup cells |
+| $3727-$3737 | DMA descriptor for the protected HUD strip |
+| $3925-$3935 | Enemy pose DMA descriptor |
+| $3B6A-$3B7A | Ami pose DMA descriptor |
+| $3D16-$3D1B | State, street, hearts and three totals |
+| $3D1C-$3D33 | Collection flags |
+| $3D95-$3DC7 | PAL sampler |
+| $3DC8-$3E8F | 200 bytes free before the loader |
+| $3E90-$43F6 | Loader, unchanged layout |
+| $BE00-$BFFF | Former pickup tiles, now unused |
+| $40000-$567FF | 45 columns of 32 street tiles, FCM $1000-$159F |
+| $56800-$56BFF | Eight fish, two tiles each, FCM $15A0-$15AF |
+| $56C00-$573FF | Eight biscuits, four tiles each, FCM $15B0-$15CF |
+| $57400-$57BFF | Eight balls of yarn, four tiles each, FCM $15D0-$15EF |
+| $57C00-$57FFF | Unused before the font |
+| $58000-$58F7F | Original guarded HUD font |
+| $58F80-$58FFF | Former fish tiles, now unused |
+| $59000-$5A67F | 32 projection rows, two copies of 45 words per row |
+| $5FD00-$5FEFF | Guarded HUD symbols as in Stage 3e |
+| $8340000-$83415FF | Unpacked LOOT, 5,120 bytes of art then 512 HUD bytes |
+
+The cache slot is `(x % 45) * 32 + y % 32`. The viewport needs at most
+41 columns and 25 street rows. The projection stride is 180 bytes.
+Screen and clean page still use 192 bytes per row. The map split at
+row 48 is unchanged.
+
 # Stage 3e memory map
 
 Changes from [Stage 3d1](#stage-3d1-memory-map), with inclusive addresses.

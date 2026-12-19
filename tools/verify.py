@@ -1,4 +1,4 @@
-"""Run Stage 3e from build/ with py65 and an independent pixel reference.
+"""Run Stage 3e1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,12 +32,12 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Preserve all approved world, character and control data. Only the
-# 40-byte play message changes inside the original actor stream.
-baseline = (root/'releases/stage3d1/CATWALK65.D81').read_bytes()
-actors = decode_wz(d81.read_file(baseline, 'ACTORS'))
-assert actors[:40]+actors[80:] == files['ACTORS'][:40]+files['ACTORS'][80:]
-for name in files.keys() - {'CATWALK', 'ACTORS', 'LOOT'}:
+# Keep the approved gameplay, actors, HUD and parallax data. The street
+# banks and map are checked as pixels below because tile IDs can change.
+baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
+old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
+assert files['LOOT'][80*64:] == old_loot[512:]
+for name in files.keys() - {'CATWALK', 'LOOT', 'L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW'}:
     assert files[name] == decode_wz(d81.read_file(baseline, name)), name
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
@@ -90,10 +90,11 @@ for side in range(2):
 tiles = files['L1GFX']
 banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3')]
 world = files['L1MAP'] + files['L1LOW']
-cache = range(0x1000, 0x1600)
+CACHE_COLS = 45
+ROW_BYTES = CACHE_COLS*4
+cache = range(0x1000, 0x15a0)
 font = range(0x1600, 0x163e)
-fish = range(0x163e, 0x1640)
-pickups = range(0x2f8, 0x300)
+pickups = range(0x15a0, 0x15f0)
 icon_words = {10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
@@ -107,7 +108,7 @@ map_words = unpack('<49152H', world)
 pixels = {0x1000+i*1024+j//64: data[j:j+64]
           for i, data in enumerate(banks) for j in range(0, len(data), 64)}
 assert set(map_words) <= pixels.keys()
-projection = [pack('<96H', *(0x1000 + (x % 48)*32 + y for x in range(96)))
+projection = [pack(f'<{2*CACHE_COLS}H', *(0x1000 + (x % CACHE_COLS)*32 + y for x in range(2*CACHE_COLS)))
               for y in range(32)]
 
 
@@ -154,21 +155,20 @@ class Ram(list):
             assert dst == 0xb700 and n == 1088
             self.wall_loads.append(pose)
         elif j == s['fetchJob']:
-            assert n == 64 and 0x40000 <= dst < 0x58000 and src % 64 == dst % 64 == 0
+            assert n == 64 and 0x40000 <= dst < 0x56800 and src % 64 == dst % 64 == 0
             logical = 0x1000 + (src-0x8000000)//64
             assert logical in pixels
             self.loaded.append(((dst-0x40000)//64, logical))
         elif j in (s['lootJob'], s['iconJob']):
             hud = j == s['iconJob']
-            assert n == 512 and src == 0x8340000+512*hud
-            assert dst == (0x5fd00 if hud else 0xbe00)
+            assert n == (512 if hud else 80*64) and src == 0x8340000+80*64*hud
+            assert dst == (0x5fd00 if hud else 0x56800)
             self.pinned.append(j)
         elif j == s['fontJob']:
             assert (src, dst, n) == (0x8000000, 0x58000, 62*64)
             self.pinned.append(j)
         else:
-            assert (src, dst, n) == (0x8000000+62*64, 0x58f80, 2*64)
-            self.pinned.append(j)
+            raise AssertionError(f'Unexpected DMA at {j:04x}')
         self[dst:dst+n] = [self.attic[src+i] for i in range(n)]
 
     def word(self, p):
@@ -180,7 +180,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -210,8 +210,8 @@ class Ram(list):
         src = self.word(j+5) + (self[j+7] << 16)
         dst = self.word(j+8) + (self[j+10] << 16)
         if j == s['projectJob']:
-            row, rem = divmod(dst-PROJECTION, 192)
-            assert src == 0x7c00 and n == 192 and not rem and 0 <= row < 32
+            row, rem = divmod(dst-PROJECTION, ROW_BYTES)
+            assert src == 0x7c00 and n == ROW_BYTES and not rem and 0 <= row < 32
             assert bytes(self[src:src+n]) == projection[row], row
             self.projected.append(row)
         if j == s['backJob']:
@@ -227,20 +227,20 @@ class Ram(list):
             assert src+n <= 0x5c300
         if j == s['mapJob']:
             self.map_rows += 1
-            row, col = divmod(src-PROJECTION, 192)
+            row, col = divmod(src-PROJECTION, ROW_BYTES)
             top = self.word(s['viewY']) // 8
             left = self.word(s['viewX']) // 8
             screen_row, offset = divmod(dst-PAGE, STRIDE)
             assert 1 <= screen_row <= 25 and offset == FG
             assert top+screen_row < 96 and row == (top+screen_row) % 32
-            assert col == left % 48 * 2 and col+n <= 192
+            assert col == left % CACHE_COLS * 2 and col+n <= ROW_BYTES
             assert n == (80 if left == RIGHT//8 else 82)
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
-            assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, fish, pickups, dynamic)), hex(src)
-            self.high_copy |= 0x50000 <= src < 0x58000
+            assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, pickups, dynamic)), hex(src)
+            self.high_copy |= 0x50000 <= src < 0x56800
         self[dst:dst+n] = self[src:src+n]
 
 
@@ -311,13 +311,13 @@ def check_cache():
         # before retiring each incoming cell.
         assert len(m.loaded) == len(m.indexed)
         for (u, v), (slot, word) in zip(m.indexed, m.loaded):
-            assert (slot, word) == (32*(u % 48)+v % 32, map_words[v*512+u]), (
+            assert (slot, word) == (32*(u % CACHE_COLS)+v % 32, map_words[v*512+u]), (
                 u, v, slot, hex(word))
             addr = 0x40000+64*slot
             assert bytes(m[addr:addr+64]) == pixels[word]
         for v in range(1, height+1):
             addr = PAGE + v*STRIDE + FG
-            offset = 2*(left % 48)
+            offset = 2*(left % CACHE_COLS)
             assert bytes(m[addr:addr+2*width]) == projection[(top+v) % 32][offset:offset+2*width]
         m.last_rect = (left, top)
     else:
@@ -327,9 +327,9 @@ def check_cache():
     m.loaded.clear()
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
-    assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob'], s['lootJob'], s['iconJob']))
-    assert bytes(m[0xbe00:0xc000]+m[0x5fd00:0x5ff00]) == files['LOOT']
-    assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
+    assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
+    assert bytes(m[0x56800:0x57c00]+m[0x5fd00:0x5ff00]) == files['LOOT']
+    assert bytes(m[0x58000:0x58f80]) == tiles[:62*64]
 
 
 def tick(keys):
@@ -385,7 +385,7 @@ def check_hud():
         # then cover the old line buffer with solid sky below the text.
         second = tail*64 - 8*fy
         actual = bytes(m[text*64:start+64] + m[second:second+64])
-        source = files['LOOT'][512:] if icon else tiles
+        source = files['LOOT'][80*64:] if icon else tiles
         index = 0 if text == 0x1601 else text-lo//64
         expected = source[index*64:(index+1)*64] + bytes([1])*(64-8*fy)
         assert actual == expected, ('HUD seam', col, fy)
@@ -430,6 +430,46 @@ glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in pixels.items()}
 for k, word in enumerate(map_words):
     decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
 assert ImageChops.difference(street, decoded).getbbox() is None
+
+
+def check_cutouts():
+    # Tile numbering changes when the picture changes. Restore the eight
+    # old rectangles in a copy and compare every cell against Stage 3e.
+    old = {name: decode_wz(d81.read_file(baseline, name))
+           for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')}
+    restored = street.copy()
+    for room in range(8):
+        x, y = coord('fishX', room), coord('fishY', room)
+        area = x-2, y-2, x+18, y+10
+        assert set(street.crop(area).tobytes()) - {1, 2}, room
+        restored.paste(1, area)
+        restored.paste(2, (x, y, x+16, y+8))
+    old_banks = [old[n] for n in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+    for i, word in enumerate(unpack('<49152H', old['L1MAP']+old['L1LOW'])):
+        bank, n = divmod(word-0x1000, 1024)
+        x, y = 8*(i % 512), 8*(i//512)
+        assert restored.crop((x, y, x+8, y+8)).tobytes() == old_banks[bank][64*n:64*n+64], (x, y)
+
+    # Read each packed pixel against the original masks, including the
+    # dark eye inside the fish and actual holes through to the skyline.
+    fish = (root/'src/street/tiles.bin').read_bytes()[31*64:33*64]
+    offset = masked = sky_pixels = 0
+    for kind, (art, key) in enumerate(((fish, 4), (old_loot[:256], 1), (old_loot[256:512], 1))):
+        for slot in range(8*kind, 8*kind+8):
+            x, y = coord('fishX', slot), coord('fishY', slot)
+            for i, pixel in enumerate(art):
+                tile, p = divmod(i, 64)
+                bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
+                expected = bg if pixel == key else pixel
+                assert files['LOOT'][offset] == expected, (slot, i)
+                offset += 1
+                masked += pixel == key
+                sky_pixels += pixel == key and bg == 0
+    assert offset == 80*64 and 0 < sky_pixels < masked
+    print(f'24 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+
+
+check_cutouts()
 for i in range(31):
     assert tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
@@ -547,7 +587,7 @@ def snap(render=True):
         assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
         for col in range(count):
             word = m.word(SCREEN+offset+col*2)
-            assert word in cache or word in dynamic or word in fish or word in pickups, (row, col, hex(word))
+            assert word in cache or word in dynamic or word in pickups, (row, col, hex(word))
             # Read the physical VIC-IV glyph, never the source atlas.
             glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
             if row == 1:
@@ -609,12 +649,14 @@ def check_pal_rasters(fy):
 
 
 def test_hud_edge():
-    # Keep a real orange awning (world tile 143,31) in the final cache
-    # cell immediately before the font. Exercise each HUD and every fine Y.
+    # The orange awning (143,31) now lives inside the narrower cache.
+    # Also seed the old cell before the font to guard against seam leaks.
+    slot = 0x40000 + ((143 % CACHE_COLS)*32 + 31)*64
     awning = street.crop((1144, 248, 1152, 256)).tobytes()
     assert awning[-8:] == bytes([24])*8
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
+    m[0x57fc0:0x58000] = awning
     for state in range(4):
         setup(1168, 1024, 56)
         set_word('feet', 192)
@@ -622,7 +664,7 @@ def test_hud_edge():
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
-            assert bytes(m[0x57fc0:0x58000]) == awning
+            assert bytes(m[slot:slot+64]) == bytes(m[0x57fc0:0x58000]) == awning
             assert get('fineY') == fy
             check_pal_rasters(fy)
             check_hud()
@@ -640,7 +682,8 @@ def test_hud_edge():
         if f == 1009:
             assert displayed()[:2] == (1149, 206)
             assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 12
-        if get('fineY') and bytes(m[0x57fc0:0x58000]) == awning:
+        if get('fineY') and bytes(m[slot:slot+64]) == awning:
+            assert bytes(m[0x57fc0:0x58000]) == awning
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
     assert exposed >= 119
@@ -721,7 +764,7 @@ def pickup_trip(preview):
     assert changes == [(0, 1, 0), (1, 1, 0), (1, 1, 1)], changes
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage3e.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3e1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('235 PAL frames through biscuit, fish and yarn with all hearts OK')
 
@@ -966,7 +1009,7 @@ verify_perf.check_raster(sys.modules[__name__])
 test_hud_edge()
 test_fire2()
 game_start()
-print('Cold cache, projection and pinned HUD and fish OK')
+print('Cold cache, projection and pinned HUD and collectibles OK')
 frame(239, 255)
 assert get('state') == 1
 frame(255, 0)
@@ -1206,7 +1249,10 @@ def compare(cat=0):
                 continue
             for part in range(4):
                 offset = 256*(kind-1)+64*part
-                stamp = Image.frombytes('L', (8, 8), files['LOOT'][offset:offset+64])
+                # Start with the unmodified Stage 3e silhouette, independent
+                # of the new per-position tiles. Only colour 1 is the key.
+                stamp = Image.frombytes('L', (8, 8), old_loot[offset:offset+64])
+                stamp = stamp.point(lambda p: 0 if p == 1 else p)
                 overlay(stamp, coord('fishX', i)+8*(part%2), coord('fishY', i)+8*(part//2))
         for i in (room*2+1, room*2):
             if rat_x(i) != 65535:

@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3e1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -25,6 +25,9 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 GROUND = HEIGHT-24
 GOAL = WIDTH-48
 SECTION = 512
+CACHE_COLS = 45
+PICKUP_WORDS = (0x15a0, 0x15b0, 0x15d0)  # First fish, biscuit and yarn
+PICKUP_BYTES = 80*64
 STRIDE = 192
 SCREEN = 0x4400
 PAGE = 0x5a00
@@ -160,7 +163,7 @@ def play(hwnd, mode):
     if mode in routes:
         route, option, duration = routes[mode]
         # Leave ample time for each key edge. The longer route ends
-        # with the street 3 awning tile in cache slot $15ff.
+        # with the street 3 awning on screen at a nonzero fine Y.
         start = time.monotonic()
         old = 8
         for t in range(duration):
@@ -536,7 +539,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         for x in range(320):
             word = struct.unpack_from('<H', ram, SCREEN+2+2*(x//8))[0]
             if word in PICKUP_HUD:
-                data, pos = files['LOOT'], 512 + 64*(word-0x17f4)
+                data, pos = files['LOOT'], PICKUP_BYTES + 64*(word-0x17f4)
             else:
                 assert word == 0x1601 or word in range(0x1602, 0x163e, 2)
                 data, pos = gfx, 64*(word-0x1600)
@@ -642,13 +645,14 @@ def projected_objects(ram, labels, camera, top):
 
     cells = {}
     for section in range(WIDTH//SECTION):
-        for kind, glyph in enumerate((0x163e, 0x2f8, 0x2fc)):
+        for kind, first in enumerate(PICKUP_WORDS):
             slot = section+8*kind
             if not ram[labels['got']+slot]:
                 x = coord('fishX', 'fishXHi', slot)
                 y = coord('fishY', 'fishYHi', slot)
-                # When the HUD hides row zero, row one still shows the bottom.
-                stamp(x, y, 2, 2 if kind else 1, glyph)
+                # Each street has its own tiles with the local background.
+                height = 2 if kind else 1
+                stamp(x, y, 2, height, first + section*2*height)
         for i in (section*2+1, section*2):
             x = coord('rats', 'ratHi', i)
             y = coord('ratY', 'ratYHi', i)
@@ -672,7 +676,7 @@ def check_cache(ram, files, labels, camera, top):
         screen = STREET + row*STRIDE
         for col in range(count):
             x = camera//8 + col
-            slot = (x % 48)*32 + y % 32
+            slot = (x % CACHE_COLS)*32 + y % 32
             assert slot not in used, ('Overlapping cache cells', x, y)
             used.add(slot)
             # Map data is split at row 48. A logical ID selects one
@@ -787,9 +791,8 @@ def main():
     assert 0 <= camera <= RIGHT and 0 <= top <= BOTTOM
     gfx = files['L1GFX']
     assert ram[0x58000:0x58f80] == gfx[:62*64]
-    assert ram[0x58f80:0x59000] == gfx[62*64:64*64]
-    assert ram[0xbe00:0xc000] == files['LOOT'][:512]
-    assert ram[0x5fd00:0x5ff00] == files['LOOT'][512:]
+    assert ram[0x56800:0x57c00] == files['LOOT'][:PICKUP_BYTES]
+    assert ram[0x5fd00:0x5ff00] == files['LOOT'][PICKUP_BYTES:]
     check_pickups(ram, labels, args.mode)
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
     for addr in (SCREEN, HUD_WRAP):
@@ -887,7 +890,10 @@ def main():
             assert get('grounded') and not get('climbing')
     if args.mode == 'awning':
         assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
-        assert ram[0x57ff8:0x58000] == bytes([24])*8, 'Awning missing at the font boundary'
+        # The orange awning at (143, 31) now lies inside the narrower
+        # cache. The HUD raster and predecessor tests above still apply.
+        awning = 0x40000 + ((143 % CACHE_COLS)*32 + 31)*64
+        assert ram[awning+56:awning+64] == bytes([24])*8, 'Awning missing in street 3'
     if args.mode == 'climb':
         assert word('feet') == 472 and get('grounded') and 0 < top < 384 and top % 8
         assert get('score') == 1, 'Missed the first fish'

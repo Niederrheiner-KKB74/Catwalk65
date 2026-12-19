@@ -51,7 +51,7 @@ DATA_FILES = (
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 36*1024+64),
     ('FOES', 'foes.bin', 'FOES', 31*512),
-    ('LOOT', 'loot.bin', 'LOOT', 1024),
+    ('LOOT', 'loot.bin', 'LOOT', 88*64),
 )
 
 

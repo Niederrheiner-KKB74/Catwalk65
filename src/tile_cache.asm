@@ -1,11 +1,11 @@
-// Stage 2i. A world cell (x,y) uses slot (x mod 48)*32 + y mod 32.
+// A world cell (x,y) uses slot (x mod CACHE_COLS)*32 + y mod 32.
 // Store the current rectangle in chip RAM. New rows and columns come
 // directly from Attic RAM, with no disk access after startup.
 .const RING_BYTES = CACHE_COLS*2
 .label projection = SCRATCH
-.if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 96) { .error "Check ring geometry" }
-.if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+62*64 != FISH) { .error "Cache overlaps pinned glyphs" }
-.if (FISH + 2*64 != WORLD || WORLD+32*PROJ_BYTES > BACKDROP) { .error "Projection overflow" }
+.if (ATLAS != $40000 || CACHE_COLS < 41 || CW_ROWS != 96) { .error "Check ring geometry" }
+.if (ATLAS + CACHE_COLS*32*64 > LOOT || FONT+62*64 > WORLD) { .error "Cache overlaps pinned glyphs" }
+.if (WORLD+32*PROJ_BYTES > BACKDROP) { .error "Projection overflow" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
 .macro FromAttic(source,dest,count) {
@@ -35,11 +35,10 @@ initCache:
  lda #>WORLD
  sta projectDst+1
  CacheRun(fontJob)
- CacheRun(fishJob)
  CacheRun(lootJob)
  CacheRun(iconJob)
  // Both copies of each projection row are identical. A row DMA can
- // cross slot 47 -> 0 without splitting the transfer or copying pixels.
+ // cross the wrap without splitting the transfer or copying pixels.
 !row:
  lda ringRow
  ldx #>(ATLAS >> 6)
@@ -304,9 +303,8 @@ projectDst: .word WORLD & $ffff
  .byte WORLD >> 16
  .word 0
 fontJob: FromAttic($8000000,FONT,62*64)
-fishJob: FromAttic($8000000+62*64,FISH,2*64)
-lootJob: FromAttic(LOOT_SOURCE,LOOT,512)
-iconJob: FromAttic(LOOT_SOURCE+512,ICONS,512)
+lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
+iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,512)
 indexJob: FromAttic($8204000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9

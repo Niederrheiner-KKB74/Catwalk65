@@ -1,3 +1,26 @@
+# Stage 3e1 — Transparent collectibles
+
+A street tile replaces the previous foreground cell. A transparent
+pixel in that tile reveals the parallax layer, which may be behind a
+solid wall. Each item therefore needs the street pixels around its
+silhouette as well as a cutout wherever the actual street is open.
+
+The generator now draws the street without the eight dark fish
+insets. For each of the 24 fixed pickup locations it copies the local
+street pixels through the original colour key. The fish uses index 4,
+preserving its index 1 eye. The biscuit and yarn use index 1. Zeros
+copied from gaps in the street let the skyline scroll through. The
+HUD keeps its original opaque background and guards.
+
+The renderer takes the first tile ID from a table indexed by the
+pickup slot. It writes either two or four consecutive FCM words.
+There is no extra pixel loop or per-frame DMA. The clean page still
+restores the original street on the frame an item disappears.
+Moving an item to a new location requires rebuilding its LOOT file.
+Each future level needs its own copy.
+
+See the [hardware checklist](stage3e1.md) and [memory map](memory_map.md).
+
 # Stage 3e — A reason to climb
 
 Each street has a paw biscuit on ledge 1 and the original gold fish

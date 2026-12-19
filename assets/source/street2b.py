@@ -1,4 +1,4 @@
-"""Stage 3e. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3e1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 
 import backdrop
 import facades
+import pickups
 from street_layout import (BALCONIES, OBSTACLES, STAND, GROUND, HEIGHT, HOUSES, SECTION,
                            LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, patrols)
 
@@ -329,6 +330,9 @@ def tables():
             items.append((n*SECTION+(left+offset)*8, row*8-height))
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])
+    # Use the same coordinates for collision and the masked FCM pictures.
+    fish = (SRC/'tiles.bin').read_bytes()[31*64:33*64]
+    (OUT/'loot.bin').write_bytes(pickups.build(items, world, fish))
     start, lo, hi, floor = zip(*patrols())
     # A charge or dive never crosses a page. See enemies.asm.
     for i in (2, 6, 10, 14):
@@ -393,11 +397,6 @@ def draw_street():
             else:
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][n % 3]
                 canopy(x, y, w, shade)
-        # A small inset behind the gold fish keeps its two pinned glyphs
-        # identical against every shop front, including the corners.
-        x, y = base+(ledges[1][0]+2)*8, ledges[1][2]*8-16
-        box(x-2, y-2, 20, 12, 1)
-        box(x, y, 16, 8, 2)
 
     for wall in WALLS:
         jump_wall(*wall)
@@ -414,8 +413,8 @@ def compile_map():
     tiles = []
     for i in range(31):
         tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
-    for i in (31, 32):
-        tiles.append(bytes(2 if c == 4 else c for c in source[i*64:(i+1)*64]))
+    # Keep the original 64-cell header. Only the font is pinned from it.
+    tiles.extend((source[31*64:32*64], source[32*64:33*64]))
     ids = {}
     cells = []
     for y in range(0, HEIGHT, 8):
