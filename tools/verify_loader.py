@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3e2.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3f.md for Xemu.
 """
 import re
 import struct
@@ -54,9 +54,19 @@ def assets():
     assert len(files['AMIWALL']) == 48*1024+64
     assert len(files['AMISNEAK']) == 36*1024+64
     assert len(files['FOES']) == 31*512
-    assert len(files['LOOT']) == 88*64
+    loot = files['LOOT']
+    assert len(loot) == 92*64
+    # Five HUD glyphs with solid sky guards on both sides. The final
+    # guard for the multiplication sign reaches the end of bank 5.
+    for tile in range(82, 92, 2):
+        assert loot[(tile-1)*64:tile*64] == loot[(tile+1)*64:(tile+2)*64] == bytes([1])*64
+        assert len(set(loot[tile*64:(tile+1)*64])) > 1
     assert len(files['ACTORS']) == 768+1152
-    assert files['ACTORS'][:256] == Path('gen/hud.bin').read_bytes()
+    hud = files['ACTORS'][:256]
+    assert hud == Path('gen/hud.bin').read_bytes()
+    for row in (hud[40:80], hud[170:210]):  # Play and retry
+        assert row[1:3] == b'\xfc\xfe'
+        assert row[3] in hud[160:170]  # Lives use the existing digit table
     assert files['ACTORS'][256:768] == (Path('gen/ami_columns.bin').read_bytes() +
                                       Path('gen/palette.bin').read_bytes()+bytes(32))
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
@@ -239,7 +249,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3E2 - ATTIC OK' in text
+        assert 'CATWALK65 3F - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -358,4 +368,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3e2 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3f loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

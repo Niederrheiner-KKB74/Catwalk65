@@ -304,7 +304,7 @@ projectDst: .word WORLD & $ffff
  .word 0
 fontJob: FromAttic($8000000,FONT,62*64)
 lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
-iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,512)
+iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,ICON_BYTES)
 indexJob: FromAttic($8204000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9

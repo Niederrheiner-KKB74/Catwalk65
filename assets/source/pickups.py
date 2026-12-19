@@ -1,4 +1,4 @@
-"""Stage 3e2. Mask static collectibles against their own street cells.
+"""Stage 3f. Mask static collectibles against their own street cells.
 
 A zero in the street reveals the scrolling backdrop. Preserve those
 zeros along with all details of the facade behind the silhouette.
@@ -55,6 +55,11 @@ ICONS = (
      'gggbbggg', 'ggbbbbgr', '.rggggr.', '..rrrr..'),
     ('..aaad..', '.awadad.', 'awadadad', 'aadadaad',
      'ddaaaddd', '.aaddad.', '..dddd.a', '.....aa.'),
+    # Ami's mask and blue eyes, followed by the multiplication sign.
+    ('w......w', 'wh....hw', 'whwwwwhw', 'wwssssww',
+     'waswwsaw', 'waassaaw', '.wwssww.', '..wwww..'),
+    ('........', '........', '..w..w..', '...ww...',
+     '...ww...', '..w..w..', '........', '........'),
 )
 
 
@@ -89,5 +94,5 @@ def build(items, street, fish):
         assert len(art) == 8 and all(len(row) == 8 for row in art)
         data.extend(tile(art))
         data.extend(sky)
-    assert len(data) == 88*64
+    assert len(data) == 92*64
     return data

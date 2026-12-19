@@ -1,4 +1,4 @@
-"""Stage 3e2. Exercise pickup logic from the assembled disk. Run in build/."""
+"""Stage 3f. Exercise pickup logic from the assembled disk. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
@@ -56,6 +56,7 @@ def verify():
             ram[s[label]:s[label]+2] = value.to_bytes(2, 'little')
 
     def check(taken):
+        assert get('lives') == 9
         assert {i for i in range(24) if get('got', i)} == taken
         for kind, name in enumerate(COUNTERS):
             assert get(name) == sum(i//8 == kind for i in taken), (name, taken)
@@ -87,13 +88,32 @@ def verify():
             for dy in (-1, 0, 16, 29, 30, 256 if y < 256 else -256):
                 start()
                 ram[s['ratHi']:s['ratHi']+16] = [255]*16
+                ram[s['hp']] = 2
                 place(x+dx, y+dy)
                 ram[0xd401] = 0
                 call('collect')
                 hit = -18 <= dx < 12 and 0 <= dy < 30
                 check({i} if hit else set())
+                assert get('hp') == 2 + (hit and i//8 == 1), (i, dx, dy)
                 assert ram[0xd401] == (PITCHES[i//8] if hit else 0), (i, dx, dy)
     print('24 positions, pickup limits, 16-bit rejection and three SID pitches OK')
+
+    # A biscuit can heal during protection. Picking one up with three
+    # hearts still consumes it, even if Ami later returns with one heart.
+    for i, (x, y) in enumerate(positions):
+        for hp in (1, 2, 3):
+            start()
+            place(x, y)
+            ram[s['hp']], ram[s['hurt']] = hp, 45
+            call('collect')
+            check({i})
+            assert get('hp') == min(3, hp + (i//8 == 1)), (i, hp)
+            assert get('hurt') == 45
+            ram[s['hp']] = 1
+            call('collect')
+            check({i})
+            assert get('hp') == 1, (i, hp)
+    print('Only biscuits heal, one heart once, capped at three and preserving protection OK')
 
     # Visit every street in both directions. The three flags in each
     # street must be independent, even when a pickup occurs in mid-air.

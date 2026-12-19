@@ -1,4 +1,4 @@
-"""Run from build/. Test Stage 2f's assembled SYS return with py65.
+"""Run from build/. Test Stage 3f's assembled SYS return with py65.
 
 Model the keyboard queue, matrix and raster only. Xemu and hardware tests
 are needed for the real VIC-IV, KERNAL, keyboard timing and BASIC prompt.
@@ -68,7 +68,7 @@ def verify():
         raise AssertionError(f'No return to {pc:04x}, stopped at {cpu.pc:04x}')
 
     # Reuse the same program and snapshot area, as with RUN after X.
-    for mode in range(4):
+    for mode in range(5):  # Title, playing, home, game over, retry
         for key in b'xX':
             expected = {a: (a*23 + mode*31 + key + (a >> 8)) & 255 for a in SAVED}
             expected[0xd011] = 0x1b
@@ -78,7 +78,7 @@ def verify():
             list.__setitem__(m, 0xd011, 0x9b)  # Includes live raster high bit.
             m.keys = list(b'xY')
             cpu.pc = s['game_start']
-            initial_sp = cpu.sp = 0x9f + 32*mode
+            initial_sp = cpu.sp = 0x7f + 32*mode
             cpu.stPushWord(0xffe)  # Simulated SYS calling frame.
             until(s['system_save'])
             assert cpu.p & cpu.INTERRUPT
@@ -106,7 +106,7 @@ def verify():
             assert m[0xd404] == m[0xd418] == 0
             for a, value in expected.items():
                 assert list.__getitem__(m, a) == value, hex(a)
-    print('SYS return passed for X and x in all four states, including held keys.')
+    print('SYS return passed for X and x in all five states, including held keys.')
 
 
 if __name__ == '__main__':

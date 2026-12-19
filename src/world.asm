@@ -114,6 +114,14 @@ collect:
  lsr
  tax
  inc score,x
+ // A biscuit still counts at full energy. Never bank spare hearts.
+ cpx #1
+ bne !tone+
+ lda hp
+ cmp #ENERGY
+ bcs !tone+
+ inc hp
+!tone:
  lda pickupNote,x
  jsr beep
  jmp enemies
@@ -292,7 +300,13 @@ damage:
  jsr beep
  dec hp
  bne survive
+ dec lives
+ beq !loss+
+ lda #RETRY
+ bne !save+
+!loss:
  lda #3
+!save:
  sta state
 survive:
  rts

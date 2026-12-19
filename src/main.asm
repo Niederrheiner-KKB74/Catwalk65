@@ -10,6 +10,10 @@
 .const LOOT = $56800
 .const LOOT_BYTES = CW_ROOMS*(2+4+4)*64
 .const ICONS = $5fd00
+.const ICON_BYTES = 12*64   // Two sky cells, then five icon/guard pairs.
+.const START_LIVES = 9
+.const ENERGY = 3
+.const RETRY = 4
 .const PICKUPS = 3*CW_ROOMS
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
@@ -229,14 +233,24 @@ loop:
  lda #0
  sta resumeDisplay
  jmp loop
+// Only a new game clears the collection. Lives include the one in play.
 reset:
- lda #3
- sta hp
+ lda #START_LIVES
+ sta lives
  lda #0
  sta room
  sta score
  sta treats
  sta yarn
+ ldx #(PICKUPS-1)
+!clearLoot:
+ sta got,x
+ dex
+ bpl !clearLoot-
+spawn:
+ lda #ENERGY
+ sta hp
+ lda #0
  sta hurt
  sta face
  sta vy
@@ -260,12 +274,6 @@ reset:
  sta cameraY+1
  lda #<CAMERA_BOTTOM
  sta cameraY
- lda #0
- ldx #(PICKUPS-1)
-!clearLoot:
- sta got,x
- dex
- bpl !clearLoot-
  lda #$ff
  sta cached
  sta cached+1
@@ -300,6 +308,17 @@ reset:
 #import "pace.asm"
 
 tick:
+ // A retry only responds to a fresh press. Consume other input without
+ // advancing the patrols, animation or camera while the prompt is up.
+ lda state
+ cmp #RETRY
+ bne !active+
+ lda edge
+ and #16
+ bne !active+
+ sta edge
+ rts
+!active:
  // Honour a one-frame direction tap unless a newer direction is held.
  lda keys
  and #12
@@ -312,6 +331,13 @@ tick:
  jsr update
  lda #0
  sta edge
+ ldx state
+ cpx #RETRY
+ bne !track+
+ // Complete the landing before freezing, even on a long fall into water.
+ sta phase
+ jmp follow
+!track:
  jsr updateStride
  jmp follow
 update:
@@ -334,7 +360,27 @@ update:
  sta $d011
  lda #$1b
  sta resumeDisplay
- jsr reset
+ lda state
+ cmp #RETRY
+ beq !continue+
+ jmp reset
+!continue:
+ jsr spawn
+ // The street starts at room * 512. Match both endpoints to avoid
+ // blending through the old view. Leave 128 px behind Ami if possible.
+ lda room
+ asl
+ sta worldX+1
+ sta prevX+1
+ beq !protect+
+ sec
+ sbc #1
+ sta camera+1
+ lda #128
+ sta camera
+!protect:
+ lda #64
+ sta hurt
 !:
  rts
 play:
@@ -401,7 +447,7 @@ render:
  jsr preparePage
  jsr depthPage
  // Keep the text and its guarded second span until a status byte changes.
- ldx #5
+ ldx #6
 !check:
  lda state,x
  cmp lastHud,x
@@ -410,7 +456,7 @@ render:
  bpl !check-
  jmp !copy+
 !refresh:
- ldx #5
+ ldx #6
 !save:
  lda state,x
  sta lastHud,x
@@ -434,7 +480,11 @@ readMsg:
  bpl readMsg
  lda state
  cmp #1
+ beq !playing+
+ cmp #RETRY
  bne showFish
+ beq !lives+
+!playing:
  ldx hp
  beq !+
  lda #HEART
@@ -460,6 +510,12 @@ readMsg:
  ldx yarn
  lda msg4,x
  sta HUD+46
+!lives:
+ inc HUD+3
+ inc HUD+5
+ ldx lives
+ lda msg4,x
+ sta HUD+6
  ldx room
  lda msg4+1,x
  sta HUD+72
@@ -505,7 +561,7 @@ showFish:
  jsr streetTokens
  jmp drawAmi
 
-lastHud: .fill 6,0
+lastHud: .fill 7,0
 #import "ami_motion.asm"
 // Each 24x24 actor skips the empty top row. Address one page before
 // its first real tile, leaving four contiguous 12-tile buffers.
@@ -702,8 +758,8 @@ tileDst: .word 0
 #import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
-msgLo: .byte <msg0,<msg1,<msg2,<msg3
-msgHi: .byte >msg0,>msg1,>msg2,>msg3
+msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg
+msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg
 // Both poses stay resident after loading. Read the non-empty band directly.
 .const RAT_PIXELS = $8000+24*CW_RAT_TOP
 .if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
@@ -723,7 +779,8 @@ hp: .byte 0
 score: .byte 0      // Fish collected, as in Stage 3d1.
 treats: .byte 0
 yarn: .byte 0
-.if (yarn != state+5 || score != state+3) { .error "HUD state must be contiguous" }
+lives: .byte 0
+.if (lives != state+6 || yarn != state+5 || score != state+3) { .error "HUD state must be contiguous" }
 got: .fill PICKUPS,0
 worldX: .word 0
 worldY:

@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3f test build](releases/stage3f)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3f/releases/stage3f/CATWALK65.D81) | [Hardware checklist](docs/stage3f.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3e2 stable](releases/stage3e2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e2/CATWALK65.D81) | [Release notes](docs/stage3e2.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e2-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3e1 stable](releases/stage3e1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e1/CATWALK65.D81) | [Release notes](docs/stage3e1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e1-stable) | [Roadmap](docs/roadmap.md)
@@ -21,6 +23,20 @@
 Guide Ami home through eight connected streets at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at
 street level in section 8 opens with any number of collectibles.
+
+## Stage 3f - Nine lives
+
+![Ami loses three hearts, waits for fire and returns with eight lives](docs/img/stage3f.gif)
+
+Ami has nine lives with three hearts each. A paw biscuit restores
+one missing heart. Try stopping in the first puddle. When the last
+heart goes, release fire 1 and press it again to continue at the
+start of the street. Collected items stay collected. Enemies return
+to their starting positions. After the ninth life, fire 1 starts
+a new game.
+
+[See the Xemu screenshots and hardware checklist](docs/stage3f.md).
+Physical MEGA65 confirmation is pending.
 
 ## Stage 3e2 - Fish and yarn on the ledge
 
@@ -187,9 +203,9 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3e2 PRG requires all thirteen SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3f PRG requires all thirteen SEQ files from this disk.
 
-Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
+Use joystick **port 2**. Left/right moves, fire 1 starts, swats, continues or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
 Up also jumps unless Ami can climb straight up. On a trellis, move
 sideways to let go, or press fire 2 to jump away. A fresh diagonal
@@ -222,7 +238,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3e2 tests from build as described in [the test notes](docs/stage3e2.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3f tests from build as described in [the test notes](docs/stage3f.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

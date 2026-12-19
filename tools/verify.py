@@ -1,4 +1,4 @@
-"""Run Stage 3e2 from build/ with py65 and an independent pixel reference.
+"""Run Stage 3f from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,14 +32,16 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Only the position tables, masked fish and yarn, and loader metadata
-# change. Compare the clean street, biscuit tiles and HUD with Stage 3e1.
-approved = (root/'releases/stage3e1/CATWALK65.D81').read_bytes()
+# Only the play HUD, retry prompt and two extra guarded icons are new
+# in the packed data. Keep the approved pickup masks and motion intact.
+approved = (root/'releases/stage3e2/CATWALK65.D81').read_bytes()
 approved_loot = decode_wz(d81.read_file(approved, 'LOOT'))
-for name in files.keys() - {'CATWALK', 'LOOT'}:
+for name in files.keys() - {'CATWALK', 'LOOT', 'ACTORS'}:
     assert files[name] == decode_wz(d81.read_file(approved, name)), name
-assert files['LOOT'][16*64:48*64] == approved_loot[16*64:48*64]
-assert files['LOOT'][80*64:] == approved_loot[80*64:]
+assert files['LOOT'][:88*64] == approved_loot
+old_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
+for start, stop in ((0, 41), (44, 170), (210, len(old_actors))):
+    assert files['ACTORS'][start:stop] == old_actors[start:stop]
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
@@ -99,7 +101,7 @@ ROW_BYTES = CACHE_COLS*4
 cache = range(0x1000, 0x15a0)
 font = range(0x1600, 0x163e)
 pickups = range(0x15a0, 0x15f0)
-icon_words = {10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
+icon_words = {1: 0x17fc, 2: 0x17fe, 10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x4400, 0x5a00, 192
@@ -165,7 +167,7 @@ class Ram(list):
             self.loaded.append(((dst-0x40000)//64, logical))
         elif j in (s['lootJob'], s['iconJob']):
             hud = j == s['iconJob']
-            assert n == (512 if hud else 80*64) and src == 0x8340000+80*64*hud
+            assert n == (768 if hud else 80*64) and src == 0x8340000+80*64*hud
             assert dst == (0x5fd00 if hud else 0x56800)
             self.pinned.append(j)
         elif j == s['fontJob']:
@@ -332,12 +334,13 @@ def check_cache():
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
-    assert bytes(m[0x56800:0x57c00]+m[0x5fd00:0x5ff00]) == files['LOOT']
+    assert bytes(m[0x56800:0x57c00]+m[0x5fd00:0x60000]) == files['LOOT']
     assert bytes(m[0x58000:0x58f80]) == tiles[:62*64]
 
 
 def tick(keys):
-    if get('state') in (2, 3) and keys & 16:
+    old_state = get('state')
+    if old_state in (2, 3, 4) and keys & 16 and not get('last') & 16:
         m.last_rect = None
     before = value16('cameraY')
     old_x = camera()
@@ -347,8 +350,11 @@ def tick(keys):
     top = value16('cameraY')
     limit = 10 if 14 <= get('vy') < 128 and value16('feet')-before >= 176 else 6
     limit = max(limit, value16('feet')-before-188)
-    assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
-    assert 0 <= camera() <= RIGHT and abs(camera()-old_x) <= 4
+    if old_state in (2, 3, 4) and get('state') == 1:
+        assert top == BOTTOM and camera() == max(0, value16('worldX')-128)
+    else:
+        assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
+        assert 0 <= camera() <= RIGHT and abs(camera()-old_x) <= 4
     assert get('room') == value16('worldX')//SECTION and 0 <= value16('worldX') <= WIDTH-48
     # Ami's whole pose must remain below the HUD and above the bottom edge.
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
@@ -360,12 +366,14 @@ def check_hud():
     # Rebuild the desired text independently on every frame. An old cached
     # message could have correct font addresses but the wrong contents.
     state = get('state')
-    base = s[f'msg{state}']
+    base = s['retryMsg'] if state == 4 else s[f'msg{state}']
     expected_text = m[base:base+40]
     if state == 1:
         expected_text[5:5+get('hp')] = [60]*get('hp')
         for col, field in zip((11, 17, 23), ('score', 'treats', 'yarn')):
             expected_text[col] = get('msg4', get(field))
+    if state in (1, 4):
+        expected_text[3] = get('msg4', get('lives'))
         expected_text[36] = get('msg4', get('room')+1)
     assert m[HUD:HUD+80:2] == expected_text, ('stale HUD', state)
     for start in (HUD, HUD_TAIL):
@@ -373,7 +381,7 @@ def check_hud():
     for col in range(40):
         text = m.word(HUD+2*col)
         tail = m.word(HUD_TAIL+2*col)
-        icon = state == 1 and col in icon_words
+        icon = (state == 1 and col in icon_words) or (state == 4 and col in (1, 2))
         if icon:
             assert text == icon_words[col], (col, hex(text))
         else:
@@ -382,7 +390,7 @@ def check_hud():
         # GOTOX subtracts fy from the absolute glyph-line address. A
         # single early raster can sample the last line of the predecessor.
         start = text*64 - 8*fy
-        lo, hi = (0x5fd00, 0x5ff00) if icon else (0x58000, 0x58f80)
+        lo, hi = (0x5fd00, 0x60000) if icon else (0x58000, 0x58f80)
         assert lo <= start and (tail+1)*64 <= hi
         assert bytes(m[start:text*64]) == bytes([1])*(8*fy), ('HUD prefix', col, fy)
         # The two spans must join to restore the complete original glyph,
@@ -397,7 +405,7 @@ def check_hud():
 
 
 def frame(joy, pot):
-    if get('state') in (2, 3) and not joy & 16:
+    if get('state') in (2, 3, 4) and not (joy | get('last')) & 16:
         m.last_rect = None
     m[0xdc00], m[0xd419], m[0xd012] = joy, pot, 248
     cpu.step()
@@ -616,7 +624,7 @@ def snap(render=True):
         yoff = token >> 13
         for col in range(40):
             word = m.word(start+2*col)
-            assert word in font or 0x17f6 <= word <= 0x17fb
+            assert word in font or 0x17f6 <= word <= 0x17ff
             addr = word*64 - 8*yoff
             first = 0 if row else fy
             last = 8
@@ -699,10 +707,12 @@ def test_hud_edge():
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
     m[0x57fc0:0x58000] = awning
-    for state in range(4):
+    for state in range(5):
         setup(1168, 1024, 56)
         set_word('feet', 192)
         m[s['state']] = state
+        if state == 4:
+            m[s['lives']], m[s['hp']] = 8, 0
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
@@ -729,7 +739,7 @@ def test_hud_edge():
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
     assert exposed >= 119
-    print(f'Four HUDs, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+    print(f'Five HUDs, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
 
 
 def test_fire2():
@@ -781,6 +791,50 @@ def test_fire2():
         frame(255, pressed)
         assert value16('feet') == GROUND-11
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
+
+
+def life_trip(preview):
+    """Run into the first puddle. Wait through both cooldowns and resume."""
+    game_start()
+    frame(239, 255)
+    frames, hits = [], []
+
+    def capture(f):
+        if preview and f % 2:
+            image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
+            image.putpalette(rgb)
+            frames.append(image)
+
+    for f in range(1, 501):
+        hp = get('hp')
+        frame(247 if f <= 200 else 255, 255)
+        capture(f)
+        if get('hp') != hp:
+            assert get('hp') == hp-1 and get('hurt') == 90
+            hits.append(f)
+        if get('state') == 4:
+            break
+    assert len(hits) == 3 and get('lives') == 8 and get('hp') == 0, hits
+    assert get('state') == 4 and value16('worldX') == 320
+    frozen = snap(render=False).tobytes()
+    for f in range(60):
+        frame(255, 255)
+        assert snap(render=False).tobytes() == frozen
+        capture(f)
+    frame(239, 255)
+    assert get('state') == 1 and get('lives') == 8 and get('hp') == 3
+    assert value16('worldX') == camera() == get('room') == 0
+    assert value16('feet') == GROUND and value16('cameraY') == BOTTOM
+    assert m[0xd011] == 0x1b and not get('resumeDisplay')
+    assert get('hurt') == 64 and not get('attack')
+    for f in range(1, 91):
+        frame(255, 255)
+        capture(f)
+    assert not get('hurt') and get('hp') == 3
+    if preview:
+        frames[0].save('stage3f.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print(f'PAL damage at frames {hits}, frozen retry, 8 lives and three fresh hearts OK')
 
 
 def pickup_trip(preview):
@@ -1024,6 +1078,10 @@ assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)
+if '--preview' in sys.argv or '--life-preview' in sys.argv or len(sys.argv) == 1:
+    life_trip('--preview' in sys.argv or '--life-preview' in sys.argv)
+if '--life-preview' in sys.argv:
+    sys.exit(0)
 if '--preview' in sys.argv or '--pickup-preview' in sys.argv or len(sys.argv) == 1:
     pickup_trip('--preview' in sys.argv or '--pickup-preview' in sys.argv)
 if '--pickup-preview' in sys.argv:
@@ -1083,18 +1141,21 @@ def restart():
     assert m.tile_count == prior + 41*24
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     assert get('room') == camera() == 0 and value16('cameraY') == BOTTOM
-    assert get('state') == 1 and get('hp') == 3 and get('score') == 0
+    assert get('state') == 1 and get('hp') == 3 and get('lives') == 9 and get('score') == 0
     assert not get('treats') and not get('yarn')
     assert all(not get('got', i) for i in range(24))
     assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
 
 
 restart()
+# Exercise the full game-over path on the last life. life_trip covers
+# the intermediate prompt and the protected street restart.
+m[s['lives']] = 1
 for _ in range(700):
     tick(8)
     if get('state') != 1:
         break
-assert get('state') == 3 and not get('hp')
+assert get('state') == 3 and not get('hp') and not get('lives')
 restart()
 
 # Cross all seven boundaries in each direction without stopping. Keep

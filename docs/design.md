@@ -1,3 +1,36 @@
+# Stage 3f — Nine lives
+
+The cat counter includes the current life. Ami starts with nine lives
+and three hearts. Water and dangerous enemy contacts share the same
+90-tick hit protection. Two simultaneous contacts cost one heart.
+Falls onto solid surfaces are safe. A paw biscuit restores one missing
+heart and always counts towards the eight biscuits. It cannot grant a
+fourth heart or be used twice. Fish and yarn keep their original roles.
+
+| Event | Result |
+|---|---|
+| A heart remains | Blink and keep playing. |
+| Last heart, lives remaining | Decrement the counter once. Hold the scene in state 4 until a fresh fire 1 press. |
+| Continue | Restore three hearts. Give Ami 64 protected ticks. Reset enemies and keep the pickup flags and totals. |
+| Last heart of the ninth life | Show the loss message in state 3. Fire 1 starts a new game. |
+| Heart door | Show the home message in state 2. Fire 1 starts a new game. |
+
+The full reset clears the three totals and all 24 flags before entering
+`spawn`. A retry calls `spawn` directly. It places both movement
+endpoints at the left edge of the current street, at pavement height.
+The camera leaves 128 pixels behind Ami where possible. Both axes
+start at the new position with interpolation phase zero. The restart
+uses the existing blanked refresh to rebuild the whole view before
+enabling the display. Sleeping spots are planned for Stage 3g.
+
+The HUD keeps the three existing heart positions. An eight-pixel
+portrait, a multiplication sign and a digit replace the AMI label.
+The retry message shares the lives and street fields with the play HUD.
+Both new glyphs have the same solid sky guards as the pickup symbols.
+The display cache now watches seven consecutive bytes.
+
+[Hardware checklist and replay](stage3f.md) · [Memory map](memory_map.md)
+
 # Stage 3e2 — Fish and yarn on the ledge
 
 The walkable edge of a platform is the first pixel row of its

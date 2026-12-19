@@ -1,4 +1,4 @@
-"""Stage 3e2. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3f. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -280,11 +280,11 @@ def tables():
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
     lines = hud.splitlines()
     digits = lines[4].split('.byte ')[1].split(',')
-    # Reuse the established letters, digits and slash. Three reserved
+    # Reuse the established letters, digits and slash. Five reserved
     # low bytes select the guarded miniatures in the next FCM bank.
     play = lines[1].split('.byte ')[1].split(',')
     msg = ['0']*40
-    msg[1:4] = play[4:7]       # AMI
+    msg[3] = digits[9]         # Lives, including the current life
     msg[28:35] = play[24:31]   # STRASSE
     for col in (11, 17, 23, 36):
         msg[col:col+3] = [digits[0], play[34], digits[len(STREET)]]
@@ -297,8 +297,17 @@ def tables():
         lines[n] = f'.label msg{n} = ACTOR_BASE+{len(text)}'
         text.extend(code or 1 for code in codes)
     assert len(text) == 170
-    for col, code in zip((10, 16, 22), (0xf6, 0xf8, 0xfa)):
+    for col, code in zip((1, 2, 10, 16, 22), (0xfc, 0xfe, 0xf6, 0xf8, 0xfa)):
         text[40+col] = code
+    # Reuse the native alphabet and the lives/street fields during a retry.
+    retry = bytearray([1]*40)
+    retry[1:4] = text[41:44]
+    retry[28:39] = text[68:79]
+    alphabet = ' AMIHEWGFURZSTC'
+    retry[9:25] = bytes(2*alphabet.index(c) or 1 for c in 'WEITER MIT FEUER')
+    lines.append(f'.label retryMsg = ACTOR_BASE+{len(text)}')
+    text.extend(retry)
+    assert len(text) == 210
     (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
     lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.

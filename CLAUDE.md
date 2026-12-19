@@ -1,3 +1,13 @@
+# Stage 3f test build
+
+Stage 3e2 is the hardware-confirmed baseline. See docs/stage3f.md.
+Lives include the one in play. Only a new game clears the collection.
+Use spawn for the protected street restart and reset for a new game.
+Keep the fire edge and the X exit working on the retry screen.
+Run verify_lives.py, verify_pickups.py, verify_exit.py and verify.py
+--preview. In Xemu check --heal, --retry, --respawn, --exit-retry
+and --exit-loss. The last route plays through nine lives.
+
 # Stage 3e2 stable
 
 Use Stage 3e2 (121021b) as the hardware-confirmed baseline. The owner

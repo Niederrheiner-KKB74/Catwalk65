@@ -1,3 +1,38 @@
+# Stage 3f memory map
+
+Changes from [Stage 3e2](#stage-3e2-memory-map), with inclusive addresses.
+The 45-column cache, 80 masked pickup tiles and 192-byte screen pitch
+are unchanged. The two new pairs fill the last 256 bytes of bank 5.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FC | File names and 3F banner |
+| $2100-$3E41 | Engine, state, renderer, exit and PAL sampler |
+| $2ED5-$2EE9 | Pickup row writer |
+| $2EEA-$2F01 | Low bytes of pickup glyph indices |
+| $316B-$3171 | Last displayed state, street, hearts, three totals and lives |
+| $3457-$34B6 | Four 24-byte pickup coordinate arrays |
+| $378D-$379D | DMA descriptor for the 80 masked tiles |
+| $379E-$37AE | DMA descriptor for the twelve HUD cells |
+| $399C-$39AC | Enemy pose DMA descriptor |
+| $3BE1-$3BF1 | Ami pose DMA descriptor |
+| $3D8F-$3D95 | State, street, hearts, fish, biscuits, yarn and lives |
+| $3D96-$3DAD | 24 collection flags retained on retry |
+| $3DBB | Remaining protection in simulation ticks |
+| $3E0F-$3E41 | PAL sampler |
+| $3E42-$3E8F | 78 bytes free before the loader |
+| $3E90-$43F6 | Loader |
+| $7D00-$7DA9 | Four 40-byte messages followed by ten digits |
+| $7DAA-$7DD1 | Retry message in the ACTORS text page |
+| $5FD00-$5FEFF | Sky guards and the three existing pickup icons |
+| $5FF00-$5FF7F | Cat head and sky guard, FCM $17FC and $17FD |
+| $5FF80-$5FFFF | Multiplication sign and sky guard, FCM $17FE and $17FF |
+| $8340000-$83416FF | LOOT in Attic RAM, 5,120 bytes of art then 768 HUD bytes |
+
+The two LOOT transfers run once during cache initialisation.
+The last guard ends exactly at the bank boundary. The assembler
+checks the icon strip against both the backdrop and $60000.
+
 # Stage 3e2 memory map
 
 The [Stage 3e1 layout](#stage-3e1-memory-map) is unchanged. The new
