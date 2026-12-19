@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3h test build](releases/stage3h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3h/releases/stage3h/CATWALK65.D81) | [Scoring and hardware checklist](docs/stage3h.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3h stable](releases/stage3h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3h/CATWALK65.D81) | [Scoring and hardware checklist](docs/stage3h.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3h-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3g1 stable](releases/stage3g1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g1/CATWALK65.D81) | [Screenshot comparison](docs/stage3g1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g1-stable) | [Roadmap](docs/roadmap.md)
 
@@ -41,7 +41,7 @@ You can still reach home with zero points.
 The three item counters and your points carry over when Ami loses
 a life. The final score stays on screen until you start a new game.
 [See the Xemu screenshots and hardware checklist](docs/stage3h.md).
-Physical MEGA65 confirmation is pending for Stage 3h.
+The owner confirmed Stage 3h on a physical MEGA65 on 2026-12-19.
 
 ## Stage 3g1 - Plain wicker baskets
 

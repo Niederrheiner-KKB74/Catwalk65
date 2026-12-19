@@ -1,7 +1,8 @@
 # Stage 3h - The gold star
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3g1](stage3g1.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build ba62436](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/ba6243693577ef5acafe811e5af2a12a4b6b4320)
+on a physical MEGA65. Stage 3h is the new baseline.
 
 [Disk](../releases/stage3h/CATWALK65.D81) · [Checksums](../releases/stage3h/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 

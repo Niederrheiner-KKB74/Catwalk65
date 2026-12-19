@@ -1,7 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3g1](stage3g1.md)
-is the hardware-confirmed baseline. [Stage 3h](stage3h.md) is in testing.
+The owner agreed to this sequence on 2026-12-19. [Stage 3h](stage3h.md)
+is the hardware-confirmed baseline.
 
 ## Stage 3 — Cat movement and game rules
 
