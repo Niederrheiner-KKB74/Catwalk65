@@ -1,3 +1,33 @@
+# Stage 3e — A reason to climb
+
+Each street has a paw biscuit on ledge 1 and the original gold fish
+on ledge 2. A ball of yarn marks a longer route. It starts on ledge 3
+above the bakery and rises one ledge per street, ending on ledge 10.
+The player can finish on the pavement, explore just one street, or
+collect all 24 in a single trip. [The joystick test](../tools/verify_pickups.py)
+takes both extreme routes with the enemies active.
+
+The level generator derives each position from the same ledges as
+the collision map. Each ball floats eight pixels above its support so
+that the first one stays above the initial view. Ami can collect it
+while standing. Relative to the item's top left, Ami's world X must
+be between -18 and +11 and her feet between 0 and +29, inclusive.
+Both differences use the full 16-bit coordinates. The current street
+selects one slot in each group of eight. Each slot can trigger only
+once per game. Changing streets and taking damage preserve the flags.
+The SID frequency high bytes are 48 for fish, 60 for biscuits and
+72 for yarn. These items leave health and the door rule unchanged.
+
+After copying the clean page, the renderer writes the visible items
+as FCM cells before drawing the actors. The next copy clears collected
+items even at a standstill. The two new pictures each use four tiles.
+The HUD uses three smaller symbols with solid sky guards on both
+sides. Both spans retain the glyph's high byte so the icons wrap
+correctly when the camera moves vertically. The six bytes that
+invalidate the cached HUD are state, street, hearts and three counts.
+
+See the [hardware checklist](stage3e.md) and [memory map](memory_map.md).
+
 # Stage 3d1 — Continuous crow flight
 
 [The flight routine](../src/enemies.asm) fixes the approach direction

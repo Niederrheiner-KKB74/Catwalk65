@@ -1,3 +1,36 @@
+# Stage 3e memory map
+
+Changes from [Stage 3d1](#stage-3d1-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FC | Names and startup messages including LOOT and the 3E banner |
+| $2100-$3DE6 | Engine, state, renderer, exit and PAL sampler |
+| $2744-$27A7 | Pickup checks and three SID frequency bytes |
+| $2E70-$2EA4 | Tile row writer and three eight-byte tile lists |
+| $30F9-$30FE | Last displayed state, street, hearts and three totals |
+| $33E4-$3443 | Four 24-byte arrays of X and Y coordinates, low and high bytes |
+| $3735-$3745 | DMA descriptor for biscuit and yarn tiles |
+| $3746-$3756 | DMA descriptor for guarded HUD symbols |
+| $3944-$3954 | Enemy pose DMA descriptor |
+| $3B89-$3B99 | Ami pose DMA descriptor |
+| $3D35-$3D37 | State, street and hearts |
+| $3D38-$3D3A | Fish, biscuit and yarn totals |
+| $3D3B-$3D52 | Three sets of eight collection flags in the same order |
+| $3DB4-$3DE6 | PAL sampler |
+| $3DE7-$3E8F | 169 bytes free before the loader |
+| $3E90-$43F6 | Loader with thirteen descriptors at $4323-$43E5 |
+| $43F7-$43FF | Nine bytes free before the WZ history and screen |
+| $7D28-$7D4F | Updated 40-byte play message in ACTORS |
+| $BE00-$BFFF | Two 16 by 16 pictures, FCM words $02F8-$02FF |
+| $5FD00-$5FEFF | Guarded icons, FCM words $17F4-$17FB |
+| $8340000-$83403FF | Unpacked LOOT in Attic RAM |
+
+Two 512-byte startup transfers split LOOT between banks 0 and 5.
+The icons use $17F6, $17F8 and $17FA. The surrounding cells contain
+sky. The original fish at $58F80, the street cache and the actor
+buffers keep their previous addresses.
+
 # Stage 3d1 memory map
 
 Changes from [Stage 3d](#stage-3d-memory-map), with inclusive addresses.

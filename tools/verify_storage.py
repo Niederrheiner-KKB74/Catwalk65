@@ -1,4 +1,4 @@
-"""Run in build/. Check Stage 3d space savings and trial D81 layouts in memory.
+"""Run in build/. Check Stage 3e space savings and trial D81 layouts in memory.
 
 Use the actual Level 1 payloads as stand-ins. This measures file allocation
 only. The game loads one level and the published disk contains one copy.
@@ -67,7 +67,7 @@ def verify():
         free = free_blocks(image)
         assert free + sum((len(data)+253)//254 for data in files.values()) == 3160
         print(f'{3160-free} blocks used, {free} free')
-        for shared in ((), ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES')):
+        for shared in ((), ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', 'LOOT')):
             copies, unused = capacity(files, shared)
             print(f'  {copies} sets, {unused} blocks left, shared: CATWALK', *shared)
 

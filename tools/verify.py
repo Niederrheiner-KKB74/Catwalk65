@@ -1,4 +1,4 @@
-"""Run Stage 3d1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 3e from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,10 +32,12 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# New characters must not disturb any of the approved street or Ami data.
-baseline = (root/'releases/stage3d/CATWALK65.D81').read_bytes()
-assert files['FOES'][:28*512] == decode_wz(d81.read_file(baseline, 'FOES'))
-for name in files.keys() - {'CATWALK', 'FOES'}:
+# Preserve all approved world, character and control data. Only the
+# 40-byte play message changes inside the original actor stream.
+baseline = (root/'releases/stage3d1/CATWALK65.D81').read_bytes()
+actors = decode_wz(d81.read_file(baseline, 'ACTORS'))
+assert actors[:40]+actors[80:] == files['ACTORS'][:40]+files['ACTORS'][80:]
+for name in files.keys() - {'CATWALK', 'ACTORS', 'LOOT'}:
     assert files[name] == decode_wz(d81.read_file(baseline, name)), name
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
@@ -91,6 +93,8 @@ world = files['L1MAP'] + files['L1LOW']
 cache = range(0x1000, 0x1600)
 font = range(0x1600, 0x163e)
 fish = range(0x163e, 0x1640)
+pickups = range(0x2f8, 0x300)
+icon_words = {10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x4400, 0x5a00, 192
@@ -126,7 +130,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['foeJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -154,6 +158,11 @@ class Ram(list):
             logical = 0x1000 + (src-0x8000000)//64
             assert logical in pixels
             self.loaded.append(((dst-0x40000)//64, logical))
+        elif j in (s['lootJob'], s['iconJob']):
+            hud = j == s['iconJob']
+            assert n == 512 and src == 0x8340000+512*hud
+            assert dst == (0x5fd00 if hud else 0xbe00)
+            self.pinned.append(j)
         elif j == s['fontJob']:
             assert (src, dst, n) == (0x8000000, 0x58000, 62*64)
             self.pinned.append(j)
@@ -171,7 +180,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['wallJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -230,7 +239,7 @@ class Ram(list):
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
-            assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, fish, dynamic)), hex(src)
+            assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, fish, pickups, dynamic)), hex(src)
             self.high_copy |= 0x50000 <= src < 0x58000
         self[dst:dst+n] = self[src:src+n]
 
@@ -318,7 +327,8 @@ def check_cache():
     m.loaded.clear()
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
-    assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob']))
+    assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob'], s['lootJob'], s['iconJob']))
+    assert bytes(m[0xbe00:0xc000]+m[0x5fd00:0x5ff00]) == files['LOOT']
     assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
 
 
@@ -349,28 +359,35 @@ def check_hud():
     base = s[f'msg{state}']
     expected_text = m[base:base+40]
     if state == 1:
-        expected_text[8:8+get('hp')] = [60]*get('hp')
-        expected_text[18] = get('msg4', get('score'))
-        expected_text[33] = get('msg4', get('room')+1)
+        expected_text[5:5+get('hp')] = [60]*get('hp')
+        for col, field in zip((11, 17, 23), ('score', 'treats', 'yarn')):
+            expected_text[col] = get('msg4', get(field))
+        expected_text[36] = get('msg4', get('room')+1)
     assert m[HUD:HUD+80:2] == expected_text, ('stale HUD', state)
     for start in (HUD, HUD_TAIL):
         assert m.word(start-2) == (0x1007 | fy << 13)
     for col in range(40):
         text = m.word(HUD+2*col)
         tail = m.word(HUD_TAIL+2*col)
-        assert text == 0x1601 or text in range(0x1602, 0x163e, 2), (col, hex(text))
+        icon = state == 1 and col in icon_words
+        if icon:
+            assert text == icon_words[col], (col, hex(text))
+        else:
+            assert text == 0x1601 or text in range(0x1602, 0x163e, 2), (col, hex(text))
         assert tail == (text | 1)
         # GOTOX subtracts fy from the absolute glyph-line address. A
         # single early raster can sample the last line of the predecessor.
         start = text*64 - 8*fy
-        assert start >= 0x58000 and (tail+1)*64 <= 0x58f80
+        lo, hi = (0x5fd00, 0x5ff00) if icon else (0x58000, 0x58f80)
+        assert lo <= start and (tail+1)*64 <= hi
         assert bytes(m[start:text*64]) == bytes([1])*(8*fy), ('HUD prefix', col, fy)
         # The two spans must join to restore the complete original glyph,
         # then cover the old line buffer with solid sky below the text.
         second = tail*64 - 8*fy
         actual = bytes(m[text*64:start+64] + m[second:second+64])
-        index = 0 if text == 0x1601 else text-0x1600
-        expected = tiles[index*64:(index+1)*64] + bytes([1])*(64-8*fy)
+        source = files['LOOT'][512:] if icon else tiles
+        index = 0 if text == 0x1601 else text-lo//64
+        expected = source[index*64:(index+1)*64] + bytes([1])*(64-8*fy)
         assert actual == expected, ('HUD seam', col, fy)
     assert m.colour[STRIDE+FG-2:STRIDE+FG] == bytes([0x98, (255 << fy) & 255])
 
@@ -517,7 +534,7 @@ def snap(render=True):
         yoff = token >> 13
         for col in range(40):
             word = m.word(start+2*col)
-            assert word in font
+            assert word in font or 0x17f6 <= word <= 0x17fb
             addr = word*64 - 8*yoff
             first = 0 if row else fy
             last = 8
@@ -530,7 +547,7 @@ def snap(render=True):
         assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
         for col in range(count):
             word = m.word(SCREEN+offset+col*2)
-            assert word in cache or word in dynamic or word in fish, (row, col, hex(word))
+            assert word in cache or word in dynamic or word in fish or word in pickups, (row, col, hex(word))
             # Read the physical VIC-IV glyph, never the source atlas.
             glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
             if row == 1:
@@ -622,7 +639,7 @@ def test_hud_edge():
         assert get('hp') == 3
         if f == 1009:
             assert displayed()[:2] == (1149, 206)
-            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 18
+            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 12
         if get('fineY') and bytes(m[0x57fc0:0x58000]) == awning:
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
@@ -679,6 +696,34 @@ def test_fire2():
         frame(255, pressed)
         assert value16('feet') == GROUND-11
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
+
+
+def pickup_trip(preview):
+    """Three real jumps in street 1. Include the HUD in the entire replay."""
+    game_start()
+    frame(239, 255)
+    frames, changes = [], []
+    previous = (0, 0, 0)
+    for f in range(1, 236):
+        t = (4*f+4)//5 - 1
+        keys = 8*(t < 157) + int(t in (24, 73, 125))
+        frame(255-keys, 255)
+        assert get('hp') == 3 and not get('hurt')
+        current = tuple(get(field) for field in ('score', 'treats', 'yarn'))
+        if current != previous:
+            changes.append(current)
+            previous = current
+        assert tuple(get('got', i) for i in (0, 8, 16)) == current
+        if preview and f % 2:
+            image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
+            image.putpalette(rgb)
+            frames.append(image)
+    assert changes == [(0, 1, 0), (1, 1, 0), (1, 1, 1)], changes
+    assert get('grounded') and value16('feet') == 584
+    if preview:
+        frames[0].save('stage3e.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print('235 PAL frames through biscuit, fish and yarn with all hearts OK')
 
 
 def enemy_trip(preview):
@@ -894,6 +939,10 @@ assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)
+if '--preview' in sys.argv or '--pickup-preview' in sys.argv or len(sys.argv) == 1:
+    pickup_trip('--preview' in sys.argv or '--pickup-preview' in sys.argv)
+if '--pickup-preview' in sys.argv:
+    sys.exit(0)
 if '--preview' in sys.argv or '--crow-preview' in sys.argv or len(sys.argv) == 1:
     crow_trip('--preview' in sys.argv or '--crow-preview' in sys.argv)
 if '--crow-preview' in sys.argv:
@@ -950,7 +999,8 @@ def restart():
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     assert get('room') == camera() == 0 and value16('cameraY') == BOTTOM
     assert get('state') == 1 and get('hp') == 3 and get('score') == 0
-    assert all(not get('got', i) for i in range(8))
+    assert not get('treats') and not get('yarn')
+    assert all(not get('got', i) for i in range(24))
     assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
 
 
@@ -1012,8 +1062,8 @@ for room in range(8):
         assert value16('worldX') == room*SECTION+x+2
         if x == 192:
             views.paste(colour(snap()), (320*(room % 2), 200*(room//2)))
-            assert m[HUD+66] == get('msg4', room+1) and m[HUD+70] == get('msg4', 8)
-            assert m[HUD+36] == get('msg4', room+1)
+            assert m[HUD+72] == get('msg4', room+1) and m[HUD+76] == get('msg4', 8)
+            assert m[HUD+22] == m[HUD+34] == get('msg4', room+1)
     assert get('score') == room+1 and get('hp') == 3
 assert get('state') == 2 and camera() == RIGHT
 views.save('Street.png')
@@ -1150,6 +1200,14 @@ def compare(cat=0):
                 icon = Image.frombytes('L', (8, 8), icons[(31+part)*64:(32+part)*64])
                 x = coord('fishX', room) + part*8
                 expected.paste(icon, (x-left, coord('fishY', room)-top), icon.point(lambda i: 0 if i == 4 else 255))
+        for kind in (1, 2):
+            i = room+kind*8
+            if get('got', i):
+                continue
+            for part in range(4):
+                offset = 256*(kind-1)+64*part
+                stamp = Image.frombytes('L', (8, 8), files['LOOT'][offset:offset+64])
+                overlay(stamp, coord('fishX', i)+8*(part%2), coord('fishY', i)+8*(part//2))
         for i in (room*2+1, room*2):
             if rat_x(i) != 65535:
                 actor = Image.frombytes('L', (24, 24), enemy_pixels(i))
@@ -1260,6 +1318,24 @@ for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22, 
 assert len(seen_foes) == 31*8
 print('All 31 enemy poses at eight pixel offsets match the source across DMA and FCM')
 
+# Read the actual tiles at every pickup, then remove it without moving
+# the camera. Include both edges, the HUD seam and the last partial row.
+for slot in range(24):
+    x, y = coord('fishX', slot), coord('fishY', slot)
+    for dx, dy in ((313, 96), (-7, 96), (144, 5), (144, 197), (144, 80)):
+        left = min(RIGHT, max(0, x-dx))
+        top = min(BOTTOM, max(0, y-dy))
+        setup((left & ~1)+148, left, top)
+        set_word('feet', top+144)
+        no_rats()
+        compare()
+        previous = m.map_rows
+        m[s['got']+slot] = 1
+        m[s[('score', 'treats', 'yarn')[slot//8]]] = 1
+        compare()
+        assert m.map_rows == previous
+print('24 pickups, edge clipping, HUD seam and stationary removal OK')
+
 # Partial actors at both edges, a byte wrap and the last clipped column.
 for left in [0, 8, 255, 256, 511, 512, 2047, 2048, RIGHT-1, RIGHT] + [
         SECTION*room + offset for room in range(7)
@@ -1317,7 +1393,7 @@ def route_keys(t):
 
 def route_state():
     fields = ('state', 'room', 'vy', 'grounded', 'pan', 'landing', 'strideTick',
-              'face', 'hp', 'hurt', 'score', 'attack', 'timer')
+              'face', 'hp', 'hurt', 'score', 'treats', 'yarn', 'attack', 'timer')
     return (camera(), value16('cameraY'), value16('worldX'), value16('feet'),
             *(get(f) for f in fields), *(rat_x(i) for i in range(16)))
 

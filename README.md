@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3e test build](releases/stage3e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e/CATWALK65.D81) | [Hardware checklist](docs/stage3e.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3d1 stable](releases/stage3d1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d1/CATWALK65.D81) | [Release notes](docs/stage3d1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3d stable](releases/stage3d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d/CATWALK65.D81) | [Release notes](docs/stage3d.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d-stable) | [Roadmap](docs/roadmap.md)
@@ -12,10 +14,21 @@
 
 **[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
-Guide Ami home through eight connected streets at sunset. Collect up
-to eight fish, jump across puddles and swat rats. Follow the pavement
-or climb the awnings to the rooftops. The heart door at street level
-in section 8 is the goal.
+Guide Ami home through eight connected streets at sunset. Follow the
+pavement or climb the awnings to the rooftops. The heart door at
+street level in section 8 opens with any number of collectibles.
+
+## Stage 3e - Biscuits, fish and yarn
+
+![Ami collects a paw biscuit, a fish and a ball of yarn above the bakery](docs/img/stage3e.gif)
+
+Try three jumps to the right above the bakery. The first awning has
+a paw biscuit, the second has a fish and the third has blue yarn.
+Look for the yarn one ledge higher in each new street. The HUD
+counts each kind separately, up to eight of each. You can turn
+back for anything you missed until you reach the heart door.
+
+[How to test Stage 3e](docs/stage3e.md) · Physical MEGA65 confirmation is pending.
 
 ## Stage 3d1 — A wider turn for the crows
 
@@ -145,7 +158,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3d1 PRG requires all twelve SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3e PRG requires all thirteen SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -180,7 +193,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3d1 tests from build as described in [the test notes](docs/stage3d1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3e tests from build as described in [the test notes](docs/stage3e.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

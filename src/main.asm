@@ -5,6 +5,11 @@
 .const CACHE_COLS = 48
 .const FONT = $58000
 .const FISH = $58f80
+// Stage 3e. Two 16x16 pickup pictures and a guarded HUD icon strip.
+.const LOOT_SOURCE = $8340000
+.const LOOT = $be00
+.const ICONS = $5fd00
+.const PICKUPS = 3*CW_ROOMS
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
@@ -229,6 +234,8 @@ reset:
  lda #0
  sta room
  sta score
+ sta treats
+ sta yarn
  sta hurt
  sta face
  sta vy
@@ -253,11 +260,11 @@ reset:
  lda #<CAMERA_BOTTOM
  sta cameraY
  lda #0
- ldx #(CW_ROOMS-1)
-!clearFish:
+ ldx #(PICKUPS-1)
+!clearLoot:
  sta got,x
  dex
- bpl !clearFish-
+ bpl !clearLoot-
  lda #$ff
  sta cached
  sta cached+1
@@ -392,9 +399,8 @@ beep:
 render:
  jsr preparePage
  jsr depthPage
- // The first four status bytes are contiguous. Keep both text spans
- // on the clean page until the mode, street, hearts or score change.
- ldx #3
+ // Keep the text and its guarded second span until a status byte changes.
+ ldx #5
 !check:
  lda state,x
  cmp lastHud,x
@@ -403,7 +409,7 @@ render:
  bpl !check-
  jmp !copy+
 !refresh:
- ldx #3
+ ldx #5
 !save:
  lda state,x
  sta lastHud,x
@@ -431,7 +437,7 @@ readMsg:
  ldx hp
  beq !+
  lda #HEART
- ldy #16
+ ldy #10
 !hearts:
  sta HUD,y
  iny
@@ -439,12 +445,23 @@ readMsg:
  dex
  bne !hearts-
 !:
+ // The icons live one glyph bank above the main font. The text
+ // table already contains their low bytes. Keep the high byte on wrap.
+ inc HUD+21
+ inc HUD+33
+ inc HUD+45
  ldx score
  lda msg4,x
- sta HUD+36
+ sta HUD+22
+ ldx treats
+ lda msg4,x
+ sta HUD+34
+ ldx yarn
+ lda msg4,x
+ sta HUD+46
  ldx room
  lda msg4+1,x
- sta HUD+66
+ sta HUD+72
 showFish:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
@@ -454,7 +471,7 @@ showFish:
  lda HUD,x
  ora #1
  sta PAGE+PITCH+2,x
- lda #FONT_HI
+ lda HUD+1,x
  sta PAGE+PITCH+3,x
  dex
  dex
@@ -487,7 +504,7 @@ showFish:
  jsr streetTokens
  jmp drawAmi
 
-lastHud: .fill 4,0
+lastHud: .fill 6,0
 #import "ami_motion.asm"
 // Each 24x24 actor skips the empty top row. Address one page before
 // its first real tile, leaving four contiguous 12-tile buffers.
@@ -702,9 +719,11 @@ resumeDisplay: .byte 0
 state: .byte 0
 room: .byte 0
 hp: .byte 0
-score: .byte 0
-.if (score != state+3) { .error "HUD state must be contiguous" }
-got: .fill CW_ROOMS,0
+score: .byte 0      // Fish collected, as in Stage 3d1.
+treats: .byte 0
+yarn: .byte 0
+.if (yarn != state+5 || score != state+3) { .error "HUD state must be contiguous" }
+got: .fill PICKUPS,0
 worldX: .word 0
 worldY:
 feet: .word 0

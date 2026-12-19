@@ -36,6 +36,8 @@ initCache:
  sta projectDst+1
  CacheRun(fontJob)
  CacheRun(fishJob)
+ CacheRun(lootJob)
+ CacheRun(iconJob)
  // Both copies of each projection row are identical. A row DMA can
  // cross slot 47 -> 0 without splitting the transfer or copying pixels.
 !row:
@@ -303,6 +305,8 @@ projectDst: .word WORLD & $ffff
  .word 0
 fontJob: FromAttic($8000000,FONT,62*64)
 fishJob: FromAttic($8000000+62*64,FISH,2*64)
+lootJob: FromAttic(LOOT_SOURCE,LOOT,512)
+iconJob: FromAttic(LOOT_SOURCE+512,ICONS,512)
 indexJob: FromAttic($8204000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9

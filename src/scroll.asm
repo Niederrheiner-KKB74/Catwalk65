@@ -93,37 +93,47 @@ project:
 !off:
  rts
 
+// Render only on the visible page. The next page copy restores the
+// street behind any item Ami just collected, even with a still camera.
 drawSection:
  ldx section
+!pickup:
  lda got,x
- bne !rats+
+ bne !next+
  lda fishX,x
  ldy fishXHi,x
  jsr project
- bcs !rats+
+ bcs !next+
  lda fishY,x
  sec
  sbc coarseY
  sta yy
  lda fishYHi,x
  sbc coarseY+1
- bne !rats+
+ bne !next+
  lda yy
  cmp #208
- bcs !rats+
+ bcs !next+
+ stx index
  jsr address
- lda section
- asl
- asl
+ lda index
+ and #$18                 // one eight-byte tile list per type
  tax
  ldy #0
-!fish:
- lda fishTiles,x
- sta ($fa),y
- inx
- iny
- cpy #4
- bne !fish-
+ jsr pickupRow
+ cpx #4                   // the fish occupies only the first row
+ beq !restore+
+ ldy #PITCH
+ jsr pickupRow
+!restore:
+ ldx index
+!next:
+ txa
+ clc
+ adc #CW_ROOMS
+ tax
+ cmp #PICKUPS
+ bcc !pickup-
 !rats:
  lda section
  asl
@@ -170,6 +180,19 @@ drawSection:
  jmp !rat-
 !done:
  rts
+
+pickupRow:
+ .for (var j=0; j<4; j++) {
+ lda pickupTiles,x
+ sta ($fa),y
+ inx
+ iny
+ }
+ rts
+
+pickupTiles:
+ .word (FISH>>6),(FISH>>6)+1,0,0
+ .for (var k=0; k<8; k++) { .word (LOOT>>6)+k }
 
 byteX: .word 0
 cached: .word $ffff

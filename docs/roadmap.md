@@ -1,7 +1,8 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3d1](stage3d1.md)
-is the hardware-confirmed baseline. Stage 3e covers collectibles.
+is the hardware-confirmed baseline. [Stage 3e](stage3e.md) is the
+current test build.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -13,7 +14,7 @@ is the hardware-confirmed baseline. Stage 3e covers collectibles.
 | [3c](stage3c.md) | Crouching and sneaking |
 | [3d](stage3d.md) | Enemy behaviour and additional enemy types |
 | [3d1](stage3d1.md) | Continuous crow dive, bank and return to the balcony |
-| 3e | Collectibles |
+| [3e](stage3e.md) | Optional biscuits, fish and yarn in all eight streets |
 | 3f | Nine lives, energy and damage |
 | 3g | Sleeping spots as checkpoints |
 | 3h | HUD and scoring |

@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3d1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3e smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -47,6 +47,7 @@ GAME_HZ = 40
 # two world pixels per tick and the camera can move four in the other direction.
 MAX_PAN = 4
 MAX_SHIFT = MAX_PAN + 2
+PICKUP_HUD = (0x17f6, 0x17f8, 0x17fa)
 
 
 def copy_sd(src, dst):
@@ -120,6 +121,12 @@ def crow_keys(t, hold):
     return 10 if t < 198 else 2
 
 
+def collect_keys(t, hold):
+    # Clear the first three ledges and wait beside the ball of yarn.
+    jump = any(0 <= t-start < hold for start in (22, 70, 122))
+    return (8 if t < 156 else 0) | int(jump)
+
+
 def play(hwnd, mode):
     def key(number, scan, up=False):
         send_key(hwnd, 0x60 + number, scan, up)
@@ -148,6 +155,7 @@ def play(hwnd, mode):
         'quiet': (dog_keys, True, 482),
         'alarm': (dog_keys, False, 425),
         'duck-crow': (crow_keys, 4, 275),
+        'collect': (collect_keys, 5, 192),
     }
     if mode in routes:
         route, option, duration = routes[mode]
@@ -527,8 +535,12 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     for y in range(8):
         for x in range(320):
             word = struct.unpack_from('<H', ram, SCREEN+2+2*(x//8))[0]
-            assert word == 0x1601 or word in range(0x1602, 0x163e, 2)
-            assert matches(x, y, gfx[(word-0x1600)*64+y*8+x%8]), ('HUD shifted', x, y)
+            if word in PICKUP_HUD:
+                data, pos = files['LOOT'], 512 + 64*(word-0x17f4)
+            else:
+                assert word == 0x1601 or word in range(0x1602, 0x163e, 2)
+                data, pos = gfx, 64*(word-0x1600)
+            assert matches(x, y, data[pos+y*8+x%8]), ('HUD shifted', x, y)
         line = 88+2*y
         assert image.crop((80, line, 719, line+1)).tobytes() == image.crop(
             (80, line+1, 719, line+2)).tobytes(), ('Single raster in HUD', y)
@@ -552,7 +564,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     overlay = idle[(y-ay)*32+x-ax]
                 cell = STREET + STRIDE*(v//8) + 2*(u//8)
                 glyph = struct.unpack_from('<H', ram, cell)[0]
-                if not overlay and glyph < 0x1000:
+                if not overlay and 0x1c0 <= glyph < 0x1f0:
                     continue  # An enemy may have advanced since the screenshot.
                 index = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
                 if index:
@@ -618,7 +630,7 @@ def check_layers(ram, backdrop, camera, top):
 
 def projected_objects(ram, labels, camera, top):
     # Derive all permitted changes to the clean page from 16-bit object
-    # positions. This catches stale fish or enemy cells after a long fall.
+    # positions. This catches stale pickup or enemy cells after a long fall.
     def coord(lo, hi, i):
         return ram[labels[lo]+i] + 256*ram[labels[hi]+i]
 
@@ -630,10 +642,13 @@ def projected_objects(ram, labels, camera, top):
 
     cells = {}
     for section in range(WIDTH//SECTION):
-        if not ram[labels['got']+section]:
-            x = coord('fishX', 'fishXHi', section)
-            y = coord('fishY', 'fishYHi', section)
-            stamp(x, y, 2, 1, 0x163e)
+        for kind, glyph in enumerate((0x163e, 0x2f8, 0x2fc)):
+            slot = section+8*kind
+            if not ram[labels['got']+slot]:
+                x = coord('fishX', 'fishXHi', slot)
+                y = coord('fishY', 'fishYHi', slot)
+                # When the HUD hides row zero, row one still shows the bottom.
+                stamp(x, y, 2, 2 if kind else 1, glyph)
         for i in (section*2+1, section*2):
             x = coord('rats', 'ratHi', i)
             y = coord('ratY', 'ratYHi', i)
@@ -696,6 +711,30 @@ def check_collision(data, x, feet, grounded, ducked):
                 surface(x+23, feet) == 2), ('No supporting tile', x, feet)
 
 
+def check_pickups(ram, labels, mode):
+    flags = ram[labels['got']:labels['got']+24]
+    assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
+    counts = tuple(ram[labels[n]] for n in ('score', 'treats', 'yarn'))
+    assert counts == tuple(sum(flags[i:i+8]) for i in (0, 8, 16)), (counts, flags)
+    if mode in ('title', 'rerun', 'restart'):
+        assert counts == (0, 0, 0)
+    if mode == 'collect':
+        assert flags == (bytes([1])+bytes(7))*3, ('Expected all three street 1 items', flags)
+    if ram[labels['state']] == 1:
+        words = struct.unpack_from('<40H', ram, SCREEN+2)
+        digits = ram[labels['msg4']:labels['msg4']+10]
+        expected = [0x1600+d for d in ram[labels['msg1']:labels['msg1']+40]]
+        for i in range(ram[labels['hp']]):
+            expected[5+i] = 0x1600+labels['HEART']
+        for col, icon, n in zip((10, 16, 22), PICKUP_HUD, counts):
+            expected[col] = icon
+            expected[col+1] = 0x1600+digits[n]
+            expected[col+3] = 0x1600+digits[8]
+        expected[36] = 0x1600+digits[ram[labels['room']]+1]
+        assert words == tuple(expected), ('HUD and game state differ', words, expected)
+    print('Fish, treats and yarn', *counts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
@@ -704,7 +743,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
-                 'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'climb', 'summit',
+                 'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -749,6 +788,9 @@ def main():
     gfx = files['L1GFX']
     assert ram[0x58000:0x58f80] == gfx[:62*64]
     assert ram[0x58f80:0x59000] == gfx[62*64:64*64]
+    assert ram[0xbe00:0xc000] == files['LOOT'][:512]
+    assert ram[0x5fd00:0x5ff00] == files['LOOT'][512:]
+    check_pickups(ram, labels, args.mode)
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
     for addr in (SCREEN, HUD_WRAP):
         token = 0x1000 | ((top & 7) << 13) | ORIGIN
@@ -758,7 +800,7 @@ def main():
     for col in range(40):
         text = struct.unpack_from('<H', ram, SCREEN+2+2*col)[0]
         tail = struct.unpack_from('<H', ram, HUD_WRAP+2+2*col)[0]
-        assert text == 0x1601 or text in range(0x1602, 0x163e, 2)
+        assert text == 0x1601 or text in range(0x1602, 0x163e, 2) or text in PICKUP_HUD
         assert tail == (text | 1)
         assert ram[64*(text-1):64*text] == bytes([1])*64, 'Unsafe HUD predecessor'
         assert ram[64*tail:64*(tail+1)] == bytes([1])*64
@@ -787,6 +829,10 @@ def main():
     if args.mode == 'duck':
         assert digital == 2 and world_x == word('prevX') == camera == 0
         assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
+    if args.mode == 'collect':
+        assert abs(world_x-312) <= 6 and word('feet') == 584
+        assert get('grounded') and get('hp') == 3 and not digital
+        assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode == 'duck-crow':
         assert digital == 2 and world_x == word('prevX') and abs(world_x-382) <= 6
         assert get('grounded') and get('hp') == 3 and word('feet') == GROUND

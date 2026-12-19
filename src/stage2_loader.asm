@@ -347,6 +347,9 @@ ld_sum:       .word 0
 .if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
+.if (CW_LEN_LOOT != 1024 || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
+.if (LOOT < FOE_BASE+384 || LOOT+512 > $c000 || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
+.if (BACKDROP+CW_LEN_BACK > ICONS || ICONS != $5fd00 || ICONS+512 > $60000) { .error "HUD icon overlap" }
 ld_table:
     LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
     LdFile(ld_gfx2, ld_gfx3, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2, CW_PACK_GFX2)
@@ -361,13 +364,14 @@ ld_table:
     LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
     LdFile(ld_wall, ld_sneak, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
     LdFile(ld_sneak, ld_foes, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
-    LdFile(ld_foes, ld_names_end, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
+    LdFile(ld_foes, ld_loot, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
+    LdFile(ld_loot, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, CW_LEN_LOOT, CW_SUM_LOOT, CW_PACK_LOOT)
 ld_table_end:
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-.if (ld_table_end-ld_table != 12*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3d loader overlaps screen" }
+.if (ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 3e loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -385,8 +389,9 @@ ld_back:      .text "L1BACK,S,R"
 ld_wall:      .text "AMIWALL,S,R"
 ld_sneak:     .text "AMISNEAK,S,R"
 ld_foes:      .text "FOES,S,R"
+ld_loot:      .text "LOOT,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3D1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3E - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

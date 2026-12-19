@@ -74,11 +74,9 @@ vertical:
 
 #import "collision.asm"
 
+// Type-major arrays. Within each set, the current street selects
+// exactly one pickup. All three are optional and have independent flags.
 collect:
- ldx room
- lda got,x
- bne enemies
- // The old two-pixel ranges become [-18,12) and [0,30).
  clc
  lda worldX
  adc #18
@@ -86,28 +84,48 @@ collect:
  lda worldX+1
  adc #0
  sta centre+1
+ ldx room
+!pickup:
+ lda got,x
+ bne !next+
+ // Preserve the original fish reach, with both high bytes checked.
  sec
  lda centre
  sbc fishX,x
  tay
  lda centre+1
  sbc fishXHi,x
- bne enemies
+ bne !next+
  cpy #30
- bcs enemies
+ bcs !next+
  sec
  lda feet
  sbc fishY,x
  tay
  lda feet+1
  sbc fishYHi,x
- bne enemies
+ bne !next+
  cpy #30
- bcs enemies
- inc score
+ bcs !next+
  inc got,x
- lda #48
+ txa
+ lsr
+ lsr
+ lsr
+ tax
+ inc score,x
+ lda pickupNote,x
  jsr beep
+ jmp enemies
+!next:
+ txa
+ clc
+ adc #CW_ROOMS
+ tax
+ cmp #PICKUPS
+ bcc !pickup-
+ jmp enemies
+pickupNote: .byte 48,60,72
 enemies:
  lda surface
  cmp #WATER

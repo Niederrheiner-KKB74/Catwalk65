@@ -1,4 +1,4 @@
-"""Stage 3d. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3e. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -279,8 +279,14 @@ def tables():
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
     lines = hud.splitlines()
     digits = lines[4].split('.byte ')[1].split(',')
-    msg = lines[1].split('.byte ')[1].split(',')
-    msg[35] = digits[len(STREET)]
+    # Reuse the established letters, digits and slash. Three reserved
+    # low bytes select the guarded miniatures in the next FCM bank.
+    play = lines[1].split('.byte ')[1].split(',')
+    msg = ['0']*40
+    msg[1:4] = play[4:7]       # AMI
+    msg[28:35] = play[24:31]   # STRASSE
+    for col in (11, 17, 23, 36):
+        msg[col:col+3] = [digits[0], play[34], digits[len(STREET)]]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
     # Move the read-only text to ACTORS after the WZ history is released.
     text = bytearray()
@@ -290,6 +296,8 @@ def tables():
         lines[n] = f'.label msg{n} = ACTOR_BASE+{len(text)}'
         text.extend(code or 1 for code in codes)
     assert len(text) == 170
+    for col, code in zip((10, 16, 22), (0xf6, 0xf8, 0xfa)):
+        text[40+col] = code
     (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
     lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.
@@ -308,8 +316,19 @@ def tables():
             for h in (top, bottom))
     for label, coords in zip(('vineX', 'vineTop', 'vineBottom'), zip(*TRELLISES)):
         positions(label, coords)
-    positions('fishX', [n*SECTION+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
-    positions('fishY', [p[1][2]*8-16 for p, _ in STREET])
+    # The first eight entries retain the original gold fish. A biscuit
+    # sits on each first awning. The yarn climbs one shelf per street.
+    items = []
+    for kind in range(3):
+        for n, (platforms, _) in enumerate(STREET):
+            shelf, offset = ((1, 2), (0, 6), (n+2, 2))[kind]
+            left, right, row = platforms[shelf]
+            assert left+offset+2 <= right
+            # Keep the first ball entirely above the street-level HUD.
+            height = 24 if kind == 2 else 16
+            items.append((n*SECTION+(left+offset)*8, row*8-height))
+    positions('fishX', [x for x, _ in items])
+    positions('fishY', [y for _, y in items])
     start, lo, hi, floor = zip(*patrols())
     # A charge or dive never crosses a page. See enemies.asm.
     for i in (2, 6, 10, 14):
@@ -322,7 +341,6 @@ def tables():
 
     positions('ratY', floor)
     lines.append('homeY: .byte ' + ','.join(str(v & 255) for v in floor))
-    lines.append('fishTiles: .word ' + ','.join(['(FISH >> 6),(FISH >> 6)+1']*len(STREET)))
     (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 
