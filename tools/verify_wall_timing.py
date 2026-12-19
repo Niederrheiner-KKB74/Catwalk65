@@ -10,6 +10,9 @@ UP, LEFT, RIGHT, SWAT, FIRE2 = 1, 4, 8, 16, 32
 BYTES = """state room hp score hurt timer phase last keys edge face vy grounded jumping
            landing surface attack sound pan wallTime wallDir lastWall kickTicks viewDX""".split()
 WORDS = 'worldX prevX feet camera cameraY viewX viewY viewFeet'.split()
+# Stage 3d replaces six patrols. Keep every unchanged rat and all of
+# Ami's state, including health, attack and sound, in the comparison.
+RAT_SLOTS = tuple(i for i in range(16) if i not in (1, 2, 6, 9, 10, 14))
 
 
 def load(directory):
@@ -47,8 +50,9 @@ def replay(build, x, inputs):
         call('projectFrame')
         state = {key: ram[s[key]] for key in BYTES}
         state.update((key, cpu.WordAt(s[key])) for key in WORDS)
-        for key in ('rats', 'ratHi', 'dir', 'got'):
-            state[key] = bytes(ram[s[key]:s[key]+(8 if key == 'got' else 16)])
+        state['got'] = bytes(ram[s['got']:s['got']+8])
+        for key in ('rats', 'ratHi', 'dir'):
+            state[key] = bytes(ram[s[key]+i] for i in RAT_SLOTS)
         yield state
 
 

@@ -1,4 +1,4 @@
-"""Exercise the Stage 3c collision code directly from the assembled disk.
+"""Exercise the Stage 3d collision code directly from the assembled disk.
 
 Run from build/ after tools/build.py. The oracle expands L1COL without
 using the generator or any of the engine's lookup tables.
@@ -247,8 +247,8 @@ def verify():
     def rat_y(i):
         return get('ratY', i) + 256*get('ratYHi', i)
 
-    # Leave Ami at the start. All four elevated patrols must turn at
-    # both ends of their ledge, even when their street is not visible.
+    # Leave Ami at the start. The two balcony rats must still turn at
+    # both ends of their ledge. The crows stay on their perches.
     elevated = (1, 5, 9, 13)
     setup(0, patrols=True)
     assert tuple(i for i in range(16) if rat_y(i) < GROUND) == elevated
@@ -263,7 +263,8 @@ def verify():
     for i, seen in visited.items():
         left, right, _ = next(span for span in ledges if span[0] <= min(seen) < span[1]
                               and span[2] == rat_y(i))
-        assert seen == set(range(left, right-23, 2)), (i, seen)
+        expected = {(left+right-24)//2} if i in (1, 9) else set(range(left, right-23, 2))
+        assert seen == expected, (i, seen)
 
     for i in elevated:
         setup(0, patrols=True)

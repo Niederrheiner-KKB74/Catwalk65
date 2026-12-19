@@ -159,11 +159,7 @@ drawSection:
  tay
  lda dst,y
  sta base
- lda #0
- ldy dir,x
- bpl !+
- lda #1
-!:
+ jsr actorPose
  jsr actor
 !skip:
  ldx index

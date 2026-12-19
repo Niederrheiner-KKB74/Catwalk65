@@ -24,6 +24,16 @@ def awning_keys(t, hold=1):
     return (8 if right else 4) | (16 if swat else 0) | int(jump)
 
 
+def dog_keys(t, quiet=True):
+    """Jump the first puddle and pass the street 2 dog without swatting it."""
+    if t < 266:
+        return awning_keys(t, hold=4)
+    # From x=532 to x=726 either sneak for 194 ticks or run for 97.
+    if quiet:
+        return 10 if t < 460 else 0
+    return 8 if t < 363 else 0
+
+
 def view(get, word):
     def signed(n):
         return (n+128) % 256 - 128

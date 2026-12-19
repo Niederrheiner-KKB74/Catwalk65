@@ -50,6 +50,7 @@ DATA_FILES = (
     ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 36*1024+64),
+    ('FOES', 'foes.bin', 'FOES', 28*512),
 )
 
 
@@ -86,13 +87,13 @@ def stage2_files(gen):
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         if name == 'ACTORS':
-            # Both rat poses share one crop. Retain the full originals on disk.
+            # All enemy poses use the last 16 rows of the 24x24 canvas.
             rats = data[768:]
             rows = [i % 24 for i in range(48) if any(rats[i*24:i*24+24])]
             if not rows or min(rows) < 8:
                 sys.exit('Rat compositor needs a transparent first tile row')
-            constants.append(f'.const CW_RAT_TOP = {min(rows)}')
-            constants.append(f'.const CW_RAT_ROWS = {max(rows)-min(rows)+1}')
+            constants.append('.const CW_RAT_TOP = 8')
+            constants.append('.const CW_RAT_ROWS = 16')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
         constants.append(f'.const CW_LEN_{suffix} = {size}')
         if name in ('L1MAP', 'L1LOW'):
@@ -170,8 +171,8 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x4000:
-        sys.exit('PRG must end before the display at $4000')
+    if 0x2001 + len(data) - 2 > 0x4400:
+        sys.exit('PRG must end before the display at $4400')
 
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')

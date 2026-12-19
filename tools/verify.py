@@ -1,4 +1,4 @@
-"""Run Stage 3c from build/ with py65 and an independent pixel reference.
+"""Run Stage 3d from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -21,10 +21,9 @@ s = symbols()
 files = assets()
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
-from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND, patrols
+from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
-rat_feet = [p[3] for p in patrols()]
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
@@ -33,6 +32,10 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
+# New characters must not disturb any of the approved street or Ami data.
+baseline = (root/'releases/stage3c/CATWALK65.D81').read_bytes()
+for name in files.keys() - {'CATWALK', 'FOES'}:
+    assert files[name] == decode_wz(d81.read_file(baseline, name)), name
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
@@ -87,9 +90,9 @@ world = files['L1MAP'] + files['L1LOW']
 cache = range(0x1000, 0x1600)
 font = range(0x1600, 0x163e)
 fish = range(0x163e, 0x1640)
-dynamic = range(0x1b0, 0x1f0)
+dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
-SCREEN, PAGE, STRIDE = 0x4000, 0x5600, 192
+SCREEN, PAGE, STRIDE = 0x4400, 0x5a00, 192
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
@@ -122,7 +125,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j == s['wallJob'] else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['foeJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -132,6 +135,10 @@ class Ram(list):
             assert n in (2, 80, 82) and dst == 0x7c00
             assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
+        elif j == s['foeJob']:
+            pose, off = divmod(src-0x8330000, 512)
+            assert 0 <= pose < 28 and off == 0 and n == 384 and dst == 0xbc00
+            assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
             assert 84 <= pose < 168
@@ -163,7 +170,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['wallJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['wallJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -673,6 +680,49 @@ def test_fire2():
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
 
 
+def enemy_trip(preview):
+    """Three short PAL runs. Start near each encounter, then use port 2."""
+    frames = []
+    for mode, start, slot, count in (('quiet', 546, 2, 200),
+                                      ('jump', 546, 2, 105),
+                                      ('duck', 340, 1, 100)):
+        game_start()
+        frame(239, 255)
+        setup(start, start-132)
+        call('render')
+        cpu.pc = s['loop']
+        shown = set()
+        for f in range(1, count+1):
+            t = (4*f+4)//5 - 1
+            if mode == 'quiet':
+                keys = 8 if t < 10 or t >= 138 else 10
+            elif mode == 'jump':
+                keys = 8 + int(t == 25)
+            else:
+                keys = 8 if t < 23 or t >= 46 else 2
+            frame(255-keys, 255)
+            assert get('hp') == 3, (mode, t)
+            shown.add(get('foeFrame', slot))
+            if mode == 'quiet':
+                assert not get('foePhase', slot)
+            if preview and f % 2:
+                image = snap(render=False).crop((56, 72, 264, 200))
+                image = image.resize((624, 384), Image.Resampling.NEAREST)
+                image.putpalette(rgb)
+                frames.append(image)
+        assert value16('worldX') > coord('ratStart', slot) + 32
+        if mode == 'quiet':
+            assert shown == {8, 9}, shown
+        elif mode == 'jump':
+            assert {10, 11, *range(4, 8), *range(12, 16)} <= shown, shown
+        else:
+            assert {16, 23, *range(18, 22), *range(24, 28)} <= shown, shown
+    if preview:
+        frames[0].save('stage3d.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print('405 PAL frames sneaking past and jumping over a dog and ducking a crow OK')
+
+
 def sneak_trip(preview):
     """Approach the planter in street 3. Use only real inputs after setup."""
     game_start()
@@ -795,6 +845,10 @@ def wall_trip(preview, delay=0):
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
+    sys.exit(0)
+if '--preview' in sys.argv or '--enemy-preview' in sys.argv or len(sys.argv) == 1:
+    enemy_trip('--preview' in sys.argv or '--enemy-preview' in sys.argv)
+if '--enemy-preview' in sys.argv:
     sys.exit(0)
 if '--preview' in sys.argv or '--sneak-preview' in sys.argv or len(sys.argv) == 1:
     sneak_trip('--preview' in sys.argv or '--sneak-preview' in sys.argv)
@@ -1005,6 +1059,28 @@ print('Walk-off without a false jump pose OK')
 icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes()
 
 
+def enemy_pixels(i):
+    kind, phase = get('foeKind', i), get('foePhase', i)
+    left = get('dir', i) == 255
+    if not kind:
+        return rats[left]
+    if kind == 1:
+        if 1 <= phase <= 12:
+            pose = 2 + phase//4 % 2
+        elif 13 <= phase <= 60:
+            pose = 4 + phase//4 % 4
+        else:
+            pose = get('timer')//16 % 2
+        pose += 8*left
+    else:
+        pose = 16 + 6*left
+        if 1 <= phase <= 12:
+            pose += 1
+        elif 13 <= phase <= 42:
+            pose += 2 + phase//2 % 4
+    return bytes(192) + files['FOES'][pose*512:pose*512+384]
+
+
 def compare(cat=0):
     left, top = camera(), value16('cameraY')
     expected = backdrop(left, top)
@@ -1022,8 +1098,8 @@ def compare(cat=0):
                 expected.paste(icon, (x-left, coord('fishY', room)-top), icon.point(lambda i: 0 if i == 4 else 255))
         for i in (room*2+1, room*2):
             if rat_x(i) != 65535:
-                rat = Image.frombytes('L', (24, 24), rats[int(get('dir', i) == 255)])
-                overlay(rat, rat_x(i), rat_feet[i]-24)
+                actor = Image.frombytes('L', (24, 24), enemy_pixels(i))
+                overlay(actor, rat_x(i), coord('ratY', i)-24)
     if not get('hurt') & 4:
         x = max(left & ~7, value16('worldX')-4)
         overlay(ami_frames[cat], x, value16('feet')-24)
@@ -1101,6 +1177,29 @@ setup()
 assert len(seen) == 168*8
 print('168 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
+
+# Read back the physical FCM tiles for all 28 poses in both directions.
+# Vary the camera by one pixel and the actor by two, its native step.
+seen_foes = set()
+for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22))]:
+    home = coord('ratStart', i)
+    setup(home-80, home-196, BOTTOM-8)
+    y = coord('ratY', i)
+    for left in (0, 1):
+        m[s['dir']+i] = 255 if left else 1
+        for ix, phase in enumerate(phases):
+            m[s['foePhase']+i] = phase
+            m[s['timer']] = 16 if ix == 1 else 0
+            expected_pose = (0 if i == 2 else 16) + left*len(phases) + ix
+            for offset in range(8):
+                m[s['ratY']+i] = (y-offset) & 255
+                m[s['rats']+i] = (home+2*offset) & 255
+                set_word('camera', home-196+offset)
+                compare()
+                assert get('foeFrame', i) == expected_pose
+                seen_foes.add((expected_pose, offset))
+assert len(seen_foes) == 28*8
+print('All 28 enemy poses at eight pixel offsets match the source across DMA and FCM')
 
 # Partial actors at both edges, a byte wrap and the last clipped column.
 for left in [0, 8, 255, 256, 511, 512, 2047, 2048, RIGHT-1, RIGHT] + [

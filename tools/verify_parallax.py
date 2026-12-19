@@ -9,6 +9,9 @@ from py65.devices.mpu6502 import MPU
 from verify_loader import assets, symbols
 
 
+SCREEN, PAGE = 0x4400, 0x5a00
+
+
 def verify():
     files, labels = assets(), symbols()
     data = files['L1BACK']
@@ -44,7 +47,7 @@ def verify():
             size, src, bank, dst, target, modulo = unpack_from('<HHBHBH', self, j+3)
             assert (size, bank, target, modulo) == (82, 5, 0, 0)
             assert 0xa800 <= src <= 0xc300-size
-            row, slot = divmod(dst-0x5600, 192)
+            row, slot = divmod(dst-PAGE, 192)
             assert 2 <= row <= 25 and slot == 2
             offset = src-0xa800
             self[dst:dst+size] = data[offset:offset+size]
@@ -89,11 +92,11 @@ def verify():
         assert ram.transfers-before == (0 if coarse == last else 19)
         last = coarse
         for row in range(1, 26):
-            street, = unpack_from('<H', ram, 0x4000+row*192+88)
+            street, = unpack_from('<H', ram, SCREEN+row*192+88)
             assert street == 0x1000 + 7-x%8
             if row == 1:
                 continue
-            offset = 0x5600+row*192
+            offset = PAGE+row*192
             token, = unpack_from('<H', ram, offset)
             hx, hy = (0, 0) if row < 7 else (x//2, y//2-252)
             line = 8*row-y%8+hy

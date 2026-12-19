@@ -1,3 +1,42 @@
+# Stage 3d memory map
+
+Changes from [Stage 3c](#stage-3c-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010–$20F4 | KERNAL names including FOES and startup messages |
+| $2100–$3C94 | Engine, state, renderer, exit and PAL sampler |
+| $28E1–$2970 | Wall jump state, checks and offsets |
+| $2971–$2AAD | Trellis grip and movement |
+| $2AAE–$2AAF | Horizontal step size and ducked flag |
+| $3333–$3362 | Trellis X and Y tables |
+| $33E3–$3412 | Enemy feet, high bytes and original low bytes for reset |
+| $36A2–$36B1 | Kind per slot, 0 rat, 1 dog, 2 crow |
+| $36B2–$36C1 | Encounter counter per slot |
+| $36C2–$36D1 | Last rendered FOES pose per slot |
+| $36D2–$388A | Enemy logic, pose selection and DMA descriptor at $3821–$3831 |
+| $3A48–$3A59 | Cached Ami pose and DMA descriptor |
+| $3C62–$3C94 | PAL sampler |
+| $3C95–$3E8F | 507 bytes free |
+| $3E90–$43E7 | Loader, twelve descriptors at $4323–$43D6 and checksum error text |
+| $43E8–$43FF | 24 bytes free before the startup window |
+| $4400–$83FF | 16 KiB WZ history during disk input only |
+| $4400–$59BF | Visible screen after startup, 29 rows of 96 words |
+| $5A00–$6FBF | Clean page after startup |
+| $7000–$7BFF | Four 768-byte actor buffers, FCM words $01C0–$01EF |
+| $7C00–$7CFF | Probe and checksum page, then projection scratch |
+| $7D00–$847F | Resident ACTORS data after all twelve reads |
+| $8500–$B4FF | Collision map |
+| $B600–$B601 | Peak logical PAL line count |
+| $B700–$BB3F | Shared wall, trellis and low Ami pose |
+| $BC00–$BD7F | One enemy pose, 24 by 16 pixels |
+| $8330000–$83337FF | Expanded FOES, 28 records of 512 bytes |
+
+The history ring crosses $8000 and wraps at $8400. The probe occurs
+before decoding. The loader installs ACTORS and uses the checksum page
+only after the last stream has been expanded. All eleven earlier Attic
+slots and their contents are unchanged.
+
 # Stage 3c memory map
 
 Changes from [Stage 3b](#stage-3b-memory-map), with inclusive addresses.

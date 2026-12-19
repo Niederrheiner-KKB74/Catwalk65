@@ -1,7 +1,7 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3c](stage3c.md)
-is the hardware-confirmed baseline. Stage 3d is next.
+is the hardware-confirmed baseline. [Stage 3d](stage3d.md) is in hardware testing.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -11,7 +11,7 @@ is the hardware-confirmed baseline. Stage 3d is next.
 | 3a1 | Wall contact, sliding and push-off animation |
 | [3b](stage3b.md) | Climbing on flowering trellises |
 | [3c](stage3c.md) | Crouching and sneaking |
-| 3d | Enemy behaviour and additional enemy types |
+| [3d](stage3d.md) | Enemy behaviour and additional enemy types |
 | 3e | Collectibles |
 | 3f | Nine lives, energy and damage |
 | 3g | Sleeping spots as checkpoints |

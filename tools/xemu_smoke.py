@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3c smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3d smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -18,7 +18,7 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
-from verify_pace import awning_keys, trellis_keys, view, wall_keys
+from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
@@ -26,8 +26,8 @@ GROUND = HEIGHT-24
 GOAL = WIDTH-48
 SECTION = 512
 STRIDE = 192
-SCREEN = 0x4000
-PAGE = 0x5600
+SCREEN = 0x4400
+PAGE = 0x5a00
 HUD_WRAP = SCREEN + STRIDE
 STREET = SCREEN + 45*2
 AMI = SCREEN + 89*2
@@ -135,9 +135,11 @@ def play(hwnd, mode):
         'slide': (wall_keys, 4, 75),
         'trellis': (trellis_keys, True, 165),
         'trellis-top': (trellis_keys, False, 245),
+        'quiet': (dog_keys, True, 482),
+        'alarm': (dog_keys, False, 425),
     }
     if mode in routes:
-        route, hold, duration = routes[mode]
+        route, option, duration = routes[mode]
         # Leave ample time for each key edge. The longer route ends
         # with the street 3 awning tile in cache slot $15ff.
         start = time.monotonic()
@@ -145,7 +147,7 @@ def play(hwnd, mode):
         for t in range(duration):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             # Keep pressing left instead of triggering the rebound at tick 69.
-            new = 4 if mode == 'slide' and t >= 69 else route(t, hold=hold)
+            new = 4 if mode == 'slide' and t >= 69 else route(t, option)
             for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c),
                                       (1, 8, 0x48), (2, 2, 0x50)):
                 if (old ^ new) & bit:
@@ -388,37 +390,86 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
     return x, y - top % 8, pose
 
 
-def check_ami_pixels(image, colors, frames, ami, blinking):
+def check_ami_pixels(image, colors, frames, ami, blinking, foes):
     # A screenshot can predate the final RAM dump. Match the silhouette
     # and every coloured pixel against a single complete pose, even in
-    # motion. Ami has a dedicated palette. Xemu drops red bit zero.
+    # motion. Find Ami by her unique colours, then check the shared
+    # highlights as well. Xemu drops red bit zero.
     palette = [(r & 254, g, b) for r, g, b in colors]
     ink = {color: i for i, color in enumerate(palette) if i >= 32}
     assert len(ink) == 16 and set(ink).isdisjoint(palette[:32])
+    shared = set(foes) & set(ink.values())
     pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
-              if (c := image.getpixel((80+2*x, 88+2*y))) in ink]
+              if (c := image.getpixel((80+2*x, 88+2*y))) in ink and ink[c] not in shared]
     if blinking and not pixels:
         return
     assert pixels, 'No RRB pixels in screenshot'
     for i in range(POSES):
         frame = frames[i*768:(i+1)*768]
-        wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c]
+        wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c and c not in shared]
         dx, dy = pixels[0][0]-wanted[0][0], pixels[0][1]-wanted[0][1]
         if abs(dx-ami[0]) <= MAX_SHIFT and abs(dy-ami[1]) <= 32:
-            if pixels == [(x+dx, y+dy, c) for x, y, c in wanted]:
+            if pixels != [(x+dx, y+dy, c) for x, y, c in wanted]:
+                continue
+            if all(image.getpixel((80+2*(dx+j%32), 88+2*(dy+j//32))) == palette[c]
+                   for j, c in enumerate(frame) if c in shared):
                 print('Complete RRB pose', i, 'at', dx, dy)
                 return i
     raise AssertionError('Ami has missing, shifted or stale pixels')
 
 
-def check_picture(mode, ram, files, camera, top, feet, ami, blinking, frames):
+def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
+    # These routes end with the camera still and no overlap with Ami.
+    # In each case the actor is aligned to the foreground tile grid.
+    if mode == 'settle':
+        slot, kind, x, feet, poses = 1, 2, 416, 696, (16, 22)
+    else:
+        slot, kind, x, feet, poses = 2, 1, 632, GROUND, (8, 9)
+
+    def field(name):
+        return ram[labels[name]+slot]
+
+    assert field('foeKind') == kind and field('foePhase') == 0, 'Expected a resting enemy'
+    assert field('rats') + 256*field('ratHi') == x and field('ratY') + 256*field('ratYHi') == feet
+    pose = field('foeFrame')
+    assert pose in poses, ('Unexpected enemy pose', slot, pose)
+    left, y0 = x-camera, feet-16-top
+    assert 0 <= left <= 296 and 8 <= y0 <= 184
+
+    def pixels(base):
+        # Decode the six tiles directly from each page of FCM words.
+        start = base + 45*2 + (feet//8-2-top//8)*STRIDE + (x//8-camera//8)*2
+        for row in range(16):
+            words = struct.unpack_from('<3H', ram, start+row//8*STRIDE)
+            for word in words:
+                pos = word*64 + row%8*8
+                yield from ram[pos:pos+8]
+
+    background = bytes(pixels(PAGE))
+
+    def composite(n):
+        art = frames[n*512:n*512+384]
+        assert len(art) == 384 and any(art)
+        return bytes(a or b for a, b in zip(art, background))
+
+    assert bytes(pixels(SCREEN)) == composite(pose), ('Wrong enemy pixels', slot, pose)
+    # A blink or a moving Z can separate the screenshot from the dump.
+    # Index zero exposes the parallax layer behind the facade.
+    for shown in poses:
+        if all(not c or matches(left+i%24, y0+i//24, c) for i, c in enumerate(composite(shown))):
+            print('Complete FOES pose', shown, 'at', left, y0, 'RAM pose', pose)
+            return
+    raise AssertionError(('Enemy missing or torn in screenshot', slot))
+
+
+def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, frames):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
     palette = Path('gen/palette.bin').read_bytes()
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
-    shown = check_ami_pixels(image, colors, frames, ami, blinking)
+    shown = check_ami_pixels(image, colors, frames, ami, blinking, files['FOES'])
     if mode in ('duck', 'sneak'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'slide':
@@ -447,6 +498,9 @@ def check_picture(mode, ram, files, camera, top, feet, ami, blinking, frames):
     def matches(x, y, index):
         rgb = image.getpixel((80+2*x, 88+2*y))
         return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
+
+    if mode in ('settle', 'quiet', 'alarm'):
+        check_resting_foe(mode, ram, labels, files['FOES'], camera, top, matches)
 
     # Inspect both physical rasters of every HUD line. X=719 belongs
     # to the right border and was checked above.
@@ -479,7 +533,7 @@ def check_picture(mode, ram, files, camera, top, feet, ami, blinking, frames):
                 cell = STREET + STRIDE*(v//8) + 2*(u//8)
                 glyph = struct.unpack_from('<H', ram, cell)[0]
                 if not overlay and glyph < 0x1000:
-                    continue  # A moving rat may have advanced since the screenshot.
+                    continue  # An enemy may have advanced since the screenshot.
                 index = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
                 if index:
                     front_count += 1
@@ -544,7 +598,7 @@ def check_layers(ram, backdrop, camera, top):
 
 def projected_objects(ram, labels, camera, top):
     # Derive all permitted changes to the clean page from 16-bit object
-    # positions. This catches stale fish or rat cells after a long fall.
+    # positions. This catches stale fish or enemy cells after a long fall.
     def coord(lo, hi, i):
         return ram[labels[lo]+i] + 256*ram[labels[hi]+i]
 
@@ -552,7 +606,7 @@ def projected_objects(ram, labels, camera, top):
         if -24 <= x - (camera & ~7) < 328 and 0 <= y - (top & ~7) < 208:
             for j in range(skip, height):
                 for i in range(width):
-                    cells[x//8+i, y//8+j] = first + j*width+i
+                    cells[x//8+i, y//8+j] = first + (j-skip)*width+i
 
     cells = {}
     for section in range(WIDTH//SECTION):
@@ -564,7 +618,8 @@ def projected_objects(ram, labels, camera, top):
             x = coord('rats', 'ratHi', i)
             y = coord('ratY', 'ratYHi', i)
             if x != 0xffff:
-                stamp(x, y-24, 4, 4, 0x1b0 + 16*(i % 4), skip=1)
+                # The transparent top row consumes no FCM words.
+                stamp(x, y-24, 4, 4, 0x1c0 + 12*(i % 4), skip=1)
     return cells
 
 
@@ -629,7 +684,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
-                 'trellis', 'trellis-top', 'duck', 'sneak', 'climb', 'summit',
+                 'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -700,9 +755,10 @@ def main():
     if args.mode == 'reverse':
         assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
         assert get('pan') == 255 and abs(centre-176) <= 2, 'Left look-ahead missing'
-        # The returning camera passes under the first balcony rat.
-        rat = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
-        assert 392 <= rat <= 440 and camera <= rat <= camera+296
+    if args.mode in ('reverse', 'quiet', 'alarm'):
+        # All three routes swat through the first dive on the way out.
+        crow = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
+        assert ram[labels['foeKind']+1] == 2 and crow == 0xffff, 'First crow survived the swat'
     # The keypad sends no POTX events. Either fixed input level must
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
@@ -711,6 +767,13 @@ def main():
     if args.mode == 'duck':
         assert digital == 2 and world_x == word('prevX') == camera == 0
         assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
+    if args.mode in ('quiet', 'alarm'):
+        # Both routes stop beyond the same dog, well before the next
+        # puddle. No attack, damage flash or held direction should remain.
+        assert abs(world_x-726) <= 6 and world_x == word('prevX') and get('room') == 1
+        assert not digital and get('grounded') and word('feet') == GROUND
+        assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
+        assert get('hp') == (3 if args.mode == 'quiet' else 2), 'Unexpected dog damage'
     if args.mode in ('bin', 'bin-jump', 'sneak'):
         assert get('room') == 2 and get('grounded') and not digital
         assert get('hp') == 2 and not get('hurt'), 'Expected one puddle hit and recovery'
@@ -772,7 +835,7 @@ def main():
     streamed = wall[:-64] + files['AMISNEAK']
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
-    check_picture(args.mode, ram, files, camera, top, feet, ami, get('hurt') > 0, frames)
+    check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames)
     print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 
 

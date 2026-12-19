@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3c.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3d.md for Xemu.
 """
 import re
 import struct
@@ -23,6 +23,7 @@ SLOTS = {
     'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
     'AMIWALL': (0x8310000, None, 'ami_wall.bin'),
     'AMISNEAK': (0x8320000, None, 'ami_sneak.bin'),
+    'FOES': (0x8330000, None, 'foes.bin'),
 }
 
 
@@ -51,6 +52,7 @@ def assets():
         assert set(struct.unpack('<24576H', files[name])) <= valid, name
     assert len(files['AMIWALL']) == 48*1024+64
     assert len(files['AMISNEAK']) == 36*1024+64
+    assert len(files['FOES']) == 28*512
     assert len(files['ACTORS']) == 768+1152
     assert files['ACTORS'][:256] == Path('gen/hud.bin').read_bytes()
     assert files['ACTORS'][256:768] == (Path('gen/ami_columns.bin').read_bytes() +
@@ -82,7 +84,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert 0x3998 <= j and j+17 <= 0x4000
+        assert 0x3e90 <= j and j+17 <= 0x4400
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -100,7 +102,7 @@ class StartupRam(list):
                 # permit a transfer to an adjacent file or a stale page.
                 offset = self.emitted
                 assert dst == SLOTS[self.stream][0]+offset
-                assert src == 0x4000 + offset % 0x4000 and src % 256 == 0
+                assert src == 0x4400 + offset % 0x4000 and src % 256 == 0
                 assert n == min(256, len(self.expected[self.stream])-offset)
                 self.emitted += n
             if self.fault != 'no attic':
@@ -136,6 +138,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     ram.expected = files
     program = files['CATWALK']
     assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
+    assert 0x2001+len(program)-2 <= 0x4400, 'PRG overlaps WZ history'
     for i, name in enumerate(SLOTS):
         p = labels['ld_table'] - 0x2001 + 2 + i*15 + 9
         assert struct.unpack_from('<HHH', program, p) == (
@@ -234,7 +237,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3C - ATTIC OK' in text
+        assert 'CATWALK65 3D - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -274,12 +277,12 @@ def header(n):
 
 def test_wz(files, labels, streams):
     """Hand-coded WZ streams, independent of the production encoder."""
-    # Repeat ABC across the history buffer boundary with a distance-3
-    # match, then copy 16 KiB plus 5 at the maximum legal distance.
-    ring = (b'ABC'*5462)[:16384]
+    # A period of seven exposes a premature read wrap at $8000 as well as
+    # errors at the true $8400 boundary. Then copy at maximum distance.
+    ring = (b'ABCDEFG'*2341)[:16384]
     raw = ring + ring + ring[:5]
     end = bytes(3)
-    body = (b'\x3fABC\x03\x00' + ext(16381-19) +
+    body = (b'\x7fABCDEFG\x07\x00' + ext(16377-19) +
             b'\x0f\x00\x40' + ext(16389-19) + end)
     stream = header(len(raw)) + body
     assert unpack(stream) == raw
@@ -353,4 +356,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3c loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3d loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

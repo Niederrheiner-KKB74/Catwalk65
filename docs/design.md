@@ -1,3 +1,53 @@
+# Stage 3d — Sleeping dogs and diving crows
+
+The two slots per street now carry a kind, a phase counter and a
+last displayed pose. [Enemy logic](../src/enemies.asm) reuses the
+world positions, direction and removal marker from
+[Stage 2h](stage2h.md). Ten rats continue their original patrols.
+In streets 2, 4, 6 and 8 a dog sleeps at X=120 within the street.
+In streets 1 and 5 a crow guards the balcony at X=416, Y=696.
+
+## Encounters at 40 Hz
+
+Only Ami's street can start an attack. Each approach zone fits within
+one 256-pixel page. The high bytes must match before the engine takes
+the horizontal distance. A dog hears ordinary steps, landings and
+swats on the pavement within 56 pixels. Quiet movement or stopping
+leaves it asleep. A crow notices Ami within 64 pixels when her paws
+reach Y=720 or lower on the screen. A perched bird can still hit
+Ami on the balcony using the usual contact test.
+
+| Phase | Dog | Crow |
+|---|---|---|
+| Idle | Sleep with a blue Z | Perch |
+| Warning | Ticks 1–12, sit up, show an exclamation mark | Ticks 1–12, raise wings |
+| Approach | 13–36, charge 48 pixels | 13–22, move 20 pixels sideways and 30 down |
+| Low flight | — | 23–32, hold above the pavement |
+| Return | 37–60, retrace the charge | 33–42, climb back to the balcony |
+| Rest | 61–92 | 43–74 |
+
+The warning locks the direction. Each active timer advances off screen.
+Dogs only hurt Ami during a charge or return. Crouching on the pavement
+protects against the crow. Its feet stop 18 pixels above ground,
+leaving two pixels clear above a 16-pixel crouch. Only in flight
+does contact extend up to 21 pixels above Ami's paws, catching the
+ears of a standing cat on the last two steps of the dive. Fire 1
+uses the existing directional swat and removes a foe until the next round. The 90-tick damage timer,
+three hearts and fish score remain unchanged. A reset restores both
+coordinates even during a dive.
+
+## Drawing an encounter
+
+[foes.py](../assets/source/foes.py) draws eight dog and six crow
+poses per direction in the existing palette. The loader expands FOES
+into Attic RAM. For each visible new actor the renderer copies 384
+bytes to $BC00 and composites them before reusing the buffer. Rats
+still use their resident frames. All poses leave the first eight
+lines of a 24×24 canvas clear. The compositor therefore stores only
+the last three tile rows, including room for fine offsets. Four
+slots save 1 KiB in total, allowing the two screen pages and the
+loader to move up. See the [memory map](memory_map.md).
+
 # Stage 3c — Crouching and sneaking
 
 [Ground input](../src/sneak.asm) gives the existing trellis grip the

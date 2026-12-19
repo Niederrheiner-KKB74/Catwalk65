@@ -1,4 +1,4 @@
-"""Stage 3c. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3d. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -311,11 +311,17 @@ def tables():
     positions('fishX', [n*SECTION+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
     positions('fishY', [p[1][2]*8-16 for p, _ in STREET])
     start, lo, hi, floor = zip(*patrols())
+    # A charge or dive never crosses a page. See enemies.asm.
+    for i in (2, 6, 10, 14):
+        assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
+    for i in (1, 9):
+        assert (start[i], floor[i]) == ((i//2)*SECTION+416, 696)
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)
 
     positions('ratY', floor)
+    lines.append('homeY: .byte ' + ','.join(str(v & 255) for v in floor))
     lines.append('fishTiles: .word ' + ','.join(['(FISH >> 6),(FISH >> 6)+1']*len(STREET)))
     (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 

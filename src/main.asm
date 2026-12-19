@@ -11,9 +11,9 @@
 .const COLLISION = $8500
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
-.const LOADER = $3ac0
-.const SCREEN = $4000
-.const PAGE = $5600
+.const LOADER = $3e90
+.const SCREEN = $4400
+.const PAGE = $5a00
 .const PITCH = 96*2
 .const BACKDROP = $5a800
 // The first sky directory page ends in two zero glyphs. The second
@@ -36,8 +36,8 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX < 64*64 || ((CW_LEN_GFX | CW_LEN_GFX2 | CW_LEN_GFX3) & 63) != 0) { .error "Invalid tile banks" }
-.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
+.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $7000 || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
+.if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -264,6 +264,11 @@ reset:
  sta cachedY
  ldx #(2*CW_ROOMS-1)
 !initPair:
+ lda #0
+ sta foePhase,x
+ sta foeFrame,x
+ lda homeY,x
+ sta ratY,x
  lda ratStart,x
  sta rats,x
  lda ratStartHi,x
@@ -484,7 +489,9 @@ showFish:
 
 lastHud: .fill 4,0
 #import "ami_motion.asm"
-dst: .byte $6c,$70,$74,$78
+// Each 24x24 actor skips the empty top row. Address one page before
+// its first real tile, leaving four contiguous 12-tile buffers.
+dst: .byte $6f,$72,$75,$78
 address:
  lda yy
  lsr
@@ -503,7 +510,7 @@ address:
  adc #0
  sta $fb
  rts
-// Composite the lower three tile rows over the street behind each rat.
+// Composite the lower three tile rows over the street behind each enemy.
 actor:
  tax
  lda frameLo,x
@@ -553,7 +560,7 @@ copy:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda #1                         // $6c00-$7bff = FCM $01b0-$01ef
+ lda #1                         // $7000-$7bff = FCM $01c0-$01ef
  sta ($fa),y
  lda #>tileJob
  sta $d701
@@ -674,6 +681,7 @@ tileDst: .word 0
  .word 0
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
+#import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3
@@ -681,8 +689,8 @@ msgHi: .byte >msg0,>msg1,>msg2,>msg3
 // Both poses stay resident after loading. Read the non-empty band directly.
 .const RAT_PIXELS = $8000+24*CW_RAT_TOP
 .if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
-frameLo: .byte <RAT_PIXELS,<(RAT_PIXELS+576)
-frameHi: .byte >RAT_PIXELS,>(RAT_PIXELS+576)
+frameLo: .byte <RAT_PIXELS,<(RAT_PIXELS+576),<FOE_BASE
+frameHi: .byte >RAT_PIXELS,>(RAT_PIXELS+576),>FOE_BASE
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)

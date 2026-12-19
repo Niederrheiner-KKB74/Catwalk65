@@ -1,10 +1,10 @@
 // Stage 2j. WZ sequences from WorldFight65 Stage 10a, src/unpack.asm.
 // Stream from the open KERNAL channel. Until initialisation the display
-// pages and rat buffers form a 16 KiB history ring. No zero-page pointers.
+// pages and adjacent buffers form a 16 KiB history ring. No zero-page pointers.
 // The pre-load probe and post-load verification can still use SCRATCH.
-.const WZ_BASE = $4000
+.const WZ_BASE = SCREEN
 .const WZ_END = WZ_BASE+$4000
-.if (WZ_BASE != SCREEN || WZ_END != $8000) { .error "Check WZ history" }
+.if ((WZ_BASE & 255) != 0 || WZ_END > COLLISION) { .error "Check WZ history" }
 
 wz_begin:
     lda #>WZ_BASE
@@ -90,7 +90,8 @@ wz_match:
     sbc wz_distance+1
     bcc wz_bad
     and #$3f
-    ora #>WZ_BASE
+    clc
+    adc #>WZ_BASE
     sta wz_ref+2
     lda wz_token
     and #15
@@ -108,7 +109,9 @@ wz_ref:
     inc wz_ref+1
     bne !+
     inc wz_ref+2
-    bpl !+
+    ldx wz_ref+2
+    cpx #>WZ_END
+    bcc !+
     ldx #>WZ_BASE
     stx wz_ref+2
 !:  jsr wz_put
@@ -159,7 +162,8 @@ wz_store:
     jsr ld_flush
     inc ld_write+LD_SRC+1
     lda ld_write+LD_SRC+1
-    bpl !page+
+    cmp #>WZ_END
+    bcc !page+
     lda #>WZ_BASE
     sta ld_write+LD_SRC+1
 !page:

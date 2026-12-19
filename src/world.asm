@@ -1,5 +1,7 @@
 // Stage 2h. worldX is the left of Ami's 24-pixel collision box. feet
 // is its bottom edge. Neither the camera nor a room crossing moves it.
+.const DOG = 1
+.const CROW = 2
 .const GOAL_X = CW_COLS*8-48
  lda keys
  and #4
@@ -113,12 +115,15 @@ enemies:
  bne safe
  jsr damage
 safe:
- // Keep all 16 patrols active off-screen. $ffff marks a removed rat.
+ // Advance active encounters and patrols off-screen. $ffff means removed.
+ jsr updateFoes
  lda timer
  and #1
  bne !local+
  ldx #(2*CW_ROOMS-1)
 !patrol:
+ lda foeKind,x
+ bne !skip+
  lda ratHi,x
  bmi !skip+
  lda dir,x
@@ -174,6 +179,7 @@ next:
 enemy:
  lda ratHi,x
  bmi next
+ jsr noticeFoe
  // Compare the full height before narrowing the contact band.
  sec
  lda feet
@@ -191,7 +197,20 @@ enemy:
  bne next
  lda gap
  cmp #25
+ bcc !near+
+ // In flight the crow can catch Ami's ears. Its lowest point is
+ // 18 px above the pavement, clear of the entire 16 px crouch.
+ cmp #34
  bcs next
+ lda foeKind,x
+ cmp #CROW
+ bne next
+ lda foePhase,x
+ cmp #13
+ bcc next
+ cmp #43
+ bcs next
+!near:
  // Reject distant objects before reducing the signed gap to a byte.
  sec
  lda rats,x
@@ -230,6 +249,8 @@ enemy:
  jsr beep
  jmp next
 contact:
+ jsr dangerous
+ bcc !done+
  lda hurt
  bne !done+
  lda delta

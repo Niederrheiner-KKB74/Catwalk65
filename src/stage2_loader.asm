@@ -360,12 +360,16 @@ ld_table:
     LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
     LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
     LdFile(ld_wall, ld_sneak, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
-    LdFile(ld_sneak, ld_names_end, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
+    LdFile(ld_sneak, ld_foes, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
+    LdFile(ld_foes, ld_names_end, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
 ld_table_end:
-.if (ld_table_end-ld_table != 11*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3c loader overlaps screen" }
+.encoding "petscii_upper"
+ld_msg_sum:   .text "CHECKSUM ERROR: "
+              .byte 0
+.if (ld_table_end-ld_table != 12*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 3d loader overlaps screen" }
 
-// The BASIC stub ends at $200c. Fit all startup strings in the unused
+// The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
 *=$2010
 .encoding "petscii_upper"
@@ -380,8 +384,9 @@ ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_wall:      .text "AMIWALL,S,R"
 ld_sneak:     .text "AMISNEAK,S,R"
+ld_foes:      .text "FOES,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3C - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3D - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -392,7 +397,5 @@ ld_msg_attic: .text "CATWALK65 REQUIRES ATTIC RAM"
 ld_msg_io:    .text "DISK ERROR: "
               .byte 0
 ld_msg_size:  .text "WRONG SIZE: "
-              .byte 0
-ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (* > start) { .error "Loader messages overlap SYS entry" }

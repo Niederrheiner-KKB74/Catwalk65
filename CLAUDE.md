@@ -1,3 +1,13 @@
+# Stage 3d test build
+
+Stage 3c remains the last hardware-confirmed baseline. See
+docs/stage3d.md for the two new encounters, tests and hardware checks.
+Build all twelve packed SEQs and the PRG together. FOES supplies the
+28 dog and crow poses. Preserve the one-page movement bounds, the
+warning interval, the ground-only duck rule and the reset of both axes.
+Run verify_enemies.py and the Xemu --quiet, --alarm and --settle
+routes after changing enemy logic or the compositor.
+
 # Stage 3c stable
 
 Use Stage 3c (7de70fd) as the hardware-confirmed baseline. The owner
@@ -9,7 +19,7 @@ and the clearance check before standing or jumping. Keep the bin in
 street 6 solid. Run verify_sneak.py, verify_climb.py and the Xemu
 --duck and --sneak routes after changing movement.
 
-Build all eleven packed SEQs and the PRG together. ACTORS now starts
+Stage 3c used eleven packed SEQs. ACTORS starts
 at $7D00 with one page of HUD text and padding. AMISNEAK and AMIWALL
 share the same guarded pose buffer. Keep both DMA source banks in sync.
 
