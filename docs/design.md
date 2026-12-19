@@ -1,3 +1,40 @@
+# Stage 2j - Smaller disks and less work per frame
+
+The [build](../tools/build.py) produces the original binary assets,
+packs each SEQ separately and checks the round trip. The WZ format
+comes from [WorldFight65 Stage 10a](https://github.com/Niederrheiner-KKB74/WorldFight65/tree/2407c7c4e731b833a19ee46be30897ecf854874a).
+Its [encoder](../tools/lzpack.py) uses a 16 KiB window. The
+[decoder](../src/unpack.asm) reads directly from the KERNAL channel
+while BASIC is still active. The 16 KiB ring occupies the future
+screen and scratch buffers. Overlapping matches copy forward, and
+each completed page goes to its final Attic slot by DMA.
+
+The PRG bounds each file independently of its header. The loader
+requires EOI on the expected packed byte and checks the WZ signature,
+raw size, extended counts, available history and final zero distance.
+It rejects a run before writing beyond the output slot. Once all
+files are loaded, the existing DMA pass checks the unpacked sums at
+their gameplay destinations. The map cache still reads full FCM
+tiles from Attic RAM. Gameplay does no decompression or disk I/O.
+
+The title and first frame share the same starting viewport. Starting
+play reuses its 984 tiles. A restart from another location still
+blanks the screen and rebuilds the viewport. The clean page caches
+both HUD spans by game state, street, hearts and fish count. The
+mask updates on fine Y changes. The sky and town reuse GOTOX words
+when their fine positions match. All 29 rows still get restored to
+clear old actor cells, including the guard rows.
+
+The rat compositor reads directly from the two resident poses.
+The build derives their common visible band and checks that the
+first eight rows are transparent. All fine offsets leave the first
+tile row blank, so a rat needs twelve background tile transfers
+instead of sixteen. Its collision box and foot position stay fixed.
+
+[Stage 2j measurements](stage2j.md) separate KERNAL byte counts,
+estimated Xemu launch times, CPU work in py65 and PAL raster spans.
+The [memory map](memory_map.md) lists the buffer lifetimes.
+
 # Stage 2i3 - Align the two physical rasters of each pixel row
 
 The owner observed a black line across the top of the HUD during

@@ -1,4 +1,4 @@
-// Startup only. The game reuses the loader's transfer buffer for poses.
+// Startup only. The projection buffer serves as probe and read-back scratch.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -20,7 +20,7 @@
 .const LD_DST = 12
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
-.const LD_STRIDE = 13
+.const LD_STRIDE = 15
 .const LD_ATTIC_ONLY = 0
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
@@ -151,6 +151,10 @@ ld_prepare:
     sta ld_name+1
     lda ld_table+2,x
     sta ld_len
+    lda ld_table+13,x
+    sta wz_input
+    lda ld_table+14,x
+    sta wz_input+1
     // Chip slots are page-aligned. The descriptor's low byte stays 0.
     lda ld_table+3,x
     sta ld_copy+LD_DST+1
@@ -215,44 +219,14 @@ ld_seq:
     jsr LD_CLRCHN
     sec
     rts
-!:  ldx #2
+!:  tsx
+    stx wz_stack
+    ldx #2
     jsr LD_CHKIN
-    bcs ld_io_error
-ld_byte:
-    jsr LD_CHRIN
-    ldx ld_used
-    sta ld_buf,x
-    inc ld_used
-    jsr LD_READST
-    sta ld_status
-    and #$bf
-    bne ld_io_error
-    lda ld_remaining
-    bne !+
-    dec ld_remaining+1
-!:  dec ld_remaining
-    lda ld_remaining
-    ora ld_remaining+1
-    beq ld_last
-    lda ld_status
-    bne ld_wrong_size              // EOI too early
-    lda ld_used
-    bne ld_byte
-    jsr ld_flush
-    jmp ld_byte
-ld_last:
-    lda ld_status
-    beq ld_wrong_size              // no EOI on last expected byte, do not overrun
-    jsr ld_flush
-    jsr ld_close
-    clc
-    rts
-ld_wrong_size:
-    inc ld_bad_size
-ld_io_error:
-    jsr ld_close
-    sec
-    rts
+    bcc wz_begin
+    jmp wz_error
+#import "unpack.asm"
+
 ld_close:
     jsr LD_CLRCHN
     lda #2
@@ -355,6 +329,43 @@ ld_used:      .byte 0
 ld_bad_size:  .byte 0
 ld_sum:       .word 0
 
+.macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16, packed) {
+    .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
+    .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
+    .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
+    .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
+    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
+    .word fileName
+    .byte nameEnd-fileName
+    .word chip >> 8             // Page, then bank
+    .word attic & $ffff
+    .byte (attic >> 16) & $0f, (attic >> 20) & $ff
+    .word bytes, sum16, packed
+}
+.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
+.if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
+.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
+.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
+.if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
+ld_table:
+    LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
+    LdFile(ld_gfx2, ld_gfx3, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2, CW_PACK_GFX2)
+    LdFile(ld_gfx3, ld_map, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3, CW_PACK_GFX3)
+    // The map crosses one bank boundary between rows 47 and 48.
+    // Each file can still use the original 16-bit loader descriptors.
+    LdFile(ld_map, ld_low, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP, CW_PACK_MAP)
+    LdFile(ld_low, ld_actors, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
+    LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
+    LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
+    LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
+    LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+ld_table_end:
+.if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 2j loader overlaps screen" }
+
+// The BASIC stub ends at $200c. Fit all startup strings in the unused
+// space before SYS 8448. Keep live code and descriptors below SCREEN.
+*=$2010
 .encoding "petscii_upper"
 ld_gfx:       .text "L1GFX,S,R"
 ld_gfx2:      .text "L1GFX2,S,R"
@@ -366,7 +377,7 @@ ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2I3 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2J - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -380,36 +391,4 @@ ld_msg_size:  .text "WRONG SIZE: "
               .byte 0
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-
-.macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16) {
-    .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
-    .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
-    .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
-    .word fileName
-    .byte nameEnd-fileName
-    .word chip >> 8             // Page, then bank
-    .word attic & $ffff
-    .byte (attic >> 16) & $0f, (attic >> 20) & $ff
-    .word bytes, sum16
-}
-.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
-.if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
-.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
-.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
-.if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
-ld_table:
-    LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
-    LdFile(ld_gfx2, ld_gfx3, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2)
-    LdFile(ld_gfx3, ld_map, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3)
-    // The map crosses one bank boundary between rows 47 and 48.
-    // Each file can still use the original 16-bit loader descriptors.
-    LdFile(ld_map, ld_low, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP)
-    LdFile(ld_low, ld_actors, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW)
-    LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
-    LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
-    LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL)
-    LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK)
-ld_table_end:
-.if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2i3 loader overlaps screen" }
+.if (* > start) { .error "Loader messages overlap SYS entry" }

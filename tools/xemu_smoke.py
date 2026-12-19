@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2i3 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2j smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -498,9 +498,9 @@ def projected_objects(ram, labels, camera, top):
     def coord(lo, hi, i):
         return ram[labels[lo]+i] + 256*ram[labels[hi]+i]
 
-    def stamp(x, y, width, height, first):
+    def stamp(x, y, width, height, first, skip=0):
         if -24 <= x - (camera & ~7) < 328 and 0 <= y - (top & ~7) < 208:
-            for j in range(height):
+            for j in range(skip, height):
                 for i in range(width):
                     cells[x//8+i, y//8+j] = first + j*width+i
 
@@ -514,7 +514,7 @@ def projected_objects(ram, labels, camera, top):
             x = coord('rats', 'ratHi', i)
             y = coord('ratY', 'ratYHi', i)
             if x != 0xffff:
-                stamp(x, y-24, 4, 4, 0x1b0 + 16*(i % 4))
+                stamp(x, y-24, 4, 4, 0x1b0 + 16*(i % 4), skip=1)
     return cells
 
 
@@ -590,6 +590,9 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    peak, = struct.unpack_from('<H', ram, labels['peakLines'])
+    print('Peak PAL raster span (modulo one frame):', peak)
+    assert 0 < peak < 312, peak
     for name, (_, chip, _) in SLOTS.items():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'

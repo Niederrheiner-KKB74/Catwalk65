@@ -1,3 +1,36 @@
+# Stage 2j memory map
+
+The [Stage 2i file destinations](#stage-2i-memory-map) and the
+[Stage 2i3 display registers](#stage-2i3-memory-map) are unchanged.
+All lengths in RAM describe expanded data. The nine 15-byte descriptors
+store a packed length at offsets 13 and 14 after the raw length and sum.
+
+| Bank 0 | Purpose |
+|---|---|
+| $2001-$200C | BASIC stub for SYS 8448 |
+| $2010-$20E6 | KERNAL filenames and progress/error messages |
+| $2100-$3A05 | Engine, RRB, state, exit and PAL sampler |
+| $2E30-$2E33 | Cached HUD mode, street, hearts and fish count inside the engine |
+| $39D3-$3A05 | Raster sampler inside the engine |
+| $3A06-$3A7F | 122 bytes free |
+| $3A80-$3F91 | Loader including WZ decoder at $3C42-$3DDE and file table at $3F0B-$3F91 |
+| $3F92-$3FFF | 110 bytes free |
+| $4000-$7FFF | 16 KiB WZ history during disk input only |
+| $7C00-$7CFF | Probe before unpacking and checksum scratch after unpacking |
+| $4000-$55BF | Visible screen after startup |
+| $5600-$6BBF | Clean page, including both cached HUD spans, after startup |
+| $6C00-$7BFF | Rat compositor after startup, four 1 KiB banks |
+| $7C00-$7CBF | Projection and map scratch during gameplay |
+| $8000-$847F | Both unmodified 24 by 24 rat poses. The compositor reads rows 10 through 22 |
+| $8500-$B4FF | Collision grid |
+| $B500-$B5B4 | BASIC snapshot |
+| $B600-$B601 | Peak logical raster span in PAL lines, little-endian. Cleared on RUN |
+
+The WZ window can overlap the screen because the loader finishes
+before display setup. Each completed page goes to Attic RAM before
+the ring wraps. The decoder never reads ahead into another file.
+No additional Attic or zero-page locations are needed.
+
 # Stage 2i3 memory map
 
 All [Stage 2i2 addresses](#stage-2i2-memory-map) are unchanged.

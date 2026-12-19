@@ -1,13 +1,14 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2i3.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2j.md for Xemu.
 """
 import re
 import struct
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
 import d81
+from lzpack import unpack
 
 # An independent expectation, including the addresses and the on-disk order.
 SLOTS = {
@@ -31,9 +32,12 @@ def assets():
         entry = (39 * 40 + 3) * 256 + i * 32 + 2
         assert disk[entry] == (d81.SEQ if i else d81.PRG)
         assert disk[entry+3:entry+19].rstrip(b'\xa0') == name.encode()
-        files[name] = d81.read_file(disk, name)
+        payload = d81.read_file(disk, name)
+        blocks, = struct.unpack_from('<H', disk, entry+28)
+        assert blocks == (len(payload)+253)//254, name
+        files[name] = unpack(payload) if i else payload
         expected = Path('gen', SLOTS[name][2]) if i else Path('CATWALK.PRG')
-        assert files[name] == expected.read_bytes()
+        assert files[name] == expected.read_bytes(), name
     valid = set()
     for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3')):
         n = len(files[name])
@@ -61,6 +65,9 @@ class StartupRam(list):
         self.attic = {}
         self.reads = []
         self.fault = fault
+        self.stream = None
+        self.emitted = 0
+        self.chrin = 0
 
     def __setitem__(self, key, value):
         super().__setitem__(key, value)
@@ -68,7 +75,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert 0x3b00 <= j and j+17 <= 0x4000
+        assert 0x3998 <= j and j+17 <= 0x4000
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -79,9 +86,16 @@ class StartupRam(list):
         assert (dst+n <= 0x1f800 or 0x5a800 <= dst < dst+n <= 0x60000
                 or dst >= 0x8000000), 'Startup wrote outside the reserved slots'
         if dst >= 0x8000000:
-            assert src == 0x7c00 and n <= 256
-            assert any(a <= dst and dst+n <= a+len(self.expected[f])
-                       for f, (a, _, _) in SLOTS.items())
+            if self.stream is None:
+                assert (src, dst, n) == (0x7c00, 0x8000000, 1)  # probe
+            else:
+                # The expanded size bounds even a corrupt stream. Never
+                # permit a transfer to an adjacent file or a stale page.
+                offset = self.emitted
+                assert dst == SLOTS[self.stream][0]+offset
+                assert src == 0x4000 + offset % 0x4000 and src % 256 == 0
+                assert n == min(256, len(self.expected[self.stream])-offset)
+                self.emitted += n
             if self.fault != 'no attic':
                 self.attic.update(enumerate(self[src:src+n], dst))
             return
@@ -106,22 +120,29 @@ def fault_suffix(name):
     return name.removeprefix('L1').removeprefix('AMI').lower()
 
 
-def boot(files, labels, fault='', device=8):
+def boot(files, labels, fault='', device=8, streams=None):
+    if streams is None:
+        # Feed CHRIN from the actual disk. No recompression in this path.
+        disk = Path('CATWALK65.D81').read_bytes()
+        streams = {name: d81.read_file(disk, name) for name in SLOTS}
     ram = StartupRam(fault)
     ram.expected = files
     program = files['CATWALK']
     assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
+    for i, name in enumerate(SLOTS):
+        p = labels['ld_table'] - 0x2001 + 2 + i*15 + 9
+        assert struct.unpack_from('<HHH', program, p) == (
+            len(files[name]), sum(files[name]) & 0xffff, len(streams[name])), name
     ram[0x2001:0x2001+len(program)-2] = program[2:]
     ram[0xba] = device
     cpu = MPU(memory=ram, pc=8448)
     cpu.p &= ~cpu.INTERRUPT
     cpu.stPushWord(0xffe)
-    active = opened = bank_set = False
+    active = opened = bank_set = awaiting_status = False
     output = bytearray()
     names = []
-    # Allow for CHRIN, READST and the checksum loop for each byte,
-    # plus a fixed setup allowance. The full disk exceeds 300 KiB.
-    for _ in range(20000 + 40*sum(len(files[f]) for f in SLOTS)):
+    # Bound both KERNAL reads and output loops, including malformed streams.
+    for _ in range(20000 + 100*sum(len(files[f])+len(streams[f]) for f in SLOTS)):
         pc = cpu.pc
         if pc in (0xfff, labels['game_start']):
             break
@@ -153,21 +174,21 @@ def boot(files, labels, fault='', device=8):
                 cpu.p |= cpu.CARRY
             else:
                 opened = True
-                data = files[name]
+                ram.stream, ram.emitted = name, 0
+                data = streams[name]
                 if fault == f'corrupt_{suffix}':
-                    data = data[:-1] + bytes([data[-1] ^ 1])
+                    # The short fixtures end in a literal and a zero
+                    # distance. Change only the literal, preserving syntax.
+                    data = data[:-3] + bytes([data[-3] ^ 1]) + data[-2:]
                 if fault == f'short_{suffix}':
                     data = data[:-1]
                 if name == 'L1MAP':
-                    if fault == 'short':
-                        data = data[:-1]
-                    elif fault == 'page':
+                    if fault == 'page':
                         data = data[:256]
                     elif fault == 'long':
                         data += b'?'
-                    elif fault == 'corrupt':
-                        # A single bad high byte near the last column.
-                        data = data[:-1] + bytes([data[-1] ^ 1])
+                    elif fault == 'first':
+                        data = data[:1]
                 pos = 0
         elif pc == 0xffc6:
             assert opened and cpu.x == 2
@@ -176,35 +197,44 @@ def boot(files, labels, fault='', device=8):
             else:
                 active = True
         elif pc == 0xffcf:
-            assert active
+            assert active and not awaiting_status and pos < len(data), (name, pos)
             cpu.a = data[pos]
             pos += 1
+            ram.chrin += 1
+            awaiting_status = True
         elif pc == 0xffb7:
+            assert active and awaiting_status
+            awaiting_status = False
             cpu.a = 0x40 if pos == len(data) else 0
-            if fault == 'read' and pos == 257:
+            if (fault == 'read' and pos == 257) or (fault == 'read_last' and pos == len(data)):
                 cpu.a |= 2
         elif pc == 0xffcc:
             active = False
         elif pc == 0xffc3:
             assert not active and opened and cpu.a == 2
+            if not fault:
+                assert pos == len(data) and ram.emitted == len(files[name]), name
             opened = False
         else:
             raise AssertionError(hex(pc))
+        # No decoder state may depend on X/Y surviving a KERNAL call.
+        cpu.x, cpu.y = 0xa5, 0x5a
         cpu.pc = cpu.stPopWord() + 1
     else:
         raise AssertionError('loader timeout')
-    assert not active and not opened
+    assert not active and not opened and not awaiting_status
     text = output.decode('ascii')
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 2I3 - ATTIC OK' in text
+        assert 'CATWALK65 2J - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
     assert pc == labels['game_start'] and names == list(SLOTS) and 'CHECKSUMS OK' in text
+    assert ram.chrin == sum(map(len, streams.values()))
     reads = [(0x8000000, 1)] * 2  # Attic presence probes
     for name, (attic, chip, _) in SLOTS.items():
         data = files[name]
@@ -217,49 +247,103 @@ def boot(files, labels, fault='', device=8):
     return ram
 
 
-def small_fixture(files, labels):
-    """Keep the original loader code, names, number of banks and addresses.
-
-    After the full disk boot, repeat failure paths with fewer page loops.
-    Use two pages and retain any partial page, patching just the lengths
-    and sums in a private copy of the descriptors. The real PRG is untouched.
-    """
+def fixture(files, labels, streams):
+    """Patch only the two lengths and raw sum in private descriptor copies."""
     program = bytearray(files['CATWALK'])
-    result = {}
     for i, name in enumerate(SLOTS):
-        data = files[name]
-        offset = labels['ld_table'] - 0x2001 + 2 + i*13 + 9
-        assert struct.unpack_from('<HH', program, offset) == (len(data), sum(data) & 0xffff)
-        data = data[:512 + len(data) % 256]
-        struct.pack_into('<HH', program, offset, len(data), sum(data) & 0xffff)
-        result[name] = data
-    result['CATWALK'] = bytes(program)
-    return result
+        p = labels['ld_table'] - 0x2001 + 2 + i*15 + 9
+        raw = files[name]
+        struct.pack_into('<HHH', program, p, len(raw), sum(raw) & 0xffff, len(streams[name]))
+    return dict(files, CATWALK=bytes(program))
+
+
+def ext(n):
+    return b'\xff'*(n//255) + bytes([n % 255])
+
+
+def header(n):
+    return b'WZ' + n.to_bytes(3, 'little')
+
+
+def test_wz(files, labels, streams):
+    """Hand-coded WZ streams, independent of the production encoder."""
+    # Repeat ABC across the history buffer boundary with a distance-3
+    # match, then copy 16 KiB plus 5 at the maximum legal distance.
+    ring = (b'ABC'*5462)[:16384]
+    raw = ring + ring + ring[:5]
+    end = bytes(3)
+    body = (b'\x3fABC\x03\x00' + ext(16381-19) +
+            b'\x0f\x00\x40' + ext(16389-19) + end)
+    stream = header(len(raw)) + body
+    assert unpack(stream) == raw
+    packed = dict(streams, L1GFX=stream)
+    boot(fixture(dict(files, L1GFX=raw), labels, packed), labels, streams=packed)
+
+    # The descriptor must bound the output even with forged header sizes.
+    # An offset of $4001 aliases distance 1 if the upper bits are masked
+    # before validation. Fill sufficient history to exercise that check.
+    repeat = b'\x1fA\x01\x00' + ext(16384-19)
+    bad = {
+        'magic': (1, b'XZ\x01\x00\x00\x10A\x00\x00'),
+        'size': (1, header(2)+b'\x10A\x00\x00'),
+        '24-bit length': (1, header(65537)+b'\x10A\x00\x00'),
+        'missing terminator': (1, header(1)+b'\x10A\x00'),
+        'early terminator': (1, header(1)+end),
+        'trailing data': (1, header(1)+b'\x10A\x00\x00?'),
+        'match at end': (1, header(1)+b'\x11A\x00\x00'),
+        'literal overrun': (1, header(1)+b'\x20AA\x00\x00'),
+        'match overrun': (4, header(4)+b'\x10A\x01\x00'+end),
+        'missing history': (5, header(5)+b'\x10A\x02\x00'+end),
+        'outside window': (16389, header(16389)+repeat+b'\x00\x01\x40'+end),
+        'literal overflow': (1, header(1)+b'\xf0'+ext(65537-15)+b'A\x00\x00'),
+        'match overflow': (5, header(5)+b'\x1fA\x01\x00'+ext(65540-19)+end),
+    }
+    for fault, (size, data) in bad.items():
+        try:
+            unpack(data)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'Python accepted invalid WZ {fault}')
+        packed = dict(streams, L1GFX=data)
+        test = fixture(dict(files, L1GFX=b'A'*size), labels, packed)
+        result = boot(test, labels, fault=fault, streams=packed)
+        assert 'WRONG SIZE: L1GFX' in result.splitlines(), (fault, result)
+    print(f'Overlapping and 16 KiB matches OK, {len(bad)} malformed WZ streams rejected')
+    return len(bad)
 
 
 if __name__ == '__main__':
     files, labels = assets(), symbols()
-    boot(files, labels)
-    print('Full disk, nine SEQ files, all DMA destinations and read-back checks OK')
-    files = small_fixture(files, labels)
+    ram = boot(files, labels)
+    size = sum(len(files[name]) for name in SLOTS)
+    print(f'Full disk, nine SEQ files, {ram.chrin} CHRIN reads, {size} bytes expanded and verified')
+
+    # Short literal-only inputs keep EOI and data-corruption tests distinct
+    # from format errors. Keep the final partial pages of the actual files.
+    for name in SLOTS:
+        files[name] = files[name][:512+len(files[name]) % 256]
+    streams = {name: header(len(files[name]))+b'\xf0'+ext(len(files[name])-15)
+               + files[name]+bytes(2) for name in SLOTS}
+    files = fixture(files, labels, streams)
     for device in (0, 9):
-        boot(files, labels, device=device)
+        boot(files, labels, device=device, streams=streams)
     faults = [
         ('no attic', 'CATWALK65 REQUIRES ATTIC RAM'), ('open', 'DISK ERROR: L1GFX'),
         ('chkin', 'DISK ERROR: L1GFX'), ('read', 'DISK ERROR: L1GFX'),
-        ('short', 'WRONG SIZE: L1MAP'), ('page', 'WRONG SIZE: L1MAP'),
-        ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP'),
+        ('read_last', 'DISK ERROR: L1GFX'), ('first', 'WRONG SIZE: L1MAP'),
+        ('page', 'WRONG SIZE: L1MAP'), ('long', 'WRONG SIZE: L1MAP'),
         ('bank5', 'CHECKSUM ERROR: L1BACK')
     ]
     for name in SLOTS:
         suffix = fault_suffix(name)
         if name != 'L1GFX':
             faults.append((f'missing_{suffix}', f'DISK ERROR: {name}'))
-        if name != 'L1MAP':
-            faults.append((f'short_{suffix}', f'WRONG SIZE: {name}'))
-            faults.append((f'corrupt_{suffix}', f'CHECKSUM ERROR: {name}'))
+        faults.append((f'short_{suffix}', f'WRONG SIZE: {name}'))
+        faults.append((f'corrupt_{suffix}', f'CHECKSUM ERROR: {name}'))
     for fault, error in faults:
-        result = boot(files, labels, fault)
-        assert error in result.splitlines(), result
+        result = boot(files, labels, fault, streams=streams)
+        assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
-    print(f'Stage 2i3 loader OK, {len(faults)} simulated errors rejected with short fixtures')
+    count = test_wz(files, labels, streams)
+    print(f'Stage 2j loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i3 stable](releases/stage2i3)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i3/CATWALK65.D81) | [Release notes](docs/stage2i3.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2i3-stable)
+**[Stage 2j test build](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Hardware checklist](docs/stage2j.md) | [Stage 2i3 stable](releases/stage2i3)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -8,6 +8,14 @@ or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
+
+## Stage 2j
+
+The complete game takes 324 of the D81's 3,160 data blocks, down from
+1,514. The loader unpacks the nine data files once at startup. Use
+the complete disk for this version. The level, artwork and controls
+are unchanged. [Stage 2j notes](docs/stage2j.md) cover the loading
+times, disk capacity and PAL measurements. Hardware testing is pending.
 
 ## Stage 2i3 stable
 
@@ -77,7 +85,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2i3 tests from build as described in [the test notes](docs/stage2i3.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2j tests from build as described in [the test notes](docs/stage2j.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

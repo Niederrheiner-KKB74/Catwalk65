@@ -1,3 +1,13 @@
+# Stage 2j test build
+
+Keep Stage 2i3 as the hardware baseline until Stage 2j is confirmed.
+Build the PRG and all nine WZ streams together. Only the disk payloads
+are compressed. The decoder uses $4000-$7FFF before video setup.
+Retain input length, EOI, distance, output and DMA read-back checks.
+The HUD uses the clean page and the rat compositor reads the original
+poses directly. Keep the 50 Hz display and 40 Hz simulation separate.
+See docs/stage2j.md for space, timing and regression tests.
+
 # Stage 2i3 stable
 
 Use Stage 2i3 (4351a82) as the hardware-confirmed baseline.

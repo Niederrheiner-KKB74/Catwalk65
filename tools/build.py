@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import d81            # noqa: E402
+import lzpack         # noqa: E402
 
 KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
@@ -50,9 +51,15 @@ DATA_FILES = (
 )
 
 
+def blocks(size):
+    """Each D81 file uses whole sectors with two chain bytes per sector."""
+    return (size + 253) // 254
+
+
 def stage2_files(gen):
     entries = []
     banks = []
+    raw_sizes = []
     constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}',
                  f'.const CW_COLS = {MAP_COLS}']
     for name, source, suffix, size in DATA_FILES:
@@ -76,6 +83,13 @@ def stage2_files(gen):
                 sys.exit('Invalid backdrop length or bank 5 overflow')
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
+        if name == 'ACTORS':
+            # Both rat poses share one crop. Retain the full originals on disk.
+            rows = [i % 24 for i in range(48) if any(data[i*24:i*24+24])]
+            if not rows or min(rows) < 8:
+                sys.exit('Rat compositor needs a transparent first tile row')
+            constants.append(f'.const CW_RAT_TOP = {min(rows)}')
+            constants.append(f'.const CW_RAT_ROWS = {max(rows)-min(rows)+1}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
         constants.append(f'.const CW_LEN_{suffix} = {size}')
         if name in ('L1MAP', 'L1LOW'):
@@ -84,8 +98,19 @@ def stage2_files(gen):
                 if not 0 <= bank < len(banks) or glyph >= banks[bank]:
                     row, col = divmod(i, MAP_COLS)
                     sys.exit(f'{source}: invalid FCM word ${word:04x} at ({col}, {row})')
-        entries.append((name, data, d81.SEQ))
+        # Stage 2j. Preserve the decoded size and checksum for the DMA pass.
+        # The KERNAL input loop uses a separate packed length for EOI.
+        try:
+            packed = lzpack.pack_checked(data)
+        except ValueError as exc:
+            sys.exit(f'{source}: {exc}')
+        constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
+        raw_sizes.append(size)
+        entries.append((name, packed, d81.SEQ))
     (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
+    packed_sizes = [len(payload) for _, payload, _ in entries]
+    print(f'WZ SEQs: {sum(raw_sizes):,} -> {sum(packed_sizes):,} bytes, '
+          f'{sum(map(blocks, raw_sizes))} -> {sum(map(blocks, packed_sizes))} blocks')
     return entries
 
 
@@ -152,6 +177,9 @@ def main():
             sys.exit(f'D81 verification failed: {fname}')
     disk.write_bytes(image)
     print(f'{prg.name}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}')
+    # d81.build_disk reserves all of track 40 for the BAM and directory.
+    used = sum(blocks(len(payload)) for _, payload, _ in files)
+    print(f'{disk.name}: {used} data blocks used, {79*40 - used} free')
     print(f'{disk.name}: verified (' + ', '.join(f'{n} {len(p)}' for n, p, _ in files) + ' bytes)')
 
 

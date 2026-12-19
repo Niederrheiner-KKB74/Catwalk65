@@ -10,7 +10,7 @@
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $8500
 .const SCRATCH = $7c00
-.const LOADER = $3b00
+.const LOADER = $3a80
 .const SCREEN = $4000
 .const PAGE = $5600
 .const PITCH = 96*2
@@ -27,7 +27,7 @@
 .const VISIBLE = SCREEN
 .const BIAS = 7
 .const PAL_TOP = 88
-.const HUD = VISIBLE+2
+.const HUD = PAGE+2
 .const ROW_BYTES = CW_COLS*2
 .const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
@@ -184,6 +184,9 @@ game_start:
  sta timer
  sta sound
  sta resumeDisplay
+ sta peakLines
+ sta peakLines+1
+ sta maskData+1
  jsr render
  lda #$1b
  sta $d011
@@ -211,7 +214,10 @@ loop:
  jsr palFrame
  jsr render
  lda resumeDisplay
- beq loop
+ bne !resume+
+ jsr sampleRaster
+ jmp loop
+!resume:
  sta $d011
  lda #0
  sta resumeDisplay
@@ -301,12 +307,15 @@ update:
  // A restart from far away can replace all 48 columns at once.
  // Hide the old playfield until the new page and actors are complete.
  lda state
- beq !title+
+ bne !restart+
+ // The title already shows the starting viewport. Reuse its cache.
+ inc state
+ rts
+!restart:
  lda #0
  sta $d011
  lda #$1b
  sta resumeDisplay
-!title:
  jsr reset
 !:
  rts
@@ -364,23 +373,23 @@ beep:
 render:
  jsr preparePage
  jsr depthPage
- // Restore full character words, including both bytes under previous actors.
- lda #>pageJob
- sta $d701
- lda #<pageJob
- sta $d705
- // The display origin is fixed seven logical pixels before the border.
- lda #BIAS
- sta VISIBLE
- sta HUD_WRAP
- ldx fineY
- lda hudShift,x
- sta VISIBLE+1
- sta HUD_WRAP+1
- // Tall houses can pass behind the HUD on any scanline.
- lda streetMask,x
- sta maskData+1
- CacheRun(maskJob)
+ // The first four status bytes are contiguous. Keep both text spans
+ // on the clean page until the mode, street, hearts or score change.
+ ldx #3
+!check:
+ lda state,x
+ cmp lastHud,x
+ bne !refresh+
+ dex
+ bpl !check-
+ jmp !copy+
+!refresh:
+ ldx #3
+!save:
+ lda state,x
+ sta lastHud,x
+ dex
+ bpl !save-
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -425,12 +434,28 @@ showFish:
 !wrap:
  lda HUD,x
  ora #1
- sta HUD_WRAP+2,x
+ sta PAGE+PITCH+2,x
  lda #FONT_HI
- sta HUD_WRAP+3,x
+ sta PAGE+PITCH+3,x
  dex
  dex
  bpl !wrap-
+!copy:
+ // Restore all guard rows as well as both bytes under previous actors.
+ CacheRun(pageJob)
+ lda #BIAS
+ sta VISIBLE
+ sta HUD_WRAP
+ ldx fineY
+ lda hudShift,x
+ sta VISIBLE+1
+ sta HUD_WRAP+1
+ lda streetMask,x
+ cmp maskData+1
+ beq !unchanged+
+ sta maskData+1
+ CacheRun(maskJob)
+!unchanged:
  lda firstSection
  sta section
  jsr drawSection
@@ -443,8 +468,7 @@ showFish:
  jsr streetTokens
  jmp drawAmi
 
- // Keep the remaining engine and state at their Stage 2i1 addresses.
- .byte 0
+lastHud: .fill 4,0
 #import "ami_motion.asm"
 dst: .byte $6c,$70,$74,$78
 address:
@@ -465,25 +489,25 @@ address:
  adc #0
  sta $fb
  rts
-// Compose a 4 by 4 block of FCM tiles, preserving the pixels under transparent rat pixels.
+// Composite the lower three tile rows over the street behind each rat.
 actor:
  tax
  lda frameLo,x
- sta src
+ sta pixel+1
  lda frameHi,x
- sta src+1
- lda #>job
- sta $d701
- lda #<job
- sta $d705
+ sta pixel+2
  jsr address
+ // The upper tile row is transparent at every fine Y.
  lda base
+ clc
+ adc #1
  sta tileDst+1
  asl
  asl
  sta number
  lda #0
  sta tileDst
+ lda #4
  sta cell
 copy:
  // Physical byte address = FCM word << 6. A previous actor in bank 0
@@ -538,14 +562,11 @@ copy:
  sta shift
  lda yy
  and #7
- sta line
  clc
- adc #24
+ adc #CW_RAT_TOP
+ sta line
+ adc #CW_RAT_ROWS
  sta limit
- lda #0
- sta pixel+1
- lda #>SCRATCH
- sta pixel+2
 scan:
  ldx line
  txa
@@ -564,7 +585,7 @@ scan:
  ldx shift
  ldy #0
 pixel:
- lda SCRATCH,y
+ lda $8000,y
  beq !+
  sty temp
  ldy column,x
@@ -637,22 +658,17 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-job:
- .byte $0a,0,0
- .word 576
-src: .word 0
- .byte 0
- .word SCRATCH
- .byte 0
- .word 0
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
-frameLo: .byte <$8000,<($8000+576)
-frameHi: .byte >$8000,>($8000+576)
+// Both poses stay resident after loading. Read the non-empty band directly.
+.const RAT_PIXELS = $8000+24*CW_RAT_TOP
+.if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
+frameLo: .byte <RAT_PIXELS,<(RAT_PIXELS+576)
+frameHi: .byte >RAT_PIXELS,>(RAT_PIXELS+576)
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
@@ -665,6 +681,7 @@ state: .byte 0
 room: .byte 0
 hp: .byte 0
 score: .byte 0
+.if (score != state+3) { .error "HUD state must be contiguous" }
 got: .fill CW_ROOMS,0
 worldX: .word 0
 worldY:
@@ -714,6 +731,40 @@ potMask:
 !:
  rts
 potIdle: .byte 0
+
+// Stage 2j. Elapsed logical PAL lines since the sync at line 249.
+// A 9-bit sample, modulo one frame. Exclude cold starts and blanked
+// restarts. The high-water mark survives X, and is reset on RUN.
+.label peakLines = $b600
+.if (peakLines <= savedFb || peakLines+2 > $c000) { .error "Timing slot overlaps the BASIC snapshot" }
+sampleRaster:
+ lda $d012
+ ldx $d011
+ cmp $d012
+ bne sampleRaster
+ cpx #$80
+ bcs !tail+
+ cmp #249
+ bcs !tail+
+ adc #(312-249)               // Wrapped into the next PAL field.
+ ldx #0
+ bcc !compare+
+ inx
+ bne !compare+
+!tail:
+ adc #6                       // Carry set, lines 249..311 need (lo+7) mod 256.
+ ldx #0
+!compare:
+ cpx peakLines+1
+ bcc !done+
+ bne !save+
+ cmp peakLines
+ bcc !done+
+!save:
+ sta peakLines
+ stx peakLines+1
+!done:
+ rts
 
 .if (*>LOADER) { .error "Engine overlaps loader" }
 *=LOADER

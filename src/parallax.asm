@@ -14,6 +14,7 @@ initDepth:
  lda #$ff
  sta lastCityCol
  sta lastCityRow
+ sta lastHud
  lda #0
  sta backSrc
  lda #>BACKDROP
@@ -111,6 +112,20 @@ depthPage:
  cpx #26
  bne !row-
 !tokens:
+ // The clean page survives actor compositing. Its GOTOX words change
+ // only with the fine sky or city positions, even at a directory wrap.
+ ldy fineY
+ lda hudShift,y
+ cmp PAGE+SKY_ROW*PITCH+1
+ bne !update+
+ lda cityX
+ cmp PAGE+CITY_ROW*PITCH
+ bne !update+
+ lda cityShift
+ cmp PAGE+CITY_ROW*PITCH+1
+ bne !update+
+ rts
+!update:
  ldx #SKY_ROW
 !row:
  lda rowLo,x

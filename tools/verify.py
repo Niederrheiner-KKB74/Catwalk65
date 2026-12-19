@@ -1,4 +1,4 @@
-"""Run Stage 2i3 from build/ with py65 and an independent pixel reference.
+"""Run Stage 2j from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -13,6 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from verify_loader import assets, boot, symbols
 from verify_pace import awning_keys, view
+import verify_perf
 
 s = symbols()
 files = assets()
@@ -147,7 +148,7 @@ class Ram(list):
             assert self.word(j+7) == count and self[j+9] == colour
             self.colour[dst:dst+count] = bytes([colour])*count
             return
-        assert j in (s['job'], s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob']), hex(j)
+        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
@@ -184,8 +185,6 @@ class Ram(list):
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
             assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, fish, dynamic)), hex(src)
             self.high_copy |= 0x50000 <= src < 0x58000
-        if j == s['job']:
-            assert n == 576 and dst == 0x7c00 and src in (0x8000, 0x8000+576)
         self[dst:dst+n] = self[src:src+n]
 
 
@@ -277,7 +276,7 @@ def check_cache():
 
 
 def tick(keys):
-    if get('state') != 1 and keys & 16:
+    if get('state') in (2, 3) and keys & 16:
         m.last_rect = None
     before = value16('cameraY')
     old_x = camera()
@@ -297,6 +296,16 @@ def tick(keys):
 def check_hud():
     """Check all VIC reads, including the prefix usually hidden by the border."""
     fy = get('fineY')
+    # Rebuild the desired text independently on every frame. An old cached
+    # message could have correct font addresses but the wrong contents.
+    state = get('state')
+    base = s[f'msg{state}']
+    expected_text = m[base:base+40]
+    if state == 1:
+        expected_text[8:8+get('hp')] = [60]*get('hp')
+        expected_text[18] = get('msg4', get('score'))
+        expected_text[33] = get('msg4', get('room')+1)
+    assert m[HUD:HUD+80:2] == expected_text, ('stale HUD', state)
     for start in (HUD, HUD_TAIL):
         assert m.word(start-2) == (0x1007 | fy << 13)
     for col in range(40):
@@ -320,7 +329,7 @@ def check_hud():
 
 
 def frame(joy, pot):
-    if get('state') != 1 and not joy & 16:
+    if get('state') in (2, 3) and not joy & 16:
         m.last_rect = None
     m[0xdc00], m[0xd419], m[0xd012] = joy, pot, 248
     cpu.step()
@@ -501,6 +510,8 @@ def game_start():
     assert get('timer') == get('sound') == get('last') == 0
     check_cache()
     assert m.tile_count == 41*24
+    assert value16('peakLines') == 0
+    check_hud()
     for channel, base in enumerate((0xd100, 0xd200, 0xd300)):
         assert bytes(m[base:base+48]) == pal[channel*48:(channel+1)*48]
     attributes = bytearray(PAGE_BYTES)
@@ -548,9 +559,11 @@ def test_hud_edge():
             check_pal_rasters(fy)
             check_hud()
 
-    # Start on the title screen and reach the same hazard by playing.
+    # Re-enter the title without changing state, then exercise the warm start.
+    game_start()
     game_start()
     frame(239, 255)
+    assert m.tile_count == 41*24, 'Title-to-play reloaded the viewport'
     exposed = 0
     for f in range(1, 1128):
         t = (4*f+4)//5 - 1
@@ -618,6 +631,10 @@ def test_fire2():
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
+if '--perf' in sys.argv:
+    verify_perf.run(sys.modules[__name__])
+    sys.exit(0)
+verify_perf.check_raster(sys.modules[__name__])
 test_hud_edge()
 test_fire2()
 game_start()
