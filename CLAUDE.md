@@ -1,10 +1,19 @@
+# Stage 3d1 test build
+
+Stage 3d (992324a) is still the hardware-confirmed baseline. Preserve
+the 12-tick warning and ticks 21–33 of the pavement danger window.
+The crow now flies through its dive, banks, then returns above the
+outbound path. See docs/stage3d1.md for the two mirrored approaches.
+FOES now contains 31 poses. Run verify_enemies.py, the --crow-preview
+replay and the Xemu --duck-crow route when changing this flight.
+
 # Stage 3d stable
 
 Use Stage 3d (992324a) as the hardware-confirmed baseline. The owner
 confirmed both encounters, the warning interval and evasive movement
 in Xemu and on a physical MEGA65. See
 docs/stage3d.md for the two new encounters, tests and hardware checks.
-Build all twelve packed SEQs and the PRG together. FOES supplies the
+Build all twelve packed SEQs and the PRG together. Stage 3d introduced
 28 dog and crow poses. Preserve the one-page movement bounds, the
 warning interval, the ground-only duck rule and the reset of both axes.
 Run verify_enemies.py and the Xemu --quiet, --alarm and --settle

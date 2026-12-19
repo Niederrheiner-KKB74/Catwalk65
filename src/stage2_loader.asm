@@ -386,7 +386,7 @@ ld_wall:      .text "AMIWALL,S,R"
 ld_sneak:     .text "AMISNEAK,S,R"
 ld_foes:      .text "FOES,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3D - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3D1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

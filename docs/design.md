@@ -1,3 +1,39 @@
+# Stage 3d1 — Continuous crow flight
+
+[The flight routine](../src/enemies.asm) fixes the approach direction
+when the warning begins. The bird commits to one arc regardless of
+whether Ami ducks, runs past, reverses direction or takes a hit.
+A successful paw swipe still removes it. Moving the camera or
+leaving the street does not interrupt flight.
+
+| 40 Hz ticks | Flight |
+|---|---|
+| 1–12 | Raise wings on the balcony, show the warning |
+| 13–42 | Fly 60 pixels across a symmetric parabola at 2 pixels per tick |
+| 43–54 | Bank while climbing 35 more pixels, reaching 68 pixels from home |
+| 55–84 | Return above the dive, slow the descent and land at the original coordinates |
+| 84–115 | Rest on the balcony for 32 ticks, counting the landing tick |
+
+For horizontal distance `x` from the perch, the downward displacement
+in the dive is `round(30 - (x - 30)² / 30)`. The bird passes its lowest
+point at tick 27. Both sides use one height table and mirrored X steps.
+The bank reduces horizontal speed to zero while the crow continues to
+rise. Three new views show the head and chest rotating through the turn.
+Direction changes once, behind the frontal pose on tick 49. The last
+30 samples follow a cubic with a level tangent at touchdown. The
+assembler evaluates both curves. The game reads only byte tables.
+
+## Timing at pavement height
+
+The lowest point remains at Y=726, 18 pixels above the ground. A
+16-pixel crouch clears the bird by two pixels. The dive reaches the
+top pixel of the standing cat at Y=721. The airborne contact check
+now includes that pixel, preserving the original 13 ticks of vertical
+overlap on the pavement, 21 through 33. Actual contact still needs
+horizontal overlap. The original 12-pixel band applies on the balcony.
+The new flight lasts longer, so a second attack from the same perch
+can start later. The rest interval itself remains 32 ticks.
+
 # Stage 3d — Sleeping dogs and diving crows
 
 The two slots per street now carry a kind, a phase counter and a

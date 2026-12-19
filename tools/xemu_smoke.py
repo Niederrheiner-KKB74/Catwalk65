@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3d smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3d1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -110,6 +110,16 @@ def exit_game(hwnd, rerun):
         time.sleep(.07)
 
 
+def crow_keys(t, hold):
+    # Clear the rat and jump the puddle. Release fire before landing.
+    if t < 152:
+        return awning_keys(t, hold)
+    if t < 184:
+        return 8
+    # Duck during the warning, sneak a few steps and wait for the return.
+    return 10 if t < 198 else 2
+
+
 def play(hwnd, mode):
     def key(number, scan, up=False):
         send_key(hwnd, 0x60 + number, scan, up)
@@ -137,6 +147,7 @@ def play(hwnd, mode):
         'trellis-top': (trellis_keys, False, 245),
         'quiet': (dog_keys, True, 482),
         'alarm': (dog_keys, False, 425),
+        'duck-crow': (crow_keys, 4, 275),
     }
     if mode in routes:
         route, option, duration = routes[mode]
@@ -421,7 +432,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking, foes):
 def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
     # These routes end with the camera still and no overlap with Ami.
     # In each case the actor is aligned to the foreground tile grid.
-    if mode == 'settle':
+    if mode in ('settle', 'duck-crow'):
         slot, kind, x, feet, poses = 1, 2, 416, 696, (16, 22)
     else:
         slot, kind, x, feet, poses = 2, 1, 632, GROUND, (8, 9)
@@ -429,7 +440,16 @@ def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
     def field(name):
         return ram[labels[name]+slot]
 
-    assert field('foeKind') == kind and field('foePhase') == 0, 'Expected a resting enemy'
+    assert field('foeKind') == kind
+    if mode == 'duck-crow':
+        # A nonzero cooldown proves the attack took place. It ends
+        # facing right when Ami approaches from the left.
+        assert 84 <= field('foePhase') <= 115, ('Missed the return', field('foePhase'))
+        assert field('dir') == 1
+        poses = (16,)
+        print('Crow back on the balcony at phase', field('foePhase'))
+    else:
+        assert field('foePhase') == 0, 'Expected a resting enemy'
     assert field('rats') + 256*field('ratHi') == x and field('ratY') + 256*field('ratYHi') == feet
     pose = field('foeFrame')
     assert pose in poses, ('Unexpected enemy pose', slot, pose)
@@ -470,7 +490,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
     shown = check_ami_pixels(image, colors, frames, ami, blinking, files['FOES'])
-    if mode in ('duck', 'sneak'):
+    if mode in ('duck', 'sneak', 'duck-crow'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'slide':
         # A phase transition may separate the screenshot from the RAM dump.
@@ -499,7 +519,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         rgb = image.getpixel((80+2*x, 88+2*y))
         return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
 
-    if mode in ('settle', 'quiet', 'alarm'):
+    if mode in ('settle', 'quiet', 'alarm', 'duck-crow'):
         check_resting_foe(mode, ram, labels, files['FOES'], camera, top, matches)
 
     # Inspect both physical rasters of every HUD line. X=719 belongs
@@ -684,7 +704,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
-                 'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'climb', 'summit',
+                 'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -763,10 +783,14 @@ def main():
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
-    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak'))
+    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow'))
     if args.mode == 'duck':
         assert digital == 2 and world_x == word('prevX') == camera == 0
         assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
+    if args.mode == 'duck-crow':
+        assert digital == 2 and world_x == word('prevX') and abs(world_x-382) <= 6
+        assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
+        assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode in ('quiet', 'alarm'):
         # Both routes stop beyond the same dog, well before the next
         # puddle. No attack, damage flash or held direction should remain.

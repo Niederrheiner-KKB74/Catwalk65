@@ -1,4 +1,4 @@
-"""Stage 3d. Native 24x16 enemy cels in the street palette.
+"""Stage 3d1. Native 24x16 enemy cels in the street palette.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
 starts on a 512-byte boundary in Attic RAM. Fetch only its 384 pixels.
@@ -124,8 +124,35 @@ def crow(frame, left):
     return p.pixels(left)
 
 
+def bank(front=False, left=False):
+    """Fold the inside wing, show the chest, then spread both wings."""
+    p = Cel()
+    if front:
+        # Foreshortened tail behind a symmetrical pair of bent wings.
+        p.put(8, 8, 'pppppppp', 'pnnnnnnp', '.nnnnnn', '..nnnn',
+              '.oy..yo', '...nn')
+        for side in (False, True):
+            wing = Cel()
+            wing.put(1, 2, 'v..vv', 'pv.pvlvv', 'ppvpppppv', 'npppnnpppv',
+                     '.npppnnppp', '..nnppnnnp', '.....nnnnn')
+            for (x, y), ink in wing.p.items():
+                p.p[23-x if side else x, y] = ink
+        p.put(8, 3, '..vvvv', '.vppppv', 'vpnnnnpv', 'pnwnnnwn', 'pnnyynnp',
+              'nnyggynn', '.pnoonp', '.ppnnp', '..nnnn')
+    else:
+        p.put(4, 9, '....ppppppp', '..pppnnnnnnn', 'ppnnnnnnnnn',
+              'nnnn..nnyoy', 'nn')
+        p.put(15, 5, '...vv', '..vppp', '.vpppnn', 'ppnnpn', 'nnnnn', 'nnn')
+        p.put(1, 1, 'l..vv', 'pv.vplv', 'ppvppppv', '.nppnpppv', '..pppnpppv',
+              '..nnppnnppv', '....nnppnppp', '......nnnppp', '........nnn')
+        p.put(10, 4, '...vvvp', '..vppppn', '.pppnnnpn', 'pppnwynnn', 'ppnnnnygyy',
+              'pppnnnogg', '.ppnnnno', '..nnnn')
+    return p.pixels(left)
+
+
 if __name__ == '__main__':
     poses = [draw(i, left) for draw, count in ((dog, 8), (crow, 6))
              for left in (False, True) for i in range(count)]
-    assert len(set(poses)) == 28 and all(len(p) == 512 and not any(p[384:]) for p in poses)
+    poses.extend((bank(), bank(front=True), bank(left=True)))
+    assert len(set(poses)) == 31 and all(len(p) == 512 and not any(p[384:]) for p in poses)
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

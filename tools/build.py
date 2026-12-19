@@ -50,7 +50,7 @@ DATA_FILES = (
     ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 36*1024+64),
-    ('FOES', 'foes.bin', 'FOES', 28*512),
+    ('FOES', 'foes.bin', 'FOES', 31*512),
 )
 
 

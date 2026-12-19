@@ -1,4 +1,6 @@
-"""Replay Stage 3d encounters on the assembled PRG and L1COL. Run in build/."""
+"""Replay Stage 3d1 encounters on the assembled PRG and L1COL. Run in build/."""
+from math import pi, sin
+
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
@@ -7,6 +9,33 @@ from verify_loader import assets, symbols
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
 GROUND, PERCH = 744, 696
 DOGS, CROWS = (2, 6, 10, 14), (1, 9)
+
+
+def check_flight(path):
+    """Positions relative to the perch, reflected to face right on departure."""
+    assert len(path) == 73
+    # Evaluate the parabola independently of any generated movement tables.
+    # The bird keeps travelling at 2 px/tick even at the bottom of the dive.
+    for t, (dx, dy) in enumerate(path[:31]):
+        assert dx == 2*t and dy == round(30-(2*t-30)**2/30), (t, dx, dy)
+    # A single bank beyond the end of the dive. As horizontal speed
+    # drops to zero, the crow must still be climbing, with no hover.
+    for t in range(31, 43):
+        dx, dy = path[t]
+        assert dx == 60+2*round(4*sin(pi*(t-30)/12)), (t, dx)
+        assert 1 <= path[t-1][1]-dy <= 4, (t, dy)
+    assert path[42] == (60, -35)
+    # On the way home, pass over the outbound trajectory, crest once,
+    # then descend gently onto the perch without snapping into place.
+    heights = [dy for dx, dy in path[42:]]
+    crest = heights.index(min(heights))
+    assert -38 <= heights[crest] <= -36
+    for t in range(43, 73):
+        dx, dy = path[t]
+        assert dx == 2*(72-t) and (dy < 0 if t < 71 else dy <= 0), (t, dx, dy)
+        step = dy-path[t-1][1]
+        assert (-2 <= step <= 0 if t <= 42+crest else 0 <= step <= 3), (t, step)
+    assert path[-1] == (0, 0)
 
 
 def verify():
@@ -90,7 +119,7 @@ def verify():
     for i in DOGS+CROWS:
         x, y = home[i]
         dog = i in DOGS
-        reach, travel, cooldown = (56, 24, 61) if dog else (64, 10, 43)
+        reach, cooldown = (56, 61) if dog else (64, 84)
         for side, key in ((-1, RIGHT), (1, LEFT)):
             # Walk into range, then leave the street. Every phase must
             # advance off-screen, including the return and cooldown.
@@ -99,13 +128,27 @@ def verify():
             assert get('foePhase', i) == 0
             tick(key)
             place(512 if i == 1 else 0)
+            path = []
             for phase in range(1, cooldown+32):
-                distance = max(0, min(phase-12, travel, cooldown-1-phase))
-                expected = x+side*2*distance, y+(0 if dog else 3*distance)
                 assert get('foePhase', i) == phase, (i, phase)
-                assert pos(i) == expected, (i, phase, pos(i), expected)
+                if dog:
+                    distance = max(0, min(phase-12, 24, 60-phase))
+                    assert pos(i) == (x+side*2*distance, y), (i, phase)
+                else:
+                    if phase <= 12 or phase >= cooldown:
+                        assert pos(i) == home[i], (i, phase)
+                    if 12 <= phase <= cooldown:
+                        px, py = pos(i)
+                        path.append(((px-x)*side, py-y))
+                        facing = side if phase < 49 else -side
+                        assert get('dir', i) == (facing & 255), (i, phase)
                 tick()
             assert get('foePhase', i) == 0 and pos(i) == home[i]
+            if not dog:
+                check_flight(path)
+                place(x+side*reach)
+                tick()
+                assert get('foePhase', i) == 1 and get('dir', i) == (side & 255)
 
             # Walking straight into the attack costs one heart. A swat
             # during the approach has to connect before taking damage.
@@ -117,6 +160,14 @@ def verify():
                 tick(key, 20)
                 assert get('hp') == (3 if fight else 2), (i, side, fight)
                 assert (pos(i)[0] == 65535) == fight
+                if not dog and not fight:
+                    # Run past the perch and reverse. A hit must not
+                    # cause another dive or change the bank direction.
+                    tick(key, 8)
+                    for dx, dy in path[30:]:
+                        tick(LEFT if side < 0 else RIGHT)
+                        assert pos(i) == (x+side*dx, y+dy)
+                    assert get('hp') == 2
                 if fight:
                     place(512 if i == 1 else 0)
                     tick(count=100)
@@ -129,7 +180,7 @@ def verify():
             setup(px, py)
             tick(SWAT)
             assert get('hp') == 3 and not get('foePhase', i) and pos(i) == home[i]
-    print('Both approaches, off-screen trajectories, swat, damage and 16-bit rejection OK')
+    print('Both approaches, parabolic dives, banked returns, cooldown and swat removal OK')
 
     for i in DOGS:
         x, _ = home[i]
@@ -175,28 +226,33 @@ def verify():
             tick(DOWN)
             assert get('hp') == 3-int(abs(dy) <= 12)
         for side, key in ((-1, RIGHT), (1, LEFT)):
-            setup(x+42*side)
-            tick(DOWN | key, 22)
-            assert get('ducked') and pos(i) == (x+20*side, y+30)
+            # Meet at the very bottom, then keep sneaking as Ami and the
+            # crow cross one another. A miss must also finish the flight.
+            setup(x+57*side)
+            tick(DOWN | key, 27)
+            assert get('ducked') and pos(i) == (x+30*side, y+30)
             assert cpu.WordAt(s['worldX']) == pos(i)[0] and get('hp') == 3
-            tick(DOWN | key, 44)
-            assert pos(i) == home[i] and get('hp') == 3
-        # The diving bird comes within standing reach for the first
-        # time at tick 21. At its lowest point it clears both ears.
-        setup(x-20)
-        tick(count=20)
-        assert get('hp') == 3 and pos(i)[1] == GROUND-24
-        tick()
-        assert get('hp') == 2 and pos(i)[1] == GROUND-21
-        setup(x-20)
-        tick(DOWN, 22)
-        assert pos(i)[1] == GROUND-18
-        assert get('hp') == 3
-        tick()
-        assert get('hp') == 2
+            tick(DOWN | key, 57)
+            assert get('foePhase', i) == 84 and pos(i) == home[i] and get('hp') == 3
+
+            # A stationary target under the low point is in horizontal
+            # range throughout the danger window, including both edges.
+            setup(x+30*side)
+            tick(count=20)
+            assert get('hp') == 3 and pos(i)[1] == GROUND-25
+            tick()
+            assert get('hp') == 2 and pos(i)[1] == GROUND-23
+            for stand in range(21, 35):
+                setup(x+30*side)
+                tick(DOWN, stand-1)
+                assert get('hp') == 3
+                tick()
+                assert get('hp') == 3-int(stand <= 33), (i, side, stand)
+        tick(count=15)
+        assert get('foePhase', i) == 49 and pos(i) != home[i]
         call('reset')
         assert pos(i) == home[i] and not get('foePhase', i)
-    print('Crow height thresholds, same-level contact, low passes and mid-dive reset OK')
+    print('Crow height thresholds, same-level contact, ticks 21-33 and mid-bank reset OK')
 
 
 if __name__ == '__main__':

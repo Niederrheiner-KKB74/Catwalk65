@@ -1,4 +1,4 @@
-"""Run Stage 3d from build/ with py65 and an independent pixel reference.
+"""Run Stage 3d1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -33,7 +33,8 @@ assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 # New characters must not disturb any of the approved street or Ami data.
-baseline = (root/'releases/stage3c/CATWALK65.D81').read_bytes()
+baseline = (root/'releases/stage3d/CATWALK65.D81').read_bytes()
+assert files['FOES'][:28*512] == decode_wz(d81.read_file(baseline, 'FOES'))
 for name in files.keys() - {'CATWALK', 'FOES'}:
     assert files[name] == decode_wz(d81.read_file(baseline, name)), name
 old_gfx = d81.read_file(previous, 'L1GFX')
@@ -137,7 +138,7 @@ class Ram(list):
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j == s['foeJob']:
             pose, off = divmod(src-0x8330000, 512)
-            assert 0 <= pose < 28 and off == 0 and n == 384 and dst == 0xbc00
+            assert 0 <= pose < 31 and off == 0 and n == 384 and dst == 0xbc00
             assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
@@ -723,6 +724,53 @@ def enemy_trip(preview):
     print('405 PAL frames sneaking past and jumping over a dog and ducking a crow OK')
 
 
+def crow_trip(preview):
+    """Frame both sides of the arc, from the warning to the landing."""
+    frames = []
+    for slot, direction in ((1, 8), (9, 4)):
+        game_start()
+        frame(239, 255)
+        home = coord('ratStart', slot)
+        sign = -1 if direction == 8 else 1
+        setup(home+76*sign, home-148)
+        call('render')
+        cpu.pc = s['loop']
+        shown = set()
+        for f in range(1, 141):
+            t = (4*f+4)//5 - 1
+            if t < 23 or 43 <= t < 71:
+                keys = direction
+            elif t < 43:
+                keys = 2 if slot == 1 else 2 | direction
+            else:
+                keys = 0
+            frame(255-keys, 255)
+            assert get('hp') == 3 and camera() == home-148
+            phase = get('foePhase', slot)
+            pose = get('foeFrame', slot)
+            if 44 <= phase < 54:
+                expected = 29 if 47 <= phase <= 50 else 29+sign*(1 if phase > 50 else -1)
+                assert pose == expected, (slot, phase, pose, expected)
+            if 21 <= phase <= 33:
+                assert get('ducked') and coord('ratY', slot) <= GROUND-18
+            if phase == 27:
+                assert rat_x(slot) == home+30*sign and coord('ratY', slot) == GROUND-18
+            shown.add(pose)
+            if preview and f % 2:
+                image = snap(render=False).crop((48, 44, 272, 196))
+                image = image.resize((672, 456), Image.Resampling.NEAREST)
+                image.putpalette(rgb)
+                frames.append(image)
+        warning, landed = (23, 16) if sign < 0 else (17, 22)
+        assert {warning, *range(18, 22), *range(24, 31)} <= shown, shown
+        assert pose == landed
+        assert 84 <= phase < 116 and rat_x(slot) == home and coord('ratY', slot) == 696
+    if preview:
+        frames[0].save('stage3d1.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print('280 PAL frames through both dives, turns and landings OK')
+
+
 def sneak_trip(preview):
     """Approach the planter in street 3. Use only real inputs after setup."""
     game_start()
@@ -845,6 +893,10 @@ def wall_trip(preview, delay=0):
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
+    sys.exit(0)
+if '--preview' in sys.argv or '--crow-preview' in sys.argv or len(sys.argv) == 1:
+    crow_trip('--preview' in sys.argv or '--crow-preview' in sys.argv)
+if '--crow-preview' in sys.argv:
     sys.exit(0)
 if '--preview' in sys.argv or '--enemy-preview' in sys.argv or len(sys.argv) == 1:
     enemy_trip('--preview' in sys.argv or '--enemy-preview' in sys.argv)
@@ -1076,7 +1128,9 @@ def enemy_pixels(i):
         pose = 16 + 6*left
         if 1 <= phase <= 12:
             pose += 1
-        elif 13 <= phase <= 42:
+        elif 44 <= phase <= 53:
+            pose = 29 if 47 <= phase <= 50 else 28 + 2*left
+        elif 13 <= phase < 84:
             pose += 2 + phase//2 % 4
     return bytes(192) + files['FOES'][pose*512:pose*512+384]
 
@@ -1178,10 +1232,10 @@ assert len(seen) == 168*8
 print('168 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
-# Read back the physical FCM tiles for all 28 poses in both directions.
+# Read back the physical FCM tiles for all 31 enemy poses.
 # Vary the camera by one pixel and the actor by two, its native step.
 seen_foes = set()
-for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22))]:
+for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22, 44, 49))]:
     home = coord('ratStart', i)
     setup(home-80, home-196, BOTTOM-8)
     y = coord('ratY', i)
@@ -1190,7 +1244,12 @@ for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22))
         for ix, phase in enumerate(phases):
             m[s['foePhase']+i] = phase
             m[s['timer']] = 16 if ix == 1 else 0
-            expected_pose = (0 if i == 2 else 16) + left*len(phases) + ix
+            if i == 2:
+                expected_pose = 8*left + ix
+            elif phase in (44, 49):
+                expected_pose = 29 if phase == 49 else 28 + 2*left
+            else:
+                expected_pose = 16 + 6*left + ix
             for offset in range(8):
                 m[s['ratY']+i] = (y-offset) & 255
                 m[s['rats']+i] = (home+2*offset) & 255
@@ -1198,8 +1257,8 @@ for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22))
                 compare()
                 assert get('foeFrame', i) == expected_pose
                 seen_foes.add((expected_pose, offset))
-assert len(seen_foes) == 28*8
-print('All 28 enemy poses at eight pixel offsets match the source across DMA and FCM')
+assert len(seen_foes) == 31*8
+print('All 31 enemy poses at eight pixel offsets match the source across DMA and FCM')
 
 # Partial actors at both edges, a byte wrap and the last clipped column.
 for left in [0, 8, 255, 256, 511, 512, 2047, 2048, RIGHT-1, RIGHT] + [

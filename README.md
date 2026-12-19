@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3d1 test build](releases/stage3d1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d1/CATWALK65.D81) | [Hardware checklist](docs/stage3d1.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3d stable](releases/stage3d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d/CATWALK65.D81) | [Release notes](docs/stage3d.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3c stable](releases/stage3c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3c/CATWALK65.D81) | [Release notes](docs/stage3c.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3c-stable) | [Roadmap](docs/roadmap.md)
@@ -14,6 +16,17 @@ Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
 or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
+
+## Stage 3d1 — A wider turn for the crows
+
+![Ami ducks as the crow dives, banks and glides back to its balcony](docs/img/stage3d1.gif)
+
+After the first puddle, wait for the crow to raise its wings and
+hold down. Watch it pass over Ami, climb beyond her, bank and
+settle back on the balcony. Try approaching from the right as well.
+The warning and the timing for ducking on the pavement are unchanged.
+
+Stage 3d1 is ready for hardware testing. Stage 3d remains stable.
 
 ## Stage 3d — Sleeping dogs and diving crows
 
@@ -131,7 +144,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3d PRG requires all twelve SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3d1 PRG requires all twelve SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -166,7 +179,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3d tests from build as described in [the test notes](docs/stage3d.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3d1 tests from build as described in [the test notes](docs/stage3d1.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

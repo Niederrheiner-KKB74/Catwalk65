@@ -1,7 +1,7 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3d](stage3d.md)
-is the hardware-confirmed baseline. The next refinement is the crow's flight path.
+is the hardware-confirmed baseline. [Stage 3d1](stage3d1.md) is in hardware testing.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -12,6 +12,7 @@ is the hardware-confirmed baseline. The next refinement is the crow's flight pat
 | [3b](stage3b.md) | Climbing on flowering trellises |
 | [3c](stage3c.md) | Crouching and sneaking |
 | [3d](stage3d.md) | Enemy behaviour and additional enemy types |
+| [3d1](stage3d1.md) | Continuous crow dive, bank and return to the balcony |
 | 3e | Collectibles |
 | 3f | Nine lives, energy and damage |
 | 3g | Sleeping spots as checkpoints |

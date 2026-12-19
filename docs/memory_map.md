@@ -1,3 +1,26 @@
+# Stage 3d1 memory map
+
+Changes from [Stage 3d](#stage-3d-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010–$20F5 | Loader names and messages including the 3D1 banner |
+| $2100–$3CFD | Engine, state, renderer, exit and PAL sampler |
+| $36A2–$36D1 | Existing enemy kinds, counters and displayed poses |
+| $37A0–$37CC | Crow flight control |
+| $37CD–$37D8 | Twelve horizontal step flags for the turn |
+| $37D9–$3820 | 72 signed vertical offsets relative to the perch |
+| $3821–$38F3 | Contact checks, enemy pose selection and DMA job at $386D–$387D |
+| $3AB1–$3AC2 | Cached Ami pose and DMA descriptor |
+| $3CCB–$3CFD | PAL sampler |
+| $3CFE–$3E8F | 402 bytes free before the loader |
+| $8330000–$83337FF | Original 28 FOES poses, unchanged |
+| $8333800–$8333DFF | Three new 512-byte records for the turn |
+
+The loader still begins at $3E90. The two display pages, all actor
+buffers and the 384-byte staging slot at $BC00 are unchanged. The
+turn uses the existing per-enemy timer and facing byte.
+
 # Stage 3d memory map
 
 Changes from [Stage 3c](#stage-3c-memory-map), with inclusive addresses.

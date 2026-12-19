@@ -2,6 +2,7 @@
 // is its bottom edge. Neither the camera nor a room crossing moves it.
 .const DOG = 1
 .const CROW = 2
+.const CROW_LAND = 84
 .const GOAL_X = CW_COLS*8-48
  lda keys
  and #4
@@ -200,7 +201,9 @@ enemy:
  bcc !near+
  // In flight the crow can catch Ami's ears. Its lowest point is
  // 18 px above the pavement, clear of the entire 16 px crouch.
- cmp #34
+ // The standing box reaches 23 px up. As in 3d the dangerous
+ // part of the dive at pavement height spans ticks 21..33.
+ cmp #36
  bcs next
  lda foeKind,x
  cmp #CROW
@@ -208,7 +211,7 @@ enemy:
  lda foePhase,x
  cmp #13
  bcc next
- cmp #43
+ cmp #CROW_LAND
  bcs next
 !near:
  // Reject distant objects before reducing the signed gap to a byte.

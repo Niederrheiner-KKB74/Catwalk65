@@ -3,7 +3,7 @@
 // within one page on both axes. Check their origins in street2b.py.
 .const FOE_SOURCE = $8330000
 .const FOE_BASE = $bc00
-.if (CW_LEN_FOES != 28*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
+.if (CW_LEN_FOES != 31*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 foeKind:  .byte 0,2, 1,0, 0,0, 1,0, 0,2, 1,0, 0,0, 1,0
 foePhase: .fill 2*CW_ROOMS,0
 foeFrame: .fill 2*CW_ROOMS,0
@@ -68,7 +68,7 @@ noticeFoe:
  rts
 
 // 40 Hz, regardless of camera position. Both attacks telegraph for
-// 12 ticks, retrace their steps once, then rest for 32 ticks.
+// 12 ticks and rest for 32 ticks after returning home.
 updateFoes:
  ldx #(2*CW_ROOMS-1)
 !slot:
@@ -88,61 +88,77 @@ updateFoes:
 moveFoe:
  ldy foeKind,x
  cpy #DOG
- bne !crow+
+ bne moveCrow
  cmp #37
  beq !turn+
  cmp #61
- bcc !move+
+ bcc foeStep
  cmp #93
- bcs !idle+
+ bcs foeIdle
  lda #$ff
- bne !rest+
-!crow:
- cmp #23
- bcc !dive+
- cmp #33
- bcc !skip+
- cmp #43
- bcc !climb+
- cmp #75
- bcs !idle+
- lda #1
-!rest:
  sta dir,x
- jmp !skip+
-!idle:
- lda #0
- sta foePhase,x
- beq !skip+
-!dive:
- lda ratY,x
- clc
- adc #3
- sta ratY,x
- jmp !move+
-!climb:
- lda ratY,x
- sec
- sbc #3
- sta ratY,x
- lda foePhase,x
- cmp #33
- bne !move+
+ rts
 !turn:
  lda dir,x
  eor #$fe
  sta dir,x
-!move:
+foeStep:
  lda dir,x
  bmi !left+
  inc rats,x
  inc rats,x
- jmp !skip+
+ rts
 !left:
  dec rats,x
  dec rats,x
-!skip:
  rts
+foeIdle:
+ lda #0
+ sta foePhase,x
+ rts
+
+// Stage 3d1. Fly through the low point. The same path is mirrored
+// for either approach. Even X steps keep the FCM compositor aligned.
+moveCrow:
+ cmp #(CROW_LAND+32)
+ bcs foeIdle
+ cmp #(CROW_LAND+1)
+ bcs !done+
+ tay
+ lda crowY-13,y
+ clc
+ adc homeY,x
+ sta ratY,x
+ cpy #43
+ bcc foeStep
+ cpy #55
+ bcs foeStep
+ // Bleed off horizontal speed while climbing. Face the viewer at
+ // the apex of the turn, then accelerate back towards the balcony.
+ cpy #49
+ bne !+
+ lda dir,x
+ eor #$fe
+ sta dir,x
+!:
+ lda bankStep-43,y
+ bne foeStep
+!done:
+ rts
+
+// Phase 13..42: 60 pixels across, 30 down at the vertex.
+// Phase 43..54: climb another 35 pixels in a rounded turn.
+// Phase 55..84: ease down to the perch with a level touchdown.
+// All maths runs at assembly time. Only one byte per height in RAM.
+.function crowReturn(u) {
+ .return floor(-35 - 30*u + 165*u*u - 100*u*u*u + 0.5)
+}
+bankStep: .byte 1,1,1,0,1,0,0,1,0,1,1,1
+crowY:
+ .fill 30, floor(30.5 - (2*i-28)*(2*i-28)/30.0)
+ .byte -4,-8,-12,-16,-19,-22,-25,-28,-30,-32,-34,-35
+ .fill 30, crowReturn((i+1)/30.0)
+.if (*-crowY != CROW_LAND-12) { .error "Crow flight duration" }
 
 // Carry = harmful after checking horizontal and vertical overlap.
 // A perched crow still guards the balcony. A low Ami fits under its dive.
@@ -226,13 +242,32 @@ selectFoe:
 !bird:
  lda foePhase,x
  beq !sit+
- cmp #43
+ cmp #CROW_LAND
  bcs !sit+
  cmp #13
  bcs !fly+
  lda #17
  bne !face+
 !fly:
+ cmp #44
+ bcc !flap+
+ cmp #54
+ bcs !flap+
+ // Three-quarter view on each side of the turn and a frontal pose
+ // across the change of direction. Both approach sides use pose 29.
+ cmp #47
+ bcc !bank+
+ cmp #51
+ bcs !bank+
+ lda #29
+ rts
+!bank:
+ lda #28
+ ldy dir,x
+ bpl !done+
+ lda #30
+ rts
+!flap:
  lsr
  and #3
  clc
