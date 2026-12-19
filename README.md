@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3e test build](releases/stage3e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e/CATWALK65.D81) | [Hardware checklist](docs/stage3e.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3e stable](releases/stage3e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e/CATWALK65.D81) | [Release notes](docs/stage3e.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3d1 stable](releases/stage3d1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d1/CATWALK65.D81) | [Release notes](docs/stage3d1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d1-stable) | [Roadmap](docs/roadmap.md)
 
@@ -28,7 +28,8 @@ Look for the yarn one ledge higher in each new street. The HUD
 counts each kind separately, up to eight of each. You can turn
 back for anything you missed until you reach the heart door.
 
-[How to test Stage 3e](docs/stage3e.md) · Physical MEGA65 confirmation is pending.
+On 2026-12-19 the owner confirmed Stage 3e on a physical MEGA65.
+The tested build still shows dark rectangles around the pickups.
 
 ## Stage 3d1 — A wider turn for the crows
 

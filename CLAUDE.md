@@ -1,6 +1,7 @@
-# Stage 3e test build
+# Stage 3e stable
 
-Stage 3d1 remains the hardware-confirmed baseline. See docs/stage3e.md
+Use Stage 3e (b108c58) as the hardware-confirmed baseline. The owner
+reported dark rectangles around the pickups. See docs/stage3e.md
 for the three-jump route and tests. Ship all thirteen packed SEQs
 together. LOOT contains the biscuit and yarn tiles plus three guarded
 HUD symbols. Keep the 24 pickup flags in three groups of eight. The
@@ -8,10 +9,10 @@ first group and score still represent fish. Run verify_pickups.py,
 the --pickup-preview replay and Xemu --collect after changing items
 or the HUD. The heart door remains independent of all three counts.
 
-# Stage 3d1 stable
+# Stage 3d1 stable (historical)
 
-Use Stage 3d1 (084e9c8) as the hardware-confirmed baseline. The owner
-approved the revised crow flight on a physical MEGA65. Preserve the
+In Stage 3d1 (084e9c8) the owner approved the revised crow flight
+on a physical MEGA65. Preserve the
 12-tick warning and ticks 21–33 of the pavement danger window.
 The crow now flies through its dive, banks, then returns above the
 outbound path. See docs/stage3d1.md for the two mirrored approaches.

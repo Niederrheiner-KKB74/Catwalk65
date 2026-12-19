@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3d1](stage3d1.md)
-is the hardware-confirmed baseline. [Stage 3e](stage3e.md) is the
-current test build.
+The owner agreed to this sequence on 2026-12-19. [Stage 3e](stage3e.md)
+is the hardware-confirmed baseline.
 
 ## Stage 3 — Cat movement and game rules
 
