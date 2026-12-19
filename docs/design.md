@@ -1,7 +1,8 @@
 # Stage 2h1 - Three depths in one RRB display
 
-[Stage 2h1](stage2h1.md) uses the displayed camera position after PAL
-interpolation. The physics, tracking window, rat patrols and collision
+[Stage 2h1](stage2h1.md) is the hardware-confirmed development baseline.
+Parallax uses the displayed camera position after PAL interpolation.
+The physics, tracking window, rat patrols and collision
 grid remain those of [Stage 2h](stage2h.md). An illustration of the
 difference is a 16-pixel pan. The sun stays in place, the church spires
 move eight pixels and the chimney moves sixteen. This applies on both
@@ -52,8 +53,7 @@ reads are needed during play. See [memory map](memory_map.md).
 
 # Stage 2h - Terrain and balcony patrols
 
-[Stage 2h](stage2h.md) is the hardware-confirmed development baseline.
-It adds terrain collision to the eight streets of Stage 2g. The camera, 40 Hz simulation, 50 Hz presentation,
+[Stage 2h](stage2h.md) adds terrain collision to the eight streets of Stage 2g. The camera, 40 Hz simulation, 50 Hz presentation,
 jump arc and 84 poses are unchanged.
 
 ## One level plan, two maps

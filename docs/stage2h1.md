@@ -1,9 +1,11 @@
 # Stage 2h1 - Parallax across the rooftops
 
-**Test build.** [Stage 2h](stage2h.md) remains the version confirmed
-on a physical MEGA65. All 19 Xemu runs passed. Stage 2h1 changes how the
-camera draws the street and leaves Ami's speed, jumps, poses and
-collision rules intact. Physical confirmation is pending.
+**Stable.** On 2026-12-19 the owner confirmed
+[build af25e7a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/af25e7a5ca1bdf389d1bffba640085c963982a91)
+on a physical MEGA65. All 19 Xemu runs passed. Stage 2h1 adds parallax
+and preserves Ami's speed, jumps, poses and collision rules from
+[Stage 2h](stage2h.md). The PRG and D81 match the SHA-256 manifest.
+The release directory retains its original test notes.
 
 [Disk](../releases/stage2h1/CATWALK65.D81) | [Checksums](../releases/stage2h1/SHA256SUMS) | [Design](design.md) | [Memory](memory_map.md)
 
@@ -87,6 +89,4 @@ keypad input, sound disabled and `--wait 32`.
 | `--finish`, `--restart` | Camera at 2240, door with three hearts and return to street 1 |
 | `--exit-title`, `--exit-play`, `--exit-win`, `--exit-loss` | X returns to BASIC and PRINT 12345 works |
 
-Xemu uses up to jump. The CPU tests also exercise fire 2. The real
-joystick, RRB timing and smooth scrolling on a physical MEGA65
-remain to be checked on this build.
+The Xemu runs used up to jump. The CPU tests also exercised fire 2.

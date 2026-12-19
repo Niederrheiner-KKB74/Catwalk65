@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2h1 test build](releases/stage2h1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h1/CATWALK65.D81) | [Hardware checklist](docs/stage2h1.md) | [Stage 2h stable](releases/stage2h)
+**[Stage 2h1 stable](releases/stage2h1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2h1/CATWALK65.D81) | [Test results](docs/stage2h1.md) | [Stage 2h stable](releases/stage2h)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -14,7 +14,9 @@ in section 8 is the goal.
 Watch the star above the rooftops as Ami runs and jumps. The sky,
 stars and setting sun stay fixed. The distant town moves half as far
 as the houses in both directions. The camera, movement and collisions
-use the confirmed Stage 2h rules. [Physical testing is pending](docs/stage2h1.md).
+use the confirmed Stage 2h rules. On 2026-12-19 the owner confirmed
+[build af25e7a](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2h1-stable)
+on a physical MEGA65. All 19 Xemu tests passed.
 
 ## Play
 
