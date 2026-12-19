@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3d test build](releases/stage3d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d/CATWALK65.D81) | [Hardware checklist](docs/stage3d.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3d stable](releases/stage3d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d/CATWALK65.D81) | [Release notes](docs/stage3d.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3c stable](releases/stage3c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3c/CATWALK65.D81) | [Release notes](docs/stage3c.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3c-stable) | [Roadmap](docs/roadmap.md)
 
@@ -25,7 +25,9 @@ In front of the flower shop in street 2, look for a blue Z. Hold
 diagonally down to sneak past the dog. Try walking up to it again
 and jumping as it charges.
 
-Stage 3d is ready for hardware testing. Stage 3c remains the stable build.
+On 2026-12-19 the owner confirmed Stage 3d in Xemu and on a physical
+MEGA65. Both encounters work as intended. The warning interval and
+evasive movement feel right.
 
 ## Stage 3c — Crouching and sneaking
 

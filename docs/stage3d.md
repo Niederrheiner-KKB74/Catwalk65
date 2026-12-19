@@ -1,6 +1,10 @@
 # Stage 3d — Sleeping dogs and diving crows
 
-**Test build.** [Stage 3c](stage3c.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 992324a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/992324a7462a6d9e1d86644c5d57a7ad5019d661)
+in Xemu and on a physical MEGA65. The encounters with dogs and crows
+work as intended. The warning interval and evasive movement feel right.
+A follow-up will replace the crow's reversal with a continuous flyby.
 
 [Disk](../releases/stage3d/CATWALK65.D81) · [Checksums](../releases/stage3d/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
@@ -67,7 +71,7 @@ keep patrolling, including the two on balconies in streets 3 and 7.
   vertical scroll and fall tests. All 22 comparable HUDs matched
   Stage 3c. Ami reached the heart door with full health. All four
   exits returned to BASIC and accepted `PRINT 12345`. The `RUN`
-  test also passed. Physical MEGA65 timing is still unconfirmed.
+  test also passed. The owner confirmed play on hardware without reporting a raster count.
 
 ## Reproduce
 

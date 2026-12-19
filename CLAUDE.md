@@ -1,6 +1,8 @@
-# Stage 3d test build
+# Stage 3d stable
 
-Stage 3c remains the last hardware-confirmed baseline. See
+Use Stage 3d (992324a) as the hardware-confirmed baseline. The owner
+confirmed both encounters, the warning interval and evasive movement
+in Xemu and on a physical MEGA65. See
 docs/stage3d.md for the two new encounters, tests and hardware checks.
 Build all twelve packed SEQs and the PRG together. FOES supplies the
 28 dog and crow poses. Preserve the one-page movement bounds, the
@@ -8,9 +10,9 @@ warning interval, the ground-only duck rule and the reset of both axes.
 Run verify_enemies.py and the Xemu --quiet, --alarm and --settle
 routes after changing enemy logic or the compositor.
 
-# Stage 3c stable
+# Stage 3c stable (historical)
 
-Use Stage 3c (7de70fd) as the hardware-confirmed baseline. The owner
+In Stage 3c (7de70fd) the owner
 confirmed in Xemu and on a physical MEGA65 that crouching, sneaking
 and the transitions to running and jumping work as intended.
 See docs/stage3c.md for the street 3 planter and port 2 controls.
