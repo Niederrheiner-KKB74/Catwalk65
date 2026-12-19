@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3g1 test build](releases/stage3g1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3g1/releases/stage3g1/CATWALK65.D81) | [Screenshot comparison](docs/stage3g1.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3g stable](releases/stage3g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g/CATWALK65.D81) | [Release notes](docs/stage3g.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3f stable](releases/stage3f)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3f/CATWALK65.D81) | [Release notes](docs/stage3f.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3f-stable) | [Roadmap](docs/roadmap.md)
@@ -26,11 +28,25 @@ Guide Ami home through eight connected streets at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at
 street level in section 8 opens with any number of collectibles.
 
+## Stage 3g1 - Plain wicker baskets
+
+![Ami beside the first basket after waking up](docs/img/stage3g1-after.png)
+
+Look for the teal cushion just beyond the bakery trellis. Stand in the
+middle and hold **down** for 0.8 seconds. The gold crescent now appears
+only in the HUD, next to the street number, once Ami has saved her spot.
+All eight baskets are in the same places. Stage 3i will revisit their
+number and spacing.
+
+[Compare both versions in Xemu](docs/stage3g1.md) or
+[watch Ami fall asleep and return after a lost life](docs/img/stage3g1.gif).
+Physical MEGA65 confirmation is pending for Stage 3g1.
+
 ## Stage 3g - A nap before the puddle
 
 ![Ami sleeps in a basket and returns to it after losing a life](docs/img/stage3g.gif)
 
-Look for the basket with a gold crescent just past the bakery trellis.
+In Stage 3g a gold crescent marked the basket just past the bakery trellis.
 Stand in the middle and hold **down** for 0.8 seconds. Ami curls up
 and a crescent appears beside the street number. Release the stick
 to wake her. If she loses a life in that street, press fire 1 to
@@ -227,7 +243,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3g PRG requires all thirteen SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3g1 PRG requires all thirteen SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats, continues or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -263,7 +279,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3g tests from build as described in [the test notes](docs/stage3g.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3g1 tests from build as described in [the test notes](docs/stage3g1.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

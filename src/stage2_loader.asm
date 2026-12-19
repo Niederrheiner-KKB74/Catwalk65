@@ -371,7 +371,7 @@ ld_table_end:
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3g loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 3g1 loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -391,7 +391,7 @@ ld_sneak:     .text "AMISNEAK,S,R"
 ld_foes:      .text "FOES,S,R"
 ld_loot:      .text "LOOT,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3G - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3G1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

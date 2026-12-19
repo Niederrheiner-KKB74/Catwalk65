@@ -1,3 +1,14 @@
+# Stage 3g1 — Plain wicker baskets
+
+The teal quilt and wicker ends identify a sleeping spot. Drawing ends
+with the wickerwork so the left rim and the shop wall behind it remain
+visible. The gold crescent belongs to the HUD only. It tells the player
+that Ami has already slept in the current street.
+
+The [comparison](stage3g1.md) shows the first basket after Ami wakes.
+The eight positions, hold time, sleeping poses and restart rules are
+unchanged. Stage 3i will review how often Ami needs a checkpoint.
+
 # Stage 3g — Sleeping spots
 
 Each street has a wicker bed just before its puddle. The 48-pixel

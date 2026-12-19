@@ -1,4 +1,4 @@
-"""Run Stage 3g from build/ with py65 and an independent pixel reference.
+"""Run Stage 3g1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -33,11 +33,13 @@ assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 # Keep all previous motion, pickup masks, collisions and enemy poses.
-approved = (root/'releases/stage3f/CATWALK65.D81').read_bytes()
+approved = (root/'releases/stage3g/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
-for name in files.keys() - {'CATWALK', 'AMISNEAK', *streets}:
+for name in files.keys() - {'CATWALK', *streets}:
     assert files[name] == decode_wz(d81.read_file(approved, name)), name
-assert files['AMISNEAK'][:36*1024+64] == decode_wz(d81.read_file(approved, 'AMISNEAK'))
+# Banner, loader strings and descriptors can change. Game code stays identical.
+engine = slice(0x2100-0x1fff, 0x3e90-0x1fff)
+assert files['CATWALK'][engine] == d81.read_file(approved, 'CATWALK')[engine]
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
@@ -469,7 +471,7 @@ yarn_art = grounded_yarn(old_loot[256:512])
 
 
 def check_cutouts():
-    # Tile IDs move between banks. Compare actual pixels against Stage 3f.
+    # Tile IDs move between banks. Compare decoded pixels against Stage 3g.
     old = {name: decode_wz(d81.read_file(approved, name)) for name in streets}
     old_banks = [old[n] for n in streets[:3]]
     prior = Image.new('L', street.size)
@@ -478,18 +480,27 @@ def check_cutouts():
         art = old_banks[bank][64*n:64*n+64]
         prior.paste(Image.frombytes('L', (8, 8), art), (8*(i % 512), 8*(i//512)))
     diff = ImageChops.difference(prior, street)
-    assert tiles[:62*64] == old_banks[0][:62*64]
+    # Preserve the HUD moon and its guards. The old badge covered two
+    # overlapping rectangles, including the upper left wickerwork.
+    assert tiles[:64*64] == old_banks[0][:64*64]
+    moon = tiles[62*64:63*64]
+    changed = 0
     for room in range(8):
         x, y = room*SECTION+244, GROUND-16
-        area = (x, y, x+48, GROUND)
-        # The dark border can match the old facade. Probe the actual
-        # footprint and verify that the whole cushion has been painted.
-        assert diff.crop(area).getbbox() is not None
+        badge = (x+3, y+1, x+11, y+9)
+        assert prior.crop(badge).tobytes() == moon
+        assert street.crop(badge).tobytes() != moon
+        # The newly exposed left rim must mirror the unobscured right rim.
+        left = street.crop((x+1, y+6, x+7, y+9))
+        right = street.crop((x+41, y+6, x+47, y+9))
+        assert left.tobytes() == right.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
         assert street.crop((x+8, GROUND-3, x+40, GROUND-2)).tobytes() == bytes(
             26 if (i-6) % 4 < 2 else 7 for i in range(8, 40))
-        assert street.crop((x+3, y+1, x+11, y+9)).tobytes() == tiles[62*64:63*64]
-        diff.paste(0, area)
-    assert diff.getbbox() is None, 'Unexpected street edit outside the eight baskets'
+        for area in ((x+2, y, x+12, y+9), (x+1, y+2, x+13, y+7)):
+            changed += sum(diff.crop(area).histogram()[1:])
+            diff.paste(0, area)
+    assert diff.getbbox() is None, 'Unexpected edit outside the eight moon badges'
+    print(f'Eight plain baskets, {changed} changed pixels, original HUD and game code OK')
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
@@ -846,7 +857,7 @@ def nap_trip(preview):
         step()
     assert not get('hurt') and rrb() == 0
     if preview:
-        frames[0].save('stage3g.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3g1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'{step.number} PAL frames through biscuit, four sleeping poses, retry and checkpoint OK')
 

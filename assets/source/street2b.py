@@ -1,4 +1,4 @@
-"""Stage 3g. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3g1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -387,7 +387,7 @@ def support(x, y, w):
             pen.line((px, y+20, px-direction*18, y+2), 1, 3)
 
 
-# A crescent stitched into the bed also marks an active street in the HUD.
+# The crescent is reserved for the HUD after the first nap in a street.
 MOON = (
     '...ww...',
     '..wg....',
@@ -402,7 +402,7 @@ MOON_INK = {'.': 1, 'w': 8, 'g': 23, 'o': 22}
 
 
 def basket(x):
-    """Wicker bed with a teal quilt, padded ends and a brass moon badge."""
+    """Wicker bed with a teal quilt and padded ends."""
     y = GROUND
     box(x+3, y-11, 42, 10, 1)
     box(x+6, y-13, 36, 8, 1)
@@ -428,11 +428,6 @@ def basket(x):
                 colour = 1 if not u or u+1 == width or dy == -10 else (
                     8 if dy == -9 else (26, 7, 25, 26)[(u+2*dy) % 4])
                 world.putpixel((edge+sign*(inset+u), y+dy), colour)
-    box(x+2, y-16, 10, 9, 1)
-    box(x+1, y-14, 12, 5, 1)
-    for j, row in enumerate(MOON):
-        for i, pixel in enumerate(row):
-            world.putpixel((x+3+i, y-15+j), MOON_INK[pixel])
 
 
 def draw_street():

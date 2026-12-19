@@ -1,3 +1,10 @@
+# Stage 3g1 test build
+
+Keep the wicker baskets free of badges. Only the HUD shows a crescent
+when the current street has a saved checkpoint. See docs/stage3g1.md.
+Run verify.py --preview against the approved Stage 3g disk and compare
+the Xemu --wake screenshots. Hardware confirmation is pending.
+
 # Stage 3g stable
 
 Use Stage 3g (374a1b0) as the hardware-confirmed baseline. The owner

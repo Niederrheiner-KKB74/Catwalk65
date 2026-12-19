@@ -1,3 +1,19 @@
+# Stage 3g1 memory map
+
+The [Stage 3g map](#stage-3g-memory-map) still applies. The 3G1 banner
+and file names end at $20FD. The engine still starts at $2100.
+Removing the badges exposes more of the individual facades. The street
+now uses 2,989 FCM tiles including the unchanged 64-cell header.
+
+| Bank | Tiles | Unpacked bytes |
+|---|---:|---:|
+| L1GFX | 997 | 63,808 |
+| L1GFX2 | 997 | 63,808 |
+| L1GFX3 | 995 | 63,680 |
+
+The HUD still uses $163E and $163F for the crescent and sky guard.
+The thirteen streams expand to 496,512 bytes in their existing banks.
+
 # Stage 3g memory map
 
 Changes from [Stage 3f](#stage-3f-memory-map), with inclusive addresses.
