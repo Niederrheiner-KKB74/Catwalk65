@@ -23,7 +23,7 @@ layout stays with Stage 4a.
 | [3g1](stage3g1.md) | Remove basket badges and keep the active checkpoint indicator in the HUD |
 | [3h](stage3h.md) | HUD and scoring for biscuits, fish and yarn |
 | [3h1](stage3h1.md) | Share identical collision rows and move the display buffers |
-| 3i | Balance and hardware playtesting, including point values and the number and spacing of sleeping spots |
+| [3i](stage3i.md) | Trial four sleeping spots in alternate streets and assess the 50/100/200 point values on hardware |
 
 ## Stage 4 — Multiple levels
 

@@ -1,3 +1,21 @@
+# Stage 3i — Four sleeping spots
+
+Keep the first basket as a chance to learn the down hold, then place
+one every 1,024 pixels. The zero-based room list in `street_layout.py`
+drives both the pavement artwork and the eight-byte `hasBasket` table.
+The table is independent of balcony locations. On bare pavement the
+timer stays at zero, even inside the former cushion boundaries.
+
+The eight writable flags still record one save per street. A saved
+street respawns Ami at local X = 256. Any other street restarts at its
+own entrance. The HUD reads the current flag. Previous pickups and points
+survive both types of retry. A fresh game clears all saves.
+
+Keep the three item values fixed during this spacing trial. The two
+joystick routes in `verify_pickups.py` measure the extra time for the
+full collection. See [Stage 3i](stage3i.md) for timings and the hardware
+questions.
+
 # Stage 3h1 — Room for engine growth
 
 The 48 rows of collision data contain 16 distinct pages. Keep the first

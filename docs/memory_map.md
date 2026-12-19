@@ -1,3 +1,31 @@
+# Stage 3i memory map
+
+[Stage 3i](stage3i.md) keeps the [Stage 3h1](#stage-3h1-memory-map)
+buffers, sixteen collision pages, row index and loader order. The sleep
+gate adds five bytes of code and the generated table adds eight bytes.
+The 9,220-byte PRG includes its load address. Addresses are inclusive.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FC | Filenames and 3I messages |
+| $2100-$3E9B | Engine, including the $25EF material lookup |
+| $2BDC and $2BDD | Nap timer and update routine |
+| $30FE | Render entry |
+| $3212-$3244 and $3245-$324B | Draw points and cache HUD values |
+| $3501-$3508 | Read-only hasBasket flags for streets 1 through 8 |
+| $3539-$3598 | Four 24-byte pickup coordinate arrays |
+| $385E-$3890 | Font, pickup and icon DMA descriptors |
+| $3A5E-$3A6E and $3CA3-$3CB3 | Enemy and Ami DMA descriptors |
+| $3E31-$3E37 and $3E45 | Game state through lives, then protection timer |
+| $3E69-$3E9B | PAL sampler |
+| $3E9C-$4402 | Loader, including file table at $432F |
+| $4403-$59FF | 5,629 bytes free for code |
+| $BE18-$BE1F | Eight saved flags, indexed by street as before |
+
+The street now uses 2,965 FCM tiles. Banks L1GFX, L1GFX2 and L1GFX3
+hold 63,296, 63,296 and 63,168 bytes at the same Attic addresses.
+The 24 removed tiles save 1,536 bytes of raw art.
+
 # Stage 3h1 memory map
 
 [Stage 3h1](stage3h1.md) uses layout A from the [memory study](stage3h-memory.md).

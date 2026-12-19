@@ -8,8 +8,9 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 import pickups
-from street_layout import (BALCONIES, OBSTACLES, STAND, GROUND, HEIGHT, HOUSES, SECTION,
-                           LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, compact_collision, patrols)
+from street_layout import (BALCONIES, BASKET_ROOMS, OBSTACLES, STAND, GROUND,
+                           HEIGHT, HOUSES, SECTION, LANDINGS, STREET, TRELLISES,
+                           WALLS, WIDTH, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
@@ -312,6 +313,9 @@ def tables():
             lines.append(name + suffix + ': .byte ' +
                          ','.join(str((v >> shift) & 255) for v in values))
 
+    assert all(0 <= n < len(STREET) for n in BASKET_ROOMS)
+    lines.append('hasBasket: .byte ' +
+                 ','.join(str(int(n in BASKET_ROOMS)) for n in range(len(STREET))))
     assert len(TRELLISES) == len(STREET)
     for n, (x, top, bottom) in enumerate(TRELLISES):
         assert x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0
@@ -433,7 +437,8 @@ def draw_street():
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
-        basket(base+244)  # Centre at X=268, 12 px inside Ami's hit box.
+        if n in BASKET_ROOMS:
+            basket(base+244)  # Centre at X=268, 12 px inside Ami's hit box.
         trellis(*TRELLISES[n])
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin

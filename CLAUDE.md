@@ -1,3 +1,13 @@
+# Stage 3i test build
+
+Stage 3i builds on the 3h1 memory layout. Stage 3h is still the last
+hardware-confirmed release. For the spacing trial keep baskets on
+streets 1, 3, 5 and 7 only. BASKET_ROOMS controls the art and hasBasket
+table together. Keep the 32-tick hold and 50/100/200 score values.
+See docs/stage3i.md. Check verify_naps.py, verify_pickups.py,
+verify.py --preview and Xemu --empty-spot, --nap-collect and --nap-third.
+Keep both test releases separate until the owner reports hardware results.
+
 # Stage 3h1 test build
 
 Stage 3h remains the approved hardware baseline. Stage 3h1 uses indexed

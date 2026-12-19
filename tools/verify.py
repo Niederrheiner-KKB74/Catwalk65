@@ -1,4 +1,4 @@
-"""Run Stage 3h1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 3i from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -24,16 +24,18 @@ sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
+BASKET_ROOMS = (0, 2, 4, 6)  # Independent expectation for streets 1, 3, 5 and 7.
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
 assert files['ACTORS'][256:] == decode_wz(d81.read_file(stable, 'ACTORS'))
 terrain = expand_collision(files['L1COL'])
 check_map(decode_wz(d81.read_file(stable, 'L1COL')), terrain)
-# Stage 3h1 changes the collision representation only. The released
-# full rows also serve as our reference in verify_collision.py.
+# Removing beds renumbers the street tiles. Check those by decoded pixels
+# below. All other assets, including the full collision map, must match 3h.
 stage3h = (root/'releases/stage3h/CATWALK65.D81').read_bytes()
-for name in files.keys() - {'CATWALK'}:
+streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
+for name in files.keys() - {'CATWALK', *streets}:
     data = terrain if name == 'L1COL' else files[name]
     assert data == decode_wz(d81.read_file(stage3h, name)), name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
@@ -41,8 +43,7 @@ for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 # Stage 3h replaced the old C glyph and updated the HUD and lookup tables.
 approved = (root/'releases/stage3g1/CATWALK65.D81').read_bytes()
-streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
-for name in files.keys() - {'CATWALK', 'ACTORS', 'L1GFX'}:
+for name in files.keys() - {'CATWALK', 'ACTORS', *streets}:
     data = terrain if name == 'L1COL' else files[name]
     assert data == decode_wz(d81.read_file(approved, name)), name
 prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
@@ -50,7 +51,7 @@ for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
 prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
 assert files['L1GFX'][:28*64] == prior_tiles[:28*64]
-assert files['L1GFX'][29*64:] == prior_tiles[29*64:]
+assert files['L1GFX'][29*64:64*64] == prior_tiles[29*64:64*64]
 star = files['L1GFX'][28*64:29*64]
 assert set(star) == {1, 8, 22, 23} and star != prior_tiles[28*64:29*64]
 # Stage 3e has the original unmasked shapes.
@@ -269,6 +270,7 @@ class Ram(list):
 
 
 m = Ram(boot(files, s))
+assert bytes(m[s['hasBasket']:s['hasBasket']+8]) == bytes(i in BASKET_ROOMS for i in range(8))
 cpu = MPU(memory=m)
 
 
@@ -391,6 +393,7 @@ def expected_hud():
     else:
         assert state in (1, 4)
         lives, room = get('lives'), get('room')
+        assert room in BASKET_ROOMS or not get('rested', room)
         moon = 'm' if get('rested', room) else ' '
         hearts = 'h'*get('hp')
         middle = f'{hearts:3} f{fish}/8 b{biscuits}/8 y{yarn}/8' if state == 1 else '  WEITER MIT FEUER'
@@ -492,38 +495,60 @@ def grounded_yarn(original):
 yarn_art = grounded_yarn(old_loot[256:512])
 
 
-def check_cutouts():
-    # Tile IDs move between banks. Compare decoded pixels against Stage 3g.
-    old_disk = (root/'releases/stage3g/CATWALK65.D81').read_bytes()
-    old = {name: decode_wz(d81.read_file(old_disk, name)) for name in streets}
-    old_banks = [old[n] for n in streets[:3]]
+def released_street(disk):
+    """Tile IDs move between banks. Read each revision's own map and tiles."""
+    old = {name: decode_wz(d81.read_file(disk, name)) for name in streets}
+    art = {0x1000+b*1024+j//64: Image.frombytes('L', (8, 8), bank[j:j+64])
+           for b, bank in enumerate(old[n] for n in streets[:3])
+           for j in range(0, len(bank), 64)}
     prior = Image.new('L', street.size)
     for i, word in enumerate(unpack('<49152H', old['L1MAP']+old['L1LOW'])):
-        bank, n = divmod(word-0x1000, 1024)
-        art = old_banks[bank][64*n:64*n+64]
-        prior.paste(Image.frombytes('L', (8, 8), art), (8*(i % 512), 8*(i//512)))
-    diff = ImageChops.difference(prior, street)
+        prior.paste(art[word], (8*(i % 512), 8*(i//512)))
+    return prior, old['L1GFX'][:64*64]
+
+
+def check_cutouts():
+    prior, old_font = released_street((root/'releases/stage3g/CATWALK65.D81').read_bytes())
+    beds, font3h = released_street(stage3h)
+    pavement, _ = released_street((root/'releases/stage3f/CATWALK65.D81').read_bytes())
+    assert tiles[:64*64] == font3h
+    diff = ImageChops.difference(prior, beds)
     # Preserve the HUD moon and its guards. The old badge covered two
     # overlapping rectangles, including the upper left wickerwork.
-    assert prior_tiles[:64*64] == old_banks[0][:64*64]
+    assert prior_tiles[:64*64] == old_font
     moon = tiles[62*64:63*64]
     changed = 0
     for room in range(8):
         x, y = room*SECTION+244, GROUND-16
         badge = (x+3, y+1, x+11, y+9)
         assert prior.crop(badge).tobytes() == moon
-        assert street.crop(badge).tobytes() != moon
+        assert beds.crop(badge).tobytes() != moon
         # The newly exposed left rim must mirror the unobscured right rim.
-        left = street.crop((x+1, y+6, x+7, y+9))
-        right = street.crop((x+41, y+6, x+47, y+9))
+        left = beds.crop((x+1, y+6, x+7, y+9))
+        right = beds.crop((x+41, y+6, x+47, y+9))
         assert left.tobytes() == right.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
-        assert street.crop((x+8, GROUND-3, x+40, GROUND-2)).tobytes() == bytes(
+        assert beds.crop((x+8, GROUND-3, x+40, GROUND-2)).tobytes() == bytes(
             26 if (i-6) % 4 < 2 else 7 for i in range(8, 40))
         for area in ((x+2, y, x+12, y+9), (x+1, y+2, x+13, y+7)):
             changed += sum(diff.crop(area).histogram()[1:])
             diff.paste(0, area)
     assert diff.getbbox() is None, 'Unexpected edit outside the eight moon badges'
-    print(f'Eight plain baskets, {changed} changed pixels since Stage 3g, score star and guarded font OK')
+    assert changed == 623
+    # Stage 3f supplies the original pavement under the four removed beds.
+    # Require exact artwork in those rectangles and 3h everywhere else.
+    diff = ImageChops.difference(beds, street)
+    changes = []
+    for room in range(8):
+        if room in BASKET_ROOMS:
+            continue
+        x = room*SECTION+244
+        area = (x, GROUND-13, x+48, GROUND)
+        assert street.crop(area).tobytes() == pavement.crop(area).tobytes(), room+1
+        changes.append(sum(diff.crop(area).histogram()[1:]))
+        diff.paste(0, area)
+    assert changes == [460, 461, 460, 518], changes
+    assert diff.getbbox() is None, 'Unexpected edit outside the four removed beds'
+    print(f'Four plain baskets, {sum(changes)} restored pixels, score star and guarded font OK')
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
@@ -768,6 +793,21 @@ def test_hud_edge():
             assert bytes(m[slot:slot+64]) == bytes(m[0x57fc0:0x58000]) == awning
             assert get('fineY') == fy
             check_pal_rasters(fy)
+            check_hud()
+
+    # Move through all streets with every available bed activated. An earlier
+    # successful nap must not leave the moon lit on the following street.
+    setup()
+    for room in BASKET_ROOMS:
+        m[s['rested']+room] = 1
+    for room in range(8):
+        m[s['room']] = room
+        set_word('worldX', room*SECTION+256)
+        set_word('prevX', value16('worldX'))
+        set_word('camera', room*SECTION+128)
+        for state in (1, 4):
+            m[s['state']] = state
+            call('render')
             check_hud()
 
     # Re-enter the title without changing state, then exercise the warm start.

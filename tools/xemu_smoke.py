@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3h1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3i smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -57,10 +57,14 @@ HUD_ICONS = PICKUP_HUD + LIVES_HUD
 # Independent FCM font order. The zero cell guards the space at $1601.
 HUD_FONT = {c: 0x1600 + (2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*/4!NOL012356789')}
 MOON = 0x163e
-CHECKPOINT = ('checkpoint', 'nap-collect')
+# Longer routes collect all three items in street 1 before holding DOWN.
+# Street 2 has no basket. Street 3 should save a new checkpoint.
+NAP_STOPS = {'empty-spot': 384, 'nap-collect': 384, 'nap-third': 640}
+NAP_RESTARTS = {'checkpoint': 256, 'nap-collect': SECTION, 'nap-third': 2*SECTION+256}
 # Durations include the approach, stop, down hold, and optional restart.
 NAP_ROUTES = {'nap': 192, 'exit-nap': 192, 'short-nap': 172, 'wake': 240,
-              'nap-retry': 432, 'checkpoint': 530, 'nap-collect': 736}
+              'nap-retry': 432, 'checkpoint': 530, 'nap-collect': 736,
+              'empty-spot': 448, 'nap-third': 992}
 
 
 def copy_sd(src, dst):
@@ -156,11 +160,15 @@ def heal_keys(t, hold):
 
 
 def nap_keys(t, mode):
-    # Approach without a swat to prove that a nap does not heal the rat
-    # hit. On the longer route, take the three items and use street 2.
-    if mode == 'nap-collect' and t < 156:
+    # Approach the first basket without a swat to check that a nap
+    # does not heal the rat hit. The longer routes use the upper ledges.
+    if mode in NAP_STOPS and t < 156:
         return collect_keys(t, 5)
-    elapsed = t - (384 if mode == 'nap-collect' else 128)
+    if mode == 'nap-third' and t < 616:
+        # Swat on the pavement, jump the puddle in street 2 and release
+        # fire well before reaching the basket in street 3.
+        return 8 | (16 if t % 8 < 4 else 0) | int(404 <= t < 409)
+    elapsed = t - NAP_STOPS.get(mode, 128)
     if elapsed < 0:
         return 8
     if elapsed < 8:
@@ -171,11 +179,11 @@ def nap_keys(t, mode):
         return 2
     if mode == 'wake':
         return 4 if elapsed < 96 else 0
-    # Leave the basket, stand in the puddle until the last heart goes,
-    # then use a fresh press to continue at the saved spot.
+    # Stand in the puddle until the last heart goes, then press fire
+    # to return to the basket or the entrance of the current street.
     if elapsed < 104:
         return 8
-    return 16 if mode in CHECKPOINT and 320 <= elapsed < 326 else 0
+    return 16 if mode in NAP_RESTARTS and 320 <= elapsed < 326 else 0
 
 
 def play(hwnd, mode):
@@ -580,7 +588,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
     shown = check_ami_pixels(image, colors, frames, ami, blinking, files['FOES'])
-    if mode in ('duck', 'sneak', 'duck-crow'):
+    if mode in ('duck', 'sneak', 'duck-crow', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
         assert FIRST_NAP <= shown < POSES and FIRST_NAP <= ami[2] < POSES, ('Nap poses', shown, ami[2])
@@ -803,14 +811,15 @@ def check_pickups(ram, labels, mode):
     assert counts == tuple(sum(flags[i:i+8]) for i in (0, 8, 16)), (counts, flags)
     if mode in ('title', 'rerun', 'restart', 'finish'):
         assert counts == (0, 0, 0)
-    if mode in ('collect', 'respawn', 'nap-collect', 'score-finish'):
+    if mode in ('collect', 'respawn', 'score-finish', *NAP_STOPS):
         assert flags == (bytes([1])+bytes(7))*3, ('Expected all three street 1 items', flags)
     if mode in ('heal', 'retry', 'loss'):
         assert counts == (0, 1, 0) and flags[8]
+    assert ram[labels['hasBasket']:labels['hasBasket']+8] == bytes([1, 0])*4
     rested = ram[labels['rested']:labels['rested']+8]
     expected_spots = bytearray(8)
-    if mode in ('nap', 'wake', 'nap-retry', *CHECKPOINT):
-        expected_spots[int(mode == 'nap-collect')] = 1
+    if mode in ('nap', 'wake', 'nap-retry', 'checkpoint', 'nap-third'):
+        expected_spots[2 if mode == 'nap-third' else 0] = 1
     assert rested == expected_spots, ('Unexpected checkpoint flags', rested, expected_spots)
     state = ram[labels['state']]
     # Derive the entire row from the pickup flags and the game state.
@@ -899,7 +908,7 @@ def main():
     if args.mode == 'loss':
         assert get('lives') == 0
     else:
-        assert get('lives') == (8 if args.mode in ('retry', 'respawn', 'nap-retry', *CHECKPOINT) else 9)
+        assert get('lives') == (8 if args.mode in ('retry', 'respawn', 'nap-retry', *NAP_RESTARTS) else 9)
     assert 0 < get('hp') <= 3 if expected_state not in (3, 4) else get('hp') == 0
     if args.mode in ('finish', 'score-finish'):
         assert world_x == GOAL and get('room') == 7 and camera == RIGHT and get('hp') > 0
@@ -947,7 +956,7 @@ def main():
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
-    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'nap'))
+    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'nap', 'empty-spot'))
     if args.mode == 'nap':
         assert digital == 2 and get('napTicks') >= 32
     else:
@@ -959,6 +968,10 @@ def main():
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
         if args.mode != 'nap':
             assert not digital
+    if args.mode == 'empty-spot':
+        assert digital == 2 and abs(world_x-(SECTION+256)) <= 6 and word('prevX') == world_x
+        assert get('room') == 1 and get('grounded') and word('feet') == GROUND
+        assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode == 'duck':
         assert digital == 2 and world_x == word('prevX') == camera == 0
         assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
@@ -973,8 +986,8 @@ def main():
     if args.mode in ('retry', 'nap-retry', 'loss'):
         assert 320 <= world_x+12 < 344 and get('surface') == 3
         assert word('feet') == GROUND and get('grounded') and not digital
-    if args.mode in ('respawn', *CHECKPOINT):
-        target = {'respawn': SECTION, 'checkpoint': 256, 'nap-collect': SECTION+256}[args.mode]
+    if args.mode in ('respawn', *NAP_RESTARTS):
+        target = NAP_RESTARTS.get(args.mode, SECTION)
         assert world_x == word('prevX') == target and get('room') == target//SECTION
         assert camera == target-128 and top == BOTTOM and word('feet') == GROUND
         assert get('grounded') and get('hp') == 3

@@ -27,12 +27,15 @@ updateNap:
  bcc !cancel+
  cpy #25
  bcs !cancel+
+ // Only the streets with a visible basket allow sleep.
+ ldx room
+ lda hasBasket,x
+ beq !cancel+
  inc napTicks
  lda napTicks
  cmp #32
  bcc !done+
  bne !asleep+
- ldx room
  lda rested,x
  bne !done+
  inc rested,x

@@ -1,4 +1,4 @@
-"""Stage 3h. Exercise pickups and points from the assembled disk. Run in build/."""
+"""Stage 3i. Exercise pickups, score and route lengths from the D81. Run in build/."""
 from itertools import product
 
 from py65.devices.mpu6502 import MPU
@@ -70,7 +70,11 @@ def verify():
             ram[s[label]] = 0
         check(set())
 
+    ticks = 0
+
     def tick(keys=0):
+        nonlocal ticks
+        ticks += 1
         ram[s['keys']] = keys
         call('sampleInput')
         call('tick')
@@ -194,8 +198,12 @@ def verify():
             assert word('worldX') == x+2, (room, x, word('feet'))
         assert word('feet') == GROUND and get('hp') == 3
 
+    # Compare both routes in game ticks, independent of host CPU speed.
+    # Neither route stops for a nap. Both start from the same spawn.
     start()
+    collection = []
     for room, route in enumerate(LAUNCHES):
+        begin = ticks
         base = room*SECTION
         for n, launch in enumerate((48, 146, *route)):
             walk_to(base+abs(launch))
@@ -207,18 +215,24 @@ def verify():
         walk_to(base+YARN_X[room])
         check({i for i in range(24) if i % 8 <= room})
         finish_street(room)
+        collection.append(ticks-begin)
     assert get('state') == 2
     check(set(range(24)))
     print('Home with all 24 pickups and three hearts in a single run OK')
 
     # Stay on the pavement, jumping only the puddles and obstacles.
     start()
+    pavement = []
     for room in range(8):
+        begin = ticks
         finish_street(room)
+        pavement.append(ticks-begin)
     assert get('state') == 2
     check(set())
     assert bytes(ram[terrain]) == files['L1COL']
     print('Home with no pickups, three hearts and unchanged collision map OK')
+    for route, times in (('Pavement', pavement), ('All pickups', collection)):
+        print(f'{route} ticks by street {times}, total {sum(times)} at 40 ticks/s')
 
 
 if __name__ == '__main__':
