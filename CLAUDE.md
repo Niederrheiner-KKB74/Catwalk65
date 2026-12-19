@@ -1,3 +1,13 @@
+# Stage 3a1 test build
+
+Stage 3a is still the hardware-confirmed movement baseline. Stage 3a1
+introduces contact, slide and kick artwork with unchanged input and
+physics. Hardware feedback on the new poses is pending. See
+docs/stage3a1.md for the two-build timing comparison, the Xemu --slide
+test and the hardware checklist. Keep the ten packed SEQs together.
+AMIRRB still contains the original 84 poses. AMIWALL supplies 32 more
+via one 1,088-byte buffer at $B700. Preserve both guard glyphs.
+
 # Stage 3a stable
 
 Use Stage 3a (098d8d3) as the hardware-confirmed baseline. The owner

@@ -1,4 +1,4 @@
-"""Run Stage 3a from build/ with py65 and an independent pixel reference.
+"""Run Stage 3a1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -29,14 +29,14 @@ for name in ('ACTORS', 'AMIRRB', 'L1BACK'):
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][:576], files['ACTORS'][576:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
-assert len(raw) == 84*32*24 and set(raw) <= {0, *range(32, 48)}
+assert len(raw) == 116*32*24 and set(raw) <= {0, *range(32, 48)}
 ami_frames = [Image.frombytes('L', (32, 24), raw[i:i+768]) for i in range(0, len(raw), 768)]
 
 # Derive the FCM words from unencoded art, independently of the generated
 # lookup tables. A repeated strip must reuse its first physical slot.
 strips = {}
 pose_words = []
-for frame_image in ami_frames:
+for frame_image in ami_frames[:84]:
     words = []
     for x in range(0, 32, 8):
         art = frame_image.crop((x, 0, x+8, 24)).tobytes()
@@ -44,10 +44,27 @@ for frame_image in ami_frames:
         words.append(0x481 + 4*slot)
     pose_words.append(tuple(words))
 pose_ids = {words: i for i, words in enumerate(pose_words)}
-assert len(pose_ids) == len(ami_frames), 'Two poses have identical artwork'
+assert len(pose_ids) == 84, 'Two poses have identical artwork'
 expected_rrb = b''.join(bytes(64)+art for art in strips) + bytes(64)
 assert 0x12000+len(expected_rrb) <= 0x1f800
 assert files['AMIRRB'] == expected_rrb, 'Wrong RRB strip order, padding or glyph data'
+# The 32 extra poses share one display slot. Reconstruct the bank from
+# the unencoded images and identify each frame by all 1,088 bytes.
+wall_words = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
+wall_data = b''.join(bytes(64)+im.crop((x, 0, x+8, 24)).tobytes()
+                     for im in ami_frames[84:] for x in range(0, 32, 8)) + bytes(64)
+assert wall_data == files['AMIWALL']
+wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(32)}
+assert len(wall_ids) == 32
+pose_words.extend([wall_words]*32)
+for first in (84, 100):
+    for i in range(8):
+        im = ami_frames[first+i]
+        assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[first+i+8].tobytes()
+        if first == 84 and i < 5:
+            # The rightmost ink is a one-pixel outline over the wall.
+            assert im.getbbox()[2] == 29
+            assert sum(im.getpixel((27, y)) in (41, 42) for y in range(24)) >= 3
 attacks = {}
 for side in range(2):
     attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
@@ -87,12 +104,13 @@ class Ram(list):
         self.projected = []
         self.last_rect = None
         self.tile_count = 0
+        self.wall_loads = []
         # The cache must initialise even if chip RAM contains stale data.
         self[0x40000:0x5a800] = [0x5a]*0x1a800
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j == s['wallJob'] else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -102,6 +120,11 @@ class Ram(list):
             assert n in (2, 80, 82) and dst == 0x7c00
             assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
+        elif j == s['wallJob']:
+            pose = self[s['wallCache']]
+            assert 84 <= pose < 116 and src == 0x8310000+(pose-84)*1024
+            assert dst == 0xb700 and n == 1088
+            self.wall_loads.append(pose)
         elif j == s['fetchJob']:
             assert n == 64 and 0x40000 <= dst < 0x58000 and src % 64 == dst % 64 == 0
             logical = 0x1000 + (src-0x8000000)//64
@@ -124,7 +147,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob'], s['wallJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -431,7 +454,11 @@ def rrb(image=None):
             continue
         assert token == 0x1000 | x | offset << 13, (row, hex(token), x, y)
         if row == start:
-            index = pose_ids.get(tuple(words))
+            if tuple(words) == wall_words:
+                index = wall_ids.get(bytes(m[0xb700:0xbb40]))
+                assert index == get('wallCache'), 'Stale or corrupt wall image'
+            else:
+                index = pose_ids.get(tuple(words))
             assert index is not None, ('unknown combination of Ami strips', words)
         for col, word in enumerate(words):
             assert word == pose_words[index][col]+row-start, (row, col, hex(word))
@@ -630,38 +657,57 @@ def test_fire2():
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
 
 
-def wall_trip(preview):
+def wall_trip(preview, delay=0):
     """Use real PAL input samples, including active-low fire 2."""
     game_start()
     frame(239, 255)
-    frames = []
-    for f in range(1, 151):
+    frames, shown, detail = [], [], []
+    for f in range(1, 166):
         t = (4*f+4)//5 - 1
-        keys = wall_keys(t, hold=4)
+        # The longer route keeps left held through a complete grip cycle.
+        keys = wall_keys(t if t < 69 else max(68, t-delay), hold=4)
         frame(255-(keys & 12), 0 if keys & 1 else 255)
+        pose_id = rrb()
+        if pose_id >= 84 and (not shown or shown[-1] != pose_id):
+            shown.append(pose_id)
         if t == 49:
             assert get('grounded') and value16('feet') == 696
         if t == 67:
             assert get('wallTime') and value16('worldX') == 56
-        if t == 69:
+        if t == 69+delay:
             assert get('lastWall') == 8 and get('vy') == 246
-        if preview and f % 2:
-            image = snap(render=False)
-            image.putpalette(rgb)
-            frames.append(image)
+        if preview:
+            # Keep all 50 PAL frames around contact for the slow replay.
+            if 71 <= f <= 120:
+                image = snap(render=False).crop((16, 48, 128, 132))
+                image = image.resize((560, 420), Image.Resampling.NEAREST)
+                image.putpalette(rgb)
+                detail.append(image)
+            if f % 2:
+                image = snap(render=False).crop((0, 40, 176, 184))
+                image = image.resize((528, 432), Image.Resampling.NEAREST)
+                image.putpalette(rgb)
+                frames.append(image)
     assert get('grounded') and value16('feet') == 584 and get('hp') == 3
     assert 88 <= value16('worldX')+12 < 160 and not get('score')
+    grip = [92, 93, 94, 95, 96] if delay else [92, 93]
+    assert shown == grip + [89, 90, 91], shown
     if preview:
-        frames[0].save('stage3a.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3a1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print('150 PAL frames from the pavement to the bakery wall and green canopy OK')
+        detail[0].save('stage3a1-slide.gif', save_all=True, append_images=detail[1:],
+                       duration=60, loop=0, optimize=True)
+    print(f'165 PAL frames through slide and kick to green canopy OK, poses {shown}')
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)
-wall_trip('--preview' in sys.argv)
+wall_trip(False)
+wall_trip('--preview' in sys.argv or '--wall-preview' in sys.argv, delay=11)
+if '--wall-preview' in sys.argv:
+    sys.exit(0)
 verify_perf.check_raster(sys.modules[__name__])
 test_hud_edge()
 test_fire2()
@@ -914,8 +960,31 @@ for side in range(2):
         m[s['hurt']] = 4
         compare()
         m[s['hurt']] = 0
-assert len(seen) == 84*8
-print(f'84 RRB poses, {len(strips)} strips, eight Y offsets, attack, high X and blink OK')
+# New poses use the same clipping, offsets and blink path. Exercise
+# every interval boundary and verify that a repeated pose costs no DMA.
+for i in range(32):
+    setup(272, scroll=5)
+    no_rats()
+    m[s['grounded']] = 0
+    m[s['attack']] = int(i >= 16)
+    m[s['face']] = 5 if i & 8 else 0
+    m[s['lastWall']] = 4 if i & 8 else 8
+    phase = i % 8
+    if phase < 5:
+        m[s['wallAge']] = (1, 4, 8, 12, 16)[phase]
+    else:
+        m[s['kickTicks']] = (13, 11, 9)[phase-5]
+    before = len(m.wall_loads)
+    for dy in range(8):
+        set_word('feet', 688+dy)
+        compare(84+i)
+        seen.add((84+i, dy))
+    assert m.wall_loads[before:] == [84+i]
+    m[s['hurt']] = 4
+    compare()
+setup()
+assert len(seen) == 116*8
+print('116 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
 # Partial actors at both edges, a byte wrap and the last clipped column.

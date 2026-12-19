@@ -10,7 +10,7 @@
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $8500
 .const SCRATCH = $7c00
-.const LOADER = $3a80
+.const LOADER = $3ad0
 .const SCREEN = $4000
 .const PAGE = $5600
 .const PITCH = 96*2
@@ -241,6 +241,7 @@ reset:
  sta jumping
  jsr clearWall
  sta strideTick
+ sta wallAge
  sta phase
  sta camera
  sta camera+1
@@ -740,7 +741,7 @@ potIdle: .byte 0
 // A 9-bit sample, modulo one frame. Exclude cold starts and blanked
 // restarts. The high-water mark survives X, and is reset on RUN.
 .label peakLines = $b600
-.if (peakLines <= savedFb || peakLines+2 > $c000) { .error "Timing slot overlaps the BASIC snapshot" }
+.if (peakLines <= savedFb || peakLines+2 > WALL_BASE) { .error "Timing slot overlaps the BASIC snapshot" }
 sampleRaster:
  lda $d012
  ldx $d011

@@ -1,3 +1,28 @@
+# Stage 3a1 memory map
+
+The [Stage 3a bank assignments](#stage-3a-memory-map) are unchanged
+apart from the following additions and shifts. Addresses are inclusive.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20F2 | KERNAL names and messages including AMIWALL |
+| $2100-$3AA7 | Engine, state, renderer, exit and PAL sampler |
+| $2E6D-$2E70 | Cached HUD mode, street, hearts and fish count |
+| $2E73 | Animation age for uninterrupted wall contact |
+| $367D | Pose currently in the wall buffer, zero before the first transfer |
+| $367E-$368E | DMA descriptor for one wall pose |
+| $369A-$37E9 | Four original tables of 84 strip indices |
+| $3A75-$3AA7 | PAL sampler |
+| $3AA8-$3ACF | 40 bytes free |
+| $3AD0-$3FF0 | Loader, including ten file descriptors at $3F5B-$3FF0 |
+| $3FF1-$3FFF | 15 bytes free before the startup window |
+| $B700-$BB3F | One wall pose including guards, FCM $02DC-$02EC |
+| $8310000-$831803F | AMIWALL in Attic RAM, 32 frames plus one guard |
+
+The PAL counter remains at $B600-$B601. The new buffer stays clear
+of the BASIC snapshot and ends below $C000. AMIRRB remains at
+$12000-$1F63F. No additional zero-page or colour RAM is used.
+
 # Stage 3a memory map
 
 The [Stage 2j memory map](#stage-2j-memory-map) still applies outside

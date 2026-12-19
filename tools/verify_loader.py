@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3a.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3a1.md for Xemu.
 """
 import re
 import struct
@@ -21,6 +21,7 @@ SLOTS = {
     'AMIRRB': (0x8302000, 0x12000, 'ami_rrb.bin'),
     'L1COL':  (0x8230000, 0x8500, 'collision.bin'),
     'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
+    'AMIWALL': (0x8310000, None, 'ami_wall.bin'),
 }
 
 
@@ -47,6 +48,7 @@ def assets():
     for name in ('L1MAP', 'L1LOW'):
         assert len(files[name]) == 48 * 1024
         assert set(struct.unpack('<24576H', files[name])) <= valid, name
+    assert len(files['AMIWALL']) == 32*1024+64
     assert len(files['ACTORS']) == 1152
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
     assert len(files['L1COL']) == 256 * 48
@@ -227,7 +229,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3A - ATTIC OK' in text
+        assert 'CATWALK65 3A1 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -317,7 +319,7 @@ if __name__ == '__main__':
     files, labels = assets(), symbols()
     ram = boot(files, labels)
     size = sum(len(files[name]) for name in SLOTS)
-    print(f'Full disk, nine SEQ files, {ram.chrin} CHRIN reads, {size} bytes expanded and verified')
+    print(f'Full disk, {len(SLOTS)} SEQ files, {ram.chrin} CHRIN reads, {size} bytes expanded and verified')
 
     # Short literal-only inputs keep EOI and data-corruption tests distinct
     # from format errors. Keep the final partial pages of the actual files.
@@ -346,4 +348,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3a loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3a1 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

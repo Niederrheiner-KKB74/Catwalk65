@@ -4,7 +4,24 @@
 strideTick: .byte 0
 jumping: .byte 0
 
+// Only a renewed side contact sets wallTime to four. The jump grace
+// period remains active after release but must not pin the paws in air.
+wallAge: .byte 0
 updateStride:
+ lda wallTime
+ cmp #4
+ beq !touch+
+ lda #0
+ beq !save+
+!touch:
+ lda wallAge
+ clc
+ adc #1
+ cmp #24
+ bcc !save+
+ lda #8
+!save:
+ sta wallAge
  lda state
  cmp #1
  bne !stop+
@@ -69,7 +86,44 @@ orientPose:
 
 // vy has already advanced. Count a walk off a ledge as a fall even
 // at low speed. Only a jump can pass through the tucked apex.
+// Wall art is organised in groups of eight. Each pair of groups
+// contains both directions, followed by the same poses with claw marks.
 inAir:
+ lda wallAge
+ beq !kick+
+ lsr
+ lsr
+ tax
+ lda slideFrames,x
+ ldx face
+ bne !left+
+ beq !attack+
+!kick:
+ lda kickTicks
+ cmp #8
+ bcc ordinaryAir
+ // The very first blocked step can precede the change of face.
+ // Aim the push by its outgoing direction even in that one frame.
+ lsr
+ tax
+ lda pushFrames-4,x
+ ldx lastWall
+ cpx #8
+ beq !attack+
+!left:
+ clc
+ adc #8
+!attack:
+ ldx attack
+ beq !done+
+ clc
+ adc #16
+!done:
+ rts
+slideFrames: .byte 84,85,86,87,88,87
+pushFrames:  .byte 91,90,89,89
+
+ordinaryAir:
  lda vy
  bpl !down+
  ldx #12
@@ -101,7 +155,9 @@ inAir:
 !select:
  txa
  ldx attack
- beq orientPose
+ bne !swat+
+ jmp orientPose
+!swat:
  clc
  adc #(46-12)
  ldx face

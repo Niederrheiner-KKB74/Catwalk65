@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3a smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3a1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -33,7 +33,11 @@ STREET = SCREEN + 45*2
 AMI = SCREEN + 89*2
 ORIGIN = 7  # The VIC starts seven logical pixels before the left border.
 BLANK = 0x16a3  # Unused 64-byte block in the backdrop directory.
-POSES = 84
+RESIDENT_POSES = 84
+POSES = RESIDENT_POSES + 32
+LEFT_SLIDE = range(92, 97)
+WALL_BUFFER = 0xb700
+WALL_WORDS = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
 # Route timings count game ticks. Boot, key holds outside play and BASIC
 # still use wall-clock seconds independently of the gameplay rate.
 GAME_HZ = 40
@@ -119,15 +123,17 @@ def play(hwnd, mode):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
-    if mode in ('awning', 'wall'):
-        route, duration = (wall_keys, 116) if mode == 'wall' else (awning_keys, 828)
+    if mode in ('awning', 'wall', 'slide'):
+        route = awning_keys if mode == 'awning' else wall_keys
+        duration = {'awning': 828, 'wall': 116, 'slide': 75}[mode]
         # Leave ample time for each key edge. The longer route ends
         # with the street 3 awning tile in cache slot $15ff.
         start = time.monotonic()
         old = 8
         for t in range(duration):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
-            new = route(t, hold=4)
+            # Keep pressing left instead of triggering the rebound at tick 69.
+            new = 4 if mode == 'slide' and t >= 69 else route(t, hold=4)
             for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
@@ -304,7 +310,7 @@ def check_basic(ram, labels, mode):
     print('Xemu OK: X exited to BASIC, PRINT 12345 returned 12345 and READY.')
 
 
-def ami_lookup(strips, frames):
+def ami_lookup(strips, wall, frames):
     # Derive the glyphs for each pose independently of the assembled
     # lookup tables. A shared column has one guard and three FCM glyphs.
     assert len(frames) == POSES*768
@@ -316,16 +322,26 @@ def ami_lookup(strips, frames):
         assert column not in glyphs, ('Repeated Ami strip', offset)
         glyphs[column] = 0x481 + offset//64
     poses = {}
-    for i in range(POSES):
+    for i in range(RESIDENT_POSES):
         frame = frames[i*768:(i+1)*768]
         words = tuple(glyphs[b''.join(frame[j:j+8] for j in range(x, 768, 32))]
                       for x in range(0, 32, 8))
         assert words not in poses, ('Repeated Ami pose', i, poses.get(words))
         poses[words] = i
+    # Each streamed pose has four whole strips. The following pose's
+    # leading guard also protects the fourth column at a fine Y offset.
+    assert len(wall) == (POSES-RESIDENT_POSES)*1024+64 and wall[-64:] == bytes(64)
+    for i in range(RESIDENT_POSES, POSES):
+        frame = frames[i*768:(i+1)*768]
+        start = (i-RESIDENT_POSES)*1024
+        for x in range(0, 32, 8):
+            column = b''.join(frame[j:j+8] for j in range(x, 768, 32))
+            assert wall[start:start+256] == bytes(64)+column, ('Wall strip', i, x)
+            start += 256
     return poses
 
 
-def check_rrb(ram, get, camera, top, feet, world_x, dx, poses):
+def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, wall):
     # The street and Ami use the same fine X. The sky has its own token.
     x = max(0, world_x + dx - 4 - (camera & ~7)) - camera % 8
     y = feet - 24 - (top & ~7)
@@ -342,8 +358,15 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses):
         assert goto == token, ('Ami GOTOX', row, hex(goto), hex(token))
         if relative == 0:
             first = tuple(glyphs)
-            assert first in poses, ('Unknown Ami strips', first)
-            pose = poses[first]
+            if first == WALL_WORDS:
+                pose = get('wallCache')
+                assert RESIDENT_POSES <= pose < POSES, ('Wall pose', pose)
+                start = (pose-RESIDENT_POSES)*1024
+                assert ram[WALL_BUFFER:WALL_BUFFER+1088] == wall[start:start+1088], (
+                    'Stale wall pose or guard', pose)
+            else:
+                assert first in poses, ('Unknown Ami strips', first)
+                pose = poses[first]
         assert glyphs == [word + relative for word in first], row
     return x, y - top % 8, pose
 
@@ -367,7 +390,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
         if abs(dx-ami[0]) <= MAX_SHIFT and abs(dy-ami[1]) <= 32:
             if pixels == [(x+dx, y+dy, c) for x, y, c in wanted]:
                 print('Complete RRB pose', i, 'at', dx, dy)
-                return
+                return i
     raise AssertionError('Ami has missing, shifted or stale pixels')
 
 
@@ -378,7 +401,10 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
     palette = Path('gen/palette.bin').read_bytes()
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
-    check_ami_pixels(image, colors, frames, ami, blinking)
+    shown = check_ami_pixels(image, colors, frames, ami, blinking)
+    if mode == 'slide':
+        # A phase transition may separate the screenshot from the RAM dump.
+        assert shown in LEFT_SLIDE and ami[2] in LEFT_SLIDE, ('Slide poses', shown, ami[2])
     border = image.getpixel((0, 0))
     assert all(image.getpixel((719, y)) == border for y in range(88, 488)), 'Right border'
     ax, ay, pose = ami
@@ -578,8 +604,8 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'climb', 'summit', 'vertical', 'fall', 'awning',
-                 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide', 'climb', 'summit',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
@@ -675,6 +701,11 @@ def main():
         assert 88 <= world_x+12 < 160 and word('feet') == 584, 'Missed wall jump'
         assert get('grounded') and get('hp') == 3 and not get('score')
         assert not any(get(k) for k in ('kickTicks', 'lastWall', 'wallTime'))
+    if args.mode == 'slide':
+        assert world_x == word('prevX') == 56 and digital == 4 and get('face') == 5
+        assert get('wallTime') == 4 and get('wallDir') == 8 and not get('lastWall')
+        assert not get('grounded') and get('hp') == 3 and not get('kickTicks')
+        assert word('feet') == word('old')+1 and 630 < word('feet') <= 656, 'Expected slow slide'
     if args.mode == 'awning':
         assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
         assert ram[0x57ff8:0x58000] == bytes([24])*8, 'Awning missing at the font boundary'
@@ -688,8 +719,8 @@ def main():
         assert 128 < top < 440 and 12 < get('vy') <= 32 and get('keys') & 8
         assert 256 < word('feet') < 584 and not get('grounded')
     frames = Path('gen/ami_frames.bin').read_bytes()
-    poses = ami_lookup(files['AMIRRB'], frames)
-    ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses)
+    poses = ami_lookup(files['AMIRRB'], files['AMIWALL'], frames)
+    ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, files['AMIWALL'])
     check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
     print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 

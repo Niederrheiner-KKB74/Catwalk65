@@ -7,6 +7,8 @@ Only the game palette is extended, leaving the original 32 colours intact.
 from pathlib import Path
 import sys
 
+import ami_wall
+
 W, H = 32, 24
 COLOURS = {
     'K': '21141c', 'D': '483037', 'B': '71504c', 'M': '987064',
@@ -160,6 +162,10 @@ def sprite(pose, swat=False):
         for i in range(3):
             y = min(16, head[1]+12) + 2*i
             stamp(28, y, ('.gL','g..'))
+    return outline(grid)
+
+
+def outline(grid):
     out = bytearray()
     for y, row in enumerate(grid):
         for x, c in enumerate(row):
@@ -168,6 +174,20 @@ def sprite(pose, swat=False):
                 c = 'K'
             out.append(INK.get(c, 0))
     return bytes(out)
+
+
+def wall_sprite(phase, swat):
+    grid = [['.'] * W for _ in range(H)]
+
+    def stamp(x, y, rows):
+        for dy, row in enumerate(rows):
+            for dx, c in enumerate(row):
+                if c != '.':
+                    assert 0 < x+dx < W-1 and 0 < y+dy < H-1, (phase, x+dx, y+dy)
+                    grid[y+dy][x+dx] = c
+
+    ami_wall.paint(phase, swat, stamp, MASK, BODY)
+    return outline(grid)
 
 
 def mirror(frame):
@@ -215,7 +235,13 @@ def generate(out):
         frames.extend(mirror(frame) for frame in right)
     assert len(set(frames)) == len(frames) == 84
     data, columns = encode(frames)
-    (out/'ami_frames.bin').write_bytes(b''.join(frames))
+    walls = []
+    for attack in (False, True):
+        right = [wall_sprite(i, attack) for i in range(8)]
+        walls.extend(right)
+        walls.extend(mirror(frame) for frame in right)
+    (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls))
+    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls))
     (out/'ami_rrb.bin').write_bytes(data)
     (out/'ami_columns.bin').write_bytes(columns)
 

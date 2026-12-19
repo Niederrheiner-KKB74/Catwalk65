@@ -4,6 +4,8 @@
 // the VIC reads k lines back into the previous glyph. The fourth row reads
 // the following guard, shared with the next column or frame.
 .const AMI_SLOT = 89
+.const WALL_BASE = $b700
+.const WALL_SOURCE = $8310000
 .const AMI_FIRST = $2000 + PITCH + 2*AMI_SLOT
 // End with a transparent cell at 319. It reaches the right edge even
 // at fine X = 7 and avoids starting the last fetch inside the border.
@@ -14,6 +16,8 @@
 // Transparent cells already occupy the clean page. Initialise the two
 // inactive Ami tokens and mark four GOTOX positions per visible row.
 initAmi:
+ lda #0
+ sta wallCache
  lda #<($2000+PITCH)
  sta amiColorDst
  lda #>($2000+PITCH)
@@ -70,23 +74,40 @@ drawAmi:
  jsr choosePose
 !pose:
  tax
- // The 84 poses share strips. Expand four strip IDs into the FCM
- // addresses of their first picture glyphs, immediately after the guard.
+ cpx #84
+ bcs !wall+
+ ldy #0
  .for(var col=0;col<4;col++) {
- lda #0
- sta amiHi+col
  lda amiColumns+84*col,x
- asl
- rol amiHi+col
- asl
- rol amiHi+col
- clc
- adc #<((AMI_BASE>>6)+1)
- sta amiLo+col
- lda amiHi+col
- adc #>((AMI_BASE>>6)+1)
- sta amiHi+col
+ jsr stripWord
  }
+ jmp !position+
+!wall:
+ // Load the displayed pose after PAL interpolation has selected it.
+ // Four picture columns share the zero glyph of the following pose.
+ cmp wallCache
+ beq !ready+
+ sta wallCache
+ sec
+ sbc #84
+ asl
+ asl
+ sta wallJob+10
+ CacheRun(wallJob)
+!ready:
+ ldx #3
+!word:
+ txa
+ asl
+ asl
+ clc
+ adc #<((WALL_BASE>>6)+1)
+ sta amiLo,x
+ lda #>((WALL_BASE>>6)+1)
+ sta amiHi,x
+ dex
+ bpl !word-
+!position:
  // Offset -4 centres the 32-pixel pose on the 24-pixel hit box.
  // With interpolation the adjustment always lies in [-6,-2].
  sec
@@ -164,6 +185,30 @@ drawAmi:
  cmp #4
  bne !row-
  rts
+
+// One high byte for the two shifts. The position code overwrites it.
+stripWord:
+ pha
+ lda #0
+ sta amiPart
+ pla
+ asl
+ rol amiPart
+ asl
+ rol amiPart
+ clc
+ adc #<((AMI_BASE>>6)+1)
+ sta amiLo,y
+ lda amiPart
+ adc #>((AMI_BASE>>6)+1)
+ sta amiHi,y
+ iny
+ rts
+
+.if (WALL_BASE+1088 > $c000 || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
+.if (CW_LEN_WALL != 32*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
+wallCache: .byte 0
+wallJob: FromAttic(WALL_SOURCE,WALL_BASE,1088)
 
 amiLo: .fill 4,0
 amiHi: .fill 4,0

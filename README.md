@@ -1,17 +1,24 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
+**[Stage 3a1 test build](releases/stage3a1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a1/CATWALK65.D81) | [Hardware checklist](docs/stage3a1.md)
 
-**[Stage 2j stable](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Release notes](docs/stage2j.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2j-stable)
+**[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
 or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
 
-## Stage 3a — Wall jumps
+## Stage 3a1 — Wall animation
 
-![Ami jumps from the bakery awning to the paw marks and springs to the green canopy](docs/img/stage3a.gif)
+![Ami braces against the bakery wall, slides and pushes off](docs/img/stage3a1.gif)
+
+Ami reaches for the wall with her front paws, shifts her weight
+during the slide and extends her hind legs to spring away. Try a
+short tap and a longer slide on either wall. The Stage 3a jump
+window, height and horizontal push are unchanged.
+
+## Stage 3a — Wall jumps
 
 From the left end of the first red awning, jump left towards the paw
 marks. Release fire 2 while keeping left held. When Ami slides, press
@@ -20,10 +27,10 @@ Up works too. Try the opposite direction above the last awning in
 street 2. Both detours are optional.
 
 On 2026-12-19 the owner confirmed Stage 3a on a physical MEGA65 and
-in Xemu. The wall jumps and timing feel right. The slide animation
-still needs work. The disk uses 327 data blocks.
+in Xemu. The wall jumps and timing felt right. The feedback on the
+[original slide animation](docs/img/stage3a.gif) led to Stage 3a1.
 
-## Stage 2j stable
+## [Stage 2j stable](releases/stage2j)
 
 The complete game takes 324 of the D81's 3,160 data blocks, down from
 1,514. The loader unpacks the nine data files once at startup. Use
@@ -74,7 +81,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The PRG requires all nine SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3a1 PRG requires all ten SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 fire 2 (C64GS POTX) or up jumps. Release before pressing again. Press **X** to return to BASIC. Enter `RUN` to play again.
@@ -101,7 +108,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3a tests from build as described in [the test notes](docs/stage3a.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3a1 tests from build as described in [the test notes](docs/stage3a1.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

@@ -48,6 +48,7 @@ DATA_FILES = (
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
     ('L1COL', 'collision.bin', 'COL', (MAP_COLS // 2) * (MAP_ROWS // 2)),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
+    ('AMIWALL', 'ami_wall.bin', 'WALL', 32*1024+64),
 )
 
 

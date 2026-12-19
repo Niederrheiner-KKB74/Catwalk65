@@ -1,3 +1,35 @@
+# Stage 3a1 — Wall contact and rebound
+
+Stage 3a used the ordinary airborne selector. One pixel of downward
+travel plus gravity left the speed at two and the jump flag set,
+so Ami held the tucked apex pose throughout a controlled slide.
+
+[The new selector](../src/ami_motion.asm) tracks consecutive blocked
+steps separately from the four-tick jump allowance. A fresh contact
+has wallTime = 4. As soon as contact lapses, the grip ends, even if
+an input can still trigger a rebound. Contact and compression lead
+into a three-pose sliding cycle that reverses at the ends. During
+the push the remaining kick ticks select three poses. The outgoing
+direction determines the facing on the first frame, even when the
+player presses jump on the first blocked step. Ordinary flight
+resumes with seven forced horizontal steps left.
+
+[The wall art](../assets/source/ami_wall.py) reuses the established
+mask and palette at 32 by 24 pixels. Five contact and slide poses and
+three rebound poses form one set. Mirroring and adding the claw
+marks for fire 1 give four sets. The original 84 poses remain resident.
+
+[The emitter](../src/ami_rrb.asm) selects the pose nearest the PAL
+display instant before changing any image data. The WZ loader has
+already unpacked AMIWALL in Attic RAM. A new wall pose takes one DMA
+transfer into a [fixed slot](memory_map.md). Repeated frames reuse
+the slot. Each of four 256-byte columns starts with a blank glyph
+followed by three picture glyphs. Copying an extra 64 bytes includes
+the following guard, so the bottom row stays transparent at every
+vertical offset, including on the last pose in the file.
+
+[Tests and hardware checklist](stage3a1.md)
+
 # Stage 3a — Wall jumps
 
 The [roadmap](roadmap.md) separates jumping from climbing. Stage 3a

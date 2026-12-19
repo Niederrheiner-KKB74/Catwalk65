@@ -358,10 +358,11 @@ ld_table:
     LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
     LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
     LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
-    LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    LdFile(ld_wall, ld_names_end, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
 ld_table_end:
-.if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3a loader overlaps screen" }
+.if (ld_table_end-ld_table != 10*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 3a1 loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit all startup strings in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -376,8 +377,9 @@ ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
+ld_wall:      .text "AMIWALL,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3A - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3A1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
