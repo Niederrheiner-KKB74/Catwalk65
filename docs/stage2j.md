@@ -1,8 +1,13 @@
 # Stage 2j - Disk packing and PAL performance
 
-**Test build.** [Stage 2i3](stage2i3.md) remains the version confirmed
-on a physical MEGA65. The street, its twelve houses, the 84 Ami poses
-and the controls are unchanged. Stage 2j ships **one playable level**.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 4ed18f0](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/4ed18f028f015cff624330e002d8b50bfd2b7be9)
+on a physical MEGA65. Play was unchanged and the BASIC check after
+one game returned **92 logical PAL lines**. Both binaries match the
+SHA-256 manifest. The release directory retains its original test notes.
+
+Stage 2j ships **one playable level**. The street, its twelve houses,
+the 84 Ami poses and the controls are unchanged from [Stage 2i3](stage2i3.md).
 
 [Disk](../releases/stage2j/CATWALK65.D81) | [Checksums](../releases/stage2j/SHA256SUMS) | [Design](design.md) | [Memory map](memory_map.md)
 
@@ -108,6 +113,19 @@ and keeps the maximum elapsed line count modulo 312. It includes the
 title, controls, simulation, rendering and DMA. The counter alone
 cannot detect a workload that wraps an entire frame. Use the visual
 checks above alongside the reading.
+
+### Physical MEGA65 result
+
+The reported peak of 92 corresponds to roughly 5.9 ms, or 29.5% of
+a nominal 20 ms PAL frame. Counting from line 249 modulo 312 puts
+the sample at logical line 29. With the standard PAL origin the
+visible HUD begins around logical line 44 (physical raster 88).
+The VIC-IV starts fetching earlier, so the gap of about 15 logical
+lines to visibility is only a timing reference.
+
+The counter does not record which scene produced the peak. The Xemu
+maximum of 29 lines below came from a separate test route. These
+values do not establish a hardware-to-emulator speed ratio.
 
 ## Verification
 

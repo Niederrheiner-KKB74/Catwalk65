@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2j test build](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Hardware checklist](docs/stage2j.md) | [Stage 2i3 stable](releases/stage2i3)
+**[Stage 2j stable](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Release notes](docs/stage2j.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2j-stable)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -9,15 +9,17 @@ in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
 
-## Stage 2j
+## Stage 2j stable
 
 The complete game takes 324 of the D81's 3,160 data blocks, down from
 1,514. The loader unpacks the nine data files once at startup. Use
 the complete disk for this version. The level, artwork and controls
 are unchanged. [Stage 2j notes](docs/stage2j.md) cover the loading
-times, disk capacity and PAL measurements. Hardware testing is pending.
+times, disk capacity and PAL measurements. On 2026-12-19 the owner
+confirmed the build on a physical MEGA65 and reported unchanged
+play and a peak of 92 logical PAL lines.
 
-## Stage 2i3 stable
+## [Stage 2i3 stable](releases/stage2i3)
 
 On 2026-12-19 the owner confirmed [Stage 2i3](docs/stage2i3.md) in
 Xemu and on a physical MEGA65. The top line of the HUD now stays

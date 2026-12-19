@@ -1,6 +1,8 @@
-# Stage 2j test build
+# Stage 2j stable
 
-Keep Stage 2i3 as the hardware baseline until Stage 2j is confirmed.
+Use Stage 2j (4ed18f0) as the hardware-confirmed baseline. The owner
+reported a peak of 92 logical PAL lines after a game on a physical
+MEGA65. The Xemu tests peaked at 29 on their own routes.
 Build the PRG and all nine WZ streams together. Only the disk payloads
 are compressed. The decoder uses $4000-$7FFF before video setup.
 Retain input length, EOI, distance, output and DMA read-back checks.
@@ -8,9 +10,8 @@ The HUD uses the clean page and the rat compositor reads the original
 poses directly. Keep the 50 Hz display and 40 Hz simulation separate.
 See docs/stage2j.md for space, timing and regression tests.
 
-# Stage 2i3 stable
+# Stage 2i3 stable (historical)
 
-Use Stage 2i3 (4351a82) as the hardware-confirmed baseline.
 The owner confirmed in Xemu and on a physical MEGA65 that the top
 HUD line stays steady during vertical scrolling. See docs/stage2i3.md.
 Keep $D051 bits 7 and 6 clear, $D048 at 88 and the active display

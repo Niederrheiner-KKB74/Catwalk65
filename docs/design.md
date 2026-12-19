@@ -35,6 +35,12 @@ instead of sixteen. Its collision box and foot position stay fixed.
 estimated Xemu launch times, CPU work in py65 and PAL raster spans.
 The [memory map](memory_map.md) lists the buffer lifetimes.
 
+The owner confirmed Stage 2j on a physical MEGA65 on 2026-12-19.
+After one game the saved peak was 92 logical PAL lines. Future
+rendering changes should recheck the first HUD line on hardware.
+The sampler measures elapsed raster lines modulo 312 and records
+neither the scene nor the fine scroll position at the peak.
+
 # Stage 2i3 - Align the two physical rasters of each pixel row
 
 The owner observed a black line across the top of the HUD during
