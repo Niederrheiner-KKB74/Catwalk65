@@ -3,6 +3,8 @@
 Changes from [Stage 3g1](#stage-3g1-memory-map), with inclusive addresses.
 The PRG still occupies 9,208 bytes. The engine has two bytes left
 before the loader. Any substantial extension needs to free space first.
+See the [Stage 3h memory and disk study](stage3h-memory.md) for two
+experimental layouts. The following addresses describe the approved build.
 
 | Address | Purpose |
 |---|---|

@@ -1,7 +1,8 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3h](stage3h.md)
-is the hardware-confirmed baseline.
+is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
+covers the options for code growth and shared data before Stage 3i.
 
 ## Stage 3 — Cat movement and game rules
 
