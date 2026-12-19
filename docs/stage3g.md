@@ -1,7 +1,10 @@
 # Stage 3g - A nap before the puddle
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3f](stage3f.md) remains the approved baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 374a1b0](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/374a1b041aef2c4e5bd8204fdb0e4cca0875277e)
+on a physical MEGA65 and approved Ami's sleeping animation.
+The owner found the checkpoints too frequent. Stage 3i will revisit
+their number and spacing.
 
 [Disk](../releases/stage3g/CATWALK65.D81) · [Checksums](../releases/stage3g/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 

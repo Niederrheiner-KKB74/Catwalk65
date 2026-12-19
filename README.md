@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3g test build](releases/stage3g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3g/releases/stage3g/CATWALK65.D81) | [Hardware checklist](docs/stage3g.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3g stable](releases/stage3g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g/CATWALK65.D81) | [Release notes](docs/stage3g.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3f stable](releases/stage3f)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3f/CATWALK65.D81) | [Release notes](docs/stage3f.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3f-stable) | [Roadmap](docs/roadmap.md)
 
@@ -41,7 +41,9 @@ Skipping one keeps the street entrance as the restart point. A nap
 leaves hearts and lives unchanged.
 
 [See the Xemu screenshots and hardware checklist](docs/stage3g.md).
-Physical MEGA65 confirmation is pending.
+
+On 2026-12-19 the owner confirmed Stage 3g on a physical MEGA65
+and approved Ami's sleeping animation.
 
 ## Stage 3f - Nine lives
 

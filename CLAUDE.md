@@ -1,6 +1,8 @@
-# Stage 3g test build
+# Stage 3g stable
 
-Stage 3f remains the hardware-confirmed baseline. See docs/stage3g.md.
+Use Stage 3g (374a1b0) as the hardware-confirmed baseline. The owner
+approved Ami's sleeping animation on a physical MEGA65. Keep the eight
+baskets until the balancing pass in Stage 3i. See docs/stage3g.md.
 Sleep requires 32 consecutive down ticks on a pavement basket. A
 release during the fifth PAL frame must also interrupt the hold.
 Keep the eight checkpoint flags after a lost life and clear them on
@@ -10,11 +12,11 @@ The moon uses the final two font cells. Keep the sky guards.
 Run verify_naps.py, verify_lives.py, verify.py --preview and the Xemu
 --nap, --nap-retry, --checkpoint, --nap-collect and --exit-nap routes.
 
-# Stage 3f stable
+# Stage 3f stable (historical)
 
-Use Stage 3f (fcb77e6) as the hardware-confirmed baseline. The owner
-confirmed healing with paw biscuits and the street restart after
-a lost life in Xemu and on a physical MEGA65. See docs/stage3f.md.
+In Stage 3f (fcb77e6) the owner confirmed healing with paw biscuits
+and the street restart after a lost life in Xemu and on a physical
+MEGA65. See docs/stage3f.md.
 Lives include the one in play. Only a new game clears the collection.
 Use spawn for the protected street restart and reset for a new game.
 Keep the fire edge and the X exit working on the retry screen.

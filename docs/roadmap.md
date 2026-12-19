@@ -1,7 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3f](stage3f.md)
-is the hardware-confirmed baseline. [Stage 3g](stage3g.md) is ready for hardware testing.
+The owner agreed to this sequence on 2026-12-19. [Stage 3g](stage3g.md)
+is the hardware-confirmed baseline.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -19,7 +19,7 @@ is the hardware-confirmed baseline. [Stage 3g](stage3g.md) is ready for hardware
 | [3f](stage3f.md) | Nine lives, damage, healing and street restarts |
 | [3g](stage3g.md) | Sleeping spots as checkpoints |
 | 3h | HUD and scoring |
-| 3i | Balance and hardware playtesting |
+| 3i | Balance and hardware playtesting, including how many sleeping spots to keep and where to place them |
 
 ## Stage 4 — Multiple levels
 
