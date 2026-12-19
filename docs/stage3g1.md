@@ -1,7 +1,8 @@
 # Stage 3g1 - Plain wicker baskets
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3g](stage3g.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build e8f42cd](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/e8f42cdc321601dc4e494f462f27124457e4d43b)
+on a physical MEGA65. Stage 3g1 is the new baseline.
 
 [Disk](../releases/stage3g1/CATWALK65.D81) · [Checksums](../releases/stage3g1/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 

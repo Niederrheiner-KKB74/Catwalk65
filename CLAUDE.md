@@ -1,15 +1,16 @@
-# Stage 3g1 test build
+# Stage 3g1 stable
 
+Use Stage 3g1 (e8f42cd) as the hardware-confirmed baseline.
 Keep the wicker baskets free of badges. Only the HUD shows a crescent
 when the current street has a saved checkpoint. See docs/stage3g1.md.
 Run verify.py --preview against the approved Stage 3g disk and compare
-the Xemu --wake screenshots. Hardware confirmation is pending.
+the Xemu --wake screenshots.
 
-# Stage 3g stable
+# Stage 3g stable (historical)
 
-Use Stage 3g (374a1b0) as the hardware-confirmed baseline. The owner
-approved Ami's sleeping animation on a physical MEGA65. Keep the eight
-baskets until the balancing pass in Stage 3i. See docs/stage3g.md.
+In Stage 3g (374a1b0) the owner approved Ami's sleeping animation
+on a physical MEGA65. Keep the eight baskets until the balancing pass
+in Stage 3i. See docs/stage3g.md.
 Sleep requires 32 consecutive down ticks on a pavement basket. A
 release during the fifth PAL frame must also interrupt the hold.
 Keep the eight checkpoint flags after a lost life and clear them on

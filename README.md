@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3g1 test build](releases/stage3g1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3g1/releases/stage3g1/CATWALK65.D81) | [Screenshot comparison](docs/stage3g1.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3g1 stable](releases/stage3g1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g1/CATWALK65.D81) | [Screenshot comparison](docs/stage3g1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3g stable](releases/stage3g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g/CATWALK65.D81) | [Release notes](docs/stage3g.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g-stable) | [Roadmap](docs/roadmap.md)
 
@@ -40,7 +40,7 @@ number and spacing.
 
 [Compare both versions in Xemu](docs/stage3g1.md) or
 [watch Ami fall asleep and return after a lost life](docs/img/stage3g1.gif).
-Physical MEGA65 confirmation is pending for Stage 3g1.
+The owner confirmed Stage 3g1 on a physical MEGA65 on 2026-12-19.
 
 ## Stage 3g - A nap before the puddle
 
