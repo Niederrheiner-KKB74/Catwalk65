@@ -366,7 +366,7 @@ ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2I - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2I1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -412,4 +412,4 @@ ld_table:
     LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK)
 ld_table_end:
 .if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2i loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 2i1 loader overlaps screen" }

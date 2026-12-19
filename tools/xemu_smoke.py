@@ -628,8 +628,9 @@ def main():
         # The returning camera passes under the first balcony rat.
         rat = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
         assert 392 <= rat <= 440 and camera <= rat <= camera+296
-    # Only the five digital port bits come from our keypad script.
-    # Xemu with sound disabled can hold the POTX (fire 2) bit high.
+    # The keypad sends no POTX events. Either fixed input level must
+    # read as released, including Xemu with sound disabled.
+    assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
     if args.mode in ('bin', 'bin-jump'):
         assert get('room') == 2 and get('grounded') and not digital

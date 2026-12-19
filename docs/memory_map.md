@@ -1,3 +1,19 @@
+# Stage 2i1 memory map
+
+Only the input routine, idle byte and loader version change the
+[Stage 2i layout](#stage-2i-memory-map). All other engine addresses,
+chip RAM buffers and Attic RAM slots stay in place.
+
+| Bank 0 | Purpose |
+|---|---|
+| $2274-$227C | Apply the idle mask before the PAL input latch |
+| $3945-$3947 | Keys, pending edges and previous keys |
+| $3986-$3996 | POTX threshold and title-screen sampling |
+| $3997 | Idle mask, either $00 or $20 |
+| $3998-$3AFF | 360 bytes free before the loader |
+| $3B00-$3F75 | Loader including nine descriptors at $3F01-$3F75 |
+| $3F76-$3FFF | 138 bytes free before the screen |
+
 # Stage 2i memory map
 
 All ranges are inclusive. SYS 8448 starts the checked loader. The 96 KiB

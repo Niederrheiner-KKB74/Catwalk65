@@ -1,4 +1,4 @@
-"""Run Stage 2i from build/ with py65 and an independent pixel reference.
+"""Run Stage 2i1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -487,7 +487,59 @@ def game_start():
     assert rrb() == 0
 
 
+def test_fire2():
+    # Raw POTX, not a pre-computed key bit. The release bug only shows
+    # up if the button starts low, goes high and stays down until landing.
+    for idle, pressed in ((0, 255), (255, 0)):
+        game_start()  # RUN must forget the previous controller polarity.
+        frame(255, idle)
+        assert get('state') == 0 and not get('keys')
+        frame(239, idle)  # fire 1 starts the game
+        assert get('state') == 1 and get('keys') == 16
+        frame(255, pressed)
+        assert get('keys') == 32 and value16('feet') == GROUND-11
+        landed = False
+        for _ in range(40):
+            frame(255, pressed)
+            assert get('keys') == 32 and get('edge') == 0
+            if landed:
+                assert get('grounded') and value16('feet') == GROUND
+            landed |= bool(get('grounded'))
+        assert landed
+        for _ in range(2):
+            frame(255, idle)
+            assert not get('keys') and not get('edge') and get('grounded')
+        frame(255, pressed)
+        assert value16('feet') == GROUND-11, 'Second press missed'
+
+        # A tap lasting only the fifth PAL frame must survive key-up.
+        for phase in range(5):
+            setup()
+            cpu.pc = s['loop']
+            for _ in range(phase):
+                frame(255, idle)
+            frame(255, pressed)
+            if phase == 4:
+                assert get('edge') == 32 and get('grounded')
+                frame(255, idle)
+            assert not get('edge') and value16('feet') == GROUND-11
+
+        # A restart with fire 2 still held must not learn a new idle
+        # level or turn the release into another jump.
+        setup()
+        m[s['state']] = 3
+        cpu.pc = s['loop']
+        frame(239, pressed)
+        assert get('state') == 1 and get('keys') == 48
+        frame(255, idle)
+        assert get('grounded') and not get('keys')
+        frame(255, pressed)
+        assert value16('feet') == GROUND-11
+    print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
+
+
 assert bytes(m[8197:8202]) == b'\x9e8448'
+test_fire2()
 game_start()
 print('Cold cache, projection and pinned HUD and fish OK')
 frame(239, 255)
@@ -876,20 +928,20 @@ def drop():
 
 def test_taps():
     # A tap confined to the display-only fifth frame must survive key-up.
-    # Check every phase, including held fire, an opposite direction and POTX.
+    # Check every phase for the five digital controls. POTX is tested above.
     for phase in range(5):
-        for key in (1, 32, 16, 4, 8):
+        for key in (1, 16, 4, 8):
             setup(60)
             no_rats()
             cpu.pc = s['loop']
             for _ in range(phase):
                 frame(255, 255)
-            frame(255-(key & 31), 0 if key == 32 else 255)
+            frame(255-key, 255)
             if phase == 4:
                 assert get('edge') == key and value16('worldX') == 60
                 frame(255, 255)
             assert get('edge') == 0
-            assert value16('feet') == (GROUND-11 if key in (1, 32) else GROUND)
+            assert value16('feet') == (GROUND-11 if key == 1 else GROUND)
             assert get('attack') == (11 if key == 16 else 0)
             assert value16('worldX') == 60 + 2*(key == 8) - 2*(key == 4)
     setup(60)

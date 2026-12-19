@@ -203,12 +203,10 @@ loop:
  and #31
  sta keys
  lda $d419
- cmp #64
- bcs !+
- lda keys
- ora #32
+ jsr potMask
+ eor potIdle
+ ora keys
  sta keys
-!:
  jsr palFrame
  jsr render
  lda resumeDisplay
@@ -696,6 +694,24 @@ shift: .byte 0
 line: .byte 0
 limit: .byte 0
 temp: .byte 0
+
+// Stage 2i1. Keep the existing POTX threshold. Controllers can put
+// either level on the line at rest. Learn it on the title screen,
+// including the fire 1 start frame, then keep it across round restarts.
+// XOR before sampleInput so keys bit 5 always means pressed.
+potMask:
+ cmp #64
+ lda #0
+ bcc !+
+ lda #32
+!:
+ ldx state
+ bne !+
+ sta potIdle
+!:
+ rts
+potIdle: .byte 0
+
 .if (*>LOADER) { .error "Engine overlaps loader" }
 *=LOADER
 #import "stage2_loader.asm"

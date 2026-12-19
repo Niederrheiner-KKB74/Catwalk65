@@ -1,3 +1,10 @@
+# Stage 2i1 test build
+
+Stage 2i1 is under test. On port 2, sample the idle side of the
+$D419 threshold on the title screen. Keep keys bit 5 active on press
+for both polarities. Preserve the independent up and fire 1 edges.
+See docs/stage2i1.md and the raw POTX tests in tools/verify.py.
+
 # Stage 2i stable
 
 Use Stage 2i (12c5dc3) as the hardware-confirmed baseline. Long falls

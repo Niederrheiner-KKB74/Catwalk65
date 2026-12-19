@@ -1,3 +1,18 @@
+# Stage 2i1 - Fire 2 on press
+
+[Stage 2i1](stage2i1.md) changes the port 2 sample before the PAL
+input latch. Stage 2i counted every $D419 reading below $40 as a
+press. With a low resting signal, that left bit 5 set while idle.
+Pressing cleared it and releasing it created the rising edge.
+
+The title screen records one of two masks, $00 for a low reading and
+$20 for a high one. Fire 2 must be released when fire 1 starts play.
+The game compares each new mask with the saved mask using XOR. Only
+a change away from idle sets bit 5. The existing edge detector fires
+once per press and still saves taps across a display-only PAL frame.
+Up and fire 1 keep their own bits. Win and loss restarts keep the
+saved mask. Returning through BASIC to the title samples it again.
+
 # Stage 2i - The full street
 
 [Stage 2i](stage2i.md) is the hardware-confirmed development baseline.
