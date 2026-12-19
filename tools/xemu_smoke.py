@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3h smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3h1 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -17,7 +17,7 @@ import time
 
 from PIL import Image
 
-from verify_loader import SLOTS, assets, symbols
+from verify_loader import SLOTS, assets, expand_collision, symbols
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
@@ -29,8 +29,8 @@ CACHE_COLS = 45
 PICKUP_WORDS = (0x15a0, 0x15b0, 0x15d0)  # First fish, biscuit and yarn
 PICKUP_BYTES = 80*64
 STRIDE = 192
-SCREEN = 0x4400
-PAGE = 0x5a00
+SCREEN = 0x5a00
+PAGE = 0x9f00
 HUD_WRAP = SCREEN + STRIDE
 STREET = SCREEN + 45*2
 AMI = SCREEN + 89*2
@@ -890,7 +890,8 @@ def main():
           'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
           'lives', get('lives'), 'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
-    check_collision(files['L1COL'], world_x, word('feet'), get('grounded'), get('ducked'))
+    check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
+                    get('grounded'), get('ducked'))
     assert get('pan') in (0, 1, 255)
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2, 'score-finish': 2, 'loss': 3,
                       'retry': 4, 'nap-retry': 4}.get(args.mode, 1)

@@ -21,9 +21,10 @@
 .const COLLISION = $8500
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
-.const LOADER = $3e90
-.const SCREEN = $4400
-.const PAGE = $5a00
+// Stage 3h1. Keep all four enemy buffers at $7000. The clean page
+// now fits above the indexed collision map, below the BASIC snapshot.
+.const SCREEN = $5a00
+.const PAGE = $9f00
 .const PITCH = 96*2
 .const BACKDROP = $5a800
 // The first sky directory page ends in two zero glyphs. The second
@@ -46,8 +47,8 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX < 64*64 || ((CW_LEN_GFX | CW_LEN_GFX2 | CW_LEN_GFX3) & 63) != 0) { .error "Invalid tile banks" }
-.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $7000 || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
+.if (SCREEN+PAGE_BYTES > $7000 || COLLISION+CW_LEN_COL > PAGE || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
+.if (PITCH != 192 || PAGE-SCREEN != $4500 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -922,6 +923,6 @@ sampleRaster:
 !done:
  rts
 
-.if (*>LOADER) { .error "Engine overlaps loader" }
-*=LOADER
+// Assemble the loader immediately after the engine, up to SCREEN.
+.label LOADER = *
 #import "stage2_loader.asm"

@@ -1,3 +1,12 @@
+# Stage 3h1 test build
+
+Stage 3h remains the approved hardware baseline. Stage 3h1 uses indexed
+collision pages and the relocated live and clean screens. Read
+docs/stage3h1.md and docs/memory_map.md. The loader follows the engine
+and the WZ history overlaps ACTORS and L1COL during boot. Finish decoding
+all thirteen SEQs before installing their resident copies. Run
+verify_loader.py and verify_collision.py after any change to these regions.
+
 # Stage 3h stable
 
 Use Stage 3h (ba62436) as the hardware-confirmed baseline.

@@ -32,7 +32,8 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
-    ram[0x8500:0xb500] = files['L1COL']
+    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
+    ram[terrain] = files['L1COL']
 
     def call(name):
         cpu.pc = s[name]
@@ -79,7 +80,7 @@ def verify():
     # a sentinel for high bytes and verify that no other cell is touched.
     ram[0x7d00:0x7d00+len(files['ACTORS'])] = files['ACTORS']
     digits = bytes(ram[s['msg4']:s['msg4']+10])
-    hud = 0x5a02
+    hud = 0x9f02
     for template, col in (('msg1', 25), ('retryMsg', 25), ('msg2', 13), ('msg3', 13)):
         row = bytearray([0xa5]*80)
         row[::2] = bytes(ram[s[template]:s[template]+40])
@@ -216,7 +217,7 @@ def verify():
         finish_street(room)
     assert get('state') == 2
     check(set())
-    assert bytes(ram[0x8500:0xb500]) == files['L1COL']
+    assert bytes(ram[terrain]) == files['L1COL']
     print('Home with no pickups, three hearts and unchanged collision map OK')
 
 

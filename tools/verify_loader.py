@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3h.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3h1.md for Xemu.
 """
 import re
 import struct
@@ -26,6 +26,16 @@ SLOTS = {
     'FOES': (0x8330000, None, 'foes.bin'),
     'LOOT': (0x8340000, None, 'loot.bin'),
 }
+
+
+def expand_collision(data):
+    """Expand the game's page index independently of the asset generator."""
+    count, partial = divmod(len(data)-48, 256)
+    assert 1 <= count <= 25 and not partial
+    pages = {0x85+i: data[256*i:256*(i+1)] for i in range(count)}
+    assert len(set(pages.values())) == count
+    assert set(data[-48:]) == pages.keys(), 'Invalid or missing collision page'
+    return b''.join(pages[i] for i in data[-48:])
 
 
 def assets():
@@ -76,7 +86,8 @@ def assets():
     assert files['ACTORS'][256:768] == (Path('gen/ami_columns.bin').read_bytes() +
                                       Path('gen/palette.bin').read_bytes()+bytes(32))
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
-    assert len(files['L1COL']) == 256 * 48
+    approved = Path(__file__).resolve().parents[1]/'releases/stage3h/CATWALK65.D81'
+    assert expand_collision(files['L1COL']) == unpack(d81.read_file(approved.read_bytes(), 'L1COL'))
     assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
@@ -102,7 +113,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert 0x3e90 <= j and j+17 <= 0x4400
+        assert self.loader <= j and j+17 <= 0x5a00
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -120,7 +131,7 @@ class StartupRam(list):
                 # permit a transfer to an adjacent file or a stale page.
                 offset = self.emitted
                 assert dst == SLOTS[self.stream][0]+offset
-                assert src == 0x4400 + offset % 0x4000 and src % 256 == 0
+                assert src == 0x5a00 + offset % 0x4000 and src % 256 == 0
                 assert n == min(256, len(self.expected[self.stream])-offset)
                 self.emitted += n
             if self.fault != 'no attic':
@@ -153,10 +164,11 @@ def boot(files, labels, fault='', device=8, streams=None):
         disk = Path('CATWALK65.D81').read_bytes()
         streams = {name: d81.read_file(disk, name) for name in SLOTS}
     ram = StartupRam(fault)
+    ram.loader = labels['load_stage2']
     ram.expected = files
     program = files['CATWALK']
     assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
-    assert 0x2001+len(program)-2 <= 0x4400, 'PRG overlaps WZ history'
+    assert 0x2001+len(program)-2 <= 0x5a00, 'PRG overlaps WZ history'
     for i, name in enumerate(SLOTS):
         p = labels['ld_table'] - 0x2001 + 2 + i*15 + 9
         assert struct.unpack_from('<HHH', program, p) == (
@@ -255,7 +267,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3H - ATTIC OK' in text
+        assert 'CATWALK65 3H1 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -296,7 +308,7 @@ def header(n):
 def test_wz(files, labels, streams):
     """Hand-coded WZ streams, independent of the production encoder."""
     # A period of seven exposes a premature read wrap at $8000 as well as
-    # errors at the true $8400 boundary. Then copy at maximum distance.
+    # errors at the true $9A00 boundary. Then copy at maximum distance.
     ring = (b'ABCDEFG'*2341)[:16384]
     raw = ring + ring + ring[:5]
     end = bytes(3)
@@ -374,4 +386,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3h loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3h1 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

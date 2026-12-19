@@ -20,7 +20,7 @@ exitVicOffsets:
 .label savedDir = savedPort + 1
 .label savedFa = savedDir + 1
 .label savedFb = savedFa + 1
-.if (savedPalette < COLLISION+CW_LEN_COL || savedFb >= $c000) { .error "BASIC state overlaps game data" }
+.if (savedPalette < PAGE+PAGE_BYTES || savedFb >= $c000) { .error "BASIC state overlaps game data" }
 
 // After all KERNAL calls, with IRQs masked and VIC-IV I/O enabled.
 system_save:

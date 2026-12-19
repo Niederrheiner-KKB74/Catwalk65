@@ -1,3 +1,37 @@
+# Stage 3h1 memory map
+
+[Stage 3h1](stage3h1.md) uses layout A from the [memory study](stage3h-memory.md).
+Addresses are inclusive. The 9,207-byte PRG includes its load address.
+The loader now follows the engine, so use the generated symbols when
+changing code. Other allocations remain as in [3h](#stage-3h-memory-map).
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FD | Filenames and 3H1 messages |
+| $2100-$3E8E | Engine including material lookup at $25EF, renderer at $30F9 and sampler at $3E5C |
+| $320D-$323F | Convert item totals into HUD digits |
+| $3240-$3246 | Cached HUD values |
+| $352C-$358B | Pickup coordinates |
+| $3851-$3883 | Font, pickup and icon DMA descriptors |
+| $3A51-$3A61 and $3C96-$3CA6 | Enemy and Ami DMA descriptors |
+| $3E24-$3E2A and $3E38 | Game state through lives, then protection timer |
+| $3E8F-$43F5 | Loader, including file table at $4322 |
+| $43F6-$59FF | 5,642 bytes for engine and loader growth |
+| $5A00-$6FBF | Live screen, 29 rows of 192 bytes |
+| $7000-$847F | Four enemy buffers, scratch and ACTORS |
+| $8500-$94FF | Sixteen distinct collision pages |
+| $9500-$952F | 48 absolute page numbers, one per world metatile row |
+| $9530-$9EFF | 2,512 bytes of collision growth reserve |
+| $9F00-$B4BF | Clean background page, 29 rows of 192 bytes |
+| $B500 and $B600 | BASIC snapshot start and PAL peak counter |
+
+During loading only, WZ history occupies $5A00-$99FF. Restore the resident
+copies after all streams have been decoded into Attic RAM. This includes
+ACTORS and L1COL. L1COL starts at $8230000 in Attic RAM. The page index
+immediately follows the distinct rows and moves if their count changes.
+The generator rejects more than 25 pages. The assembler checks alignment,
+the directory, both display buffers, the loader and the BASIC snapshot.
+
 # Stage 3h memory map
 
 Changes from [Stage 3g1](#stage-3g1-memory-map), with inclusive addresses.

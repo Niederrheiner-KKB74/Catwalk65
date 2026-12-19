@@ -69,6 +69,19 @@ def patrols():
             yield lo+32, lo, hi+16, GROUND
 
 
+def compact_collision(data):
+    """Keep distinct 256-byte rows once, then append the CPU page of each row."""
+    if len(data) != 48*256:
+        raise ValueError('L1COL needs 48 rows of 256 metatiles')
+    rows = [bytes(data[i:i+256]) for i in range(0, len(data), 256)]
+    pages = {}
+    index = bytes(pages.setdefault(row, 0x85+len(pages)) for row in rows)
+    # $8500 up to the clean page at $9F00, including the 48-byte directory.
+    if 256*len(pages) + len(index) > 0x9f00 - 0x8500:
+        raise ValueError(f'L1COL needs {len(pages)} distinct rows, maximum 25')
+    return b''.join(pages) + index
+
+
 def collision_map():
     """Each byte describes four 8x8 quadrants of a 16x16 metatile."""
     width, height = WIDTH, HEIGHT

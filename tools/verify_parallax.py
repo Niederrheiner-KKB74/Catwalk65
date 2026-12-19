@@ -9,7 +9,7 @@ from py65.devices.mpu6502 import MPU
 from verify_loader import assets, symbols
 
 
-SCREEN, PAGE = 0x4400, 0x5a00
+SCREEN, PAGE = 0x5a00, 0x9f00
 
 
 def verify():

@@ -13,7 +13,7 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
-    terrain = slice(0x8500, 0xb500)
+    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
     def get(name):
@@ -153,7 +153,8 @@ def verify():
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.
     for row in range(29, 35):
-        ram[terrain.start+256*row+7] = 0x88
+        page = files['L1COL'][-48+row]
+        ram[256*page+7] = 0x88
     setup(56, 548, airborne=True)
     tick(LEFT)
     tick(FIRE2)

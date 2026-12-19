@@ -5,6 +5,8 @@ from pathlib import Path
 
 from py65.devices.mpu6502 import MPU
 
+from verify_loader import expand_collision
+
 
 UP, LEFT, RIGHT, SWAT, FIRE2 = 1, 4, 8, 16, 32
 BYTES = """state room hp score hurt timer phase last keys edge face vy grounded jumping
@@ -20,7 +22,7 @@ def load(directory):
         r'\.label (\w+)=\$([a-f0-9]+)', (directory/'main.sym').read_text())}
     prg = (directory/'CATWALK.PRG').read_bytes()
     collision = (directory/'gen/collision.bin').read_bytes()
-    assert prg[:2] == b'\x01\x20' and len(collision) == 0x3000
+    assert prg[:2] == b'\x01\x20'
     return labels, prg, collision
 
 
@@ -29,7 +31,7 @@ def replay(build, x, inputs):
     cpu = MPU()
     ram = cpu.memory
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
-    ram[0x8500:0xb500] = collision
+    ram[0x8500:0x8500+len(collision)] = collision
 
     def call(name):
         cpu.pc = s[name]
@@ -72,7 +74,10 @@ def verify(reference):
     old, new = load(reference), load(Path.cwd())
     release = Path(__file__).resolve().parents[1]/'releases/stage3a/CATWALK.PRG'
     assert old[1] == release.read_bytes(), 'Reference PRG must match Stage 3a'
-    check_map(old[2], new[2])
+    # Each engine reads the bytes in its own native layout. Only the
+    # terrain comparison needs the 48 full rows used by the reference.
+    assert len(old[2]) == 0x3000
+    check_map(old[2], expand_collision(new[2]))
     total = 0
     for x, into, away in ((76, LEFT, RIGHT), (940, RIGHT, LEFT)):
         for jump in (UP, FIRE2):

@@ -46,7 +46,7 @@ DATA_FILES = (
     ('L1LOW', 'lower.bin', 'LOW', HALF_MAP_BYTES),
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
-    ('L1COL', 'collision.bin', 'COL', (MAP_COLS // 2) * (MAP_ROWS // 2)),
+    ('L1COL', 'collision.bin', 'COL', None),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64),
@@ -80,6 +80,13 @@ def stage2_files(gen):
                     or len(data) > 0xd800 or tail != 64):
                 sys.exit('Invalid Ami column directory or bank overflow')
             size = strips*256 + 64
+        if name == 'L1COL':
+            size = len(data)
+            rows = MAP_ROWS // 2
+            pages, remainder = divmod(size-rows, 256)
+            if (not 1 <= pages <= 25 or remainder or
+                    set(data[-rows:]) != set(range(0x85, 0x85+pages))):
+                sys.exit('Invalid L1COL page directory or collision buffer overflow')
         if name == 'L1BACK':
             # The 27 row-directory pages precede the FCM glyphs in bank 5.
             size = len(data)
@@ -172,9 +179,10 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x4400:
-        sys.exit('PRG must end before the display at $4400')
+    if 0x2001 + len(data) - 2 > 0x5a00:
+        sys.exit('PRG must end before the display at $5a00')
 
+    print(f'Program headroom before screen: {0x5a00-(0x2001+len(data)-2):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
     for fname, payload, _ in files:

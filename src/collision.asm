@@ -1,5 +1,6 @@
 // Stage 2h. Each byte covers a 16x16 metatile, with two bits per 8x8
-// quadrant in reading order. L1COL is immutable and independent of the
+// quadrant in reading order. Identical rows share a page. L1COL is
+// immutable and independent of the
 // VIC-IV display, tile cache, camera and the current HUD section.
 .const ONE_WAY = 1
 .const SOLID = 2
@@ -7,7 +8,9 @@
 .const META_WIDTH = CW_COLS/2
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
-.if (META_WIDTH != 256 || (COLLISION & 255) != 0) { .error "material requires one aligned page per row" }
+.if (META_WIDTH != 256 || COLLISION != $8500) { .error "L1COL pages must start at $8500" }
+.label collisionIndex = COLLISION + CW_LEN_COL - META_ROWS
+.if (collisionIndex <= COLLISION || (collisionIndex & 255) != 0) { .error "Invalid collision page directory" }
 probeX: .word 0
 probeY: .word 0
 surface: .byte 0
@@ -34,9 +37,9 @@ indexBits: .byte 0
 material:
  MetaIndex(probeY)
  php
- // Exactly one page per metatile row. Leave X available to callers.
- clc
- adc #>COLLISION
+ // The final 48 bytes hold page numbers. Keep X and the saved Y quadrant.
+ tay
+ lda collisionIndex,y
  sta $fb
  lda #0
  sta $fa

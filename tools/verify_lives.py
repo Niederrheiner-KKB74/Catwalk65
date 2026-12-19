@@ -15,7 +15,8 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
-    ram[0x8500:0xb500] = files['L1COL']
+    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
+    ram[terrain] = files['L1COL']
 
     def call(name):
         cpu.pc = s[name]
@@ -201,7 +202,7 @@ def verify():
         assert status() == expected
         frame(FIRE1)
     check_spawn(0, 9)
-    assert bytes(ram[0x8500:0xb500]) == files['L1COL']
+    assert bytes(ram[terrain]) == files['L1COL']
     print('PAL joystick replay, eight retries, held fire, game over and restart OK')
 
 

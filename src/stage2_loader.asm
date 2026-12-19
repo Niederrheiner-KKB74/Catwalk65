@@ -75,6 +75,7 @@ load_stage2:
 
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
+    // The WZ ring overlaps ACTORS and L1COL until the final stream ends.
     lda #0
     sta ld_index
 ld_files:
@@ -343,8 +344,7 @@ ld_sum:       .word 0
     .word bytes, sum16, packed
 }
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
-.if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
-.if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
+.if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > PAGE) { .error "Collision map overlaps actors or clean page" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
 .if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
@@ -371,7 +371,7 @@ ld_table_end:
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3h loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 3h1 loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -391,7 +391,7 @@ ld_sneak:     .text "AMISNEAK,S,R"
 ld_foes:      .text "FOES,S,R"
 ld_loot:      .text "LOOT,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3H - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3H1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

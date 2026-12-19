@@ -1,3 +1,12 @@
+# Stage 3h1 — Room for engine growth
+
+The 48 rows of collision data contain 16 distinct pages. Keep the first
+copy of each page and look up its page number using the world row.
+Moving the clean page above this table frees the former live screen
+for code. The loader follows the engine. WZ may overwrite resident data
+until all streams have been decoded into Attic RAM. The disk still has
+thirteen SEQs. See the [layout](memory_map.md) and [tests](stage3h1.md).
+
 # Stage 3h — HUD and scoring
 
 The gold star marks the points earned in the current game. Stage 3h

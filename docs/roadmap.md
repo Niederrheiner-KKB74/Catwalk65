@@ -2,7 +2,8 @@
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3h](stage3h.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
-covers the options for code growth and shared data before Stage 3i.
+led to the RAM layout in [Stage 3h1](stage3h1.md). The two-file data
+layout stays with Stage 4a.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -21,6 +22,7 @@ covers the options for code growth and shared data before Stage 3i.
 | [3g](stage3g.md) | Sleeping spots as checkpoints |
 | [3g1](stage3g1.md) | Remove basket badges and keep the active checkpoint indicator in the HUD |
 | [3h](stage3h.md) | HUD and scoring for biscuits, fish and yarn |
+| [3h1](stage3h1.md) | Share identical collision rows and move the display buffers |
 | 3i | Balance and hardware playtesting, including point values and the number and spacing of sleeping spots |
 
 ## Stage 4 — Multiple levels

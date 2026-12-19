@@ -1,13 +1,16 @@
-"""Exercise the Stage 3d collision code directly from the assembled disk.
+"""Exercise compact collision rows directly from the assembled disk.
 
-Run from build/ after tools/build.py. The oracle expands L1COL without
-using the generator or any of the engine's lookup tables.
+Run from build/ after tools/build.py. The oracle reads the approved
+Stage 3h disk, independent of the generator and the new row index.
 """
 from itertools import groupby
+from pathlib import Path
 
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+import d81
+from lzpack import unpack
+from verify_loader import assets, expand_collision, symbols
 from verify_pace import view
 
 
@@ -22,7 +25,10 @@ def verify():
     cpu = MPU()
     ram = cpu.memory
     prg, collision = files['CATWALK'], files['L1COL']
-    assert prg[:2] == b'\x01\x20' and len(collision) == 256*48
+    release = Path(__file__).resolve().parents[1]/'releases/stage3h/CATWALK65.D81'
+    original = unpack(d81.read_file(release.read_bytes(), 'L1COL'))
+    assert prg[:2] == b'\x01\x20' and len(original) == 256*48
+    assert expand_collision(collision) == original
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
     terrain = slice(COLLISION, COLLISION+len(collision))
     ram[terrain] = collision
@@ -67,7 +73,7 @@ def verify():
     rows = []
     for y in range(96):
         row = []
-        for cell in collision[256*(y//2):256*(y//2+1)]:
+        for cell in original[256*(y//2):256*(y//2+1)]:
             pair = cell >> (4*(y % 2))
             row.extend((pair & 3, (pair >> 2) & 3))
         rows.append(row)
@@ -75,9 +81,11 @@ def verify():
             for offset in (0, 7):
                 put('probeX', x*8+offset)
                 put('probeY', y*8+offset)
+                cpu.x = 0xa5
                 actual = call('material')
+                assert cpu.x == 0xa5, 'Row lookup clobbered the caller index'
                 assert actual == expected, (x, y, offset, expected, actual)
-    print('All 49,152 collision squares match the disk at both corners')
+    print('All 49,152 collision squares match Stage 3h at both corners, X preserved')
 
     ledges, puddles = [], []
     for y, row in enumerate(rows):
@@ -185,7 +193,7 @@ def verify():
     # Inject two ledges near the end of the map. Cross X and Y pages in
     # one step and sweep both tops. Remove the upper one to cause a fall.
     x, y = 3840, 512
-    cell = COLLISION + (y//16)*256 + x//16
+    cell = collision[-48 + y//16]*256 + x//16
     saved = ram[cell]
     ram[cell] = LEDGE | (LEDGE << 4)
     setup(x-14, y-5, 20)

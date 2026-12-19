@@ -1,4 +1,4 @@
-"""Run Stage 3h from build/ with py65 and an independent pixel reference.
+"""Run Stage 3h1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
-from verify_loader import assets, boot, symbols
+from verify_loader import assets, boot, expand_collision, symbols
 from verify_pace import awning_keys, trellis_keys, view, wall_keys
 from verify_wall_timing import check_map
 import verify_perf
@@ -28,15 +28,23 @@ previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
 assert files['ACTORS'][256:] == decode_wz(d81.read_file(stable, 'ACTORS'))
-check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
+terrain = expand_collision(files['L1COL'])
+check_map(decode_wz(d81.read_file(stable, 'L1COL')), terrain)
+# Stage 3h1 changes the collision representation only. The released
+# full rows also serve as our reference in verify_collision.py.
+stage3h = (root/'releases/stage3h/CATWALK65.D81').read_bytes()
+for name in files.keys() - {'CATWALK'}:
+    data = terrain if name == 'L1COL' else files[name]
+    assert data == decode_wz(d81.read_file(stage3h, name)), name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Only the old C glyph, HUD messages and lookup tables can change in the assets.
+# Stage 3h replaced the old C glyph and updated the HUD and lookup tables.
 approved = (root/'releases/stage3g1/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
 for name in files.keys() - {'CATWALK', 'ACTORS', 'L1GFX'}:
-    assert files[name] == decode_wz(d81.read_file(approved, name)), name
+    data = terrain if name == 'L1COL' else files[name]
+    assert data == decode_wz(d81.read_file(approved, name)), name
 prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
 for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
@@ -113,7 +121,8 @@ hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:
 hud_words.update(a=0x17fc, x=0x17fe, f=0x17f6, b=0x17f8, y=0x17fa, h=0x163c, m=0x163e)
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
-SCREEN, PAGE, STRIDE = 0x4400, 0x5a00, 192
+SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
+COLLISION = slice(0x8500, 0x8500+len(files['L1COL']))
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
@@ -554,7 +563,7 @@ for i in range(31):
     assert prior_tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
 assert files['L1BACK'][128:256] == bytes(128)
-assert files['L1COL'] == bytes(m[0x8500:0xb500])
+assert files['L1COL'] == bytes(m[COLLISION])
 sky = Image.frombytes('L', (320, 56), Path('gen/sky.bin').read_bytes())
 skyline = Image.frombytes('L', (512, 232), Path('gen/skyline.bin').read_bytes())
 town = Image.new('L', (1024, 484), 6)
@@ -1714,7 +1723,7 @@ def drop():
             compare(cpu.a)
     assert max_speed == 32 and peak <= 41*4+21
     assert value16('feet') == GROUND and get('grounded')
-    assert bytes(m[0x8500:0xb500]) == files['L1COL']
+    assert bytes(m[COLLISION]) == files['L1COL']
     print(f'Roof to pavement, terminal velocity {max_speed}, peak {peak} tile fetches OK')
 
 

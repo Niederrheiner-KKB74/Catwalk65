@@ -1,4 +1,4 @@
-"""Stage 3h. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3h1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -9,7 +9,7 @@ import backdrop
 import facades
 import pickups
 from street_layout import (BALCONIES, OBSTACLES, STAND, GROUND, HEIGHT, HOUSES, SECTION,
-                           LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, patrols)
+                           LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
@@ -502,7 +502,7 @@ def compile_map():
     half = len(words)//2
     (OUT/'maps.bin').write_bytes(words[:half])
     (OUT/'lower.bin').write_bytes(words[half:])
-    (OUT/'collision.bin').write_bytes(collision_map())
+    (OUT/'collision.bin').write_bytes(compact_collision(collision_map()))
     (OUT/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
     print(f'{WIDTH} x {HEIGHT} street, {len(tiles)} FCM tiles, {len(words)} map bytes')
 
