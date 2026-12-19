@@ -242,7 +242,8 @@ reset:
  sta score
  sta treats
  sta yarn
- ldx #(PICKUPS-1)
+ // Street checkpoints immediately follow the collectible flags.
+ ldx #(PICKUPS+CW_ROOMS-1)
 !clearLoot:
  sta got,x
  dex
@@ -252,6 +253,7 @@ spawn:
  sta hp
  lda #0
  sta hurt
+ sta napTicks
  sta face
  sta vy
  sta landing
@@ -339,6 +341,7 @@ tick:
  jmp follow
 !track:
  jsr updateStride
+ jsr updateNap
  jmp follow
 update:
  inc timer
@@ -366,10 +369,12 @@ update:
  jmp reset
 !continue:
  jsr spawn
- // The street starts at room * 512. Match both endpoints to avoid
- // blending through the old view. Leave 128 px behind Ami if possible.
- lda room
+ // Match both endpoints. A saved basket is one page after the
+ // street entrance. Leave 128 px behind Ami where possible.
+ ldx room
+ txa
  asl
+ ora rested,x
  sta worldX+1
  sta prevX+1
  beq !protect+
@@ -430,6 +435,7 @@ play:
 #import "wall_jump.asm"
 #import "climb.asm"
 #import "sneak.asm"
+#import "nap.asm"
 
 beep:
  sta $d401
@@ -519,6 +525,10 @@ readMsg:
  ldx room
  lda msg4+1,x
  sta HUD+72
+ lda rested,x
+ beq showFish
+ lda #62                    // Gold crescent and sky guard in font slots 62/63
+ sta HUD+52
 showFish:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
@@ -781,7 +791,16 @@ treats: .byte 0
 yarn: .byte 0
 lives: .byte 0
 .if (lives != state+6 || yarn != state+5 || score != state+3) { .error "HUD state must be contiguous" }
-got: .fill PICKUPS,0
+// Writable arrays share the retired pickup buffer. reset and spawn
+// populate them before the first rendered frame, including a warm RUN.
+.label got = $be00
+.label rested = got + PICKUPS
+.label rats = rested + CW_ROOMS
+.label ratHi = rats + 2*CW_ROOMS
+.label dir = ratHi + 2*CW_ROOMS
+.label foePhase = dir + 2*CW_ROOMS
+.label foeFrame = foePhase + 2*CW_ROOMS
+.if (got < FOE_BASE+384 || foeFrame+2*CW_ROOMS > $c000) { .error "Street state overlaps actor buffer" }
 worldX: .word 0
 worldY:
 feet: .word 0
@@ -800,9 +819,6 @@ timer: .byte 0
 sound: .byte 0
 delta: .byte 0
 pair: .byte 0
-rats: .fill 2*CW_ROOMS,0
-ratHi: .fill 2*CW_ROOMS,0
-dir: .fill 2*CW_ROOMS,0
 xx: .byte 0
 yy: .byte 0
 base: .byte 0

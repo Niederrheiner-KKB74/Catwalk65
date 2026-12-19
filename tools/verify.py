@@ -1,4 +1,4 @@
-"""Run Stage 3f from build/ with py65 and an independent pixel reference.
+"""Run Stage 3g from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,23 +32,19 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Only the play HUD, retry prompt and two extra guarded icons are new
-# in the packed data. Keep the approved pickup masks and motion intact.
-approved = (root/'releases/stage3e2/CATWALK65.D81').read_bytes()
-approved_loot = decode_wz(d81.read_file(approved, 'LOOT'))
-for name in files.keys() - {'CATWALK', 'LOOT', 'ACTORS'}:
+# Keep all previous motion, pickup masks, collisions and enemy poses.
+approved = (root/'releases/stage3f/CATWALK65.D81').read_bytes()
+streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
+for name in files.keys() - {'CATWALK', 'AMISNEAK', *streets}:
     assert files[name] == decode_wz(d81.read_file(approved, name)), name
-assert files['LOOT'][:88*64] == approved_loot
-old_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
-for start, stop in ((0, 41), (44, 170), (210, len(old_actors))):
-    assert files['ACTORS'][start:stop] == old_actors[start:stop]
+assert files['AMISNEAK'][:36*1024+64] == decode_wz(d81.read_file(approved, 'AMISNEAK'))
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
 old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
-assert len(raw) == 168*32*24 and set(raw) <= {0, *range(32, 48)}
+assert len(raw) == 176*32*24 and set(raw) <= {0, *range(32, 48)}
 ami_frames = [Image.frombytes('L', (32, 24), raw[i:i+768]) for i in range(0, len(raw), 768)]
 
 # Derive the FCM words from unencoded art, independently of the generated
@@ -78,9 +74,11 @@ for first in (132, 150):
         im = ami_frames[first+i]
         assert im.getbbox()[1] >= 8 and im.getbbox()[3] == 24
         assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[first+i+9].tobytes()
-wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(84)}
-assert len(wall_ids) == 84
-pose_words.extend([wall_words]*84)
+wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(92)}
+assert len(wall_ids) == 92
+pose_words.extend([wall_words]*92)
+# The wicker front remains visible under the sleeping cat.
+assert all(im.getbbox()[3] == 21 for im in ami_frames[168:])
 for first in (84, 100):
     for i in range(8):
         im = ami_frames[first+i]
@@ -99,7 +97,7 @@ world = files['L1MAP'] + files['L1LOW']
 CACHE_COLS = 45
 ROW_BYTES = CACHE_COLS*4
 cache = range(0x1000, 0x15a0)
-font = range(0x1600, 0x163e)
+font = range(0x1600, 0x1640)
 pickups = range(0x15a0, 0x15f0)
 icon_words = {1: 0x17fc, 2: 0x17fe, 10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
 dynamic = range(0x1c0, 0x1f0)
@@ -153,7 +151,7 @@ class Ram(list):
             assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
-            assert 84 <= pose < 168
+            assert 84 <= pose < 176
             if pose < 132:
                 assert src == 0x8310000+(pose-84)*1024
             else:
@@ -171,7 +169,7 @@ class Ram(list):
             assert dst == (0x5fd00 if hud else 0x56800)
             self.pinned.append(j)
         elif j == s['fontJob']:
-            assert (src, dst, n) == (0x8000000, 0x58000, 62*64)
+            assert (src, dst, n) == (0x8000000, 0x58000, 64*64)
             self.pinned.append(j)
         else:
             raise AssertionError(f'Unexpected DMA at {j:04x}')
@@ -335,7 +333,7 @@ def check_cache():
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
     assert bytes(m[0x56800:0x57c00]+m[0x5fd00:0x60000]) == files['LOOT']
-    assert bytes(m[0x58000:0x58f80]) == tiles[:62*64]
+    assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
 
 
 def tick(keys):
@@ -375,6 +373,8 @@ def check_hud():
     if state in (1, 4):
         expected_text[3] = get('msg4', get('lives'))
         expected_text[36] = get('msg4', get('room')+1)
+        if get('rested', get('room')):
+            expected_text[26] = 62
     assert m[HUD:HUD+80:2] == expected_text, ('stale HUD', state)
     for start in (HUD, HUD_TAIL):
         assert m.word(start-2) == (0x1007 | fy << 13)
@@ -385,12 +385,12 @@ def check_hud():
         if icon:
             assert text == icon_words[col], (col, hex(text))
         else:
-            assert text == 0x1601 or text in range(0x1602, 0x163e, 2), (col, hex(text))
+            assert text == 0x1601 or text in range(0x1602, 0x1640, 2), (col, hex(text))
         assert tail == (text | 1)
         # GOTOX subtracts fy from the absolute glyph-line address. A
         # single early raster can sample the last line of the predecessor.
         start = text*64 - 8*fy
-        lo, hi = (0x5fd00, 0x60000) if icon else (0x58000, 0x58f80)
+        lo, hi = (0x5fd00, 0x60000) if icon else (0x58000, 0x59000)
         assert lo <= start and (tail+1)*64 <= hi
         assert bytes(m[start:text*64]) == bytes([1])*(8*fy), ('HUD prefix', col, fy)
         # The two spans must join to restore the complete original glyph,
@@ -469,22 +469,27 @@ yarn_art = grounded_yarn(old_loot[256:512])
 
 
 def check_cutouts():
-    # Tile numbering changes when the picture changes. Restore the eight
-    # old rectangles in a copy and compare every cell against Stage 3e.
-    old = {name: decode_wz(d81.read_file(baseline, name))
-           for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')}
-    restored = street.copy()
-    for room in range(8):
-        x, y = room*SECTION+192, 624  # Location of the original Stage 3e inset
-        area = x-2, y-2, x+18, y+10
-        assert set(street.crop(area).tobytes()) - {1, 2}, room
-        restored.paste(1, area)
-        restored.paste(2, (x, y, x+16, y+8))
-    old_banks = [old[n] for n in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+    # Tile IDs move between banks. Compare actual pixels against Stage 3f.
+    old = {name: decode_wz(d81.read_file(approved, name)) for name in streets}
+    old_banks = [old[n] for n in streets[:3]]
+    prior = Image.new('L', street.size)
     for i, word in enumerate(unpack('<49152H', old['L1MAP']+old['L1LOW'])):
         bank, n = divmod(word-0x1000, 1024)
-        x, y = 8*(i % 512), 8*(i//512)
-        assert restored.crop((x, y, x+8, y+8)).tobytes() == old_banks[bank][64*n:64*n+64], (x, y)
+        art = old_banks[bank][64*n:64*n+64]
+        prior.paste(Image.frombytes('L', (8, 8), art), (8*(i % 512), 8*(i//512)))
+    diff = ImageChops.difference(prior, street)
+    assert tiles[:62*64] == old_banks[0][:62*64]
+    for room in range(8):
+        x, y = room*SECTION+244, GROUND-16
+        area = (x, y, x+48, GROUND)
+        # The dark border can match the old facade. Probe the actual
+        # footprint and verify that the whole cushion has been painted.
+        assert diff.crop(area).getbbox() is not None
+        assert street.crop((x+8, GROUND-3, x+40, GROUND-2)).tobytes() == bytes(
+            26 if (i-6) % 4 < 2 else 7 for i in range(8, 40))
+        assert street.crop((x+3, y+1, x+11, y+9)).tobytes() == tiles[62*64:63*64]
+        diff.paste(0, area)
+    assert diff.getbbox() is None, 'Unexpected street edit outside the eight baskets'
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
@@ -711,6 +716,7 @@ def test_hud_edge():
         setup(1168, 1024, 56)
         set_word('feet', 192)
         m[s['state']] = state
+        m[s['rested']+get('room')] = 1
         if state == 4:
             m[s['lives']], m[s['hp']] = 8, 0
         for fy in range(8):
@@ -791,6 +797,58 @@ def test_fire2():
         frame(255, pressed)
         assert value16('feet') == GROUND-11
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
+
+
+def nap_trip(preview):
+    """Walk to the first basket, sleep, lose a life and return, all via port 2."""
+    game_start()
+    frame(239, 255)
+    frames, poses = [], set()
+
+    def step(keys=0, jump=False):
+        frame(255-keys, 0 if jump else 255)
+        if preview and step.number % 2 == 0:
+            image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
+            image.putpalette(rgb)
+            frames.append(image)
+        step.number += 1
+
+    step.number = 0
+    for f in range(1, 161):
+        step(8, f == 31)
+    assert value16('worldX') == 256 and get('treats') == 1
+    assert get('grounded') and not get('rested')
+    for f in range(1, 136):
+        step(2)
+        assert get('rested') == int(f >= 39)
+        if f == 39:
+            assert m[0xd401] == 80 and get('sound') == 6
+        if f > 40:
+            poses.add(rrb())
+    assert poses == set(range(168, 172)), poses
+    for _ in range(40):
+        step(8)
+    assert value16('worldX') == 320 and not get('napTicks')
+    for _ in range(240):
+        step()
+        if get('state') != 1:
+            break
+    assert get('state') == 4 and get('lives') == 8
+    for _ in range(48):
+        step()
+    step(16)
+    assert displayed()[:3] == (128, BOTTOM, GROUND)
+    assert value16('worldX') == value16('prevX') == 256
+    assert get('rested') == get('treats') == get('got', 8) == 1
+    assert get('hp') == 3 and get('hurt') == 64
+    assert m[0xd011] == 0x1b and not get('resumeDisplay')
+    for _ in range(88):
+        step()
+    assert not get('hurt') and rrb() == 0
+    if preview:
+        frames[0].save('stage3g.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print(f'{step.number} PAL frames through biscuit, four sleeping poses, retry and checkpoint OK')
 
 
 def life_trip(preview):
@@ -1077,6 +1135,10 @@ def wall_trip(preview, delay=0):
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
+    sys.exit(0)
+if '--preview' in sys.argv or '--nap-preview' in sys.argv or len(sys.argv) == 1:
+    nap_trip('--preview' in sys.argv or '--nap-preview' in sys.argv)
+if '--nap-preview' in sys.argv:
     sys.exit(0)
 if '--preview' in sys.argv or '--life-preview' in sys.argv or len(sys.argv) == 1:
     life_trip('--preview' in sys.argv or '--life-preview' in sys.argv)
@@ -1420,7 +1482,7 @@ for i in range(32):
     compare()
 # Decouple the previous displayed pose from the current foot position
 # to cover even offsets that would not occur in a steady climbing cycle.
-for pose in range(116, 168):
+for pose in range(116, 176):
     setup(272, scroll=5)
     no_rats()
     m[s['phase']] = 3
@@ -1435,8 +1497,8 @@ for pose in range(116, 168):
         seen.add((pose, dy))
     assert m.wall_loads[before:] == [pose]
 setup()
-assert len(seen) == 168*8
-print('168 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
+assert len(seen) == 176*8
+print('176 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
 # Read back the physical FCM tiles for all 31 enemy poses.

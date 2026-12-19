@@ -1,4 +1,4 @@
-"""Stage 3f. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3g. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -387,6 +387,54 @@ def support(x, y, w):
             pen.line((px, y+20, px-direction*18, y+2), 1, 3)
 
 
+# A crescent stitched into the bed also marks an active street in the HUD.
+MOON = (
+    '...ww...',
+    '..wg....',
+    '.wg...g.',
+    '.wg.....',
+    '.wg....g',
+    '..ggggg.',
+    '...ogg..',
+    '........',
+)
+MOON_INK = {'.': 1, 'w': 8, 'g': 23, 'o': 22}
+
+
+def basket(x):
+    """Wicker bed with a teal quilt, padded ends and a brass moon badge."""
+    y = GROUND
+    box(x+3, y-11, 42, 10, 1)
+    box(x+6, y-13, 36, 8, 1)
+    box(x+6, y-11, 36, 4, 17)
+    box(x+8, y-10, 32, 1, 18)
+    for dx in range(8, 41, 5):
+        box(x+dx, y-12, 3, 1, 26)
+    # A low front lip leaves the sleeping paws visible.
+    box(x+4, y-6, 40, 6, 1)
+    box(x+6, y-7, 36, 4, 18)
+    box(x+8, y-7, 32, 1, 19)
+    for dx in range(11, 40, 8):
+        box(x+dx, y-5, 2, 1, 17)
+    box(x+5, y-3, 38, 1, 7)
+    box(x+6, y-2, 36, 1, 25)
+    for dx in range(6, 42, 4):
+        box(x+dx, y-3, 2, 1, 26)
+    for edge, sign in ((x, 1), (x+47, -1)):
+        for dy, inset, width in ((-10, 1, 4), (-9, 0, 6), (-8, 0, 7),
+                                 (-7, 0, 7), (-6, 0, 7), (-5, 1, 6),
+                                 (-4, 1, 6), (-3, 2, 5), (-2, 2, 5)):
+            for u in range(width):
+                colour = 1 if not u or u+1 == width or dy == -10 else (
+                    8 if dy == -9 else (26, 7, 25, 26)[(u+2*dy) % 4])
+                world.putpixel((edge+sign*(inset+u), y+dy), colour)
+    box(x+2, y-16, 10, 9, 1)
+    box(x+1, y-14, 12, 5, 1)
+    for j, row in enumerate(MOON):
+        for i, pixel in enumerate(row):
+            world.putpixel((x+3+i, y-15+j), MOON_INK[pixel])
+
+
 def draw_street():
     for n, (x, w, floors, style) in enumerate(HOUSES):
         facades.paint(world, n, x, w, GROUND, floors, style, home=n == len(HOUSES)-1)
@@ -395,6 +443,7 @@ def draw_street():
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
+        basket(base+244)  # Centre at X=268, 12 px inside Ami's hit box.
         trellis(*TRELLISES[n])
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
@@ -423,8 +472,9 @@ def compile_map():
     tiles = []
     for i in range(31):
         tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
-    # Keep the original 64-cell header. Only the font is pinned from it.
-    tiles.extend((source[31*64:32*64], source[32*64:33*64]))
+    # The fish now comes from LOOT. Reuse its old header slots for a
+    # guarded crescent without changing the map's first tile number.
+    tiles.extend((bytes(MOON_INK[p] for row in MOON for p in row), bytes([1])*64))
     ids = {}
     cells = []
     for y in range(0, HEIGHT, 8):

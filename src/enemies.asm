@@ -5,8 +5,6 @@
 .const FOE_BASE = $bc00
 .if (CW_LEN_FOES != 31*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 foeKind:  .byte 0,2, 1,0, 0,0, 1,0, 0,2, 1,0, 0,0, 1,0
-foePhase: .fill 2*CW_ROOMS,0
-foeFrame: .fill 2*CW_ROOMS,0
 
 // Only the two local slots may start an encounter. Each trigger zone
 // lies entirely in the home X page. Face the approach, even from behind.

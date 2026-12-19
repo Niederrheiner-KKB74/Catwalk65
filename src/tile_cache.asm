@@ -4,7 +4,7 @@
 .const RING_BYTES = CACHE_COLS*2
 .label projection = SCRATCH
 .if (ATLAS != $40000 || CACHE_COLS < 41 || CW_ROWS != 96) { .error "Check ring geometry" }
-.if (ATLAS + CACHE_COLS*32*64 > LOOT || FONT+62*64 > WORLD) { .error "Cache overlaps pinned glyphs" }
+.if (ATLAS + CACHE_COLS*32*64 > LOOT || FONT+64*64 > WORLD) { .error "Cache overlaps pinned glyphs" }
 .if (WORLD+32*PROJ_BYTES > BACKDROP) { .error "Projection overflow" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
@@ -302,7 +302,7 @@ projectJob:
 projectDst: .word WORLD & $ffff
  .byte WORLD >> 16
  .word 0
-fontJob: FromAttic($8000000,FONT,62*64)
+fontJob: FromAttic($8000000,FONT,64*64)
 lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
 iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,ICON_BYTES)
 indexJob: FromAttic($8204000,SCRATCH,2)

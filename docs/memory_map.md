@@ -1,3 +1,50 @@
+# Stage 3g memory map
+
+Changes from [Stage 3f](#stage-3f-memory-map), with inclusive addresses.
+The 9,208-byte PRG still fits below the WZ history area. Moving writable
+arrays to the old pickup buffer frees 104 bytes in the engine. A new
+game clears the 32 collection and checkpoint flags. Every spawn
+reinitialises the five 16-byte enemy arrays.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FC | File names and 3G banner |
+| $2100-$3E71 | Engine, state, renderer, exit and PAL sampler |
+| $2BA6 | Entry for low and sleeping poses |
+| $2BDB | Hold duration and breathing phase |
+| $2BDC | Nap check and first activation |
+| $2F63-$2F77 | Pickup row writer |
+| $2F78-$2F8F | Low bytes of pickup glyph indices |
+| $3203-$3209 | Last displayed state, street, hearts, three totals and lives |
+| $34EF-$354E | Four 24-byte pickup coordinate arrays |
+| $3814-$3824 | DMA descriptor for all 64 font cells |
+| $3825-$3835 | DMA descriptor for the 80 masked pickup tiles |
+| $3836-$3846 | DMA descriptor for the twelve HUD cells |
+| $3A14-$3A24 | Enemy pose DMA descriptor |
+| $3C59-$3C69 | Ami pose DMA descriptor |
+| $3E07-$3E0D | State, street, hearts, fish, biscuits, yarn and lives |
+| $3E1B | Remaining protection in simulation ticks |
+| $3E3F-$3E71 | PAL sampler |
+| $3E72-$3E8F | 30 bytes free before the loader |
+| $3E90-$43F6 | Loader |
+| $BC00-$BD7F | Streamed enemy pose, unchanged |
+| $BE00-$BE17 | 24 collection flags |
+| $BE18-$BE1F | Eight independent basket flags, 0 or 1 |
+| $BE20-$BE3F | Enemy X coordinates, low bytes then high bytes |
+| $BE40-$BE6F | Enemy directions, encounter phases and displayed poses |
+| $58000-$58F7F | Existing font and sky guards |
+| $58F80-$58FFF | Crescent and sky guard, FCM $163E and $163F |
+| $8320000-$8328FFF | Existing 36 low poses |
+| $8329000-$832AFFF | Eight new sleeping poses |
+| $832B000-$832B03F | Shared final zero glyph |
+
+AMISNEAK expands to 45,120 bytes in its original 64 KiB bank.
+The street uses 2,986 FCM tiles including the 64-cell header.
+The three tile banks contain 996, 996 and 994 glyphs respectively.
+The moon and its sky guard occupy the original header's two unused
+fish cells. The visible fish still use the masked tiles from LOOT.
+Collision data, cache dimensions and screen pitch are unchanged.
+
 # Stage 3f memory map
 
 Changes from [Stage 3e2](#stage-3e2-memory-map), with inclusive addresses.

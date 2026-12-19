@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 import ami_climb
+import ami_sleep
 import ami_sneak
 import ami_wall
 
@@ -257,6 +258,13 @@ def generate(out):
         low.extend(right)
         low.extend(mirror(frame) for frame in right)
     assert len(set(low)) == 36 and len(set(walls)) == 48
+    # Append both sleeping directions to the streamed crouch bank.
+    for left in (False, True):
+        for phase in range(4):
+            grid = [['.'] * W for _ in range(H)]
+            ami_sleep.paint(grid, phase, left, MASK)
+            low.append(outline(grid))
+    assert len(set(low)) == 44
     # The new page at $7d00 holds HUD text. The strip tables and rats
     # stay at their Stage 3b addresses after the decoder releases RAM.
     assert len(columns) == 336 and len(planes) == 144

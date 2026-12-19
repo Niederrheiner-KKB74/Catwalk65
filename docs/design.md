@@ -1,3 +1,40 @@
+# Stage 3g — Sleeping spots
+
+Each street has a wicker bed just before its puddle. The 48-pixel
+basket is part of the street artwork. It has no collision surface of
+its own. Ami can walk through it, jump or sneak past as usual. The
+crescent on the rim matches the one beside the street number.
+
+Ami's 24-pixel collision box is centred 12 pixels to the right of
+`worldX`. Its centre must lie between local X 256 and 280 inclusive.
+The game checks the low byte and bit 8 together so the same low
+byte on the other half of the street cannot trigger a nap. The
+upstairs awning is excluded by checking pavement height.
+
+Hold straight down on the basket for 32 simulation ticks (0.8 seconds).
+Ami crouches first. She then tucks in her paws, closes her eyes and
+breathes slowly. Four poses per direction loop every 64 ticks. Each
+pose leaves three rows at the bottom for the woven edge. A turn, jump,
+swat or release interrupts the hold. A release on a display-only PAL
+frame also counts. The simulation continues while Ami sleeps.
+
+On the first completed nap in a street, set its flag, invalidate the
+HUD cache and sound a short chime. Subsequent naps only replay the
+animation. Sleep leaves energy, lives and the collection unchanged.
+The crescent belongs to the current street. It appears during play
+and on the retry screen. Walking back restores the previous street's
+indicator.
+
+After a lost life, fire 1 reuses the Stage 3f restart. The X coordinate
+is `street_index * 512 + saved_flag * 256`, with a zero-based
+street index and a flag of 0 or 1. A saved basket brings Ami back
+to its centre. Otherwise she starts at the street entrance.
+Set both movement endpoints and place
+the camera 128 pixels to the left where possible. Retain the eight
+flags and 24 pickup flags until a new game or a fresh RUN.
+
+[Hardware checklist and replay](stage3g.md) · [Memory map](memory_map.md)
+
 # Stage 3f — Nine lives
 
 The cat counter includes the current life. Ami starts with nine lives

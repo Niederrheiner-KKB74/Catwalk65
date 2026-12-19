@@ -217,7 +217,7 @@ stripWord:
 
 .if (WALL_BASE+1088 > $c000 || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
 .if (CW_LEN_WALL != 48*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
-.if (CW_LEN_SNEAK != 36*1024+64 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
+.if (CW_LEN_SNEAK != 44*1024+64 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
 wallCache: .byte 0
 wallJob: FromAttic(WALL_SOURCE,WALL_BASE,1088)
 

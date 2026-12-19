@@ -1,3 +1,15 @@
+# Stage 3g test build
+
+Stage 3f remains the hardware-confirmed baseline. See docs/stage3g.md.
+Sleep requires 32 consecutive down ticks on a pavement basket. A
+release during the fifth PAL frame must also interrupt the hold.
+Keep the eight checkpoint flags after a lost life and clear them on
+a new game. The 24 pickup flags and the eight checkpoint flags are
+adjacent in the former pickup tile buffer. Clear both on warm RUN.
+The moon uses the final two font cells. Keep the sky guards.
+Run verify_naps.py, verify_lives.py, verify.py --preview and the Xemu
+--nap, --nap-retry, --checkpoint, --nap-collect and --exit-nap routes.
+
 # Stage 3f stable
 
 Use Stage 3f (fcb77e6) as the hardware-confirmed baseline. The owner

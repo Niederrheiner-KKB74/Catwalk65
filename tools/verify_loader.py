@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3f.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3g.md for Xemu.
 """
 import re
 import struct
@@ -51,8 +51,13 @@ def assets():
     for name in ('L1MAP', 'L1LOW'):
         assert len(files[name]) == 48 * 1024
         assert set(struct.unpack('<24576H', files[name])) <= valid, name
+    # The checkpoint moon fills the last guarded pair of the HUD font.
+    font = files['L1GFX'][:64*64]
+    assert font[61*64:62*64] == font[63*64:] == bytes([1])*64
+    assert len(set(font[62*64:63*64])) > 1
     assert len(files['AMIWALL']) == 48*1024+64
-    assert len(files['AMISNEAK']) == 36*1024+64
+    # The sleeping frames follow the 36 low poses in the same DMA bank.
+    assert len(files['AMISNEAK']) == 44*1024+64
     assert len(files['FOES']) == 31*512
     loot = files['LOOT']
     assert len(loot) == 92*64
@@ -249,7 +254,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3F - ATTIC OK' in text
+        assert 'CATWALK65 3G - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -368,4 +373,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3f loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3g loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

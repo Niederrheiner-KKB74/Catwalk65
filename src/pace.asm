@@ -12,6 +12,13 @@ palFrame:
  bcc !step+
  lda #0
  sta phase
+ // No simulation tick here, but releasing down for even one PAL
+ // frame must break an unfinished nap or wake a sleeping Ami.
+ ldx keys
+ cpx #2
+ beq !+
+ sta napTicks
+!:
  rts
 !menu:
  lda #0

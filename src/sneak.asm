@@ -60,6 +60,22 @@ groundInput:
 // One low rest and eight walking poses for each direction.
 // The swat set keeps the same hind paws and tail.
 lowPose:
+ // The four sleeping poses breathe slowly in each direction.
+ lda napTicks
+ sec
+ sbc #32
+ bcc !awake+
+ lsr
+ lsr
+ lsr
+ lsr
+ ldx face
+ beq !rightNap+
+ ora #4
+!rightNap:
+ ora #168
+ rts
+!awake:
  lda strideTick
  beq !base+
  sec
