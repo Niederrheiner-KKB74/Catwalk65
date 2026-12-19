@@ -7,6 +7,7 @@ Only the game palette is extended, leaving the original 32 colours intact.
 from pathlib import Path
 import sys
 
+import ami_climb
 import ami_wall
 
 W, H = 32, 24
@@ -216,7 +217,7 @@ def generate(out):
     assert all(len(row) == 17 for row in MASK)
     base = Path(__file__).resolve().parents[2] / 'src/street'
     rats = (base/'actors.bin').read_bytes()
-    (out/'actors.bin').write_bytes(b''.join(rats[i*576:(i+1)*576] for i in (4,9)))
+    rats = b''.join(rats[i*576:(i+1)*576] for i in (4,9))
     palette = (base/'palette.bin').read_bytes()
     colors = [bytes.fromhex(code) for code in COLOURS.values()]
     planes = bytearray()
@@ -240,6 +241,15 @@ def generate(out):
         right = [wall_sprite(i, attack) for i in range(8)]
         walls.extend(right)
         walls.extend(mirror(frame) for frame in right)
+    for attack in (False, True):
+        for phase in range(8):
+            grid = [['.'] * W for _ in range(H)]
+            ami_climb.paint(grid, phase, attack)
+            walls.append(outline(grid))
+    # Loaded at $7e00 after the decoder releases its history. The rat
+    # poses still start at $8000, so no change to the compositor.
+    assert len(columns) == 336 and len(planes) == 144
+    (out/'actors.bin').write_bytes(columns+bytes(planes)+bytes(32)+rats)
     (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls))
     (out/'ami_frames.bin').write_bytes(b''.join(frames+walls))
     (out/'ami_rrb.bin').write_bytes(data)

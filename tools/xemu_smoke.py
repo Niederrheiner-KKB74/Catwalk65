@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3a1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3b smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -18,7 +18,7 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
-from verify_pace import awning_keys, view, wall_keys
+from verify_pace import awning_keys, trellis_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
@@ -34,7 +34,8 @@ AMI = SCREEN + 89*2
 ORIGIN = 7  # The VIC starts seven logical pixels before the left border.
 BLANK = 0x16a3  # Unused 64-byte block in the backdrop directory.
 RESIDENT_POSES = 84
-POSES = RESIDENT_POSES + 32
+FIRST_CLIMB = RESIDENT_POSES + 32
+POSES = FIRST_CLIMB + 16
 LEFT_SLIDE = range(92, 97)
 WALL_BUFFER = 0xb700
 WALL_WORDS = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
@@ -123,9 +124,15 @@ def play(hwnd, mode):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
-    if mode in ('awning', 'wall', 'slide'):
-        route = awning_keys if mode == 'awning' else wall_keys
-        duration = {'awning': 828, 'wall': 116, 'slide': 75}[mode]
+    routes = {
+        'awning': (awning_keys, 4, 828),
+        'wall': (wall_keys, 4, 116),
+        'slide': (wall_keys, 4, 75),
+        'trellis': (trellis_keys, True, 165),
+        'trellis-top': (trellis_keys, False, 245),
+    }
+    if mode in routes:
+        route, hold, duration = routes[mode]
         # Leave ample time for each key edge. The longer route ends
         # with the street 3 awning tile in cache slot $15ff.
         start = time.monotonic()
@@ -133,8 +140,9 @@ def play(hwnd, mode):
         for t in range(duration):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             # Keep pressing left instead of triggering the rebound at tick 69.
-            new = 4 if mode == 'slide' and t >= 69 else route(t, hold=4)
-            for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c), (1, 8, 0x48)):
+            new = 4 if mode == 'slide' and t >= 69 else route(t, hold=hold)
+            for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c),
+                                      (1, 8, 0x48), (2, 2, 0x50)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
             old = new
@@ -394,7 +402,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
     raise AssertionError('Ami has missing, shifted or stale pixels')
 
 
-def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
+def check_picture(mode, ram, files, camera, top, feet, ami, blinking, frames):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
@@ -405,6 +413,10 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
     if mode == 'slide':
         # A phase transition may separate the screenshot from the RAM dump.
         assert shown in LEFT_SLIDE and ami[2] in LEFT_SLIDE, ('Slide poses', shown, ami[2])
+    if mode in ('trellis', 'trellis-top'):
+        # Both routes leave ample time for the held pose or landing to settle.
+        expected = FIRST_CLIMB + ((feet >> 2) & 7) if mode == 'trellis' else 0
+        assert shown == ami[2] == expected, ('Trellis pose', shown, ami[2], expected)
     border = image.getpixel((0, 0))
     assert all(image.getpixel((719, y)) == border for y in range(88, 488)), 'Right border'
     ax, ay, pose = ami
@@ -604,7 +616,8 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide', 'climb', 'summit',
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+                 'trellis', 'trellis-top', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -706,6 +719,18 @@ def main():
         assert get('wallTime') == 4 and get('wallDir') == 8 and not get('lastWall')
         assert not get('grounded') and get('hp') == 3 and not get('kickTicks')
         assert word('feet') == word('old')+1 and 630 < word('feet') <= 656, 'Expected slow slide'
+    if args.mode in ('trellis', 'trellis-top'):
+        assert world_x == word('prevX') == 208 and not digital and not get('pan')
+        assert get('hp') == 3 and not get('vy') and feet == word('feet')
+        assert not any(get(k) for k in ('kickTicks', 'lastWall', 'wallTime', 'landing'))
+        if args.mode == 'trellis':
+            # Keypad timing can shift the stop by a few ticks. It must stay
+            # suspended with no input, clear of the pavement and the ledge.
+            assert 672 <= feet <= 688 and top == BOTTOM, 'Lost grip on the trellis'
+            assert get('climbing') == 1 and not get('grounded')
+        else:
+            assert feet == 528 and top == feet-88, 'Missed the upper balcony'
+            assert get('grounded') and not get('climbing')
     if args.mode == 'awning':
         assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
         assert ram[0x57ff8:0x58000] == bytes([24])*8, 'Awning missing at the font boundary'
@@ -721,7 +746,7 @@ def main():
     frames = Path('gen/ami_frames.bin').read_bytes()
     poses = ami_lookup(files['AMIRRB'], files['AMIWALL'], frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, files['AMIWALL'])
-    check_picture(args.mode, ram, files, camera, top, ami, get('hurt') > 0, frames)
+    check_picture(args.mode, ram, files, camera, top, feet, ami, get('hurt') > 0, frames)
     print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 
 

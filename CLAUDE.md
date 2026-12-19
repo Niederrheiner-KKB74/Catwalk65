@@ -1,3 +1,16 @@
+# Stage 3b test build
+
+Stage 3a1 remains the hardware-confirmed baseline. See docs/stage3b.md
+for the trellis routes, setup and tests. The 24px climbing lanes
+come from TRELLISES in assets/source/street_layout.py. Keep the
+painter and input tables in sync. Preserve the separate wall jump
+input window and both POTX polarities. Run verify_climb.py and
+the Xemu --trellis and --trellis-top routes after movement changes.
+
+Build the ten packed SEQs and the PRG together. ACTORS now starts
+at $7E00 after unpacking finishes. AMIWALL contains 32 wall and 16
+climbing poses using the same single guarded buffer at $B700.
+
 # Stage 3a1 stable
 
 Use Stage 3a1 (bd8f0c9) as the hardware-confirmed baseline. The owner

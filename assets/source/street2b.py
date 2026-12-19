@@ -1,4 +1,4 @@
-"""Stage 3a. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3b. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 from street_layout import (BALCONIES, BINS, GROUND, HEIGHT, HOUSES, SECTION,
-                           LANDINGS, STREET, WALLS, WIDTH, collision_map, patrols)
+                           LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
@@ -192,6 +192,40 @@ def jump_wall(x, top, right, bottom):
         box(x+10, y+8, 4, 3, 9)
 
 
+def trellis(x, top, bottom):
+    """Cedar rungs and flowering vines against a recessed, shaded panel."""
+    box(x, top, 24, bottom-top, 1)
+    box(x+2, top, 20, bottom-top, 16)
+    for y in range(top, bottom, 8):
+        box(x+3, y+5, 18, 3, 13)
+        box(x+4, y+4, 16, 2, 25)
+        box(x+4, y+4, 16, 1, 7)
+        for u in (x+3, x+18):
+            box(u, y, 3, 8, 24)
+            box(u+1, y, 1, 8, 26)
+            box(u+1, y+4, 1, 1, 8)
+    for side in range(2):
+        def leaf(u, v, w, h, c):
+            box(x+(24-u-w if side else u), v, w, h, c)
+        for y in range(top, bottom, 8):
+            phase = (y//8 + side*2) % 4
+            leaf(1, y, 2, 8, 17)
+            leaf(2, y, 1, 8, 18)
+            leaf(0, y+1, 4, 3, 16)
+            leaf(0, y+1, 2, 2, 18)
+            leaf(0, y+1, 1, 1, 19)
+            u = 3 if phase % 2 else 1
+            leaf(u, y+4, 4, 3, 16)
+            leaf(u+1, y+3, 4, 3, 18)
+            leaf(u+3, y+3, 2, 2, 19)
+            leaf(u+2, y+5, 1, 1, 19)
+            if phase == 1:
+                leaf(2, y+2, 3, 5, 20)
+                leaf(1, y+3, 5, 3, 21)
+                leaf(2, y+2, 1, 2, 6)
+                leaf(3, y+4, 1, 1, 8)
+
+
 def wheelie_bin(x):
     # A 24x24 solid obstacle, with the rim exactly 24 px above the pavement.
     y = GROUND-24
@@ -236,6 +270,15 @@ def tables():
             lines.append(name + suffix + ': .byte ' +
                          ','.join(str((v >> shift) & 255) for v in values))
 
+    assert len(TRELLISES) == len(STREET)
+    for n, (x, top, bottom) in enumerate(TRELLISES):
+        assert x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0
+        assert top < bottom and all(
+            h == GROUND or any(l*8 <= x % SECTION and x % SECTION+24 <= r*8
+                               and row*8 == h for l, r, row in STREET[n][0])
+            for h in (top, bottom))
+    for label, coords in zip(('vineX', 'vineTop', 'vineBottom'), zip(*TRELLISES)):
+        positions(label, coords)
     positions('fishX', [n*SECTION+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
     positions('fishY', [p[1][2]*8-16 for p, _ in STREET])
     start, lo, hi, floor = zip(*patrols())
@@ -285,6 +328,7 @@ def draw_street():
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
+        trellis(*TRELLISES[n])
         if n in BINS:
             wheelie_bin(base+BINS[n])
         for i, (l, r, row) in enumerate(ledges):

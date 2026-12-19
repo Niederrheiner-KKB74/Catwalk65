@@ -1,3 +1,37 @@
+# Stage 3b - Climbing
+
+[Eight trellises](../assets/source/street_layout.py) connect existing
+walkable rows. The painter uses their world coordinates to draw cedar
+rungs, leaves and flowers and to emit the X, top and bottom tables.
+Each street has one 24-pixel-wide lane. The original two-bit terrain
+map, both jump walls and all existing routes remain unchanged.
+
+[The grip](../src/climb.asm) is a separate movement state. A fresh
+vertical input can catch a trellis from a platform or in flight.
+Ami's centre must be strictly inside the rails and her feet within
+the vertical span. Up must have room above, down must have room
+below. A diagonal approach or a simultaneous fire 2 press leaves
+the established jump code in control. A held direction cannot
+recapture a trellis as Ami passes it.
+
+On entry, clear the jump, slide, landing and wall timers. Move at
+most two pixels towards the centre and two along the rails on each
+40 Hz tick. The usual 50 Hz interpolation handles both axes. With
+no input Ami keeps her height. The held state bypasses the vertical
+sweep through intermediate platforms but still runs fish collection,
+patrols, swats, the camera and rendering. At either end, clamp odd
+heights from mid-air grabs and run the zero-speed sweep to pick up
+the actual surface. Moving sideways releases the grip. Fire 2 or a
+fresh diagonal up on release uses the ordinary jump impulse.
+
+[Climbing art](../assets/source/ami_climb.py) shows Ami from behind.
+The eight steps include alternating paws, a weight shift and a curled
+tail. Four pixels of vertical travel advance one pose. Climbing down
+plays them in reverse and resting freezes the current pose. Fire 1
+selects a matching swat. The 16 poses follow the original 32 in
+AMIWALL and share the existing guarded DMA slot. The original 84
+resident poses and the colour palette are unchanged.
+
 # Stage 3a1 — Wall contact and rebound
 
 Stage 3a used the ordinary airborne selector. One pixel of downward

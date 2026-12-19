@@ -1,4 +1,4 @@
-"""Run in build/. Check Stage 3a1 space savings and trial D81 layouts in memory.
+"""Run in build/. Check Stage 3b space savings and trial D81 layouts in memory.
 
 Use the actual Level 1 payloads as stand-ins. This measures file allocation
 only. The game loads one level and the published disk contains one copy.

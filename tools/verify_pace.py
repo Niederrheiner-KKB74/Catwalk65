@@ -1,6 +1,13 @@
 """Shared PAL replay inputs and independent position oracle for CPU and Xemu."""
 
 
+def trellis_keys(t, hold=True):
+    """Walk past the first rat, pause, then climb to a rest or the balcony."""
+    if t < 104:
+        return 8 | (16 if t <= 80 and t % 10 < 3 else 0)
+    return int(110 <= t < (142 if hold else 230))
+
+
 def wall_keys(t, hold=1):
     """From the pavement to the bakery wall and its green canopy."""
     stick = 8 if t < 38 or 73 <= t < 95 else 4 if 52 <= t < 73 else 0

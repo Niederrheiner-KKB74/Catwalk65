@@ -1,3 +1,41 @@
+# Stage 3b memory map
+
+Changes from [Stage 3a1](#stage-3a1-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20F1 | KERNAL names and loader messages |
+| $2100-$3A55 | Engine, state, renderer, exit and PAL sampler |
+| $289A-$2929 | Wall state, jump, contact and offsets |
+| $292A | Grip flag |
+| $292B-$2A65 | Catch, centre, climb and release |
+| $2FB4-$2FB7 | HUD state cache |
+| $2FBA | Wall contact age |
+| $32FE-$332D | X, top and bottom as six tables of eight bytes |
+| $380B | Displayed wall or climbing pose in the DMA slot |
+| $380C-$381C | DMA descriptor for a single pose |
+| $3A23-$3A55 | PAL sampler |
+| $3A56-$3ACF | 122 bytes free |
+| $3AD0-$3FF0 | Loader with ten descriptors at $3F5B-$3FF0 |
+| $3FF1-$3FFF | 15 bytes free before the startup window |
+| $7C00-$7CFF | Startup scratch, first 192 bytes reused for projection |
+| $7E00-$7F4F | Four tables of 84 resident Ami strip indices |
+| $7F50-$7FDF | Three palette planes of 48 bytes |
+| $7FE0-$7FFF | 32 padding bytes |
+| $8000-$847F | Original two rat poses |
+| $B700-$BB3F | Shared 1,088-byte wall and climbing pose including guards |
+| $8000000-$800F8FF | Expanded L1GFX, 63,744 bytes |
+| $8010000-$801F8FF | Expanded L1GFX2, 63,744 bytes |
+| $8020000-$802F87F | Expanded L1GFX3, 63,616 bytes |
+| $8300000-$830067F | Expanded ACTORS, 1,664 bytes copied to $7E00-$847F |
+| $8310000-$831C03F | Expanded AMIWALL, 48 KiB of poses plus one guard |
+
+The WZ decoder uses $4000-$7FFF until all ten files are in Attic RAM.
+Only then does the resident copy pass install ACTORS and its new
+512-byte prefix. The collision map stays at $8500-$B4FF and the
+peak PAL line count at $B600-$B601. The 2,986 FCM tiles occupy
+996, 996 and 994 slots in the three banks.
+
 # Stage 3a1 memory map
 
 The [Stage 3a bank assignments](#stage-3a-memory-map) are unchanged

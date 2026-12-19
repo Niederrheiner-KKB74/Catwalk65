@@ -10,6 +10,7 @@
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $8500
 .const SCRATCH = $7c00
+.const ACTOR_BASE = $7e00
 .const LOADER = $3ad0
 .const SCREEN = $4000
 .const PAGE = $5600
@@ -35,7 +36,7 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (CW_LEN_GFX < 64*64 || ((CW_LEN_GFX | CW_LEN_GFX2 | CW_LEN_GFX3) & 63) != 0) { .error "Invalid tile banks" }
-.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+576 > $8000 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
+.if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
 .if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
@@ -238,6 +239,7 @@ reset:
  sta prevX
  sta prevX+1
  sta pan
+ sta climbing
  sta jumping
  jsr clearWall
  sta strideTick
@@ -346,6 +348,10 @@ play:
  lda #10
  jsr beep
 !:
+ jsr climbStep
+ bcc !+
+ jmp collect
+!:
  jsr tryJump
  lda wallTime
  beq !+
@@ -362,6 +368,7 @@ play:
 !:
 #import "world.asm"
 #import "wall_jump.asm"
+#import "climb.asm"
 
 beep:
  sta $d401
@@ -678,8 +685,8 @@ offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
-palette: .import binary "../build/gen/palette.bin"
-.if (*-palette!=3*EXIT_COLOURS) { .error "Unexpected palette size" }
+.label palette = ACTOR_BASE+4*84
+.if (palette+3*EXIT_COLOURS+32 != $8000) { .error "Unexpected palette size" }
 
 resumeDisplay: .byte 0
 state: .byte 0

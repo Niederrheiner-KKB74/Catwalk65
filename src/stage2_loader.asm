@@ -334,7 +334,7 @@ ld_sum:       .word 0
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != $8000 && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
     .word fileName
     .byte nameEnd-fileName
     .word chip >> 8             // Page, then bank
@@ -342,9 +342,9 @@ ld_sum:       .word 0
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16, packed
 }
-.if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
+.if (CW_LEN_ACTORS != 512+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
-.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
+.if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
 ld_table:
@@ -355,14 +355,14 @@ ld_table:
     // Each file can still use the original 16-bit loader descriptors.
     LdFile(ld_map, ld_low, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP, CW_PACK_MAP)
     LdFile(ld_low, ld_actors, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
-    LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
+    LdFile(ld_actors, ld_rrb, ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
     LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
     LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
     LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
     LdFile(ld_wall, ld_names_end, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
 ld_table_end:
 .if (ld_table_end-ld_table != 10*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3a1 loader overlaps screen" }
+.if (* > SCREEN) { .error "Stage 3b loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit all startup strings in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -379,7 +379,7 @@ ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_wall:      .text "AMIWALL,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3A1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3B - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

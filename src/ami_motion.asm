@@ -46,6 +46,21 @@ updateStride:
 // The first 23 images face right, the next 23 left. Airborne and
 // walking swats retain their exact leg and tail phase.
 choosePose:
+ lda climbing
+ beq !normal+
+ // Follow distance, so pausing freezes the grip and down reverses it.
+ lda feet
+ lsr
+ lsr
+ and #7
+ clc
+ adc #116
+ ldx attack
+ beq !done+
+ adc #8
+!done:
+ rts
+!normal:
  lda grounded
  beq inAir
  lda strideTick

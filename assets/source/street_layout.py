@@ -1,4 +1,4 @@
-"""Single source for Stage 3a play surfaces, objects and street furniture."""
+"""Single source for Stage 3b play surfaces, objects and street furniture."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -9,6 +9,15 @@ BINS = {2: 448, 5: 448}
 # landing canopy. The lower edges clear a full jump from the pavement.
 WALLS = [(32, 512, 56, 648), (984, 512, 1008, 648)]
 LANDINGS = [(88, 160, 584), (896, 952, 584)]
+
+# Each street has one 24px wide climbing lane. X denotes the left edge.
+# From either end the centre of the lane rests on an existing walkable row.
+TRELLISES = [
+    (208, 528, GROUND), (912, 304, 528),
+    (1248, 416, 640), (1744, 416, 528),
+    (2256, 528, GROUND), (2960, 304, 528),
+    (3296, 416, 640), (3896, 360, 584),
+]
 
 # Building origin, width, storeys and facade style. Each block contains
 # four 128px sections. The alleys between buildings expose the skyline.

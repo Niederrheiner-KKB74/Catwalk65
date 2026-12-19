@@ -206,7 +206,7 @@ stripWord:
  rts
 
 .if (WALL_BASE+1088 > $c000 || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
-.if (CW_LEN_WALL != 32*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
+.if (CW_LEN_WALL != 48*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
 wallCache: .byte 0
 wallJob: FromAttic(WALL_SOURCE,WALL_BASE,1088)
 
@@ -214,8 +214,7 @@ amiLo: .fill 4,0
 amiHi: .fill 4,0
 amiX: .word 0
 amiPart: .byte 0
-amiColumns: .import binary "../build/gen/ami_columns.bin"
-.if (*-amiColumns != 4*84) { .error "Unexpected Ami strip table" }
+.label amiColumns = ACTOR_BASE
 amiColorJob:
  .byte $80,0,$81,$ff,$0a,0,3
  .word 1,$90
