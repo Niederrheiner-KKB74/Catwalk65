@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3b test build](releases/stage3b)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3b/CATWALK65.D81) | [Hardware checklist](docs/stage3b.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3b stable](releases/stage3b)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3b/CATWALK65.D81) | [Release notes](docs/stage3b.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3b-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3a1 stable](releases/stage3a1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a1/CATWALK65.D81) | [Release notes](docs/stage3a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a1-stable)
 
@@ -19,7 +19,10 @@ Look for the flowering wooden trellis by the bakery door. Stop in
 front of it, then push straight up. Release the stick to hang on.
 Climb up to the balcony, then press down to return. Step left at
 the striped awning to collect the fish. Each street has a different
-climb. Stage 3b awaits physical MEGA65 confirmation.
+climb.
+
+On 2026-12-19 the owner confirmed Stage 3b in Xemu and on a physical
+MEGA65. Climbing and the transitions to jumping work as intended.
 
 ## Stage 3a1 — Wall animation
 

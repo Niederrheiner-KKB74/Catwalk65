@@ -1,7 +1,9 @@
-# Stage 3b test build
+# Stage 3b stable
 
-Stage 3a1 remains the hardware-confirmed baseline. See docs/stage3b.md
-for the trellis routes, setup and tests. The 24px climbing lanes
+Use Stage 3b (c46f8ea) as the hardware-confirmed baseline. The owner
+confirmed in Xemu and on a physical MEGA65 that climbing and the
+transitions to jumping work as intended. See docs/stage3b.md for
+the trellis routes, setup and tests. The 24px climbing lanes
 come from TRELLISES in assets/source/street_layout.py. Keep the
 painter and input tables in sync. Preserve the separate wall jump
 input window and both POTX polarities. Run verify_climb.py and
@@ -11,11 +13,11 @@ Build the ten packed SEQs and the PRG together. ACTORS now starts
 at $7E00 after unpacking finishes. AMIWALL contains 32 wall and 16
 climbing poses using the same single guarded buffer at $B700.
 
-# Stage 3a1 stable
+# Stage 3a1 stable (historical)
 
-Use Stage 3a1 (bd8f0c9) as the hardware-confirmed baseline. The owner
-confirmed in Xemu and on a physical MEGA65 that the wall slide and
-rebound look much more natural. Preserve the Stage 3a jump timing. See
+In Stage 3a1 (bd8f0c9) the owner confirmed in Xemu and on a physical
+MEGA65 that the wall slide and rebound look much more natural.
+Preserve the Stage 3a jump timing. See
 docs/stage3a1.md for the two-build timing comparison, the Xemu --slide
 test and the hardware checklist. Keep the ten packed SEQs together.
 AMIRRB still contains the original 84 poses. AMIWALL supplies 32 more

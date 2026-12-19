@@ -1,7 +1,9 @@
 # Stage 3b — Climbing
 
-**Test build.** [Stage 3a1](stage3a1.md) remains the last version
-confirmed by the owner on a physical MEGA65.
+**Stable.** On 2026-12-19 the owner confirmed
+[build c46f8ea](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/c46f8ea07cb96f1f8e257a7a72fdc9e80bbcef49)
+in Xemu and on a physical MEGA65. Climbing and the transitions to
+jumping work as intended.
 
 [Disk](../releases/stage3b/CATWALK65.D81) · [Checksums](../releases/stage3b/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
@@ -79,8 +81,8 @@ press up again to grab it. Her centre must be inside the two edges.
   stood at Y=528 with the camera at Y=440. The emulator recorded
   peaks of 17 and 26 logical raster lines on those two routes and
   29 across the suite. Comparable HUDs matched Stage 3a1. All four
-  exits returned to BASIC and accepted `PRINT 12345`. These results
-  are from Xemu. A physical MEGA65 run is still pending.
+  exits returned to BASIC and accepted `PRINT 12345`. The raster
+  measurements come from Xemu.
 
 ## Reproduce
 
