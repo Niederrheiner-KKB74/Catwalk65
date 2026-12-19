@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3e](stage3e.md)
-is the hardware-confirmed baseline. [Stage 3e1](stage3e1.md) tests
-transparent backgrounds for the three collectibles.
+The owner agreed to this sequence on 2026-12-19. [Stage 3e1](stage3e1.md)
+is the hardware-confirmed baseline.
 
 ## Stage 3 — Cat movement and game rules
 

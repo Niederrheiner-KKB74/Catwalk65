@@ -1,6 +1,8 @@
-# Stage 3e1 test build
+# Stage 3e1 stable
 
-Stage 3e is the hardware-confirmed baseline. See docs/stage3e1.md.
+Use Stage 3e1 (3970424) as the hardware-confirmed baseline. The owner
+confirmed the transparent pickups in Xemu and on a physical MEGA65.
+See docs/stage3e1.md.
 Build the street and LOOT together. The pickup silhouettes are masked
 against the street at their actual coordinates. Preserve the fish eye,
 the holes that reveal the skyline and the separate sky guards in the HUD.
@@ -9,10 +11,10 @@ per row. Keep the 192-byte screen pitch and the map split at row 48.
 Run verify.py --preview and the Xemu --collect, --trellis-top and
 --awning tests after changes.
 
-# Stage 3e stable
+# Stage 3e stable (historical)
 
-Use Stage 3e (b108c58) as the hardware-confirmed baseline. The owner
-reported dark rectangles around the pickups. See docs/stage3e.md
+In Stage 3e (b108c58) the owner confirmed the game on a physical MEGA65
+and reported dark rectangles around the pickups. See docs/stage3e.md
 for the three-jump route and tests. Ship all thirteen packed SEQs
 together. LOOT contains the biscuit and yarn tiles plus three guarded
 HUD symbols. Keep the 24 pickup flags in three groups of eight. The

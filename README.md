@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3e1 test build](releases/stage3e1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3e1/releases/stage3e1/CATWALK65.D81) | [Screenshots and hardware checklist](docs/stage3e1.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3e1 stable](releases/stage3e1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e1/CATWALK65.D81) | [Release notes](docs/stage3e1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3e stable](releases/stage3e)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e/CATWALK65.D81) | [Release notes](docs/stage3e.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e-stable) | [Roadmap](docs/roadmap.md)
 
@@ -28,6 +28,9 @@ The bakery window, sign and scrolling sky now show right up to each
 pickup's outline. Look at the blue yarn to the right of the first
 trellis. Pick it up, drop back down and check the window once more.
 [Compare the Xemu screenshots](docs/stage3e1.md#xemu-comparison).
+
+On 2026-12-19 the owner confirmed the transparent collectibles in
+Xemu and on a physical MEGA65.
 
 ## Stage 3e - Biscuits, fish and yarn
 

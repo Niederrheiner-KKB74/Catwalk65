@@ -1,7 +1,10 @@
 # Stage 3e1 — Transparent collectibles
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3e](stage3e.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 3970424](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/3970424d0a7f9859922efd485b20e7dff4a9cf4e)
+in Xemu and on a physical MEGA65. The background around the
+collectibles is transparent as intended. The owner also noticed
+a gap between the platforms and the fish and balls of yarn.
 
 [Disk](../releases/stage3e1/CATWALK65.D81) · [Checksums](../releases/stage3e1/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
