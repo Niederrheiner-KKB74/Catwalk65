@@ -1,6 +1,6 @@
 // Stage 2h. worldX is the left of Ami's 24-pixel collision box. feet
 // is its bottom edge. Neither the camera nor a room crossing moves it.
-.const GOAL_X = CAMERA_MAX + 272
+.const GOAL_X = CW_COLS*8-48
  lda keys
  and #4
  beq !right+
@@ -45,17 +45,9 @@ moved:
 // Sections are an index into nearby objects and the HUD, never a
 // component of the player's coordinates.
 findRoom:
- ldx #(CW_ROOMS-1)
-!room:
- lda worldX
- cmp roomLo,x
  lda worldX+1
- sbc roomHi,x
- bcs !found+
- dex
- bpl !room-
-!found:
- stx room
+ lsr
+ sta room
 vertical:
  lda #0
  sta grounded
@@ -182,13 +174,22 @@ next:
 enemy:
  lda ratHi,x
  bmi next
- // Both contact and a swat require the same height band. Feet stay
- // within 0..240 after landing. The four raised patrols can pass above.
- lda feet
+ // Compare the full height before narrowing the contact band.
  sec
+ lda feet
  sbc ratY,x
+ sta delta
+ lda feet+1
+ sbc ratYHi,x
+ tay
  clc
+ lda delta
  adc #12
+ sta gap
+ tya
+ adc #0
+ bne next
+ lda gap
  cmp #25
  bcs next
  // Reject distant objects before reducing the signed gap to a byte.
@@ -230,13 +231,14 @@ enemy:
  jmp next
 contact:
  lda hurt
- bne next
+ bne !done+
  lda delta
  clc
  adc #14
  cmp #30
- bcs next
+ bcs !done+
  jsr damage
+!done:
  jmp next
 
 gap: .byte 0

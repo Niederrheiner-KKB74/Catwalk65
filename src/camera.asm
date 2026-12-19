@@ -134,12 +134,19 @@ followY:
 !below:
  lda #6
  // Extra catch-up only when a long fall threatens the lower edge.
+ // Check position first. A landing already reset vy to zero.
+ ldy relative
+ cpy #195
+ bcc !near+
+ tya
+ sbc #188
+ jmp advanceAxis
+!near:
+ cpy #176
+ bcc advanceAxis
  ldy vy
  bmi advanceAxis
  cpy #14
- bcc advanceAxis
- ldy relative
- cpy #176
  bcc advanceAxis
  lda #10
  jmp advanceAxis

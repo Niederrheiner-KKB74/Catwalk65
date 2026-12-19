@@ -5,7 +5,7 @@
 
 .const EXIT_QUEUE = $d610
 .const EXIT_COLOURS = 48
-.label savedPalette = $a400
+.label savedPalette = $b500
 .label savedVic = savedPalette + 3*EXIT_COLOURS
 
 // Restore in descending index order. Keep HOTREG disabled until the
@@ -20,7 +20,7 @@ exitVicOffsets:
 .label savedDir = savedPort + 1
 .label savedFa = savedDir + 1
 .label savedFb = savedFa + 1
-.if (savedPalette < COL_TAGS+$100 || savedFb >= $a500) { .error "BASIC state overlaps game data" }
+.if (savedPalette < COLLISION+CW_LEN_COL || savedFb >= $c000) { .error "BASIC state overlaps game data" }
 
 // After all KERNAL calls, with IRQs masked and VIC-IV I/O enabled.
 system_save:

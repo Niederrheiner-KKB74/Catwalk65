@@ -1,4 +1,55 @@
-# Stage 2h1 - Three depths in one RRB display
+# Stage 2i - The full street
+
+[Stage 2i](stage2i.md) keeps the 320 x 200 PAL view and changes the
+world scale. Each of the eight streets is 512 pixels wide, or four
+128-pixel sections. The twelve houses are 224 to 288 pixels wide.
+Their three or four storeys are each 136 pixels high. Ami still uses
+a 24 x 24 collision box and 32 x 24 RRB poses. Her jump rises 66 pixels.
+The [layout](../assets/source/street_layout.py) gives each ascent ten
+or twelve steps of at most 56 pixels. There are four routes, each used
+twice. The other eight ledges lead back towards the pavement.
+
+[Facades](../assets/source/facades.py) use aligned brick courses,
+shutters and cornices. The [street painter](../assets/source/street2b.py)
+draws the climbable surfaces from the same spans as the collision
+map. Each 16 x 16 metatile holds four two-bit materials. At 256
+metatiles per row the grid uses exactly one page per row. Feet,
+patrols, swats and fish comparisons use both bytes of world height.
+
+## Streaming the street
+
+The [loader](../src/stage2_loader.asm) checks nine SEQ files on boot.
+The 512 x 96 map uses 98,304 bytes of 16-bit tile IDs. Its two halves
+meet on an Attic RAM bank boundary after row 47. The art occupies three
+banks with 975, 975 and 974 tiles including 62 HUD and two fish tiles.
+The HUD and fish stay resident in separate [chip RAM](memory_map.md)
+slots. No disk reads are needed during play.
+
+For map cell (c,r), the [cache](../src/tile_cache.asm) selects FCM
+word `$1000 + (c mod 48) * 32 + (r mod 32)`. At most 41 columns and
+25 rows are live, so no two cells in view share a slot. The first
+map row under the HUD is floor(viewY/8) + 1. At the bottom the cache
+needs only 24 rows, at the right edge only 40 columns. The opening
+view fills 984 cells. On a diagonal step of one tile, a new row
+costs 41 fetches and the new column adds 24 more. For a fine scroll
+inside one cell the renderer reuses the same page. Duplicated
+projection rows let one DMA copy cross the ring's horizontal seam.
+
+## Camera and parallax
+
+The camera travels from (0,0) to (3776,568). Long falls reach 32 pixels
+per simulation tick. If the feet would reach screen line 195 or lower,
+the camera catches up to put them on line 188, subject to the world
+limit. Horizontal tracking and ordinary jumps retain the Stage 2h1 pace.
+
+The sky stays fixed. The town samples x + floor(viewX/2) modulo 512
+and y + floor(viewY/2) - 252. At pavement level this reproduces the
+old 32-pixel vertical offset. The plain horizon fills space above the
+spires. Screen row 25 now includes the rear plane. The foreground
+GOTOX mask on row 1 lets tall houses scroll behind the fixed HUD
+without hiding letters. The street moves at full speed on both axes.
+
+# Stage 2h1 - Three depths in one RRB display (historical)
 
 [Stage 2h1](stage2h1.md) is the hardware-confirmed development baseline.
 Parallax uses the displayed camera position after PAL interpolation.

@@ -7,7 +7,7 @@
 .const FISH = $58f80
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
-// Stage 2h. Load the collision grid between the rats and the cache tags.
+// Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $8500
 .const SCRATCH = $7c00
 .const LOADER = $3b00
@@ -27,13 +27,13 @@
 .const VISIBLE = SCREEN
 .const BIAS = 7
 .const HUD = VISIBLE+2
-.const ROW_BYTES = CW_ROOMS*80
+.const ROW_BYTES = CW_COLS*2
 .const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
-.const CAMERA_MAX = (CW_ROOMS-1)*320
+.const CAMERA_MAX = CW_COLS*8-320
 .const FONT_HI = FONT >> 14
-.if (CW_ROOMS < 2 || CW_ROOMS > 9 || CW_ROWS != 33 || CW_LEN_MAP != CW_ROWS*ROW_BYTES) { .error "Invalid street geometry" }
-.if (CW_LEN_GFX > $ffff || (CW_LEN_GFX & 63) != 0 || CW_LEN_GFX <= $4000) { .error "Expected 257..1023 FCM tiles" }
+.if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
+.if (CW_LEN_GFX < 64*64 || ((CW_LEN_GFX | CW_LEN_GFX2 | CW_LEN_GFX3) & 63) != 0) { .error "Invalid tile banks" }
 .if (SCREEN+PAGE_BYTES > PAGE || PAGE+PAGE_BYTES > $6c00 || SCRATCH+576 > $8000 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
 .if (PITCH != 192 || PAGE-SCREEN != $1600 || GUARD != 3 || BUFFER_ROWS < 29 || $6c00+4*1024 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
@@ -233,12 +233,13 @@ reset:
  sta prevX
  sta prevX+1
  sta pan
- sta cameraY+1
  sta jumping
  sta strideTick
  sta phase
  sta camera
  sta camera+1
+ lda #>CAMERA_BOTTOM
+ sta cameraY+1
  lda #<CAMERA_BOTTOM
  sta cameraY
  lda #0
@@ -250,6 +251,7 @@ reset:
  lda #$ff
  sta cached
  sta cached+1
+ sta cachedY
  ldx #(2*CW_ROOMS-1)
 !initPair:
  lda ratStart,x
@@ -376,6 +378,10 @@ render:
  lda hudShift,x
  sta VISIBLE+1
  sta HUD_WRAP+1
+ // Tall houses can pass behind the HUD on any scanline.
+ lda streetMask,x
+ sta maskData+1
+ CacheRun(maskJob)
  ldx state
  lda msgLo,x
  sta readMsg+1
@@ -598,6 +604,15 @@ hudColorJob:
  .byte 8
  .word 0
 hudShift: .fill 8,$10+i*32
+streetMask: .byte $ff,$fe,$fc,$f8,$f0,$e0,$c0,$80
+maskData: .byte $98,0
+maskJob:
+ .byte $80,0,$81,$ff,$0a,0,0
+ .word 2,maskData
+ .byte 0
+ .word $2000+PITCH+2*(STREET_SLOT-1)
+ .byte 8
+ .word 0
 mapJob:
  .byte $0a,0,0
 mapCount: .word 82
@@ -637,8 +652,6 @@ msgLo: .byte <msg0,<msg1,<msg2,<msg3
 msgHi: .byte >msg0,>msg1,>msg2,>msg3
 frameLo: .byte <$8000,<($8000+576)
 frameHi: .byte >$8000,>($8000+576)
-roomLo: .fill CW_ROOMS,<(i*320)
-roomHi: .fill CW_ROOMS,>(i*320)
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)

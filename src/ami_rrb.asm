@@ -116,9 +116,11 @@ drawAmi:
  bcc !+
  inc amiX+1
 !:
+ // The difference is on screen even when the subtraction crosses a page.
  sec
  lda viewFeet
  sbc coarseY
+ sec
  sbc #24
  pha
  and #7

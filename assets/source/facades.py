@@ -1,0 +1,563 @@
+"""Stage 2i. Modular brick townhouses in the street's 32-colour palette.
+
+All pieces are in world pixels. Keeping the furniture, shutters and
+roof courses aligned to 8-pixel cells lets different houses share tiles.
+"""
+from PIL import ImageDraw
+
+
+# Deep joints, shaded brick, face, sunlit edge.
+BRICK = ((13, 24, 25, 26), (2, 3, 4, 5), (1, 16, 17, 18), (13, 27, 28, 29))
+
+
+class Painter(ImageDraw.ImageDraw):
+    """Rectangles use width and height so touching parts share a grid."""
+    def box(self, x, y, w, h, color):
+        self.rectangle((x, y, x+w-1, y+h-1), color)
+
+
+def flowers(draw, x, y):
+    """Geraniums and trailing leaves, 48 by 24 pixels."""
+    b = draw.box
+    b(x+3, y+13, 42, 11, 1)
+    b(x+4, y+15, 40, 7, 24)
+    b(x+5, y+17, 35, 4, 25)
+    b(x+1, y+12, 46, 4, 13)
+    b(x+2, y+12, 44, 2, 26)
+    for i, colour in enumerate((21, 8, 29, 21, 23, 21)):
+        u = x+i*7+6
+        v = y+(7, 4, 6)[i % 3]
+        b(u-4, v+2, 9, 6, 16)
+        b(u+2, v+5, 5, 3, 17)
+        b(u-5, v+3, 4, 4, 18)
+        b(u-5, v+3, 3, 1, 19)
+        b(u-2, v-2, 6, 4, colour)
+        b(u-1, v-3, 3, 6, colour)
+        b(u, v-1, 2, 2, 7 if colour == 8 else 8)
+    for dx in (4, 37):
+        b(x+dx, y+11, 4, 6, 16)
+        b(x+dx, y+11, 3, 2, 18)
+        b(x+dx+2, y+16, 3, 4, 17)
+
+
+def sash(draw, x, y, lit, garden, cat=False, arch=False, lamp=False):
+    """64 by 80 double casement and two 8-pixel louvred shutters."""
+    b = draw.box
+    # Splayed stone lintel and a deeply recessed timber frame.
+    b(x, y, 64, 88, 1)
+    b(x, y, 64, 2, 10)
+    b(x, y+2, 64, 4, 11)
+    for dx in range(7, 64, 8):
+        b(x+dx, y+2, 1, 4, 12)
+    b(x+28, y, 8, 8, 12)
+    b(x+29, y, 6, 7, 10)
+    if arch:
+        # Inlaid fanlight above some casements, 64 by 16.
+        for i in range(8):
+            dx = (23, 16, 11, 8, 5, 3, 1, 0)[i]
+            b(x+dx, y-16+i*2, 64-2*dx, 2, 11)
+            b(x+dx, y-16+i*2, 64-2*dx, 1, 10)
+            if i > 1:
+                b(x+dx+5, y-16+i*2, 54-2*dx, 2, 13)
+        for dx in (13, 22, 32, 42, 51):
+            draw.line((x+32, y, x+dx, y-9+abs(dx-32)//4), 26, 2)
+        b(x+27, y-15, 10, 5, 10)
+        b(x+29, y-10, 6, 6, 11)
+    for dx in (-8, 64):
+        b(x+dx, y+8, 8, 72, 1)
+        b(x+dx+1, y+8, 6, 70, 16)
+        b(x+dx+1, y+8, 1, 70, 18)
+        for v in range(y+11, y+76, 4):
+            b(x+dx+2, v, 5, 2, 17)
+            b(x+dx+2, v, 4, 1, 18)
+        for v in (y+15, y+68):
+            b(x+dx, v, 7, 3, 1)
+            b(x+dx+3, v+1, 1, 1, 11)
+    b(x+3, y+10, 58, 68, 12)
+    b(x+4, y+10, 56, 67, 1)
+    for dx in (6, 33):
+        u = x+dx
+        b(u, y+12, 25, 62, 7 if lit else 17)
+        b(u, y+12, 25, 14, 8 if lit else 18)
+        b(u, y+12, 25, 3, 26 if lit else 17)
+        b(u, y+28, 25, 12, 8 if lit else 17)
+        b(u, y+59, 25, 15, 26 if lit else 16)
+        b(u+11, y+12, 2, 62, 24 if lit else 2)
+        b(u, y+26, 25, 3, 13)
+        b(u, y+29, 25, 1, 25 if lit else 16)
+    # Curtains gathered at the jambs. Keep the centre lit behind the cat.
+    for side in (-1, 1):
+        for i in range(45):
+            w = 3+abs(i-26)**2//60
+            u = x+6 if side < 0 else x+58-w
+            b(u, y+29+i, w, 1, 25 if lit else 16)
+            b(u+(w-3 if side < 0 else 0), y+29+i, 3, 1, 22 if lit else 2)
+        b(x+(6 if side < 0 else 53), y+54, 5, 2, 23 if lit else 17)
+    if not lit:
+        # Streaks in the two dark glass panes.
+        for dx, dy in ((19, 34), (46, 44)):
+            for k in range(7):
+                b(x+dx+k, y+dy+14-k*2, 3, 2, 18)
+                b(x+dx+k+3, y+dy+19-k*2, 1, 2, 18)
+    if lamp:
+        b(x+38, y+29, 1, 16, 13)
+        b(x+36, y+42, 5, 6, 13)
+        for k in range(6):
+            b(x+34-k, y+45+k, 9+2*k, 1, 20)
+        b(x+30, y+51, 17, 2, 8)
+        b(x+36, y+53, 5, 3, 9)
+    if cat:
+        draw.ellipse((x+30, y+56, x+43, y+78), 1)
+        draw.ellipse((x+32, y+50, x+43, y+61), 1)
+        for u, step in ((x+32, 4), (x+43, -4)):
+            draw.polygon(((u, y+47), (u+step, y+52), (u, y+55)), 1)
+        draw.line(((x+32, y+71), (x+23, y+71), (x+19, y+67), (x+19, y+61)), 1, 3)
+    b(x, y+80, 64, 2, 10)
+    b(x, y+82, 64, 3, 11)
+    b(x, y+85, 64, 2, 12)
+    if garden:
+        flowers(draw, x+8, y+56)
+    b(x+5, y+88, 8, 4, 12)
+    b(x+51, y+88, 8, 4, 12)
+
+
+def brickwork(draw, x, y, width, height, style):
+    joint, shade, face, edge = BRICK[style]
+    b = draw.box
+    b(x, y, width, height, face)
+    for row in range(height//8):
+        v = y+row*8
+        b(x, v+7, width, 1, shade)
+        for i in range(0, width-16, 16):
+            u = x+i+8*(row % 2)
+            b(u, v+1, 1, 6, shade)
+            if (i//16+row) % 4 == 0:
+                b(u+2, v, 10, 1, edge)
+                b(u+12, v+5, 2, 1, shade)
+    for dx in (0, width-16):
+        for v in range(y, y+height, 8):
+            b(x+dx, v, 16, 8, joint)
+            b(x+dx+1, v, 14, 7, shade)
+            b(x+dx+2, v, 12, 1, edge)
+            b(x+dx+2, v+1, 10, 4, face)
+
+
+def ivy(draw, x, y):
+    """Two trailing stems in the 32-pixel pier between windows."""
+    b = draw.box
+    for u, count in ((x+10, 12), (x+22, 7)):
+        for i in range(count):
+            v = y+i*6
+            dx = (0, 3, 3, 0, -3, -3)[i % 6]
+            b(u+dx, v, 2, 8, 16)
+            if i % 2:
+                dx -= 6
+            b(u+dx, v, 8, 5, 16)
+            b(u+dx+2, v+5, 4, 2, 16)
+            b(u+dx+1, v, 6, 3, 17)
+            b(u+dx+2, v, 3, 2, 18)
+            if i in (0, 4, 7):
+                b(u+dx, v+1, 3, 3, 29)
+                b(u+dx+1, v+1, 1, 1, 23)
+
+
+def cornice(draw, x, y, width):
+    b = draw.box
+    b(x, y, width, 16, 1)
+    b(x, y, width, 2, 10)
+    b(x, y+2, width, 4, 11)
+    b(x, y+8, width, 5, 12)
+    for u in range(x, x+width, 8):
+        b(u, y+6, 4, 6, 13)
+        b(u, y+6, 3, 4, 11)
+
+
+def roof(draw, x, y, width, style, kind):
+    b = draw.box
+    joint, shade, face, edge = BRICK[style]
+    for u in (x+24, x+width-48):
+        b(u, y-88, 24, 64, 13)
+        b(u+3, y-88, 19, 62, 24)
+        for v in range(y-84, y-31, 8):
+            b(u+3, v, 11, 2, 25)
+            b(u+12, v+4, 9, 2, 25)
+        b(u-4, y-88, 32, 7, 13)
+        b(u-4, y-88, 32, 2, 26)
+        for dx in (1, 13):
+            b(u+dx, y-96, 9, 8, 13)
+            b(u+dx+2, y-96, 4, 6, 25)
+    # Bevelled tiles on a gently sloped mansard.
+    b(x+8, y-64, width-16, 64, 1)
+    for i in range(8):
+        v = y-64+8*i
+        b(x+8, v, width-16, 6, 30)
+        b(x+8, v, width-16, 2, 3)
+        for u in range(x+12+4*(i % 2), x+width-8, 8):
+            b(u, v, 1, 5, 2)
+            b(u+1, v, 3, 1, 31)
+    b(x+8, y-64, width-16, 3, 4)
+    for u in (x, x+width-8):
+        b(u, y-64, 8, 64, joint)
+        b(u+1, y-64, 4, 64, shade)
+        b(u+1, y-64, 2, 64, edge)
+
+    if kind == 0:
+        # A pair of jackdaws perched on the ridge between the dormers.
+        for u, step in ((x+width//2-13, 1), (x+width//2+12, -1)):
+            for dx in (-2, 1):
+                b(u+dx, y-68, 1, 4, 1)
+            draw.ellipse((u-6, y-76, u+5, y-67), 1)
+            draw.line((u, y-72, u-11*step, y-66), 1, 3)
+            z = u+step*4
+            draw.ellipse((z-3, y-80, z+3, y-73), 1)
+            b(z, y-78, 1, 1, 11)
+            draw.line((z+step*2, y-76, z+step*6, y-76), 25, 2)
+            draw.line((u, y-73, u-4*step, y-70), 3, 2)
+        centres = [x+64, x+width-64]
+    else:
+        centres = [x+width//2]
+    for u in centres:
+        if kind == 1:  # Tapering Dutch gable, with pale coping stones.
+            for i in range(6):
+                size = 96-i*16
+                v = y-16*i-16
+                b(u-size, v, size*2, 16, face)
+                b(u-size, v, size*2, 3, 10)
+                b(u-size, v+3, size*2, 3, shade)
+                b(u-size, v+8, size*2, 1, shade)
+                for k in range(-size+8, size, 16):
+                    b(u+k, v+6, 1, 3, shade)
+                    b(u+k+4, v+9, 1, 7, shade)
+                for dx in (-size, size-4):
+                    b(u+dx, v, 4, 16, 11)
+                    b(u+dx+1, v, 2, 16, 10)
+        else:
+            size = 32 if kind == 0 else 80
+            peak = y-(64 if kind == 0 else 96)
+            b(u-size, y-32, size*2, 32, shade)
+            draw.polygon(((u-size, y-32), (u-1, peak), (u+size-1, y-32)), shade)
+            for k, colour in ((7, joint), (4, edge), (0, 10)):
+                draw.line(((u-size, y-32+k), (u-1, peak+k),
+                           (u+size-1, y-32+k)), colour, 2)
+            if kind:
+                for i in range(-7, 8):
+                    inset = 76-abs(i)*6
+                    b(u+i*8, y-inset, 2, inset, joint)
+                    b(u+i*8+2, y-inset, 1, inset, face)
+        if kind:
+            for k in (-54, 38):
+                b(u+k-2, y-26, 20, 26, 1)
+                b(u+k, y-23, 16, 18, 30)
+                for j in range(4):
+                    b(u+k+1, y-22+j*4, 14, 2, 3)
+                b(u+k-1, y-4, 18, 2, 11)
+        # Attic light.
+        b(u-16, y-40, 32, 40, 1)
+        for dx in (-12, 2):
+            b(u+dx, y-36, 10, 32, 7)
+            b(u+dx, y-36, 10, 10, 8)
+            b(u+dx, y-26, 10, 2, 13)
+            b(u+dx, y-10, 10, 6, 25)
+        if kind:
+            draw.ellipse((u-9, y-71, u+8, y-54), 1)
+            draw.ellipse((u-6, y-68, u+5, y-57), 8)
+            b(u-1, y-69, 2, 15, 13)
+            b(u-7, y-64, 14, 2, 13)
+
+
+# Five-bit rows for the gilded shop lettering. The font has no host
+# dependencies, so Linux and Windows emit exactly the same tiles.
+LETTERS = {
+    'A': (14, 17, 17, 31, 17, 17, 17),
+    'B': (30, 17, 17, 30, 17, 17, 30),
+    'C': (14, 17, 16, 16, 16, 17, 14),
+    'E': (31, 16, 16, 30, 16, 16, 31),
+    'F': (31, 16, 16, 30, 16, 16, 16),
+    'G': (14, 17, 16, 23, 17, 17, 14),
+    'H': (17, 17, 17, 31, 17, 17, 17),
+    'I': (14, 4, 4, 4, 4, 4, 14),
+    'K': (17, 18, 20, 24, 20, 18, 17),
+    'L': (16, 16, 16, 16, 16, 16, 31),
+    'M': (17, 27, 21, 21, 17, 17, 17),
+    'N': (17, 25, 21, 21, 21, 19, 17),
+    'P': (30, 17, 17, 30, 16, 16, 16),
+    'R': (30, 17, 17, 30, 20, 18, 17),
+    'S': (15, 16, 16, 14, 1, 1, 30),
+    'T': (31, 4, 4, 4, 4, 4, 4),
+    'U': (17, 17, 17, 17, 17, 17, 14),
+    'Ü': (10, 0, 17, 17, 17, 17, 14),
+}
+
+
+MENUS = {
+    'BACKSTUBE': ('loaf', 'torte', 'bun'),
+    'BÜCHER': ('books', 'stack', 'books'),
+    'BLUMEN': ('flowers', 'pot', 'flowers'),
+    'CAFE': ('cup', 'torte', 'cup', 'bun'),
+    'PAPIER': ('stack', 'books', 'stack'),
+    'EIS': ('ice', 'bun', 'ice'),
+    'GARTEN': ('pot', 'flowers', 'pot'),
+    'KUCHEN': ('torte', 'bun', 'torte'),
+    'TEE': ('cup', 'pot', 'cup')
+}
+
+
+def shop_sign(draw, x, y, width, title):
+    b = draw.box
+    b(x, y, width, 24, 13)
+    b(x, y+1, width, 1, 26)
+    b(x, y+22, width, 1, 25)
+    b(x+3, y+3, width-6, 18, 27 if title in ('PAPIER', 'EIS', 'TEE') else 16)
+    for dx in (16, width-16):
+        for i in range(-4, 5):
+            n = 4-abs(i)
+            b(x+dx-n, y+12+i, 2*n+1, 1, 26)
+        b(x+dx-1, y+11, 3, 3, 8)
+    x += width//2-6*len(title)+1
+    for ch in title:
+        for i, mask in enumerate(LETTERS[ch]):
+            for j in range(5):
+                if mask & (16 >> j):
+                    b(x+2*j, y+5+i*2, 2, 2, 8 if i < 6 else 7)
+        x += 12
+
+
+def ware(draw, x, y, kind):
+    """Reusable merchandise on a 40 by 24 display shelf."""
+    b = draw.box
+    if kind == 'books':
+        for i, color in enumerate((16, 20, 18, 16, 28, 20, 16)):
+            h = (16, 13, 17)[i % 3]
+            v, u = y+20-h, x+3+i*5
+            b(u, v, 5, h, 13)
+            b(u, v, 4, h-1, color)
+            b(u, v, 4, 1, 10)
+            b(u+1, v+3, 2, 1, 23)
+            b(u, v+h-4, 4, 1, 26)
+    elif kind == 'stack':
+        for i, color in enumerate((16, 20, 28, 17)):
+            u, v = x+2+i % 3*4, y+16-i*4
+            b(u, v, 27, 4, color)
+            b(u+3, v+1, 23, 2, 8)
+    elif kind == 'cup':
+        b(x+2, y+17, 36, 3, 24)
+        b(x+5, y+17, 30, 2, 8)
+        draw.ellipse((x+22, y+6, x+33, y+14), outline=9, width=2)
+        draw.ellipse((x+8, y+3, x+27, y+17), 10)
+        b(x+8, y+3, 20, 6, 7)
+        b(x+8, y+5, 20, 5, 9)
+        b(x+9, y+4, 18, 2, 24)
+        b(x+11, y+7, 4, 6, 9)
+    elif kind == 'ice':
+        for j, c in enumerate((19, 8, 29)):
+            u = x+1+13*j
+            for i in range(6):
+                b(u+i, y+8+2*i, 11-2*i, 2, 25)
+            b(u, y+9, 11, 2, 23)
+            draw.ellipse((u, y+1, u+10, y+9), c)
+            b(u+2, y+3, 4, 2, 9)
+    elif kind == 'pot':
+        b(x+14, y+12, 12, 8, 16)
+        b(x+12, y+12, 16, 2, 17)
+        b(x+16, y+15, 2, 4, 18)
+        for i in range(-2, 3):
+            u, v = x+20+6*i, y+3+abs(i)*3
+            draw.line((u, v, x+20, y+12), 16, 4)
+            draw.ellipse((u-5, v-3, u+4, v+2), 17)
+            b(u-3, v-2, 5, 2, 18)
+    elif kind == 'flowers':
+        for j in range(3):
+            u, v = x+7+j*13, y+11
+            b(u-4, v+1, 8, 8, 13)
+            b(u-4, v+1, 7, 7, 25)
+            b(u-5, v+1, 10, 2, 7)
+            b(u-4, v-5, 9, 6, 16)
+            for i, c in enumerate((21, 8, 29)):
+                a = u-6+4*i
+                t = y+(4, 1, 3)[i]
+                b(a, t+3, 4, 5, 17)
+                b(a-1, t+6, 3, 2, 18)
+                b(a, t+1, 5, 3, c)
+                b(a+1, t, 3, 5, c)
+                b(a+2, t+2, 1, 1, 23)
+    elif kind == 'torte':
+        b(x+1, y+17, 38, 3, 10)
+        b(x+5, y+8, 30, 9, 24)
+        for v in (9, 14):
+            b(x+6, y+v, 27, 2, 29)
+        for dx in range(5, 34, 6):
+            b(x+dx, y+6, 6, 3, 8)
+            b(x+dx+1, y+7, 3, 4, 8)
+            b(x+dx+1, y+3, 4, 4, 20)
+            b(x+dx+1, y+3, 2, 2, 21)
+    elif kind == 'loaf':
+        b(x+1, y+17, 38, 3, 13)
+        draw.ellipse((x+3, y+4, x+36, y+18), 24)
+        draw.ellipse((x+5, y+5, x+34, y+15), 26)
+        b(x+10, y+6, 19, 3, 7)
+        for dx in (12, 19, 26):
+            for i in range(3):
+                b(x+dx-i, y+5+i*2, 3, 2, 25)
+                b(x+dx-i+2, y+5+i*2, 1, 2, 8)
+    else:
+        for u in (x+1, x+21):
+            b(u, y+17, 18, 3, 10)
+            b(u+3, y+11, 12, 6, 24)
+            b(u+5, y+11, 5, 5, 26)
+            draw.ellipse((u+2, y+5, u+15, y+12), 21)
+            b(u+5, y+6, 6, 2, 8)
+            b(u+7, y+2, 4, 4, 20)
+
+
+def shop_window(draw, x, y, width, title):
+    b = draw.box
+    shop_sign(draw, x, y, width, title)
+    pane = 48 if width == 160 else 56
+    count = (width-16)//pane
+    b(x, y+24, width, 104, 1)
+    b(x+3, y+24, width-6, 82, 17)
+    b(x+6, y+24, width-12, 80, 13)
+    # The light fades from the shelf lamps into the back of the shop.
+    # Food counters are warm. Plants and paper have a cooler backing.
+    light, glass, shade = ((8, 7, 25) if title in ('BACKSTUBE', 'CAFE', 'KUCHEN', 'TEE')
+                           else (19, 18, 17))
+    menu = MENUS[title]
+    for j in range(count):
+        u = x+8+j*pane
+        for i in range(3):
+            v = y+32+i*24
+            b(u+2, v-6, pane-4, 23, shade)
+            b(u+2, v-6, pane-4, 13, glass)
+            b(u+2, v-6, pane-4, 3, light)
+            b(u+2, v+7, pane-4, 2, 26 if light == 8 else 17)
+            b(u+2, v+17, pane-4, 5, 24)
+            kind = menu[(i+j) % len(menu)]
+            ware(draw, u+pane//2-20, v-3, kind)
+            b(u+2, v+17, pane-4, 1, 7)
+            b(u+2, v+20, pane-4, 2, 13)
+        b(u+2, y+26, 2, 74, 25)
+        b(u+4, y+26, 1, 74, 7)
+        b(u+2, y+109, pane-4, 16, 17)
+        b(u+4, y+111, pane-8, 12, 16)
+        b(u+4, y+122, pane-8, 1, 18)
+        # Recessed wooden panel with a copper rosette.
+        cx = u+pane//2
+        for sign in (-1, 1):
+            b(cx+sign*11-6, y+115, 11, 1, 17)
+            b(cx+sign*11-3, y+117, 6, 1, 17)
+        draw.polygon(((cx-4, y+116), (cx, y+112),
+                      (cx+4, y+116), (cx, y+120)), 17)
+        b(cx-1, y+115, 3, 3, 18)
+    b(x, y+104, width, 2, 10)
+    b(x, y+106, width, 2, 11)
+
+
+def doorstep(draw, x, y, home, brass):
+    b = draw.box
+    dark, body, light = (24, 25, 26) if home else (16, 17, 18)
+    # The upper fascia carries a little brass paw above each shop.
+    b(x+14, y-15, 36, 14, 1)
+    b(x+15, y-14, 34, 12, 24 if brass else 3)
+    b(x+16, y-13, 32, 1, 26 if brass else 11)
+    draw.ellipse((x+28, y-8, x+35, y-4), 8)
+    for dx, dy in ((24, -9), (28, -11), (33, -11), (37, -9)):
+        b(x+dx, y+dy, 3, 3, 8)
+    for dx in (18, 44):
+        b(x+dx, y-9, 2, 2, 23)
+    b(x, y, 64, 112, 1)
+    b(x, y, 64, 3, 10)
+    b(x, y+3, 64, 3, 11)
+    b(x+2, y+6, 60, 99, 13)
+    for dx in (2, 55):
+        b(x+dx, y+8, 7, 96, 11)
+        b(x+dx, y+8, 2, 96, 10)
+        b(x+dx, y+96, 7, 8, 12)
+    b(x+12, y+10, 40, 94, body)
+    b(x+12, y+10, 2, 94, light)
+    b(x+14, y+10, 36, 3, dark)
+    b(x+16, y+16, 32, 34, 1)
+    for dx in (18, 33):
+        b(x+dx, y+18, 13, 30, 7)
+        b(x+dx, y+18, 13, 13, 8)
+        b(x+dx, y+29, 13, 2, 13)
+        b(x+dx, y+41, 13, 7, 26)
+        b(x+dx+2, y+57, 9, 40, dark)
+        b(x+dx+4, y+59, 7, 37, body)
+        b(x+dx+10, y+59, 1, 37, light)
+    b(x+42, y+56, 7, 12, 1)
+    b(x+43, y+57, 5, 6, 23)
+    b(x+43, y+57, 3, 3, 8)
+    b(x, y+104, 64, 3, 10)
+    b(x, y+107, 64, 3, 11)
+    if home:
+        for dx in (2, 55):
+            for dy in (14, 38, 62, 86):
+                b(x+dx, y+dy, 7, 7, 16)
+                b(x+dx+1, y+dy+1, 5, 5, 17)
+                b(x+dx+2, y+dy+2, 3, 3, 8)
+                b(x+dx+3, y+dy+3, 1, 1, 21)
+        # Set the stained-glass heart high, clear of the last canopy.
+        y -= 38
+        for i, size in enumerate((16, 18, 19, 19, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1)):
+            v = y+57+i*2
+            b(x+32-size, v, size*2, 2, 13)
+            if size > 1:
+                b(x+33-size, v, size*2-2, 2, 20)
+        for dx in (15, 33):
+            b(x+dx, y+57, 16, 8, 21)
+            b(x+dx+2, y+55, 12, 2, 21)
+        for i in range(7):
+            b(x+16+2*i, y+65+2*i, 30-4*i, 2, 21)
+        b(x+19, y+58, 6, 3, 9)
+        b(x+17, y+60, 3, 4, 9)
+
+
+def frontage(draw, x, ground, w, home, title):
+    b = draw.box
+    y = ground-128
+    b(x, y, w, 128, 1)
+    b(x, y, w, 124, 16)
+    for u in (x+w-90, x+w-14):
+        b(u, y+14, 4, 104, 1)
+        b(u, y+14, 1, 104, 17)
+        b(u, y+82, 4, 2, 18)
+    for dx in (0, w-96, w-8):
+        b(x+dx, y, 8, 120, 1)
+        b(x+dx+1, y+4, 5, 112, 17)
+        b(x+dx+1, y+4, 2, 110, 18)
+        for v in (0, 112):
+            b(x+dx, y+v, 8, 8, 17)
+            b(x+dx, y+v, 8, 2, 18)
+    if title and not home:
+        shop_window(draw, x+8, y, w-96, title)
+    else:
+        if w == 224:
+            sash(draw, x+32, y+16, True, True, arch=True)
+        else:
+            for u in (x+16, x+w-160):
+                sash(draw, u, y+16, True, True, arch=home)
+    doorstep(draw, x+w-80, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
+
+
+def paint(world, n, x, w, ground, floors, style, home=False):
+    """Paint one entire house. Ground is the top edge of the pavement."""
+    d = Painter(world)
+    y = ground-136*floors
+    brickwork(d, x, y, w, ground-y, style)
+    roof(d, x, y, w, style, n % 3)
+    centres = [56, w-56] if w == 224 else [48, w//2, w-48]
+    for story in range(floors-1):
+        v = y+136*story
+        cornice(d, x, v, w)
+        if w == 224 and story == 0:
+            ivy(d, x+w//2-16, v+13)
+        for j, dx in enumerate(centres):
+            lit = (n+story+2*j) % 4 < 2
+            garden = (n+story+j) % 3 == 0
+            cat = lit and not garden and (n+story+j) % 5 == 2
+            lamp = lit and not cat and not garden
+            sash(d, x+dx-32, v+32, lit, garden, cat, story == 0 or n % 3 == 1, lamp)
+    cornice(d, x, ground-136, w)
+    shops = ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
+             'EIS', 'GARTEN', 'KUCHEN', '', 'TEE', '')
+    frontage(d, x, ground, w, home, shops[n])

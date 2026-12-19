@@ -1,4 +1,86 @@
-# Stage 2h1 memory map
+# Stage 2i memory map
+
+All ranges are inclusive. SYS 8448 starts the checked loader. The 96 KiB
+street cache has the same physical size as Stage 2h1. Its slots now
+wrap vertically as well as horizontally.
+
+| Bank 0 | Purpose |
+|---|---|
+| $FA-$FB | Indirect pointer saved on entry and restored on exit |
+| $2001-$200C | BASIC SYS stub |
+| $2100-$3985 | Engine, RRB and exit routines, palette, descriptors and state |
+| $3B00-$3F74 | Loader with nine descriptors at $3F00-$3F74 |
+| $4000-$55BF | 29 screen rows of 96 words |
+| $5600-$6BBF | Clean page with inactive RRB entries |
+| $6C00-$7BFF | Four rat buffers, FCM words $01B0-$01EF |
+| $7C00-$7E3F | Shared scratch for loader, projection, map words and rat poses |
+| $8000-$847F | Two 24 x 24 rat poses |
+| $8500-$B4FF | L1COL, 256 x 48 metatiles, one byte each |
+| $B500-$B5B4 | 144 palette bytes, 33 VIC bytes, CIA port and direction, $FA-$FB |
+
+The collision grid occupies the former tile tags and BASIC snapshot.
+The snapshot now follows the grid and remains below $C000. There are
+378 bytes between the engine and loader and 139 before the screen.
+
+| SEQ file | Attic RAM | Chip RAM | Bytes |
+|---|---|---|---:|
+| L1GFX | $8000000-$800F3BF | Streamed, includes HUD and fish | 62,400 |
+| L1GFX2 | $8010000-$801F3BF | Streamed | 62,400 |
+| L1GFX3 | $8020000-$802F37F | Streamed | 62,336 |
+| L1MAP | $8204000-$820FFFF | Upper 48 rows streamed | 49,152 |
+| L1LOW | $8210000-$821BFFF | Lower 48 rows streamed | 49,152 |
+| ACTORS | $8300000-$830047F | $8000-$847F | 1,152 |
+| AMIRRB | $8302000-$830F63F | $12000-$1F63F | 54,848 |
+| L1COL | $8230000-$8232FFF | $8500-$B4FF | 12,288 |
+| L1BACK | $8220000-$82254FF | $5A800-$5FCFF | 21,760 |
+
+L1MAP and L1LOW form a contiguous range in Attic RAM. No single row
+transfer straddles the 64 KiB boundary. Logical graphics IDs start at
+$1000, $1400 and $1800. Only the low 12 bits select source data.
+The cache translates those IDs into physical FCM words.
+
+| Chip RAM | Purpose |
+|---|---|
+| $12000-$1F63F | 214 Ami strips plus a guard, FCM $0480-$07D8 |
+| $40000-$57FFF | 48 x 32 street tiles, FCM $1000-$15FF |
+| $58000-$58F7F | 31 HUD glyphs with 31 solid sky guards, FCM $1600-$163D |
+| $58F80-$58FFF | Two pinned fish glyphs, FCM $163E-$163F |
+| $59000-$5A7FF | 32 projection rows of 96 words each |
+| $5A800-$5C2FF | Five sky and 22 town directory pages |
+| $5C300-$5FCFF | 232 background glyphs, FCM $170C-$17F3 |
+| $5FD00-$5FFFF | 768 bytes free |
+
+Screen, clean page and colour RAM (offsets $2000-$35BF) use the
+[Stage 2h1 layout](#stage-2h1-memory-map-historical). Row 25 now has
+a full rear span. Row 1 slot 44 uses colour bytes $98 and a scanline
+mask at offsets $2118-$2119 to protect the last lines of the HUD.
+Blank cells still read FCM $16A3 from the spare directory space.
+
+| Bank 0 | Purpose |
+|---|---|
+| $231D, $237E | PAL scheduler and interpolation |
+| $2419-$2425 | Phase, previous coordinates, pose and display state |
+| $254C-$25AB | 48 collision row pointers |
+| $25AC-$25B1 | Probe coordinates, support material and index scratch |
+| $25B2, $2607 | Material lookup and side check |
+| $267E, $26F5 | Downward and upward sweeps |
+| $28E2 | Camera tracking |
+| $2A3A-$2A42 | Camera X and Y, limits and horizontal direction |
+| $2BF0, $2C10 | Sky setup and rear page update |
+| $2CFE | Foreground token writer |
+| $2D1B-$2D20 | Street X, town offsets and previous source coordinates |
+| $2D21-$2D2D | Rear span DMA descriptor |
+| $2D2E, $2FDE | Renderer entry and foreground mask data |
+| $314F-$316E | Low and high foot heights for 16 patrols |
+| $318F, $31FD, $32C8 | Cache setup, window and row fill |
+| $33AB-$33AC | Tile transfer counter, wraps at 65,536 |
+| $35BD-$370C | Four 84-byte Ami strip tables |
+| $3937-$393A | World X and feet Y |
+| $393F-$3940 | Previous world X |
+| $394C-$396B | Rat positions, low and high byte arrays |
+| $396C-$397B | Patrol directions |
+
+# Stage 2h1 memory map (historical)
 
 All ranges are inclusive. SYS 8448 starts the loader. The game uses
 the original 96 KiB street cache and puts Ami's RRB strips in bank 1.

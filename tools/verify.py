@@ -1,7 +1,7 @@
-"""Run Stage 2h1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 2i from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
-crops a 2,560 x 264 image from the disk, without using the game's page or
+crops the 4096 x 768 raw artwork, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
@@ -18,18 +18,14 @@ s = symbols()
 files = assets()
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
-from street_layout import STREET, RISE, patrols
+from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND, patrols
 
-# Use the level plan for scripted starting points, never read collision
-# answers from the engine. verify_collision.py checks the map separately.
-platforms = [(n*320+l*8, n*320+r*8, RISE+y*8)
-             for n, (ledges, _) in enumerate(STREET) for l, r, y in ledges]
+RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 rat_feet = [p[3] for p in patrols()]
-previous = (root/'releases/stage2h/CATWALK65.D81').read_bytes()
-for name in ('ACTORS', 'AMIRRB', 'L1COL'):
+previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
+for name in ('ACTORS', 'AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 old_gfx = d81.read_file(previous, 'L1GFX')
-old_map = unpack('<10560H', d81.read_file(previous, 'L1MAP'))
 rats = [files['ACTORS'][:576], files['ACTORS'][576:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
 assert len(raw) == 84*32*24 and set(raw) <= {0, *range(32, 48)}
@@ -55,13 +51,13 @@ attacks = {}
 for side in range(2):
     attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
     attacks.update({side*23+i: 68+side*8+i-1 for i in range(1, 9)})
-tiles, world = files['L1GFX'], files['L1MAP']
-atlas = range(0x1000, 0x1000 + len(tiles)//64)
+tiles = files['L1GFX']
+banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+world = files['L1MAP'] + files['L1LOW']
 cache = range(0x1000, 0x1600)
 font = range(0x1600, 0x163e)
 fish = range(0x163e, 0x1640)
 dynamic = range(0x1b0, 0x1f0)
-CACHE_IDS, OWNERS = 0x9700, 0xa300
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x4000, 0x5600, 192
 PAGE_BYTES = 29*STRIDE
@@ -69,14 +65,10 @@ HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
 AMI = SCREEN + 89*2
 FG = 45*2
-assert len(world) == 33*640 and len(atlas) > 256
-map_words = unpack('<10560H', world)
-assert all(i in atlas for i in map_words)
-
-# Independent expected bytes for each world column and each projected row.
-columns = [map_words[320+x::320] for x in range(320)]
-column_pixels = [b''.join(tiles[(n-0x1000)*64:(n-0x1000+1)*64] for n in ids)
-                 for ids in columns]
+map_words = unpack('<49152H', world)
+pixels = {0x1000+i*1024+j//64: data[j:j+64]
+          for i, data in enumerate(banks) for j in range(0, len(data), 64)}
+assert set(map_words) <= pixels.keys()
 projection = [pack('<96H', *(0x1000 + (x % 48)*32 + y for x in range(96)))
               for y in range(32)]
 
@@ -92,10 +84,9 @@ class Ram(list):
         self.loaded = []
         self.pinned = []
         self.projected = []
-        self.owners = [None]*48
-        self.column_count = self.tile_count = 0
+        self.last_rect = None
+        self.tile_count = 0
         # The cache must initialise even if chip RAM contains stale data.
-        self[CACHE_IDS:OWNERS+96] = [0xa5]*(OWNERS+96-CACHE_IDS)
         self[0x40000:0x5a800] = [0x5a]*0x1a800
 
     def attic_dma(self, j):
@@ -106,18 +97,20 @@ class Ram(list):
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
         dst = self.word(j+12) + (b[14] << 16)
         if j == s['indexJob']:
-            row, col = divmod(src-0x8200000, 640)
-            assert n == 2 and dst == s['sourceWord'] and 1 <= row <= 32 and col % 2 == 0
-            self.indexed.append((col//2, row))
+            row, col = divmod(src-0x8204000, 1024)
+            assert n in (2, 80, 82) and dst == 0x7c00
+            assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
+            self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j == s['fetchJob']:
-            assert n == 64 and 0x40000 <= dst < 0x58000 and dst % 64 == 0
-            assert 0x8000000 <= src < 0x8000000+len(tiles) and src % 64 == 0
-            self.loaded.append(((dst-0x40000)//64, 0x1000 + (src-0x8000000)//64))
+            assert n == 64 and 0x40000 <= dst < 0x58000 and src % 64 == dst % 64 == 0
+            logical = 0x1000 + (src-0x8000000)//64
+            assert logical in pixels
+            self.loaded.append(((dst-0x40000)//64, logical))
         elif j == s['fontJob']:
             assert (src, dst, n) == (0x8000000, 0x58000, 62*64)
             self.pinned.append(j)
         else:
-            assert (src, dst, n) == (0x8000000+len(tiles)-2*64, 0x58f80, 2*64)
+            assert (src, dst, n) == (0x8000000+62*64, 0x58f80, 2*64)
             self.pinned.append(j)
         self[dst:dst+n] = [self.attic[src+i] for i in range(n)]
 
@@ -132,6 +125,14 @@ class Ram(list):
         assert self[0xd702] == self[0xd704] == 0
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['fishJob']):
             self.attic_dma(j)
+            return
+        if j == s['maskJob']:
+            assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 0]
+            assert self.word(j+7) == 2 and self.word(j+9) == s['maskData']
+            assert self[j+11] == 0 and self[j+14:j+17] == [8, 0, 0]
+            dst = self.word(j+12)-0x2000
+            assert dst == STRIDE+FG-2
+            self.colour[dst:dst+2] = bytes(self[s['maskData']:s['maskData']+2])
             return
         if j in (s['clear'], s['hudColorJob'], s['amiColorJob']):
             assert self[j:j+7] == [128, 0, 129, 255, 10, 0, 3]
@@ -158,24 +159,25 @@ class Ram(list):
             self.projected.append(row)
         if j == s['backJob']:
             row, slot = divmod(dst-PAGE, STRIDE)
-            assert slot == 2 and n == 82 and 2 <= row <= 24
+            assert slot == 2 and n == 82 and 2 <= row <= 25
             page, col = divmod(src-0x5a800, 256)
             if row < 7:
                 assert (page, col) == (row-2, 0)
             else:
                 y = self.word(s['viewY'])
-                assert page == row-2+(y//2-y%8+7)//8
+                assert page == max(7, min(28, row+(y//2-252-y%8+7)//8))-2
                 assert col == 2*((self.word(s['viewX'])//16) % 64)
             assert src+n <= 0x5c300
         if j == s['mapJob']:
             self.map_rows += 1
             row, col = divmod(src-PROJECTION, 192)
-            top = self[s['viewY']] // 8
+            top = self.word(s['viewY']) // 8
             left = self.word(s['viewX']) // 8
-            assert top <= row < min(top+25, 32)
+            screen_row, offset = divmod(dst-PAGE, STRIDE)
+            assert 1 <= screen_row <= 25 and offset == FG
+            assert top+screen_row < 96 and row == (top+screen_row) % 32
             assert col == left % 48 * 2 and col+n <= 192
-            assert n == (80 if left == 280 else 82)
-            assert dst == PAGE + (row-top+1)*STRIDE + FG
+            assert n == (80 if left == RIGHT//8 else 82)
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['tileJob']:
@@ -236,48 +238,47 @@ def displayed():
 
 
 def check_cache():
-    """Compare the transfer trace, all 1,536 slots and the visible page."""
+    """Only newly exposed cells may trigger DMA during normal scrolling."""
     x, y, _, _ = displayed()
     left, top = x//8, y//8
-    first = max(0, min(left-3, 272))
-    expected_index, expected_loads = [], []
-    for x in range(first, first+48):
-        slot = x % 48
-        old = m.owners[slot]
-        if old != x:
-            for y, logical in enumerate(columns[x]):
-                expected_index.append((x, y+1))
-                if old is None or columns[old][y] != logical:
-                    expected_loads.append((32*slot+y, logical))
-            m.owners[slot] = x
-        assert m.word(OWNERS+2*slot) == x, (left, slot, x)
-        addr = CACHE_IDS+slot*64
-        assert bytes(m[addr:addr+64]) == pack('<32H', *columns[x]), x
-        addr = 0x40000+slot*2048
-        assert bytes(m[addr:addr+2048]) == column_pixels[x], (left, slot, x)
-
-    # Comparing complete traces catches duplicate transfers, cache hits
-    # incorrectly fetched again and transient writes to protected slots.
-    assert sorted(m.indexed) == sorted(expected_index), (left, len(m.indexed), len(expected_index))
-    assert sorted(m.loaded) == sorted(expected_loads), (left, len(m.loaded), len(expected_loads))
-    m.column_count += len(m.indexed)//32
+    width, height = min(41, 512-left), min(25, 95-top)
+    previous = m.last_rect
+    if previous != (left, top) or m.indexed:
+        visible = {(u, v) for u in range(left, left+width)
+                   for v in range(top+1, top+1+height)}
+        new = visible
+        if previous is not None and abs(previous[0]-left) <= 1:
+            a, b = previous
+            new = {(u, v) for u, v in visible if not (a <= u < a+41 and b < v <= b+25)}
+        assert set(m.indexed) == new and len(m.indexed) == len(new), (
+            previous, left, top, len(m.indexed), len(new))
+        # Verify the exact FCM fetch order and compare the chip copy
+        # before retiring each incoming cell.
+        assert len(m.loaded) == len(m.indexed)
+        for (u, v), (slot, word) in zip(m.indexed, m.loaded):
+            assert (slot, word) == (32*(u % 48)+v % 32, map_words[v*512+u]), (
+                u, v, slot, hex(word))
+            addr = 0x40000+64*slot
+            assert bytes(m[addr:addr+64]) == pixels[word]
+        for v in range(1, height+1):
+            addr = PAGE + v*STRIDE + FG
+            offset = 2*(left % 48)
+            assert bytes(m[addr:addr+2*width]) == projection[(top+v) % 32][offset:offset+2*width]
+        m.last_rect = (left, top)
+    else:
+        assert not m.loaded
     m.tile_count += len(m.loaded)
     m.indexed.clear()
     m.loaded.clear()
-    assert m.word(s['columnLoads']) == m.column_count % 65536
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['fishJob']))
-    assert bytes(m[0x58000:0x58f80]) == tiles[:62*64]
-    assert bytes(m[0x58f80:0x59000]) == tiles[-2*64:]
-    for row in range(1, 25 if top == 8 else 26):
-        addr = PAGE + row*STRIDE + FG
-        offset = 2*(left % 48)
-        n = 80 if left == 280 else 82
-        assert bytes(m[addr:addr+n]) == projection[top+row-1][offset:offset+n], (left, top, row)
+    assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
 
 
 def tick(keys):
+    if get('state') != 1 and keys & 16:
+        m.last_rect = None
     before = value16('cameraY')
     old_x = camera()
     m[s['keys']] = keys
@@ -285,14 +286,17 @@ def tick(keys):
     call('tick')
     top = value16('cameraY')
     limit = 10 if 14 <= get('vy') < 128 and value16('feet')-before >= 176 else 6
-    assert 0 <= top <= 64 and abs(top-before) <= limit, (before, top)
-    assert 0 <= camera() <= 2240 and abs(camera()-old_x) <= 4
-    assert get('room') == value16('worldX')//320 and value16('worldX') % 2 == 0
+    limit = max(limit, value16('feet')-before-188)
+    assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
+    assert 0 <= camera() <= RIGHT and abs(camera()-old_x) <= 4
+    assert get('room') == value16('worldX')//SECTION and value16('worldX') % 2 == 0
     # Ami's whole pose must remain below the HUD and above the bottom edge.
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
 
 
 def frame(joy, pot):
+    if get('state') != 1 and not joy & 16:
+        m.last_rect = None
     m[0xdc00], m[0xd419], m[0xd012] = joy, pot, 248
     cpu.step()
     m[0xd012] = 249
@@ -300,12 +304,13 @@ def frame(joy, pot):
     check_cache()
 
 
-def setup(x=0, scroll=0, scrollY=64):
+def setup(x=0, scroll=0, scrollY=BOTTOM):
     call('reset')
-    assert camera() == 0 and value16('cameraY') == 64 and value16('feet') == 240
+    assert camera() == 0 and value16('cameraY') == BOTTOM and value16('feet') == GROUND
     set_word('cameraY', scrollY)
     m[s['keys']] = m[s['last']] = m[s['edge']] = 0
-    m[s['room']] = x//320
+    m.last_rect = None
+    m[s['room']] = x//SECTION
     set_word('worldX', x)
     set_word('prevX', value16('worldX'))
     set_word('camera', scroll)
@@ -319,34 +324,23 @@ def no_rats():
 pal = Path('gen/palette.bin').read_bytes()
 assert len(pal) == 3*48
 rgb = bytes(x % 16*16 + x//16 for i in range(48) for x in pal[i::48])
-glyphs = [Image.frombytes('L', (8, 8), tiles[i:i+64]) for i in range(0, len(tiles), 64)]
-street = Image.new('L', (2560, 264))
+street = Image.frombytes('L', (WIDTH, HEIGHT), Path('gen/street.bin').read_bytes())
+# Reconstruct the entire two-file map independently of the cache.
+decoded = Image.new('L', street.size)
+glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in pixels.items()}
 for k, word in enumerate(map_words):
-    street.paste(glyphs[word-0x1000], (8*(k % 320), 8*(k//320)))
-
-# Transparent foreground pixels now reveal the fixed sky and the
-# half-speed city. The walkable surfaces keep their exact artwork.
-old_street = Image.new('L', street.size)
-for k, word in enumerate(old_map):
-    start = (word-0x1000)*64
-    old_street.paste(Image.frombytes('L', (8, 8), old_gfx[start:start+64]),
-                     (8*(k % 320), 8*(k//320)))
-diff = ImageChops.difference(street, old_street)
-for left, right, y in platforms:
-    assert not diff.crop((left, y, right, y+8)).getbbox()
-assert not diff.crop((0, 192, 2560, 264)).getbbox()
-assert not street.crop((0, 0, 2560, 71)).getbbox()
-assert street.crop((0, 192, 2560, 264)).getextrema()[0] > 0
+    decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
+assert ImageChops.difference(street, decoded).getbbox() is None
 for i in range(31):
-    assert tiles[128*i:128*i+64] == old_gfx[64*i:64*i+64]
+    assert tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
 assert files['L1BACK'][128:256] == bytes(128)
-assert files['L1COL'] == bytes(m[0x8500:0x8fa0])
+assert files['L1COL'] == bytes(m[0x8500:0xb500])
 sky = Image.frombytes('L', (320, 56), Path('gen/sky.bin').read_bytes())
 skyline = Image.frombytes('L', (512, 232), Path('gen/skyline.bin').read_bytes())
-town = Image.new('L', (1024, 232))
+town = Image.new('L', (1024, 484), 6)
 for x in (0, 512):
-    town.paste(skyline, (x, 0))
+    town.paste(skyline, (x, 252))
 alpha = bytes([0]+[255]*255)
 
 
@@ -363,10 +357,10 @@ def backdrop_rows(left, top):
     # Decode the physical RRB words. Check the entire rear span before
     # applying any occlusion from the front layer, including at the seam.
     image = Image.new('L', (320, 200))
-    for row in range(2, 25):
+    for row in range(2, 26):
         addr = SCREEN + row*STRIDE
         token = m.word(addr)
-        x, y = (0, 0) if row < 7 else (left//2, top//2)
+        x, y = (0, 0) if row < 7 else (left//2, top//2-252)
         assert token == (0x1000 | (7-x%8) | ((top-y) % 8) << 13), (row, left, top, hex(token))
         for col in range(41):
             word = m.word(addr+2+col*2)
@@ -374,14 +368,13 @@ def backdrop_rows(left, top):
             assert 0x5c300 <= start and start+64 <= 0x5a800+len(files['L1BACK'])
             glyph = Image.frombytes('L', (8, 8), bytes(m[start:start+64]))
             image.paste(glyph, (col*8+(token & 1023)-7, row*8-top%8))
-    # Row 25 is covered by the opaque foreground.
-    area = (0, 16-top%8, 320, 200-top%8)
+    area = (0, 16-top%8, 320, 200)
     diff = ImageChops.difference(image, backdrop(left, top)).crop(area).getbbox()
     assert not diff, ('rear span', left, top, diff)
     return image
 
 
-print('Stage 2h platforms, pavement, actors and collision map preserved')
+print('49,152 world cells decoded, 2h1 art for Ami, rats, sky and town preserved')
 
 
 def rrb(image=None):
@@ -421,7 +414,7 @@ def snap(render=True):
     if render:
         call('render')
     left, top, _, _ = displayed()
-    assert 0 <= left <= 2240 and 0 <= top <= 64
+    assert 0 <= left <= RIGHT and 0 <= top <= BOTTOM
     fx, fy = left % 8, top % 8
     assert m[0xd04c] == 66 and m[0xd05c] == 80
     assert m[0xd04e] == 88-2*fy and m[0xd048] == 88 and m[0xd07b] == 25
@@ -444,8 +437,8 @@ def snap(render=True):
             if last > first:
                 part = Image.frombytes('L', (8, last-first), bytes(m[addr+8*first:addr+8*last]))
                 image.paste(part, (8*col, row*8+first-fy))
-    count = 40 if left == 2240 else 41
-    for row in range(1, 25 if top == 64 else 26):
+    count = 40 if left == RIGHT else 41
+    for row in range(1, 25 if top == BOTTOM else 26):
         offset = row*STRIDE+FG
         assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
         for col in range(count):
@@ -453,7 +446,10 @@ def snap(render=True):
             assert word in cache or word in dynamic or word in fish, (row, col, hex(word))
             # Read the physical VIC-IV glyph, never the source atlas.
             glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
-            image.paste(glyph, (col*8-fx, row*8-fy), glyph.point(alpha))
+            if row == 1:
+                assert m.colour[offset-2:offset] == bytes([0x98, (255 << fy) & 255])
+                glyph = glyph.crop((0, fy, 8, 8))
+            image.paste(glyph, (col*8-fx, row*8-(fy if row != 1 else 0)), glyph.point(alpha))
 
     rrb(image)
     return image
@@ -468,8 +464,8 @@ def colour(image):
 def game_start():
     # Reset only the test oracle. The game must initialise its own data
     # when RUN re-enters a copy of the program already in RAM.
-    m.owners = [None]*48
-    m.column_count = m.tile_count = 0
+    m.last_rect = None
+    m.tile_count = 0
     m.projected.clear()
     m.pinned.clear()
     cpu.pc = s['game_start']
@@ -477,7 +473,7 @@ def game_start():
     assert get('state') == get('room') == value16('worldX') == camera() == 0
     assert get('timer') == get('sound') == get('last') == 0
     check_cache()
-    assert (m.column_count, m.tile_count) == (48, 1536)
+    assert m.tile_count == 41*24
     for channel, base in enumerate((0xd100, 0xd200, 0xd300)):
         assert bytes(m[base:base+48]) == pal[channel*48:(channel+1)*48]
     attributes = bytearray(PAGE_BYTES)
@@ -485,6 +481,7 @@ def game_start():
     for row in range(1, 26):
         for slot in (0, 44, 89, 94):
             attributes[row*STRIDE+2*slot] = 0x90
+    attributes[STRIDE+FG-2:STRIDE+FG] = bytes([0x98, 255])
     assert m.colour == attributes, 'Wrong GOTOX colours'
     assert get('strideTick') == get('jumping') == get('phase') == get('edge') == 0
     assert rrb() == 0
@@ -496,96 +493,101 @@ print('Cold cache, projection and pinned HUD and fish OK')
 frame(239, 255)
 assert get('state') == 1
 frame(255, 0)
-assert value16('feet') == 229
+assert value16('feet') == GROUND-11
 frame(255, 255)
 setup()
 tick(0)
 colour(snap()).resize((960, 600), 0).save('Heimweg.png')
-for i in range(1300):
-    jump = value16('worldX') in (196, 444, 812, 886, 1108, 1492, 1732, 1846, 2092, 2396)
-    tick(8 + 16*(i % 9 == 0) + int(jump))
-    if get('state') != 1:
-        break
-assert get('state') == 2 and get('hp') == 3, (i, get('state'), get('hp'))
-tick(0)
-# Exercise the actual joystick edge, screen re-enable and page replacement
-# when restarting a full level away from the first cache window.
-call('render')
-assert camera() == 2240
-prior = m.column_count
-cpu.pc = s['loop']
-frame(239, 255)
-check_cache()
-assert m.column_count == prior+48
-assert m[0xd011] == 0x1b and not get('resumeDisplay')
-assert get('room') == camera() == 0 and value16('cameraY') == 64
-for i in range(700):
+# A fast run at street level. Jump from just before each puddle.
+# In streets 3 and 6 launch again to clear the bin on the far side.
+goal = WIDTH-48
+for x in range(0, goal, 2):
+    block, local = divmod(x, SECTION)
+    jump = local == 300 or (block in (2, 5) and local == 408)
+    tick(8 | (16 if x % 18 == 0 else 0) | int(jump))
+    assert value16('worldX') == x+2, (x, value16('feet'))
+assert get('state') == 2 and get('hp') == 3 and not get('score')
+assert camera() == RIGHT and any(rat_x(i) == 65535 for i in range(16))
+
+
+def restart():
+    # Release the controls, then exercise the actual joystick edge and
+    # the complete refresh after previously displaying a distant page.
+    tick(0)
+    call('render')
+    prior = m.tile_count
+    cpu.pc = s['loop']
+    frame(239, 255)
+    assert m.tile_count == prior + 41*24
+    assert m[0xd011] == 0x1b and not get('resumeDisplay')
+    assert get('room') == camera() == 0 and value16('cameraY') == BOTTOM
+    assert get('state') == 1 and get('hp') == 3 and get('score') == 0
+    assert all(not get('got', i) for i in range(8))
+    assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
+
+
+restart()
+for _ in range(700):
     tick(8)
     if get('state') != 1:
         break
-assert get('state') == 3
-tick(0)
-call('render')
-cpu.pc = s['loop']
-frame(239, 255)
-check_cache()
-assert m[0xd011] == 0x1b and not get('resumeDisplay')
-assert get('state') == 1 and get('hp') == 3 and get('score') == camera() == 0
+assert get('state') == 3 and not get('hp')
+restart()
 
-# Cross the street in both directions. Defeated rats and collected fish
-# stay gone on re-entry. Keep all puddles harmless for this movement test.
+# Cross all seven boundaries in each direction without stopping. Keep
+# the puddles harmless to isolate tracking and persistence from damage.
 no_rats()
 m[s['got']+1] = 1
 m[s['score']] = 1
-for key, positions in [(8, range(1, 1256)), (4, range(1254, -1, -1))]:
+for key, positions in [(8, range(2, goal, 2)), (4, range(goal-4, -1, -2))]:
     for pos in positions:
         old = camera()
         m[s['hurt']] = 2
-        # Clear each bin from either side without interrupting the run.
-        jump = value16('worldX') in ((886, 1846) if key == 8 else (954, 1914))
-        tick(key + int(jump))
-        assert value16('worldX') == pos*2 and value16('cameraY') == 64, (key, pos, value16('worldX'))
-        centre = 2*pos+12-camera()
+        block, local = divmod(value16('worldX'), SECTION)
+        jump = block in (2, 5) and local == (408 if key == 8 else 484)
+        tick(key | int(jump))
+        assert value16('worldX') == pos and value16('cameraY') == BOTTOM, (key, pos)
+        centre = pos+12-camera()
         if key == 8:
             assert 0 <= camera()-old <= 4
-            if pos <= 90:
+            if pos <= 180:
                 assert camera() == 0
-            elif 130 <= pos < 1186:
+            elif 260 <= pos <= RIGHT+132:
                 assert centre == 144
         else:
             assert 0 <= old-camera() <= 4
-            if pos >= 1170:
-                assert camera() == 2240
-            elif 82 <= pos <= 1120:
+            if pos >= RIGHT+100:
+                assert camera() == RIGHT
+            elif 164 <= pos <= RIGHT:
                 assert centre == 176
         assert get('hurt') == 1 and get('got', 1) and get('score') == 1
         assert all(rat_x(i) == 65535 for i in range(16))
-    assert camera() == (2240 if key == 8 else 0)
-setup(1274, 1126)
+    assert camera() == (RIGHT if key == 8 else 0)
+setup(4*SECTION-6, 4*SECTION-154)
 tick(8+32)
 for _ in range(3):
     tick(8)
-assert get('room') == 4 and value16('worldX') == 1282 and value16('feet') == 202
+assert get('room') == 4 and value16('worldX') == 4*SECTION+2 and value16('feet') == GROUND-38
 for _ in range(32):
     tick(0)
-assert camera() == 1126 and get('pan') == 0
+assert camera() == 4*SECTION-154 and get('pan') == 0
 print('Camera tracking, reverse, limits, persistent state and airborne transition OK')
 
-# Cross all seven boundaries and collect all eight fish without losing a heart.
+# This time take the two low awnings in each block to reach all fish.
 setup()
-jumps = [(16, 58), (14, 36), (14, 40, 80, 123), (16, 40),
-         (18, 46, 86), (14, 36, 123), (16, 60), (22, 44, 76)]
 views = Image.new('RGB', (640, 800))
 for room in range(8):
     assert get('room') == room
-    for x in range(160 if room != 7 else 136):
-        tick(8 + int(x in jumps[room]) + 16*(x % 9 == 0))
-        if x == 46:
+    for x in range(0, min(SECTION, goal-room*SECTION), 2):
+        jump = x in (44, 146, 300) or (room in (2, 5) and x == 408)
+        tick(8 | (16 if x % 18 == 0 else 0) | int(jump))
+        assert value16('worldX') == room*SECTION+x+2
+        if x == 192:
             views.paste(colour(snap()), (320*(room % 2), 200*(room//2)))
             assert m[HUD+66] == get('msg4', room+1) and m[HUD+70] == get('msg4', 8)
-    print(room, get('score'), get('hp'))
+            assert m[HUD+36] == get('msg4', room+1)
     assert get('score') == room+1 and get('hp') == 3
-assert get('state') == 2 and camera() == 2240
+assert get('state') == 2 and camera() == RIGHT
 views.save('Street.png')
 views.resize((1280, 1600), 0).save('Spielbilder.png')
 print('Eight fish, full health, goal and restart OK')
@@ -664,13 +666,14 @@ print('Launch, rise, apex, descent, fall, air attack, landing and recovery OK')
 
 # Step off the end of the first ledge. A low positive vertical speed here
 # is the start of a fall, not the apex of a jump.
-setup(122)
+setup(146)
 no_rats()
-m[s['feet']] = 208
+set_word('feet', 696)
 for key, p in [(8, 18), (0, 19), (0, 19), (0, 19), (0, 19), (8, 18), (8, 20), (0, 21)]:
     tick(key)
     assert not get('grounded') and not get('jumping') and pose() == p
-tick(0)
+for _ in range(3):
+    tick(0)
 assert get('grounded') and pose() == 10
 print('Walk-off without a false jump pose OK')
 
@@ -717,7 +720,7 @@ seen = set()
 for side in range(2):
     m[s['face']] = side*5
     for dy in range(8):
-        m[s['feet']] = 184+dy
+        set_word('feet', 688+dy)
         for p in range(23):
             m[s['grounded']] = int(p < 12)
             m[s['strideTick']] = 2*p if 1 <= p <= 8 else 0
@@ -738,100 +741,59 @@ assert len(seen) == 84*8
 print(f'84 RRB poses, {len(strips)} strips, eight Y offsets, attack, high X and blink OK')
 
 
-# All offsets, partial actors and fish at either edge, wrap of the low
-# camera byte and the tile index, and the final clipped column.
-for left in [0, 8, 255, 256, 511, 512, 2047, 2048, 2239, 2240] + [
-        320*room + offset for room in range(7) for offset in (120, 128, 139, 151, 160, 174, 183)]:
+# Partial actors at both edges, a byte wrap and the last clipped column.
+for left in [0, 8, 255, 256, 511, 512, 2047, 2048, RIGHT-1, RIGHT] + [
+        SECTION*room + offset for room in range(7)
+        for offset in (120, 139, 151, 174, 183, 270, 308, 392, 472)]:
     setup((left & ~1)+148, left)
     compare()
-setup(1240, 1080)
-hud = compare()
-for left in range(1081, 1097):
-    m[s['camera']:s['camera']+2] = left.to_bytes(2, 'little')
-    previous = m.map_rows
-    assert compare() == hud
-    assert m.map_rows - previous == (24 if left % 8 == 0 else 0)
 
-# Sweep through every fine X/Y combination with the rats partly below
-# the screen, then cross all eight vertical tile boundaries. The static
-# page must only reload when a tile coordinate changes.
-setup(1240, 1080, 16)
-m[s['feet']] = 168
+# All 64 fine offsets, including when a wall moves behind the HUD.
+setup(1240, 1080, 368)
+set_word('feet', 520)
 hud = compare()
-for top in range(16, 24):
-    m[s['cameraY']] = top
+for top in range(368, 376):
+    set_word('cameraY', top)
     for left in range(1080, 1088):
-        m[s['camera']:s['camera']+2] = left.to_bytes(2, 'little')
+        set_word('camera', left)
         previous = m.map_rows
         assert compare() == hud
         assert m.map_rows == previous
-for top in range(23, -1, -1):
-    m[s['cameraY']] = top
-    previous = m.map_rows
-    assert compare() == hud
-    assert m.map_rows-previous == (25 if top % 8 == 7 and top != 23 else 0)
-for top in range(1, 65):
-    m[s['cameraY']] = top
-    previous = m.map_rows
-    assert compare() == hud
-    assert m.map_rows-previous == (24 if top == 64 else 25 if top % 8 == 0 else 0)
-for left in (0, 1, 2239, 2240):
-    for top in (0, 1, 63, 64):
-        setup(0 if left < 2 else 2510, left, top)
-        m[s['feet']] = top+152
+# Cross the map file seam, high bytes, cache wraps and screen corners.
+for left in (0, 1, 2023, 2048, RIGHT-1, RIGHT):
+    for top in (0, 1, 185, 255, 256, 375, 376, 383, 384, 511, 512, BOTTOM-1, BOTTOM):
+        setup((left & ~1)+148, left, top)
+        set_word('feet', top+152)
         compare()
-print('All 64 fine offsets, camera corners, page reuse and fixed HUD OK')
+print('All 64 fine offsets, camera corners, bank crossings and fixed HUD OK')
 
 for room in range(8):
-    setup(room*320, room*320)
+    base = room*SECTION
+    setup(base, base)
     no_rats()
     compare()
     m[s['got']+room] = 1
-    m[s['feet']] = 239
+    set_word('feet', GROUND-1)
     for offset in (0, 130, 196, 294):
-        set_word('worldX', 320*room + offset)
+        set_word('worldX', base+offset)
         compare()
-    m[s['feet']] = 240
-    set_word('worldX', 320*room + STREET[room][1])
+    set_word('feet', GROUND)
+    set_word('worldX', base+STREET[room][1])
     tick(0)
     tick(0)
     assert get('hp') == 2 and get('hurt')
 print('Eight fish overlays, removal and puddle damage OK')
 
-setup(2418, 2240)
-for i, pos in enumerate((2240+172, 2240+186), 14):
+setup(RIGHT+178, RIGHT)
+for i, pos in enumerate((RIGHT+172, RIGHT+186), 14):
     m[s['rats']+i], m[s['ratHi']+i] = pos & 255, pos >> 8
 compare()
 
-# All eight roof ledges are reachable from one of the original awnings.
-# Walk toward the fourth ledge, then jump vertically from it.
-for room in range(8):
-    roof = 4*room+3
-    start = roof-1 if room in (1, 6) else roof-2
-    right = platforms[roof][0] > platforms[start][0]
-    x = platforms[start][1]-26 if right else platforms[start][0]+2
-    setup(x, min(2240, max(0, x-148)))
-    m[s['feet']] = platforms[start][2]
-    for t in range(24):
-        tick((8 if right else 4) + (32 if t == 0 else 0))
-        if get('grounded'):
-            break
-    assert get('grounded') and value16('feet') == platforms[roof][2], room
-    tick(0)
-    facing = 0 if right else 23
-    hud = compare((10 if get('landing') else 0) + facing)
-    for t in range(12):
-        tick(32 if not t else 0)
-        if t in (0, 6, 11):
-            assert compare({0: 13, 6: 15, 11: 17}[t]+facing) == hud
-    assert value16('feet') == platforms[roof][2]-66 and value16('cameraY') == 0
-print('All eight rooftop jumps and unclipped vertical apexes OK')
-
 
 def route_keys(t):
-    jump = t in (16, 58, 98, 124, 220, 258, 281)
-    swat = t == 236 or ((160 <= t < 214 or t >= 307) and t % 9 == 2)
-    return (8 if t < 190 else 4) + int(jump) + 16*int(swat)
+    # Twelve shelf jumps followed by a leap over the first chimney.
+    jump = t in (22, 70, 122, 168, 212, 260, 350, 398, 446, 494, 542, 590, 652)
+    return (8 if t < 153 or 320 <= t < 478 else 4 if t < 650 else 0) + int(jump)
 
 
 def route_state():
@@ -841,118 +803,75 @@ def route_state():
             *(get(f) for f in fields), *(rat_x(i) for i in range(16)))
 
 
-def round_trip():
-    """Climb the first roof, jump off, cross to section two and return."""
+def ascent():
+    """Compute the 40 Hz trace, including sprite and parallax pixel probes."""
     setup()
     m[s['timer']] = 0
     trace = []
-    directions = set()
-    poses = {108: 16, 124: 12, 135: 16, 150: 22, 154: 22, 155: 10, 290: 39, 302: 43}
-    for t in range(380):
-        old_x, old_y = camera(), value16('cameraY')
+    visited = set()
+    for t in range(680):
         tick(route_keys(t))
         call('choosePose')
         trace.append((route_state(), cpu.a))
-        x, y = camera(), value16('cameraY')
-        directions.add(((x > old_x)-(x < old_x), (y > old_y)-(y < old_y)))
-        if t in poses:
-            compare(poses[t])
-        if t == 112:
-            assert get('grounded') and value16('feet') == 112
-        if t == 135:
-            assert y == 0 and value16('feet') == 46
-        if t == 154:
-            assert value16('feet') == 236 and get('vy') == 20
-        if t == 155:  # 236 + 20 crosses the 8-bit limit.
-            assert get('grounded') and value16('feet') == 240
-        if t == 246:
-            assert rat_x(1) == 65535 and get('hp') == 3, 'Balcony swat on the way back'
-        if t == 189:
-            assert get('room') == 1 and y == 64
-    assert get('room') == value16('worldX') == camera() == 0 and value16('cameraY') == 64
-    assert get('state') == get('score') == 1 and get('hp') == 3
-    # The left stop now arrives before the last descent. Step off the
-    # second roof to exercise diagonal down-left motion away from that stop.
-    setup(540, 442, 16)
-    set_word('feet', platforms[7][2])
-    no_rats()
-    for _ in range(38):
-        old_x, old_y = camera(), value16('cameraY')
-        tick(4)
-        if camera() < old_x and value16('cameraY') > old_y:
-            directions.add((-1, 1))
-            call('choosePose')
+        if get('grounded'):
+            visited.add(value16('feet'))
+        if t in (0, 42, 91, 174, 236, 320, 460, 495, 553, 623, 663, 679):
             compare(cpu.a)
-    assert len(directions - {(0, 0)}) == 8
+        if t == 663:
+            assert value16('cameraY') == 0 and value16('feet') == 38
+    assert {row*8 for _, _, row in STREET[0][0][:-1]} <= visited, visited
+    assert get('state') == get('score') == 1 and get('hp') == 3
     return trace
 
 
 def pal_trip(trace, preview):
-    """Run the same input route through the actual raster loop, including input and rendering."""
+    """Match the 50 Hz display against every 40 Hz endpoint."""
     setup()
     m[s['timer']] = 0
     cpu.pc = s['loop']
     frames = []
-    for f in range(1, 476):
+    for f in range(1, 851):
         ticks = (4*f+4)//5
         frame(255-route_keys(ticks-1), 255)
         assert get('phase') == f % 5 and route_state() == trace[ticks-1][0], f
         expected = trace[round(4*f/5)-1][1]
-        assert rrb() == (None if get('hurt') & 4 else expected), f
+        assert rrb() == expected, f
         x, y, feet, dx = displayed()
-        assert 32 <= feet-y <= 200
-        assert value16('worldX')+dx == round(min(f, 475-f)*8/5), f
-        # At the reversal the centre moves from 144 to 112. The
-        # background must wait while Ami crosses this part of the band.
-        if 238 <= f <= 257:
-            assert x == 248, (f, x)
+        assert 32 <= feet-y <= 188
         if preview and f % 2:
             image = snap(render=False)
             image.putpalette(rgb)
             frames.append(image)
     if preview:
-        frames[0].save('stage2h1.gif', save_all=True, append_images=frames[1:],
-                       duration=[40]*(len(frames)-1)+[20], loop=0, optimize=True)
-    assert get('timer') == 380 % 256 and get('phase') == 0
-    print('475 PAL frames, 380 matching game ticks, 80 px/s, 50 Hz camera and RRB OK')
-
-
-def balcony_trip(preview):
-    """Seven PAL seconds in street three, starting at its western edge."""
-    setup(640, 508)
-    m[s['timer']] = 0
-    cpu.pc = s['loop']
-    frames = []
-    for f in range(1, 351):
-        t = (4*f+4)//5 - 1
-        right = t < 136 or 190 <= t < 214 or t >= 238
-        left = 160 <= t < 172
-        jump = t in (81, 160, 238)
-        swat = t in (28, 160)
-        frame(255 - (8*right + 4*left + jump + 16*swat), 255)
-        x, y = value16('worldX'), value16('feet')
-        assert get('hp') == 3 and not get('hurt')
-        if 110 <= t < 160:
-            assert rat_x(4) == 65535 and rat_x(5) != 65535
-            assert y == 240
-        if 128 <= t < 160:
-            assert x == 896 and get('grounded') and not get('strideTick')
-        if t == 162:
-            assert rat_x(5) == 65535 and y == 210 and get('attack')
-        if 182 <= t < 190:
-            assert (x, y) == (872, 200) and get('grounded')
-        if 214 <= t < 238:
-            assert (x, y) == (920, 216) and get('grounded')
-        if preview and f % 2:
-            image = snap(render=False)
-            image.putpalette(rgb)
-            frames.append(image)
-    assert (x, y, get('room')) == (1004, 240, 3)
-    assert bytes(m[0x8500:0x8fa0]) == files['L1COL']
-    print('350 PAL frames, underpass, blocked stride, air swat, balcony and bin landing OK')
-    if preview:
-        frames[0].save('stage2h.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage2i.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
+    assert get('timer') == 680 % 256 and get('phase') == 0
+    print('850 PAL frames, 680 matching ticks, twelve ledges and roof apex OK')
+
+
+def drop():
+    # A full-height leap crosses the map seam, then two low-byte wraps.
+    setup(954, 814, 0)
+    set_word('feet', 104)
+    cpu.pc = s['loop']
+    max_speed = peak = 0
+    call('preparePage')
+    for f in range(85):
+        before = m.tile_count
+        cpu.pc = s['loop']
+        frame(255-(8*(f < 36) + (f == 0)), 255)
+        peak = max(peak, m.tile_count-before)
+        x, y, feet, dx = displayed()
+        assert 32 <= feet-y <= 188 and rrb() is not None
+        if get('vy') < 128:
+            max_speed = max(max_speed, get('vy'))
+        if f % 5 == 4:
+            call('choosePose')
+            compare(cpu.a)
+    assert max_speed == 32 and peak <= 41*4+21
+    assert value16('feet') == GROUND and get('grounded')
+    assert bytes(m[0x8500:0xb500]) == files['L1COL']
+    print(f'Roof to pavement, terminal velocity {max_speed}, peak {peak} tile fetches OK')
 
 
 def test_taps():
@@ -970,7 +889,7 @@ def test_taps():
                 assert get('edge') == key and value16('worldX') == 60
                 frame(255, 255)
             assert get('edge') == 0
-            assert value16('feet') == (229 if key in (1, 32) else 240)
+            assert value16('feet') == (GROUND-11 if key in (1, 32) else GROUND)
             assert get('attack') == (11 if key == 16 else 0)
             assert value16('worldX') == 60 + 2*(key == 8) - 2*(key == 4)
     setup(60)
@@ -990,44 +909,27 @@ def test_taps():
 
 
 test_taps()
-pal_trip(round_trip(), '--preview' in sys.argv)
-balcony_trip('--preview-2h' in sys.argv)
+pal_trip(ascent(), '--preview' in sys.argv)
+drop()
 assert m.high_copy
-print('Eight scrolling directions, partial actors, overlap and long fall OK')
 
 
 def sweep_cache():
-    """Cross every column both ways and reverse around each wrap."""
+    """Walk all columns both ways while traversing all vertical slots."""
     setup()
     call('preparePage')
-    start_cols, start_tiles = m.column_count, m.tile_count
-    positions = [0]
-    for x in range(1, 281):
-        positions.append(x)
-        if x % 48 in (0, 3) or x in (4, 255, 256, 275):
-            positions.extend((x-1, x))
-    positions += positions[-2::-1]
+    initial = m.tile_count
+    positions = list(range(473)) + list(range(471, -1, -1))
     peak = 0
     for i, x in enumerate(positions):
-        # Both axes change, including the fine offsets. At each step
-        # only an offscreen column can be replaced, never a visible one.
-        old = camera()//8
-        before = m.column_count, m.tile_count
-        m[s['camera']:s['camera']+2] = min(2240, x*8+i%8).to_bytes(2, 'little')
-        m[s['cameraY']] = i % 65
+        before = m.tile_count
+        y = 71-abs(i%142-71)
+        set_word('camera', min(RIGHT, x*8+i%8))
+        set_word('cameraY', min(BOTTOM, (71-y)*8+(i+3)%8))
         call('preparePage')
-        col_delta = m.column_count - before[0]
-        tile_delta = m.tile_count - before[1]
-        assert col_delta <= 1 and tile_delta <= col_delta*32
-        if col_delta:
-            incoming = x+44 if x > old else x-3
-            outgoing = incoming-48 if x > old else incoming+48
-            assert not old <= outgoing < old+41 and not x <= incoming < x+41
-        peak = max(peak, tile_delta)
-    loads, transfers = m.column_count-start_cols, m.tile_count-start_tiles
-    assert loads >= 2*(320-48) and 0 < transfers < loads*32
-    print(f'Cache sweep: {loads} columns, {transfers} tile DMAs, '
-          f'{loads*32-transfers} matching slots reused, peak {peak} transfers per step')
+        peak = max(peak, m.tile_count-before)
+    assert peak <= 41+24
+    print(f'944 diagonal steps, {m.tile_count-initial} tile fetches, peak {peak} per step')
 
 
 sweep_cache()
@@ -1050,15 +952,15 @@ def preview_ami():
     # Isolate the movements in the first street. Keep the real platforms,
     # input, gravity, velocity, camera, pose selection and screen words.
     for title, start, height, keys, jump in (
-        ('LAUF', 20, 240, 8, None),
-        ('STANDSPRUNG', 12, 240, 0, 3),
-        ('MIT ANLAUF', 119, 208, 8, 3),
-        ('FALL', 98, 176, 8, None),
+        ('LAUF', 20, GROUND, 8, None),
+        ('STANDSPRUNG', 12, GROUND, 0, 3),
+        ('MIT ANLAUF', 68, 696, 8, 3),
+        ('FALL', 72, 696, 8, None),
     ):
         setup(2*start, scroll=max(0, 2*start-148))
         no_rats()
         m[s['got']] = 1
-        m[s['feet']] = height
+        set_word('feet', height)
         clip = []
         poses = []
         for t in range(32):
@@ -1066,7 +968,7 @@ def preview_ami():
             image = snap()
             poses.append(rrb())
             x = value16('worldX')+12-camera()-27
-            y = 136-value16('cameraY')
+            y = height-104-value16('cameraY')
             assert 0 <= x <= 265 and 8 <= y <= 89
             clip.append(image.crop((x, y, x+55, y+111)))
         if title == 'LAUF':

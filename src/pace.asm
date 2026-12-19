@@ -49,7 +49,7 @@ sampleInput:
 // positions are blended. The physics always uses the exact endpoints.
 projectFrame:
  // Store only the old low bytes. Successive endpoints are never
- // more than 21 pixels apart, including when a page boundary is crossed.
+ // more than 32 pixels apart, including when a page boundary is crossed.
  Blend(fromX, camera, viewX)
  Blend(fromY, cameraY, viewY)
  Blend(fromFeet, feet, viewFeet)
@@ -79,7 +79,7 @@ projectFrame:
 }
 
 // Return round(signed A * phase / 5). Movement deltas are at most
-// 21 pixels, so the magnitude times four plus two fits in one byte.
+// 32 pixels, so the magnitude times four plus two fits in one byte.
 fraction:
  ldx phase
  beq !zero+

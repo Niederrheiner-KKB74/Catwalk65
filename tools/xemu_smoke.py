@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2h1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2i smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -20,6 +20,11 @@ from PIL import Image
 from verify_loader import SLOTS, assets, symbols
 from verify_pace import view
 
+WIDTH, HEIGHT = 4096, 768
+RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
+GROUND = HEIGHT-24
+GOAL = WIDTH-48
+SECTION = 512
 STRIDE = 192
 SCREEN = 0x4000
 PAGE = 0x5600
@@ -115,15 +120,26 @@ def play(hwnd, mode):
     key(5, 0x4c, True)
     key(6, 0x4d)
     if mode in ('climb', 'summit', 'fall', 'vertical'):
-        # Run along the awnings to the roof. Jump again to hit the top
-        # limit, either straight up or while still walking right.
+        # Follow the first facade's twelve ledges. At the left wall
+        # wait a few ticks before changing direction, so a one-frame
+        # difference on the previous turn cannot accumulate.
         start = time.monotonic()
-        ticks = {'climb': 117, 'summit': 135, 'fall': 152, 'vertical': 135}
-        jumps = (16, 58, 98, 124)
+        ticks = {'climb': 237, 'summit': 663, 'vertical': 663, 'fall': 519}
+        jumps = (22, 70, 122, 168, 212, 260, 350, 398, 446)
+        turns = {153: False, 320: True}
+        if mode != 'fall':
+            jumps += (494, 542, 590, 652)
+            turns[478] = False
         for t in range(ticks[mode]+1):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
-            if t == 116 and mode == 'vertical':
-                key(6, 0x4d, True)
+            if t in turns:
+                right = turns[t]
+                key(4, 0x4b, right)
+                key(6, 0x4d, not right)
+            if t == 650:
+                key(4, 0x4b, True)
+                if mode == 'summit':
+                    key(6, 0x4d)
             if t in jumps:
                 key(8, 0x48)
             elif t-5 in jumps:
@@ -131,7 +147,7 @@ def play(hwnd, mode):
         return
     if mode == 'exit-loss':
         # Keep walking into hazards without jumping or attacking.
-        time.sleep(700/GAME_HZ)
+        time.sleep(440/GAME_HZ)
         key(6, 0x4d, True)
         return
     if mode in ('finish', 'restart', 'exit-win', 'bin', 'bin-jump'):
@@ -139,10 +155,12 @@ def play(hwnd, mode):
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
         stop_at_bin = mode in ('bin', 'bin-jump')
-        # Walk through the third puddle in both bin tests. Jumping there
-        # can put Ami on the awning and let her drop onto the bin from it.
-        jumps = (98, 222) if stop_at_bin else (98, 222, 406, 443, 554, 746, 866, 923, 1046, 1198)
-        for t in range(480 if stop_at_bin else 1240):
+        # Jump when Ami reaches x=296 within each 512-pixel section.
+        # Both bin tests deliberately take the third puddle hit.
+        jumps = [148+n*256 for n in range(2 if stop_at_bin else 8)]
+        if not stop_at_bin:
+            jumps.extend(206+n*256 for n in (2, 5))
+        for t in range(780 if stop_at_bin else 2016):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             if t % 4 == 0:
                 key(5, 0x4c, bool(t % 8))
@@ -151,6 +169,7 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         if stop_at_bin:
+            key(5, 0x4c, True)  # The shorter route ends on a fire press.
             # Push into the solid side first, then jump from rest and
             # release right above the lid. Let the paw animation settle.
             if mode == 'bin-jump':
@@ -172,7 +191,7 @@ def play(hwnd, mode):
     if mode == 'settle':
         # Reverse by about 20 pixels, inside the camera's quiet zone.
         # Release and wait long enough to expose any automatic recentering.
-        swat(16)
+        swat(14)  # Stop before the first puddle.
         key(6, 0x4d, True)
         key(4, 0x4b)
         time.sleep(10/GAME_HZ)
@@ -181,7 +200,7 @@ def play(hwnd, mode):
         return
     if mode in ('scroll', 'reverse', 'turn'):
         # Keep swatting while crossing right, then optionally come back.
-        swat(20)
+        swat(31)
         if mode == 'turn':
             # Cross both thresholds on each pass through the same dry
             # stretch. Keep swatting to avoid the second street's patrol.
@@ -331,7 +350,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking):
         frame = frames[i*768:(i+1)*768]
         wanted = [(j % 32, j // 32, c) for j, c in enumerate(frame) if c]
         dx, dy = pixels[0][0]-wanted[0][0], pixels[0][1]-wanted[0][1]
-        if abs(dx-ami[0]) <= MAX_SHIFT and abs(dy-ami[1]) <= 21:
+        if abs(dx-ami[0]) <= MAX_SHIFT and abs(dy-ami[1]) <= 32:
             if pixels == [(x+dx, y+dy, c) for x, y, c in wanted]:
                 print('Complete RRB pose', i, 'at', dx, dy)
                 return
@@ -378,13 +397,13 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
         probes = (48, 65, 92, 113, 127)
         for y in (*probes, *(j for j in range(8, 200) if j not in probes)):
             v = y + y0 - (top & ~7)
-            if v < 8 or v >= (200 if top == 64 else 208):
+            if v < 8 or v >= (200 if top == BOTTOM else 208):
                 continue  # Exposed strip outside the RAM frame.
             for x in range(320):
                 u = x + left - (camera & ~7)
-                if u < 0 or u >= (320 if camera == 2240 else 328):
+                if u < 0 or u >= (320 if camera == RIGHT else 328):
                     continue
-                if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-21 <= y < ay+45:
+                if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-32 <= y < ay+56:
                     continue  # Ami is independently checked above.
                 overlay = 0
                 if fixed and ax <= x < ax+32 and ay <= y < ay+24:
@@ -400,11 +419,14 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
                     index = sky[y*320+x]
                     sky_count += 1
                 else:
-                    index = skyline[(y+y0//2)*512 + (x+left//2) % 512]
+                    # A high camera sees only sunset above the distant town.
+                    sy = max(48, y + y0//2 - 252)
+                    index = skyline[sy*512 + (x+left//2) % 512]
                     city_count += 1
                 if not matches(x, y, index):
                     return x, y, colors[index], image.getpixel((80+2*x, 88+2*y))
-        assert min(sky_count, city_count, front_count) > 0
+        # Tall facades can cover either rear span completely.
+        assert sky_count + city_count + front_count > 320*130
         print('Fixed sky, half-speed city and street verified at', left, y0,
               'pixels', sky_count, city_count, front_count)
         if fixed:
@@ -412,11 +434,11 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
 
     # The RAM dump and screenshot can differ by one step. All unmasked
     # pixels must agree with the same view, including the fractional edges.
-    for y0 in (top, *(top+d for n in range(1, 11) for d in (-n, n))):
-        if not 0 <= y0 <= 64:
+    for y0 in (top, *(top+d for n in range(1, 33) for d in (-n, n))):
+        if not 0 <= y0 <= BOTTOM:
             continue
         for left in (camera, *(camera+d for n in range(1, MAX_PAN+1) for d in (-n, n))):
-            if not 0 <= left <= 2240:
+            if not 0 <= left <= RIGHT:
                 continue
             mismatch = sample(left, y0)
             if mismatch is None:
@@ -437,27 +459,87 @@ def check_layers(ram, backdrop, camera, top):
         assert front == 0x1000 + ORIGIN - camera % 8, ('Street GOTOX', row, hex(front))
         if row == 1:
             continue  # The first row contains the wrapped HUD.
-        sx, sy = (0, 0) if row < 7 else (camera//2, top//2)
+        sx, sy = (0, 0) if row < 7 else (camera//2, top//2-252)
         first_y = 8*row - top % 8 + sy
         tile_y, offset = divmod(first_y+7, 8)
         token = struct.unpack_from('<H', ram, addr)[0]
         want = 0x1000 | ((7-offset) << 13) | (ORIGIN - sx % 8)
         assert token == want, ('Backdrop GOTOX', row, hex(token), hex(want))
-        if row == 25:
-            # Last row is obscured by the pavement or the lower border.
-            assert ram[addr+2:addr+84] == struct.pack('<41H', *([BLANK]*41))
-            continue
+        if row >= 7:
+            # Low source addresses repeat the flat sunset band. The
+            # extra bottom row can repeat the final strip of the town.
+            tile_y = min(28, max(7, tile_y))
         source = (tile_y-2)*256 + 2*((sx//8) % 64)
         assert 0 <= source and source+82 <= 0x1b00
         assert ram[addr+2:addr+84] == backdrop[source:source+82], ('Backdrop words', row)
+
+
+def projected_objects(ram, labels, camera, top):
+    # Derive all permitted changes to the clean page from 16-bit object
+    # positions. This catches stale fish or rat cells after a long fall.
+    def coord(lo, hi, i):
+        return ram[labels[lo]+i] + 256*ram[labels[hi]+i]
+
+    def stamp(x, y, width, height, first):
+        if -24 <= x - (camera & ~7) < 328 and 0 <= y - (top & ~7) < 208:
+            for j in range(height):
+                for i in range(width):
+                    cells[x//8+i, y//8+j] = first + j*width+i
+
+    cells = {}
+    for section in range(WIDTH//SECTION):
+        if not ram[labels['got']+section]:
+            x = coord('fishX', 'fishXHi', section)
+            y = coord('fishY', 'fishYHi', section)
+            stamp(x, y, 2, 1, 0x163e)
+        for i in (section*2+1, section*2):
+            x = coord('rats', 'ratHi', i)
+            y = coord('ratY', 'ratYHi', i)
+            if x != 0xffff:
+                stamp(x, y-24, 4, 4, 0x1b0 + 16*(i % 4))
+    return cells
+
+
+def check_cache(ram, files, labels, camera, top):
+    # At the two final stops the spare column or row would be outside
+    # the world. Else check all 41 x 25 cells, even the clipped edges.
+    count = 40 if camera == RIGHT else 41
+    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+    maps = [files[name] for name in ('L1MAP', 'L1LOW')]
+    overlays = projected_objects(ram, labels, camera, top)
+    used = set()
+    for row in range(1, 25 if top == BOTTOM else 26):
+        y = top//8 + row
+        page = PAGE+45*2 + row*STRIDE
+        screen = STREET + row*STRIDE
+        for col in range(count):
+            x = camera//8 + col
+            slot = (x % 48)*32 + y % 32
+            assert slot not in used, ('Overlapping cache cells', x, y)
+            used.add(slot)
+            # Map data is split at row 48. A logical ID selects one
+            # of the three tile files and one 64-byte glyph within it.
+            logical, = struct.unpack_from('<H', maps[y//48], (y % 48)*1024 + 2*x)
+            bank, glyph = divmod(logical-0x1000, 1024)
+            assert 0 <= bank < len(banks) and glyph*64 < len(banks[bank])
+            start = 0x40000 + slot*64
+            assert ram[start:start+64] == banks[bank][glyph*64:glyph*64+64], (
+                'Wrong cached pixels', x, y, hex(logical), hex(start))
+            expected = 0x1000 + slot
+            actual, = struct.unpack_from('<H', ram, page+2*col)
+            assert actual == expected, ('Wrong clean page cell', x, y, hex(actual), hex(expected))
+            visible, = struct.unpack_from('<H', ram, screen+2*col)
+            expected = overlays.get((x, y), expected)
+            assert visible == expected, ('Wrong foreground cell', x, y, hex(visible), hex(expected))
+    print('Checked', len(used), 'cache cells from world tile', camera//8, top//8+1)
 
 
 def check_collision(data, x, feet, grounded):
     # Test the simulation position, not the interpolated RRB position.
     # Each 16x16 byte contains four 8x8 quadrants, left to right then down.
     def surface(u, v):
-        assert 0 <= u < 2560 and 0 <= v < 264
-        cell = data[(v//16)*160 + u//16]
+        assert 0 <= u < WIDTH and 0 <= v < HEIGHT
+        cell = data[(v//16)*(WIDTH//16) + u//16]
         shift = 2*((u//8) % 2 + 2*((v//8) % 2))
         return (cell >> shift) & 3
 
@@ -470,23 +552,11 @@ def check_collision(data, x, feet, grounded):
                 surface(x+23, feet) == 2), ('No supporting tile', x, feet)
 
 
-def check_balcony(ram, labels):
-    # In the first street, the second rat patrols the awning 32 pixels
-    # above ground. Check its actual screen location and buffer selection.
-    x = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
-    assert 248 <= x <= 272
-    start = STREET + (208-24-64)//8*STRIDE + 2*(x//8)
-    for row in range(4):
-        actual = struct.unpack_from('<4H', ram, start+row*STRIDE)
-        first = 0x1c0+4*row
-        assert actual == tuple(range(first, first+4)), ('Balcony rat', x, row, actual)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
-    parser.add_argument('--wait', type=float, default=32, help='seconds for boot and disk load')
+    parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall',
@@ -516,45 +586,22 @@ def main():
     print(args.mode, 'camera', camera, top, 'world', world_x, word('feet'),
           'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
           'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
-    assert 0 <= world_x <= 2512 and world_x % 2 == 0 and get('room') == world_x//320
+    assert 0 <= world_x <= GOAL and world_x % 2 == 0 and get('room') == world_x//SECTION
     check_collision(files['L1COL'], world_x, word('feet'), get('grounded'))
     assert get('pan') in (0, 1, 255)
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'finish':
-        assert world_x == 2512 and get('room') == 7 and camera == 2240 and get('hp') > 0
-    if args.mode in ('title', 'rerun'):
-        assert camera == get('room') == world_x == 0 and top == 64
-        assert get('hp') == 3 and get('score') == 0 and word('feet') == 240
-        check_balcony(ram, labels)
-    assert 0 <= camera <= 2240 and 0 <= top <= 64
-    first = max(0, min(272, camera//8 - 3))
-    loads = struct.unpack_from('<H', ram, labels['columnLoads'])[0]
-    tiles = struct.unpack_from('<H', ram, labels['tileLoads'])[0]
-    print('First column', first, 'column fills', loads, 'tile transfers', tiles)
-    if args.mode in ('reverse', 'turn'):
-        assert loads > 48+first, 'No refills on reversal'
-    elif args.mode == 'restart':
-        assert first == camera == world_x == get('room') == 0 and top == 64
-        assert loads == 320+48 and get('hp') == 3 and get('score') == 0
-    else:
-        assert loads == 48+first
-    assert 1536 <= tiles <= loads*32
+        assert world_x == GOAL and get('room') == 7 and camera == RIGHT and get('hp') > 0
+    if args.mode in ('title', 'rerun', 'restart'):
+        assert camera == get('room') == world_x == 0 and top == BOTTOM
+        assert get('hp') == 3 and get('score') == 0 and word('feet') == GROUND
+        assert 50 <= get('rats') <= 144 and get('ratHi') == 0
+    assert 0 <= camera <= RIGHT and 0 <= top <= BOTTOM
     gfx = files['L1GFX']
     assert ram[0x58000:0x58f80] == gfx[:62*64]
-    assert ram[0x58f80:0x59000] == gfx[-128:]
+    assert ram[0x58f80:0x59000] == gfx[62*64:64*64]
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
-    for col in range(first, first+48):
-        ring = col % 48
-        assert struct.unpack_from('<H', ram, 0xa300+2*ring)[0] == col, ('owner', col)
-        for y in range(32):
-            idx = ring*32 + y
-            logical = struct.unpack_from('<H', files['L1MAP'], (y+1)*640 + 2*col)[0]
-            assert struct.unpack_from('<H', ram, 0x9700+2*idx)[0] == logical, ('tag', col, y)
-            src = (logical-0x1000)*64
-            dst = 0x40000 + idx*64
-            assert ram[dst:dst+64] == gfx[src:src+64], ('pixels', col, y)
-    count = 40 if camera == 2240 else 41
     for addr in (SCREEN, HUD_WRAP):
         token = 0x1000 | ((top & 7) << 13) | ORIGIN
         assert struct.unpack_from('<H', ram, addr)[0] == token, 'HUD fine offset'
@@ -565,27 +612,22 @@ def main():
         tail = struct.unpack_from('<H', ram, HUD_WRAP+2+2*col)[0]
         assert text in range(0x1600, 0x163e, 2) and tail == text+1
         assert ram[64*tail:64*(tail+1)] == bytes([1])*64
+    mask = (0xff << (top % 8)) & 0xff
+    assert word('maskData') == (0x98 | mask << 8), 'Wrong HUD mask'
     check_layers(ram, files['L1BACK'], camera, top)
-    for row in range(1, 25 if top == 64 else 26):
-        expected = b''.join(struct.pack('<H', 0x1000 + ((camera//8+x) % 48)*32 + row+top//8-1)
-                            for x in range(count))
-        page = PAGE+45*2+row*STRIDE
-        assert ram[page:page+2*count] == expected, f'Incorrect cached row {row}'
-        screen = STREET+row*STRIDE
-        words = struct.unpack_from(f'<{count}H', ram, screen)
-        for col, glyph in enumerate(words):
-            if row >= 8 and (0x1b0 <= glyph < 0x1f0 or glyph in (0x163e, 0x163f)):
-                continue  # Overlay slots occur only in the lower rows.
-            assert glyph == struct.unpack_from('<H', expected, col*2)[0], ('Street tile', col, row)
+    check_cache(ram, files, labels, camera, top)
     if args.mode == 'play':
-        assert world_x > 0 and word('feet') < 240 and not get('grounded'), 'Jump not captured'
-        assert camera == 0 and top == 64, 'Street jump moved the camera'
+        assert world_x > 0 and word('feet') < GROUND and not get('grounded'), 'Jump not captured'
+        assert camera == 0 and top == BOTTOM, 'Street jump moved the camera'
     if args.mode == 'scroll':
-        assert get('room') >= 1 and camera > 160, 'No right crossing'
+        assert get('room') == 1 and camera > 400, 'No right crossing'
         assert get('pan') == 1 and abs(centre-144) <= 2, 'Right look-ahead missing'
     if args.mode == 'reverse':
         assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
         assert get('pan') == 255 and abs(centre-176) <= 2, 'Left look-ahead missing'
+        # The returning camera passes under the first balcony rat.
+        rat = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
+        assert 392 <= rat <= 440 and camera <= rat <= camera+296
     # Only the five digital port bits come from our keypad script.
     # Xemu with sound disabled can hold the POTX (fire 2) bit high.
     digital = get('keys') & 31
@@ -594,23 +636,25 @@ def main():
         assert get('hp') == 2 and not get('hurt'), 'Expected one puddle hit and recovery'
         assert world_x == word('prevX') and get('pan') == 0
         if args.mode == 'bin':
-            assert world_x == 896 and word('feet') == 240, 'Bin side did not stop Ami'
+            assert world_x == 1448 and word('feet') == GROUND, 'Bin side did not stop Ami'
         else:
-            assert 920 <= world_x+12 < 944 and word('feet') == 216, 'Missed bin lid'
+            assert 1472 <= world_x+12 < 1496 and word('feet') == GROUND-24, 'Missed bin lid'
     if args.mode == 'turn':
         assert get('face') == 0 and not digital and get('pan') == 0
         assert abs(centre-144) <= 2, 'Repeated turns lost the right look-ahead'
     if args.mode == 'settle':
         assert get('face') == 5 and not digital and get('grounded')
         assert get('pan') == 0 and 116 <= centre <= 132, 'Camera drifted after short turn'
-        assert camera > 0 and top == 64 and world_x == word('prevX')
+        assert camera > 0 and top == BOTTOM and world_x == word('prevX')
     if args.mode == 'climb':
-        assert word('feet') == 112 and get('grounded') and 0 < top < 64 and top % 8
+        assert word('feet') == 472 and get('grounded') and 0 < top < 384 and top % 8
+        assert get('score') == 1, 'Missed the first fish'
     if args.mode in ('vertical', 'summit'):
         assert top == 0 and word('feet') < 65 and not get('grounded')
         assert bool(get('keys') & 8) == (args.mode == 'summit')
     if args.mode == 'fall':
-        assert 0 < top < 64 and get('vy') > 0 and get('keys') & 8
+        assert 128 < top < 440 and 12 < get('vy') <= 32 and get('keys') & 8
+        assert 256 < word('feet') < 584 and not get('grounded')
     frames = Path('gen/ami_frames.bin').read_bytes()
     poses = ami_lookup(files['AMIRRB'], frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses)

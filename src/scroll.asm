@@ -1,13 +1,14 @@
 // Stage 2g. The VIC-IV uses only the interpolated viewport.
 #import "camera.asm"
-coarseY: .byte 0
+coarseY: .word 0
 fineY: .byte 0
 cachedY: .byte $ff
-rowStartLo: .fill CW_ROWS-24, <(WORLD+i*PROJ_BYTES)
-rowStartHi: .fill CW_ROWS-24, >(WORLD+i*PROJ_BYTES)
+tileY: .byte 0
+rowStartLo: .fill 32, <(WORLD+i*PROJ_BYTES)
+rowStartHi: .fill 32, >(WORLD+i*PROJ_BYTES)
 
-// Translate camera to an even map byte offset in 0..560. Cache the
-// unmodified rows between tile crossings, including while reversing.
+// The full map lives in Attic RAM. Project only the visible rectangle
+// into the chip-RAM ring, including partial tiles on both axes.
 preparePage:
  jsr projectFrame
  lda viewY
@@ -22,6 +23,13 @@ preparePage:
  lda viewY
  and #$f8
  sta coarseY
+ sta tileY
+ lda viewY+1
+ sta coarseY+1
+ .for (var i=0; i<3; i++) {
+ lsr
+ ror tileY
+ }
  lda viewX
  and #$f8
  sta coarseX
@@ -43,99 +51,27 @@ preparePage:
  lda byteX
  and #$fe
  sta byteX
- // A vertical change only selects different projection rows.
  lda byteX
  cmp cached
- bne !columns+
+ bne !update+
  lda byteX+1
  cmp cached+1
- bne !columns+
- lda coarseY
+ bne !update+
+ lda tileY
  cmp cachedY
- bne !reload+
+ bne !update+
  rts
-!columns:
+!update:
+ lda viewX+1
+ lsr
+ sta firstSection
  jsr cacheWindow
-!reload:
- lda coarseY
+ lda tileY
  sta cachedY
  lda byteX
  sta cached
  lda byteX+1
  sta cached+1
- // Never fetch a 41st column past the end of the last row.
- ldx #82
- cmp #>((CW_ROOMS-1)*80)
- bne !count+
- lda byteX
- cmp #<((CW_ROOMS-1)*80)
- bne !count+
- ldx #80
-!count:
- stx mapCount
- // Row zero in the projection represents row one in the level.
- lda coarseY
- lsr
- lsr
- lsr
- tax
- clc
- lda ringByte
- adc rowStartLo,x
- sta mapSrc
- lda #0
- adc rowStartHi,x
- sta mapSrc+1
- lda #<(PAGE+PITCH+2*STREET_SLOT)
- sta mapDst
- lda #>(PAGE+PITCH+2*STREET_SLOT)
- sta mapDst+1
- // At the lower stop, row 25 is invisible and beyond the map.
- ldx #25
- lda coarseY
- cmp #CAMERA_BOTTOM
- bne !row+
- dex
-!row:
- lda #>mapJob
- sta $d701
- lda #<mapJob
- sta $d705
- clc
- lda mapSrc
- adc #<PROJ_BYTES
- sta mapSrc
- lda mapSrc+1
- adc #>PROJ_BYTES
- sta mapSrc+1
- clc
- lda mapDst
- adc #PITCH
- sta mapDst
- bcc !+
- inc mapDst+1
-!:
- dex
- bne !row-
- // Visit at most two sections, chosen from the viewport, not Ami.
- lda byteX
- ldy byteX+1
- ldx #0
-!divide:
- cpy #0
- bne !subtract+
- cmp #80
- bcc !found+
-!subtract:
- sec
- sbc #80
- bcs !+
- dey
-!:
- inx
- jmp !divide-
-!found:
- stx firstSection
  rts
 
 // A/Y = world X in pixels. Subtract the padded camera origin before
@@ -167,6 +103,12 @@ drawSection:
  sec
  sbc coarseY
  sta yy
+ lda fishYHi,x
+ sbc coarseY+1
+ bne !rats+
+ lda yy
+ cmp #208
+ bcs !rats+
  jsr address
  lda section
  asl
@@ -192,14 +134,24 @@ drawSection:
  bmi !skip+
  jsr project
  bcs !skip+
+ // Clip in world coordinates before selecting the 8-bit actor row.
  lda ratY,x
  sec
  sbc #24
+ sta yy
+ lda ratYHi,x
+ sbc #0
+ tay
  sec
+ lda yy
  sbc coarseY
+ sta yy
+ tya
+ sbc coarseY+1
+ bne !skip+
+ lda yy
  cmp #208
  bcs !skip+
- sta yy
  txa
  and #3
  tay

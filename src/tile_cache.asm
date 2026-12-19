@@ -1,16 +1,11 @@
-// Stage 2e. Each of the 48 column slots owns 32 consecutive FCM tiles.
-// A column tag protects every resident row during vertical scrolling.
-// Logical words remain in Attic RAM. Only changed slots fetch 64 bytes.
-.const COL_TAGS = $a300
-.const TILE_TAGS = $9700
+// Stage 2i. A world cell (x,y) uses slot (x mod 48)*32 + y mod 32.
+// Store the current rectangle in chip RAM. New rows and columns come
+// directly from Attic RAM, with no disk access after startup.
 .const RING_BYTES = CACHE_COLS*2
-.const LAST_WINDOW = CW_ROOMS*40-CACHE_COLS
 .label projection = SCRATCH
-.if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 33) { .error "Check ring geometry" }
+.if (ATLAS != $40000 || CACHE_COLS != 48 || CW_ROWS != 96) { .error "Check ring geometry" }
 .if (ATLAS + CACHE_COLS*32*64 != FONT || FONT+62*64 != FISH) { .error "Cache overlaps pinned glyphs" }
-.if (FISH + CW_FISH_COUNT*64 > WORLD || WORLD+32*PROJ_BYTES > $60000) { .error "Projection overflow" }
-.if ($8000+CW_LEN_ACTORS > TILE_TAGS || TILE_TAGS+CACHE_COLS*64 != COL_TAGS || COL_TAGS+$100 > $a400) { .error "Tag overlap" }
-.if (CW_FISH_FIRST < 62 || (CW_FISH_FIRST+CW_FISH_COUNT)*64 > CW_LEN_GFX) { .error "Invalid pinned fish" }
+.if (FISH + 2*64 != WORLD || WORLD+32*PROJ_BYTES > BACKDROP) { .error "Projection overflow" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
 .macro FromAttic(source,dest,count) {
@@ -29,26 +24,16 @@
 }
 
 initCache:
- // Run once, after KERNAL I/O. Restarting a round keeps all valid tags.
+ // Run once, after KERNAL I/O. A new round invalidates the viewport.
  // RUN after returning to BASIC reuses the loaded PRG and descriptors.
  lda #0
  sta ringRow
- sta columnLoads
- sta columnLoads+1
  sta tileLoads
  sta tileLoads+1
  lda #<WORLD
  sta projectDst
  lda #>WORLD
  sta projectDst+1
- lda #$ff
- ldx #0
-!invalidate:
- .for(var page=0;page<13;page++){
- sta TILE_TAGS+256*page,x
- }
- inx
- bne !invalidate-
  CacheRun(fontJob)
  CacheRun(fishJob)
  // Both copies of each projection row are identical. A row DMA can
@@ -88,9 +73,8 @@ initCache:
  bne !row-
  rts
 
-// The visible 41 columns fit inside a clamped 48-column window.
-// Bias the spare columns three to the left and four to the right.
-// byteX is twice the first visible world column, up to 560.
+// A pan can add a single column and multiple rows in one frame.
+// On a reset or teleport the same code fills the complete rectangle.
 cacheWindow:
  lda byteX+1
  tax
@@ -108,194 +92,208 @@ cacheWindow:
  jmp !mod-
 !found:
  sta ringByte
+ ldx #82
  lda byteX+1
- lsr
- sta worldCol+1
+ cmp #>(CAMERA_MAX/4)
+ bne !width+
  lda byteX
- ror
- sta worldCol
- // Find the number of columns to the left of the visible edge.
- ldy #3
- lda worldCol+1
- bne !right+
- lda worldCol
- cmp #3
- bcs !right+
- tay
- jmp !position+
-!right:
- lda worldCol+1
- cmp #>(LAST_WINDOW+3)
- bcc !position+
- bne !clamp+
- lda worldCol
- cmp #<(LAST_WINDOW+3)
- bcc !position+
-!clamp:
- lda worldCol
+ cmp #<(CAMERA_MAX/4)
+ bne !width+
+ ldx #80
+!width:
+ stx mapCount
+ // In overlapping rows fetch nothing, the left or right edge,
+ // or a full row according to the horizontal displacement.
+ lda #0
+ sta edgeOffset
+ sta edgeBytes
  sec
- sbc #<LAST_WINDOW
- tay
-!position:
- sty beforeView
- sec
- lda worldCol
- sbc beforeView
- sta worldCol
- bcs !+
- dec worldCol+1
-!:
- tya
- asl
- sta beforeView
- sec
- lda ringByte
- sbc beforeView
- bcs !+
- adc #RING_BYTES
-!:
+ lda byteX
+ sbc cached
  tax
- lda #CACHE_COLS
- sta pendingCols
-!next:
- lda COL_TAGS,x
- cmp worldCol
- bne !miss+
- lda COL_TAGS+1,x
- cmp worldCol+1
- beq !hit+
-!miss:
- stx slotByte
- jsr loadColumn
- ldx slotByte
- // Publish the new owner only after all 32 cells are ready.
- lda worldCol
- sta COL_TAGS,x
- lda worldCol+1
- sta COL_TAGS+1,x
-!hit:
- inc worldCol
- bne !+
- inc worldCol+1
-!:
- inx
- inx
- cpx #RING_BYTES
+ lda byteX+1
+ sbc cached+1
+ beq !positive+
+ cmp #$ff
+ bne !full+
+ cpx #$fe
+ beq !one+
+ bne !full+
+!positive:
+ cpx #0
+ beq !begin+
+ cpx #2
+ bne !full+
+ lda mapCount
+ cmp #80
+ beq !begin+
+ lda #80
+ sta edgeOffset
+!one:
+ lda #2
+ bne !length+
+!full:
+ lda mapCount
+!length:
+ sta edgeBytes
+!begin:
+ lda tileY
+ sta worldRow
+ clc
+ adc #25
+ cmp #CW_ROWS
+ bcc !limit+
+ lda #(CW_ROWS-1)
+!limit:
+ sta lastRow
+ lda #<(PAGE+PITCH+2*STREET_SLOT)
+ sta mapDst
+ lda #>(PAGE+PITCH+2*STREET_SLOT)
+ sta mapDst+1
+!row:
+ inc worldRow
+ jsr fillRow
+ // Project the same physical cells into the actor-free page.
+ lda worldRow
+ and #31
+ tax
+ lda rowStartLo,x
+ clc
+ adc ringByte
+ sta mapSrc
+ lda rowStartHi,x
+ adc #0
+ sta mapSrc+1
+ CacheRun(mapJob)
+ clc
+ lda mapDst
+ adc #PITCH
+ sta mapDst
  bcc !+
- ldx #0
+ inc mapDst+1
 !:
- dec pendingCols
- bne !next-
+ lda worldRow
+ cmp lastRow
+ bne !row-
  rts
 
-loadColumn:
- inc columnLoads
- bne !+
- inc columnLoads+1
-!:
- // Skip map row zero, which is permanently behind the HUD.
- lda worldCol
- asl
- sta indexSrc
- lda worldCol+1
- rol
- sta indexSrc+1
+fillRow:
+ lda worldRow
+ sec
+ sbc cachedY
+ beq !new+
+ cmp #26
+ bcs !new+
+ lda edgeBytes
+ bne !strip+
+ rts
+!strip:
+ sta indexJob+7
+ lda edgeOffset
+ jmp !offset+
+!new:
+ lda mapCount
+ sta indexJob+7
+ lda #0
+!offset:
+ tax
  clc
- lda indexSrc
- adc #<ROW_BYTES
- sta indexSrc
- lda indexSrc+1
- adc #>ROW_BYTES
- sta indexSrc+1
- // X = twice the ring slot. Each column spans $800 bytes of chip
- // graphics and 64 bytes of logical tile tags. Neither crosses a bank.
+ adc ringByte
+ cmp #RING_BYTES
+ bcc !slot+
+ sbc #RING_BYTES
+!slot:
+ sta slotByte
+ // The two 48 KiB files meet at the bank boundary after row 47.
  txa
+ clc
+ adc byteX
+ sta indexSrc
+ lda byteX+1
+ adc #0
+ sta indexSrc+1
+ lda worldRow
+ cmp #48
+ lda #0
+ rol
+ sta indexSrc+2
+ lda worldRow
  asl
  asl
+ clc
+ adc #$40
+ clc
+ adc indexSrc+1
+ sta indexSrc+1
+ CacheRun(indexJob)
+
+ // Split the 11-bit cache slot into the bank, page and byte for DMA.
+ lda worldRow
+ and #3
+ ror
+ ror
+ ror
+ and #$c0
+ sta fetchDst
+ lda worldRow
+ and #31
+ lsr
+ lsr
+ sta rowPage
+ ldy #0
+!cell:
+ lda slotByte
+ asl
+ asl
+ ora rowPage
  sta fetchDst+1
  lda #4
  adc #0
  sta fetchDst+2
- txa
- lsr
- lsr
- lsr
- clc
- adc #>TILE_TAGS
- sta $fb
- txa
- asl
- asl
- asl
- asl
- asl
- sta $fa
- lda #0
- sta fetchDst
- tay
-!row:
- CacheRun(indexJob)
- lda ($fa),y
- cmp sourceWord
- bne !miss+
- iny
- lda ($fa),y
- cmp sourceWord+1
- beq !hit+
- dey
-!miss:
- // Convert the original $1000-based logical ID to a byte offset.
- lda sourceWord
- sta ($fa),y
+ // The 12 low bits of the logical word identify a tile in Attic RAM.
+ lda SCRATCH,y
  ror
  ror
  ror
  and #$c0
  sta fetchSrc
- iny
- lda sourceWord+1
- sta ($fa),y
- and #3
- sta fetchSrc+1
- lda sourceWord
- lsr fetchSrc+1
+ lda SCRATCH+1,y
+ and #15
+ sta fetchSrc+2
+ lda SCRATCH,y
+ lsr fetchSrc+2
  ror
- lsr fetchSrc+1
+ lsr fetchSrc+2
  ror
  sta fetchSrc+1
  CacheRun(fetchJob)
  inc tileLoads
- bne !hit+
+ bne !+
  inc tileLoads+1
-!hit:
- clc
- lda indexSrc
- adc #<ROW_BYTES
- sta indexSrc
- lda indexSrc+1
- adc #>ROW_BYTES
- sta indexSrc+1
- clc
- lda fetchDst
- adc #64
- sta fetchDst
- bcc !+
- inc fetchDst+1
 !:
+ lda slotByte
+ clc
+ adc #2
+ cmp #RING_BYTES
+ bcc !+
+ lda #0
+!:
+ sta slotByte
  iny
- cpy #64
- bne !row-
+ iny
+ cpy indexJob+7
+ bne !cell-
  rts
 
-columnLoads: .word 0
-tileLoads: .word 0
 ringRow: .byte 0
+edgeOffset: .byte 0
+edgeBytes: .byte 0
+worldRow: .byte 0
+lastRow: .byte 0
+rowPage: .byte 0
 ringByte: .byte 0
-beforeView: .byte 0
 slotByte: .byte 0
-pendingCols: .byte 0
-worldCol: .word 0
-sourceWord: .word 0
+tileLoads: .word 0
 projectJob:
  .byte $0a,0,0
  .word PROJ_BYTES,projection
@@ -304,8 +302,8 @@ projectDst: .word WORLD & $ffff
  .byte WORLD >> 16
  .word 0
 fontJob: FromAttic($8000000,FONT,62*64)
-fishJob: FromAttic($8000000+CW_FISH_FIRST*64,FISH,CW_FISH_COUNT*64)
-indexJob: FromAttic($8200000,sourceWord,2)
+fishJob: FromAttic($8000000+62*64,FISH,2*64)
+indexJob: FromAttic($8204000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9
 .label fetchSrc = fetchJob+9

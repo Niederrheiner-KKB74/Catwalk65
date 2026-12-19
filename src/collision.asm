@@ -4,7 +4,7 @@
 .const ONE_WAY = 1
 .const SOLID = 2
 .const WATER = 3
-.const META_WIDTH = CW_ROOMS*20
+.const META_WIDTH = CW_COLS/2
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
 rowBaseLo: .fill META_ROWS, <(COLLISION+i*META_WIDTH)
@@ -184,7 +184,12 @@ land:
  inc grounded
  jmp collect
 fall:
+ // Keep deep drops within the PAL interpolator and the camera travel.
+ lda vy
+ cmp #32
+ beq !terminal+
  inc vy
+!terminal:
  jmp collect
 
 // A rising head only hits the underside of solid tiles. Scan the

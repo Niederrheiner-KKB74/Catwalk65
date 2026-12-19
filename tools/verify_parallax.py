@@ -1,4 +1,4 @@
-"""Check Stage 2h1's assembled rear RRB span throughout the camera range.
+"""Check Stage 2i's assembled rear RRB span throughout the camera range.
 
 Run from build/. Compare every stored vertical glyph pair to the raw
 art and independently exercise all horizontal and vertical positions.
@@ -20,6 +20,7 @@ def verify():
     assert sky[8*320:16*320] == bytes([1])*(8*320)
     assert data[128:256] == bytes(128)
     assert len(set(sky[49*320:] + town[48*512:88*512])) == 1
+    assert town[216*512:224*512] == town[224*512:]
     for row in range(2, 29):
         art, width = (sky, 320) if row < 7 else (town, 512)
         for col in range(41 if row < 7 else 104):
@@ -44,7 +45,7 @@ def verify():
             assert (size, bank, target, modulo) == (82, 5, 0, 0)
             assert 0xa800 <= src <= 0xc300-size
             row, slot = divmod(dst-0x5600, 192)
-            assert 2 <= row <= 24 and slot == 2
+            assert 2 <= row <= 25 and slot == 2
             offset = src-0xa800
             self[dst:dst+size] = data[offset:offset+size]
             self.transfers += 1
@@ -64,40 +65,53 @@ def verify():
         raise AssertionError((name, hex(cpu.pc)))
 
     def sweep():
-        for x in range(2241):
-            yield x, 64
-        for y in range(65):
+        for x in range(3777):
+            yield x, 568
+        for y in range(568, -1, -1):
             # Cross a 512-pixel skyline wrap in both directions.
             yield 1023 + (y % 2), y
-        for x in range(2240, -1, -1):
+        for x in range(3776, -1, -1):
             yield x, 0
+        for y in range(569):
+            yield 3776, y
 
     call('initDepth')
     assert ram.transfers == 5
     last = None
     for x, y in sweep():
         ram[labels['viewX']:labels['viewX']+2] = x.to_bytes(2, 'little')
-        ram[labels['viewY']] = y
+        ram[labels['viewY']:labels['viewY']+2] = y.to_bytes(2, 'little')
         ram[labels['fineY']] = y % 8
         before = ram.transfers
         call('depthPage')
         call('streetTokens')
-        coarse = (x//16 % 64, (y//2-y%8+7)//8)
-        assert ram.transfers-before == (0 if coarse == last else 18)
+        coarse = (x//16 % 64, (y//2-252-y%8+7)//8)
+        assert ram.transfers-before == (0 if coarse == last else 19)
         last = coarse
         for row in range(1, 26):
             street, = unpack_from('<H', ram, 0x4000+row*192+88)
             assert street == 0x1000 + 7-x%8
-            if row in (1, 25):
+            if row == 1:
                 continue
             offset = 0x5600+row*192
             token, = unpack_from('<H', ram, offset)
-            hx, hy = (0, 0) if row < 7 else (x//2, y//2)
+            hx, hy = (0, 0) if row < 7 else (x//2, y//2-252)
             line = 8*row-y%8+hy
-            ref = ((line+7)//8-2)*256+2*(hx//8 % 64)
+            source = (line+7)//8
+            if row >= 7:
+                source = min(28, max(7, source))
+            ref = (source-2)*256+2*(hx//8 % 64)
             assert token == (0x1000 | 7-hx%8 | (-line % 8) << 13)
             assert ram[offset+2:offset+84] == data[ref:ref+82], (x, y, row)
-    print('All 2,241 X positions in both directions and all 65 Y positions OK')
+            # Independently compare every visible town scanline to the raw
+            # plane during the descent, including row 25's partial glyphs.
+            if x == 3776 and row >= 7:
+                for dy in range(min(8, 200-8*row+y%8)):
+                    screen = 8*row-y%8+dy
+                    want = max(48, screen+y//2-252)
+                    actual = 8*source-(token >> 13)+dy
+                    assert town[actual*512:actual*512+512] == town[want*512:want*512+512]
+    print('All 3,777 X positions and all 569 Y positions in both directions OK')
 
 
 if __name__ == '__main__':

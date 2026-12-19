@@ -1,9 +1,10 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage2h1.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage2i.md for Xemu.
 """
 import re
+import struct
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
 import d81
@@ -11,10 +12,13 @@ import d81
 # An independent expectation, including the addresses and the on-disk order.
 SLOTS = {
     'L1GFX':  (0x8000000, None, 'tiles.bin'),
-    'L1MAP':  (0x8200000, None, 'maps.bin'),
+    'L1GFX2': (0x8010000, None, 'tiles2.bin'),
+    'L1GFX3': (0x8020000, None, 'tiles3.bin'),
+    'L1MAP':  (0x8204000, None, 'maps.bin'),
+    'L1LOW':  (0x8210000, None, 'lower.bin'),
     'ACTORS': (0x8300000, 0x8000, 'actors.bin'),
     'AMIRRB': (0x8302000, 0x12000, 'ami_rrb.bin'),
-    'L1COL':  (0x8210000, 0x8500, 'collision.bin'),
+    'L1COL':  (0x8230000, 0x8500, 'collision.bin'),
     'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
 }
 
@@ -30,9 +34,18 @@ def assets():
         files[name] = d81.read_file(disk, name)
         expected = Path('gen', SLOTS[name][2]) if i else Path('CATWALK.PRG')
         assert files[name] == expected.read_bytes()
+    valid = set()
+    for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3')):
+        n = len(files[name])
+        assert 0 < n < 65536 and n % 64 == 0
+        start = 0x1000 + 1024*i
+        valid.update(range(start, start+n//64))
+    for name in ('L1MAP', 'L1LOW'):
+        assert len(files[name]) == 48 * 1024
+        assert set(struct.unpack('<24576H', files[name])) <= valid, name
     assert len(files['ACTORS']) == 1152
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
-    assert len(files['L1COL']) == 160 * 17
+    assert len(files['L1COL']) == 256 * 48
     assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
@@ -89,6 +102,10 @@ class StartupRam(list):
             self[dst:dst+n] = self[src:src+n]
 
 
+def fault_suffix(name):
+    return name.removeprefix('L1').removeprefix('AMI').lower()
+
+
 def boot(files, labels, fault='', device=8):
     ram = StartupRam(fault)
     ram.expected = files
@@ -102,7 +119,9 @@ def boot(files, labels, fault='', device=8):
     active = opened = bank_set = False
     output = bytearray()
     names = []
-    for _ in range(4500000):
+    # Allow for CHRIN, READST and the checksum loop for each byte,
+    # plus a fixed setup allowance. The full disk exceeds 300 KiB.
+    for _ in range(20000 + 40*sum(len(files[f]) for f in SLOTS)):
         pc = cpu.pc
         if pc in (0xfff, labels['game_start']):
             break
@@ -129,17 +148,15 @@ def boot(files, labels, fault='', device=8):
             names.append(name)
         elif pc == 0xffc0:
             assert not opened
-            if fault == 'open' or (name, fault) in (('L1COL', 'missing_col'),
-                                                     ('L1BACK', 'missing_back')):
+            suffix = fault_suffix(name)
+            if fault == 'open' or fault == f'missing_{suffix}':
                 cpu.p |= cpu.CARRY
             else:
                 opened = True
                 data = files[name]
-                if (name, fault) in (('L1GFX', 'corrupt_gfx'), ('AMIRRB', 'corrupt_rrb'),
-                                     ('L1COL', 'corrupt_col'), ('L1BACK', 'corrupt_back')):
-                    # Check the final byte in Attic RAM and all three chip banks.
+                if fault == f'corrupt_{suffix}':
                     data = data[:-1] + bytes([data[-1] ^ 1])
-                if (name, fault) in (('L1COL', 'short_col'), ('L1BACK', 'short_back')):
+                if fault == f'short_{suffix}':
                     data = data[:-1]
                 if name == 'L1MAP':
                     if fault == 'short':
@@ -181,7 +198,7 @@ def boot(files, labels, fault='', device=8):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 2H1 - ATTIC OK' in text
+        assert 'CATWALK65 2I - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -200,22 +217,49 @@ def boot(files, labels, fault='', device=8):
     return ram
 
 
+def small_fixture(files, labels):
+    """Keep the original loader code, names, number of banks and addresses.
+
+    After the full disk boot, repeat failure paths with fewer page loops.
+    Use two pages and retain any partial page, patching just the lengths
+    and sums in a private copy of the descriptors. The real PRG is untouched.
+    """
+    program = bytearray(files['CATWALK'])
+    result = {}
+    for i, name in enumerate(SLOTS):
+        data = files[name]
+        offset = labels['ld_table'] - 0x2001 + 2 + i*13 + 9
+        assert struct.unpack_from('<HH', program, offset) == (len(data), sum(data) & 0xffff)
+        data = data[:512 + len(data) % 256]
+        struct.pack_into('<HH', program, offset, len(data), sum(data) & 0xffff)
+        result[name] = data
+    result['CATWALK'] = bytes(program)
+    return result
+
+
 if __name__ == '__main__':
     files, labels = assets(), symbols()
-    for device in (0, 8, 9):
+    boot(files, labels)
+    print('Full disk, nine SEQ files, all DMA destinations and read-back checks OK')
+    files = small_fixture(files, labels)
+    for device in (0, 9):
         boot(files, labels, device=device)
-    for fault, error in [
-        ('no attic', 'REQUIRES ATTIC RAM'), ('open', 'DISK ERROR: L1GFX'),
+    faults = [
+        ('no attic', 'CATWALK65 REQUIRES ATTIC RAM'), ('open', 'DISK ERROR: L1GFX'),
         ('chkin', 'DISK ERROR: L1GFX'), ('read', 'DISK ERROR: L1GFX'),
         ('short', 'WRONG SIZE: L1MAP'), ('page', 'WRONG SIZE: L1MAP'),
         ('long', 'WRONG SIZE: L1MAP'), ('corrupt', 'CHECKSUM ERROR: L1MAP'),
-        ('corrupt_gfx', 'CHECKSUM ERROR: L1GFX'), ('corrupt_rrb', 'CHECKSUM ERROR: AMIRRB'),
-        ('missing_col', 'DISK ERROR: L1COL'), ('short_col', 'WRONG SIZE: L1COL'),
-        ('corrupt_col', 'CHECKSUM ERROR: L1COL'),
-        ('missing_back', 'DISK ERROR: L1BACK'), ('short_back', 'WRONG SIZE: L1BACK'),
-        ('corrupt_back', 'CHECKSUM ERROR: L1BACK'), ('bank5', 'CHECKSUM ERROR: L1BACK')
-    ]:
+        ('bank5', 'CHECKSUM ERROR: L1BACK')
+    ]
+    for name in SLOTS:
+        suffix = fault_suffix(name)
+        if name != 'L1GFX':
+            faults.append((f'missing_{suffix}', f'DISK ERROR: {name}'))
+        if name != 'L1MAP':
+            faults.append((f'short_{suffix}', f'WRONG SIZE: {name}'))
+            faults.append((f'corrupt_{suffix}', f'CHECKSUM ERROR: {name}'))
+    for fault, error in faults:
         result = boot(files, labels, fault)
-        assert error in result, result
+        assert error in result.splitlines(), result
         print(f'{fault}: {error}')
-    print('Stage 2h1 loader OK')
+    print(f'Stage 2i loader OK, {len(faults)} simulated errors rejected with short fixtures')

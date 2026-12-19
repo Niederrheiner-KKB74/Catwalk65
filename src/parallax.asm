@@ -1,4 +1,4 @@
-// Stage 2h1. Two RRB spans behind Ami, using the same transparent
+// Stage 2i. Two RRB spans behind Ami, using the same transparent
 // FCM and GOTOX technique as src/ami_rrb.asm. The rear span changes
 // source at the flat horizon. The visible sky never follows the camera.
 // Each backdrop index row occupies a page, with a duplicated city tail
@@ -6,7 +6,9 @@
 .const SKY_ROW = 2
 .const CITY_ROW = 7
 .const CITY_PAGE = (>BACKDROP) + CITY_ROW-SKY_ROW
+.const CITY_LAST = CITY_PAGE+21
 .if (STREET_SLOT != 45 || BIAS != 7 || (BACKDROP & 255) != 0) { .error "Parallax layout mismatch" }
+.if (CAMERA_BOTTOM != 568 || CITY_LAST > 255) { .error "Check skyline origin and directory bounds" }
 
 initDepth:
  lda #$ff
@@ -19,14 +21,16 @@ initDepth:
  ldx #SKY_ROW
 !row:
  jsr depthRow
+ inc backSrc+1
  inx
  cpx #CITY_ROW
  bne !row-
  rts
 
 // The VIC starts each row at 8*r - fineY. The skyline must start at
-// that screen line + floor(viewY/2). Round up to the next glyph and
-// use the GOTOX offset to read back the remaining zero to seven lines.
+// that line + floor(viewY/2) - 252. This preserves Stage 2h1's +32 at
+// ground level and moves the skyline down as Ami climbs. Add 256 and
+// round up with +7, then subtract 32 directory pages after the divide.
 depthPage:
  lda viewX
  and #7
@@ -37,27 +41,34 @@ depthPage:
  and #7
  eor #BIAS
  sta cityX
- lda viewY
- lsr
- sta cityY
- lda fineY
+ lda #11
  sec
- sbc cityY
+ sbc fineY
+ sta cityY
+ lda viewY+1
+ lsr
+ tax
+ lda viewY
+ ror
+ clc
+ adc cityY
+ sta cityY
+ txa
+ adc #0
+ lsr
+ lda cityY
+ ror
+ lsr
+ lsr
+ clc
+ adc #(CITY_PAGE-32)
+ sta backSrc+1
+ lda cityY
  and #7
+ eor #7
  tax
  lda hudShift,x
  sta cityShift
- lda cityY
- clc
- adc #7
- sec
- sbc fineY
- lsr
- lsr
- lsr
- clc
- adc #CITY_PAGE
- sta backSrc+1
  // Half-speed city wraps every 1024 camera pixels.
  lda viewX
  sta backSrc
@@ -79,12 +90,25 @@ depthPage:
  sta lastCityCol
  lda backSrc+1
  sta lastCityRow
+ tay
  ldx #CITY_ROW
 !row:
+ // Repeat the solid horizon above the skyline. At the lower stop,
+ // the extra partial row can reuse the town's last two identical strips.
+ tya
+ cmp #CITY_PAGE
+ bcs !+
+ lda #CITY_PAGE
+!:
+ cmp #(CITY_LAST+1)
+ bcc !+
+ lda #CITY_LAST
+!:
+ sta backSrc+1
  jsr depthRow
+ iny
  inx
- // Row 25 is entirely behind opaque pavement or below the border.
- cpx #25
+ cpx #26
  bne !row-
 !tokens:
  ldx #SKY_ROW
@@ -127,7 +151,6 @@ depthRow:
  sta $d701
  lda #<backJob
  sta $d705
- inc backSrc+1
  rts
 
 // The last left guard doubles as a token. Compose the rat blocks

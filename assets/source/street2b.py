@@ -1,179 +1,137 @@
-"""Ami's street, drawn at native resolution. Reuse Stage 1's font and icons."""
+"""Stage 2i. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
 
 from PIL import Image, ImageDraw
+
 import backdrop
-from street_layout import BALCONIES, BINS, RISE, STREET, collision_map, patrols
+import facades
+from street_layout import (BALCONIES, BINS, GROUND, HEIGHT, HOUSES, SECTION,
+                           STREET, WIDTH, collision_map, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
-# Wall shadow, midtone, lit edge, shutter. Dusk palette from street.py.
-PAINT = [(27, 28, 29, 16), (24, 25, 26, 13), (2, 17, 18, 1),
-         (3, 4, 5, 27)]
-WIDTH = len(STREET) * 320
-city = Image.new('P', (WIDTH, 200), 0)
-draw = ImageDraw.Draw(city)
+world = Image.new('L', (WIDTH, HEIGHT))
+pen = ImageDraw.Draw(world)
 
 
 def box(x, y, w, h, color):
-    draw.rectangle((x, y, x+w-1, y+h-1), color)
+    pen.rectangle((x, y, x+w-1, y+h-1), color)
 
 
-def street_details(x, n):
-    # Index zero lets the rear RRB span show through gaps in the street.
-    if n in (1, 5, 7):
-        # String of multi-colour bulbs across the alley.
-        for i in range(120):
-            u, v = x+88+i, 60-(i-60)**2//144
-            box(u, v, 1, 1, 2)
-            if i % 12 == 0:
-                box(u-1, v+1, 3, 2, 2)
-                box(u-2, v+3, 5, 3, [8, 21, 19, 23][(i//12) % 4])
-                box(u-1, v+6, 3, 1, 8)
-    box(x, 128, 320, 48, 30)
-    for u in range(x, x+320, 8):
-        box(u, 145, 7, 31, 2)
-        box(u, 145, 7, 2, 31)
-
-
-def window(x, y, lit, shutter, flowers):
-    # Recessed double sash, open shutters and stone sill.
-    box(x-8, y, 48, 40, shutter)
-    for u in (x-7, x+33):
-        for v in range(y+3, y+38, 4):
-            box(u, v, 6, 1, 30)
-    box(x, y, 32, 40, 1)
-    box(x+2, y+2, 28, 36, 24)
-    box(x+3, y+3, 26, 34, 7 if lit else 17)
-    box(x+3, y+3, 26, 8, 8 if lit else 18)
-    for u in (x+3, x+25):
-        box(u, y+14, 4, 23, 22 if lit else 16)
-    box(x+15, y+2, 2, 36, 1)
-    box(x+2, y+11, 28, 3, 1)
-    box(x-3, y+40, 38, 4, 1)
-    box(x-3, y+40, 38, 2, 10)
-    if flowers:
-        box(x, y+34, 32, 7, 13)
-        box(x, y+35, 32, 3, 25)
-        for i in range(5):
-            u, v = x+2+6*i, y+29+(i % 2)*2
-            box(u-1, v+1, 6, 4, 17)
-            box(u, v, 3, 3, 19)
-            box(u+2, v-2, 3, 3, 21 if i % 2 else 23)
-
-
-def facade(x, w, roof, style, n):
-    dark, wall, edge, shutter = PAINT[style]
-    box(x, roof, w, 176-roof, dark)
-    box(x+4, roof, w-8, 168-roof, wall)
-    for y in range(roof+24, 168, 16):
-        for u in range(x+8, x+w-16, 32):
-            box(u, y, 7, 2, dark)
-            box(u+8, y+3, 5, 2, edge)
-    # Chimney, slate courses, eaves, masonry bands and downpipe.
-    box(x+24, roof-16, 16, 16, dark)
-    box(x+22, roof-16, 20, 3, 1)
-    box(x+24, roof-13, 3, 13, edge)
-    box(x, roof, w, 20, 1)
-    for y in range(roof+2, roof+16, 4):
-        box(x+2, y, w-4, 3, 30)
-        for u in range(x+4, x+w-4, 8):
-            box(u, y, 1, 2, 3)
-    box(x, roof+16, w, 2, edge)
-    box(x, 104, w, 4, dark)
-    box(x, 104, w, 1, edge)
-    for u in (x+2, x+w-6):
-        box(u, roof+20, 4, 156-roof, 1)
-        box(u+1, roof+20, 1, 156-roof, 11)
-    if style == 1:
-        # Dutch stepped gable and an attic light.
-        u = x+w//2
-        for i in range(4):
-            box(u-32+8*i, roof+8-8*i, 64-16*i, 10, wall)
-            box(u-32+8*i, roof+8-8*i, 64-16*i, 2, edge)
-        # Leave the roof line clear for the top awning.
-        box(u-8, roof-14, 16, 14, 1)
-        for dx in (-6, 1):
-            box(u+dx, roof-12, 5, 10, 8)
-    for i, u in enumerate((x+16, x+w-48)):
-        window(u, roof+24, (i+n) % 3 != 1, shutter, i == n % 2)
-        window(u, 120, i != n % 2, shutter, False)
-    if style == 2:
-        # Wrought iron balconies.
-        for u in (x+8, x+w-56):
-            box(u, 92, 48, 3, 1)
-            box(u, 92, 48, 1, 11)
-            for v in range(u+1, u+48, 5):
-                box(v, 95, 2, 12, 1)
-            box(u, 106, 48, 4, 1)
-    box(x, 168, w, 8, 2)
-    box(x, 168, w, 2, dark)
-
-
-def shop(x, books):
-    # Recessed plate-glass window with two illuminated shelves.
-    box(x, 112, 80, 56, 1)
-    box(x+3, 115, 74, 49, 13)
-    for y in (119, 141):
-        box(x+5, y, 70, 18, 24)
-        box(x+5, y, 70, 2, 26)
-        box(x+5, y+18, 70, 2, 25)
-        for i in range(5):
-            u = x+7+i*14
-            if books:
-                for j, c in enumerate((18, 29, 23)):
-                    h = 8+((i+j) % 3)*3
-                    box(u+j*4, y+18-h, 3, h, c)
-                    box(u+j*4, y+20-h, 3, 1, 8)
-            else:
-                draw.ellipse((u, y+8, u+10, y+16), 26)
-                box(u+2, y+9, 6, 2, 7)
-                box(u+4, y+11, 3, 3, 24)
-                box(u, y+16, 11, 2, 10)
-    box(x+39, 114, 2, 50, 1)
-    box(x-2, 164, 84, 3, 11)
+def lamp(x):
+    """Tall fluted post with a gilt base, glass panels and finial."""
+    y = GROUND-216
+    box(x-4, y+42, 8, 166, 1)
+    box(x-2, y+44, 3, 160, 17)
+    box(x-2, y+45, 1, 152, 18)
+    for dy, w in [(196, 8), (209, 12), (47, 7), (57, 6), (182, 6)]:
+        box(x-w, y+dy, w*2, 216-dy if dy >= 196 else 6, 1)
+        box(x-w+1, y+dy+1, w*2-2, 2, 17)
+        box(x-w+2, y+dy+1, w-1, 1, 19)
+    box(x-2, y, 4, 9, 1)
+    box(x-2, y, 4, 3, 23)
+    pen.polygon([(x-16, y+16), (x, y+4), (x+15, y+16),
+                 (x+10, y+44), (x-11, y+44)], 1)
+    pen.polygon([(x-11, y+13), (x, y+5), (x-4, y+13)], 17)
+    box(x-17, y+14, 34, 3, 1)
+    for dx in (-10, 0):
+        box(x+dx+1, y+18, 8, 22, 23)
+        box(x+dx+2, y+20, 6, 17, 8)
+        box(x+dx+3, y+23, 4, 11, 9)
+    box(x-12, y+41, 24, 4, 1)
+    box(x-10, y+41, 20, 1, 26)
 
 
 def tree(x):
-    box(x+17, 128, 6, 40, 13)
-    box(x+18, 132, 2, 35, 25)
-    for dx, y, size, color in [(0, 108, 39, 1), (1, 105, 37, 16),
-                               (3, 103, 30, 17), (6, 104, 18, 18)]:
-        draw.ellipse((x+dx, y, x+dx+size, y+size), color)
-    for dx, y in [(9, 113), (16, 118), (26, 123), (11, 130), (22, 111)]:
-        box(x+dx, y, 4, 2, 19)
-        box(x+dx+3, y-1, 2, 2, 19)
-    box(x+6, 161, 28, 15, 13)
-    box(x+8, 164, 24, 10, 24)
-    box(x+3, 160, 34, 5, 25)
-    box(x+4, 160, 32, 1, 7)
+    """Clipped linden in a terracotta planter."""
+    y = GROUND-192
+    box(x-7, y+72, 14, 100, 13)
+    box(x-6, y+72, 4, 90, 24)
+    for dx in (-27, 21):
+        pen.line((x, y+120, x+dx, y+78), 13, 6)
+        pen.line((x-2, y+118, x+dx-1, y+78), 25, 2)
+    for dx, dy, size in [(0, 62, 46), (-24, 62, 31), (24, 56, 32),
+                         (-13, 40, 35), (8, 33, 32)]:
+        a, b = x+dx-size, y+dy-size
+        for u, v, r, color in [(0, 0, size, 1), (2, 1, size-2, 16),
+                               (4, 2, size*3//4, 17), (8, 4, size//2, 18)]:
+            pen.ellipse((a+u, b+v, a+u+r*2, b+v+r*2), color)
+        for u, v in ((11, 14), (22, 7), (18, 22), (9, 29), (31, 16)):
+            box(a+u, b+v, 6, 3, 19)
+            box(a+u+4, b+v-2, 4, 3, 19)
+    box(x-20, y+164, 40, 28, 13)
+    box(x-18, y+166, 36, 24, 24)
+    box(x-16, y+169, 23, 19, 25)
+    box(x-14, y+169, 4, 19, 26)
+    box(x-24, y+159, 48, 10, 13)
+    box(x-22, y+160, 44, 6, 25)
+    box(x-21, y+160, 39, 2, 7)
 
 
-def lantern(x):
-    box(x+6, 96, 4, 80, 1)
-    box(x+7, 99, 1, 72, 11)
-    box(x+3, 169, 10, 7, 1)
-    box(x+6, 84, 4, 5, 1)
-    box(x, 89, 16, 3, 1)
-    box(x+1, 92, 14, 19, 1)
-    box(x+3, 93, 10, 14, 23)
-    box(x+5, 94, 6, 10, 9)
+def alley(x, right, n):
+    # Ironwork, warm festoon bulbs and different silhouettes in each gap.
+    for u in range(x, right, 16):
+        box(u, GROUND-56, 3, 56, 1)
+        box(u+1, GROUND-60, 1, 48, 3)
+        box(u, GROUND-58, 3, 3, 11)
+        box(u, GROUND-48, 16, 5, 1)
+        box(u, GROUND-48, 16, 1, 11)
+        box(u, GROUND-16, 16, 3, 1)
+    if n % 3 != 1:
+        for i in range(right-x):
+            v = GROUND-264 + 4*i*(right-x-i)*24//((right-x)**2)
+            pen.point((x+i, v), 2)
+            if i % 16 == 8:
+                box(x+i-1, v, 3, 5, 1)
+                box(x+i-2, v+4, 5, 5, [22, 8, 19, 21][i//16 % 4])
+                box(x+i-1, v+5, 2, 2, 9)
+    centre = (x+right)//2
+    if n in (1, 3, 5, 7, 9):
+        tree(centre)
+    else:
+        lamp(centre)
 
 
-def door(x):
-    box(x, 104, 48, 72, 1)
-    box(x+3, 107, 42, 69, 25)
-    box(x+6, 110, 36, 66, 24)
-    box(x+8, 112, 32, 64, 25)
-    box(x+9, 114, 30, 26, 8)
-    box(x+23, 114, 2, 26, 24)
-    box(x+9, 125, 30, 2, 24)
-    box(x+33, 155, 5, 4, 23)
-    draw.polygon([(x+15, 149), (x+19, 146), (x+24, 150), (x+29, 146),
-                  (x+33, 149), (x+33, 154), (x+24, 163), (x+15, 154)], 20)
-    box(x+18, 149, 3, 2, 9)
+def pavement(x, puddle):
+    y = GROUND
+    box(x, y, SECTION, 24, 1)
+    for u in range(x, x+SECTION, 24):
+        width = min(23, x+SECTION-u)
+        box(u, y, width, 9, 11)
+        box(u, y, width, 2, 10)
+        box(u, y, width, 1, 9)
+        box(u, y+7, width, 2, 12)
+    for u in range(x, x+SECTION, 32):
+        box(u, y+12, 31, 5, 2)
+        box(u+2, y+12, 24, 1, 30)
+        box(u, y+18, 14, 5, 2)
+        box(u+15, y+18, 17, 5, 30)
+        box(u+16, y+18, 11, 1, 3)
+    u = x+puddle
+    box(u, y, 24, 10, 16)
+    box(u, y+1, 24, 5, 15)
+    for dx, dy, w, c in [(0, 0, 24, 14), (4, 1, 6, 9), (15, 3, 8, 14),
+                         (3, 4, 8, 14), (6, 4, 2, 9), (12, 6, 7, 15)]:
+        box(u+dx, y+dy, w, 1, c)
+
+
+def canopy(x, y, width, shade):
+    # The cream edge marks the exact landing line. A scalloped valance
+    # and braces keep the shape distinct from the decorative stone sills.
+    for end, sign in ((x+4, 1), (x+width-5, -1)):
+        pen.line((end, y+7, end+sign*10, y+20), 1, 3)
+        pen.line((end, y+7, end+sign*10, y+19), 24)
+    box(x, y, width, 10, 1)
+    for i, u in enumerate(range(x, x+width, 8)):
+        body, edge, lip = (9, 10, 8) if i % 2 == 0 else shade
+        box(u, y, 8, 6, body)
+        box(u, y, 8, 1, 9)
+        box(u, y+1, 8, 1, lip)
+        box(u, y+6, 8, 2, edge)
+        box(u+1, y+8, 6, 2, edge)
+        box(u+2, y+10, 4, 1, 1)
 
 
 def balcony(x, y, width):
@@ -197,7 +155,7 @@ def balcony(x, y, width):
 
 def wheelie_bin(x):
     # A 24x24 solid obstacle, with the rim exactly 24 px above the pavement.
-    y = 176-24
+    y = GROUND-24
     for dx in (3, 17):
         box(x+dx, y+20, 4, 4, 1)
         box(x+dx+1, y+21, 2, 2, 11)
@@ -217,62 +175,7 @@ def wheelie_bin(x):
     box(x+11, y+11, 3, 2, 25)
 
 
-def street(x, n, awnings, water):
-    street_details(x, n)
-    w = [120, 104, 128, 112][n % 4]
-    facade(x, w, 32+8*(n % 3), n % 4, n)
-    facade(x+w+72, 248-w, 48-8*(n % 3), (n+1+n//4) % 4, n+1)
-    if n in (1, 3, 6):
-        shop(x+16, n == 3)
-    if n in (0, 2, 5):
-        shop(x+224, n != 2)
-    if n in (0, 2, 4, 7):
-        tree(x+[8, 0, 264, 0, 72, 0, 0, 16][n])
-    if n in (0, 2, 3, 5, 7):
-        lantern(x+w+(48 if n in (2, 5, 7) else 8))
-    if n == len(STREET)-1:
-        door(x+264)
-    box(x, 176, 320, 24, 1)
-    for u in range(x, x+320, 8):
-        box(u, 176, 8, 8, 2)
-        box(u, 176, 7, 6, 11)
-        box(u, 176, 7, 1, 9)
-        box(u, 186, 8, 1, 30)
-        if u % 32 < 16:
-            box(u, 193, 8, 2, 25)
-    u = x+water
-    box(u, 176, 24, 8, 16)
-    box(u, 177, 24, 3, 15)
-    for dx, y, length, color in [(1, 176, 22, 14), (4, 177, 6, 9), (14, 179, 7, 14)]:
-        box(u+dx, y, length, 1, color)
-    if n in BINS:
-        wheelie_bin(x+BINS[n])
-    for index, (left, right, row) in enumerate(awnings):
-        if n in BALCONIES and index == 2:
-            balcony(x+left*8, row*8, (right-left)*8)
-            continue
-        for i in range(left, right):
-            u, y = x+i*8, row*8
-            box(u, y, 8, 8, 1)
-            box(u, y, 8, 5, 21 if i % 2 else 9)
-            box(u+1, y+5, 6, 2, 20 if i % 2 else 10)
-            box(u, y, 8, 1, 6 if i % 2 else 8)
-
-
-def rooftops(world):
-    # Aerials stay with the foreground. Leave world rows 0..70 clear
-    # for the tail of the fixed HUD at maximum camera Y.
-    pen = ImageDraw.Draw(world)
-    for n in range(0, len(STREET), 2):
-        u, roof = n*320+56, RISE+32+8*(n % 3)
-        tip = max(72, roof-40)
-        pen.line((u, tip, u, roof), 1, 2)
-        for i, half in enumerate((12, 9, 6)):
-            y = tip+4+i*5
-            pen.line((u-half, y, u+half, y), 1)
-
-
-def tables(fish_words):
+def tables():
     # Each HUD glyph now occupies an even slot, followed by solid sky.
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
     lines = hud.splitlines()
@@ -291,59 +194,107 @@ def tables(fish_words):
             lines.append(name + suffix + ': .byte ' +
                          ','.join(str((v >> shift) & 255) for v in values))
 
-    positions('fishX', [n*320+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
-    positions('fishY', [RISE+p[1][2]*8-16 for p, _ in STREET])
+    positions('fishX', [n*SECTION+(p[1][0]+2)*8 for n, (p, _) in enumerate(STREET)])
+    positions('fishY', [p[1][2]*8-16 for p, _ in STREET])
     start, lo, hi, floor = zip(*patrols())
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)
-    if max(floor) > 255:
-        raise ValueError('Rat compositor expects a byte for patrol height')
-    lines.append('ratY: .byte ' + ','.join(map(str, floor)))
-    # Keep logical IDs on disk. Pin the small contiguous fish range
-    # after the HUD in chip RAM so collection never mutates the cache.
-    first, last = min(fish_words), max(fish_words)
-    if first < 0x103e or last-first >= 2:
-        raise ValueError('Fish overlays must fit in the pinned two-tile range')
-    lines.append(f'.const CW_FISH_FIRST = {first-0x1000}')
-    lines.append(f'.const CW_FISH_COUNT = {last-first+1}')
-    lines.append('fishTiles: .word ' + ','.join(f'(FISH >> 6)+{i-first}' for i in fish_words))
+
+    positions('ratY', floor)
+    lines.append('fishTiles: .word ' + ','.join(['(FISH >> 6),(FISH >> 6)+1']*len(STREET)))
     (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 
-for n, (platforms, puddle) in enumerate(STREET):
-    street(320*n, n, platforms, puddle)
+def support(x, y, w):
+    """Hang alley platforms from wall anchors or brace them above the roof."""
+    if all(world.getpixel((u, y)) for u in (x+8, x+w//2, x+w-9)):
+        return
+    for px, direction in ((x+8, -1), (x+w-9, 1)):
+        if world.getpixel((px, y)):
+            continue
+        # Anchor only in masonry, never in festoon bulbs or foliage.
+        anchor = next(((u, v) for v in (y-40, y+40)
+                       for distance in range(8, 104, 8)
+                       for u in (px+direction*distance,)
+                       if any(a <= u < a+b for a, b, _, _ in HOUSES)
+                       and world.getpixel((u, v))), None)
+        if anchor:
+            u, v = anchor
+            pen.line((u, v, px, y+1), 1, 2)
+            pen.line((u, v, px, y+1), 11)
+            box(u-2, v-2, 5, 5, 1)
+            box(u-1, v-1, 3, 3, 23)
+            continue
+        foot = next((v for v in range(y+1, GROUND) if world.getpixel((px, v))), GROUND)
+        box(px-2, y, 5, foot-y, 1)
+        box(px-1, y, 1, foot-y, 17)
+        if foot-y >= 24:
+            box(px-4, foot-6, 9, 6, 1)
+            box(px-3, foot-6, 7, 1, 11)
+            pen.line((px, y+20, px-direction*18, y+2), 1, 3)
+
+
+def draw_street():
+    for n, (x, w, floors, style) in enumerate(HOUSES):
+        facades.paint(world, n, x, w, GROUND, floors, style, home=n == len(HOUSES)-1)
+        if n+1 < len(HOUSES):
+            alley(x+w, HOUSES[n+1][0], n)
+    for n, (ledges, water) in enumerate(STREET):
+        base = n*SECTION
+        pavement(base, water)
+        if n in BINS:
+            wheelie_bin(base+BINS[n])
+        for i, (l, r, row) in enumerate(ledges):
+            x, y, w = base+l*8, row*8, (r-l)*8
+            support(x, y, w)
+            if (i == len(ledges)-1 and n in BALCONIES) or (i >= 3 and i % 3 == 0):
+                balcony(x, y, w)
+            else:
+                shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][n % 3]
+                canopy(x, y, w, shade)
+        # A small inset behind the gold fish keeps its two pinned glyphs
+        # identical against every shop front, including the corners.
+        x, y = base+(ledges[1][0]+2)*8, ledges[1][2]*8-16
+        box(x-2, y-2, 20, 12, 1)
+        box(x, y, 16, 8, 2)
+
+
+def compile_map():
+    source = (SRC/'tiles.bin').read_bytes()
+    # Row one completes the HUD, followed by solid sky to clear old pixels.
+    tiles = []
+    for i in range(31):
+        tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
+    for i in (31, 32):
+        tiles.append(bytes(2 if c == 4 else c for c in source[i*64:(i+1)*64]))
+    ids = {}
+    cells = []
+    for y in range(0, HEIGHT, 8):
+        for x in range(0, WIDTH, 8):
+            tile = world.crop((x, y, x+8, y+8)).tobytes()
+            cells.append(ids.setdefault(tile, 64+len(ids)))
+    tiles.extend(ids)
+    # Three balanced banks. Each file fits a 16-bit KERNAL transfer,
+    # and the logical FCM word selects the bank without a lookup table.
+    per_bank = (len(tiles)+2)//3
+    if not 64 <= per_bank < 1024:
+        raise ValueError(f'{len(tiles)} tiles do not fit in three graphics banks')
+    for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin')):
+        (OUT/name).write_bytes(b''.join(tiles[i*per_bank:(i+1)*per_bank]))
+    words = bytearray()
+    for cell in cells:
+        bank, index = divmod(cell, per_bank)
+        words.extend(struct.pack('<H', 0x1000+bank*1024+index))
+    half = len(words)//2
+    (OUT/'maps.bin').write_bytes(words[:half])
+    (OUT/'lower.bin').write_bytes(words[half:])
+    (OUT/'collision.bin').write_bytes(collision_map())
+    (OUT/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
+    print(f'{WIDTH} x {HEIGHT} street, {len(tiles)} FCM tiles, {len(words)} map bytes')
+
+
+draw_street()
+compile_map()
+tables()
 backdrop.pack(OUT)
-world = Image.new('P', (WIDTH, city.height+RISE), 0)
-world.paste(city, (0, RISE))
-rooftops(world)
-# Seed with HUD and hearts. Deduplicate all eight views together.
-source = (SRC/'tiles.bin').read_bytes()
-font = [source[i*64:(i+1)*64] for i in range(31)]
-# GOTOX reads the preceding glyph for the top of the second HUD row.
-# Fill the rest opaquely so moving aerials leave no line-buffer traces.
-guard = bytes([1])*64
-pinned = b''.join(glyph + guard for glyph in font)
-atlas = {}
-words = bytearray()
-for y in range(0, world.height, 8):
-    for x in range(0, WIDTH, 8):
-        tile = world.crop((x, y, x+8, y+8)).tobytes()
-        slot = atlas.setdefault(tile, 62+len(atlas))
-        words.extend(struct.pack('<H', 0x1000+slot))
-# Fish corners are transparent. Bake only two overlay tiles per location
-# against its actual backdrop, leaving the map intact for collection.
-fish_words = []
-for n, (platforms, _) in enumerate(STREET):
-    left, _, top = platforms[1]
-    for part in range(2):
-        x, y = 320*n+(left+2+part)*8, RISE+top*8-16
-        bg = world.crop((x, y, x+8, y+8)).tobytes()
-        icon = source[(31+part)*64:(32+part)*64]
-        tile = bytes(b if c == 4 else c for b, c in zip(bg, icon))
-        fish_words.append(0x1000+atlas.setdefault(tile, 62+len(atlas)))
-tables(fish_words)
-(OUT/'tiles.bin').write_bytes(pinned + b''.join(atlas))
-(OUT/'maps.bin').write_bytes(words)
-(OUT/'collision.bin').write_bytes(collision_map())
-print(f'{WIDTH} x {world.height} street, {62+len(atlas)} FCM tiles, {len(words)} map bytes')

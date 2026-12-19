@@ -15,6 +15,7 @@ ShooterMega65 Stage 19.
 import argparse
 import hashlib
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -28,45 +29,39 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Each original file fits a single Attic bank. The map stores logical words.
+# The 512 x 96 map is two consecutive 48 KiB halves in Attic RAM.
+# Logical IDs reserve 1024 positions per bank, but the SEQ length is
+# 16-bit. No file may use the last of those positions.
 ROOMS = 8
-MAP_ROWS = 33
+MAP_COLS = 512
+MAP_ROWS = 96
+HALF_MAP_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
 FCM_BASE = 0x40000 // 64
 DATA_FILES = (
     ('L1GFX', 'tiles.bin', 'GFX', None),
-    ('L1MAP', 'maps.bin', 'MAP', ROOMS * 80 * MAP_ROWS),
+    ('L1GFX2', 'tiles2.bin', 'GFX2', None),
+    ('L1GFX3', 'tiles3.bin', 'GFX3', None),
+    ('L1MAP', 'maps.bin', 'MAP', HALF_MAP_BYTES),
+    ('L1LOW', 'lower.bin', 'LOW', HALF_MAP_BYTES),
     ('ACTORS', 'actors.bin', 'ACTORS', 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
-    # One byte per 16x16 metatile. Include the last half-height row.
-    ('L1COL', 'collision.bin', 'COL', ROOMS * 20 * ((MAP_ROWS + 1) // 2)),
+    ('L1COL', 'collision.bin', 'COL', (MAP_COLS // 2) * (MAP_ROWS // 2)),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
 )
 
 
-def check_cache_geometry():
-    # The full set of possible viewports for this map. Include both
-    # partial edges and every row that can appear under the fixed HUD.
-    width = ROOMS * 40
-    if MAP_ROWS != 33 or not 48 <= width <= 360 or 48 * (MAP_ROWS-1) * 64 != 96 * 1024:
-        sys.exit('Map does not fit the 48 by 32 tile ring')
-    for left in range(width-40+1):
-        first = max(0, min(left-3, width-48))
-        owners = {i % 48: i for i in range(first, first+48)}
-        if any(owners[x % 48] != x for x in range(left, min(left+41, width))):
-            sys.exit(f'Cache collision at column {left}')
-
-
 def stage2_files(gen):
-    check_cache_geometry()
     entries = []
-    count, remainder = divmod((gen / 'tiles.bin').stat().st_size, 64)
-    if remainder or not 256 < count < 1024:
-        sys.exit('Expected 257..1023 complete FCM glyphs')
-    constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}']
+    banks = []
+    constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}',
+                 f'.const CW_COLS = {MAP_COLS}']
     for name, source, suffix, size in DATA_FILES:
         data = (gen / source).read_bytes()
-        if name == 'L1GFX':
-            size = count * 64
+        if name.startswith('L1GFX'):
+            size = len(data)
+            if not 64 <= size < 0x10000 or size % 64:
+                sys.exit(f'{source}: expected 1..1023 complete FCM glyphs')
+            banks.append(size // 64)
         if name == 'AMIRRB':
             columns = (gen / 'ami_columns.bin').read_bytes()
             strips, tail = divmod(len(data), 256)
@@ -83,10 +78,12 @@ def stage2_files(gen):
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
         constants.append(f'.const CW_LEN_{suffix} = {size}')
-        if name == 'L1MAP':
-            ids = [int.from_bytes(data[i:i+2], 'little') for i in range(0, size, 2)]
-            if min(ids) < FCM_BASE or max(ids) >= FCM_BASE + count or max(ids) < FCM_BASE + 256:
-                sys.exit('Out-of-range FCM word or no high tile in street')
+        if name in ('L1MAP', 'L1LOW'):
+            for i, (word,) in enumerate(struct.iter_unpack('<H', data)):
+                bank, glyph = divmod(word - FCM_BASE, 1024)
+                if not 0 <= bank < len(banks) or glyph >= banks[bank]:
+                    row, col = divmod(i, MAP_COLS)
+                    sys.exit(f'{source}: invalid FCM word ${word:04x} at ({col}, {row})')
         entries.append((name, data, d81.SEQ))
     (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
     return entries

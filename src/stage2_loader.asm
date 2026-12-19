@@ -357,13 +357,16 @@ ld_sum:       .word 0
 
 .encoding "petscii_upper"
 ld_gfx:       .text "L1GFX,S,R"
+ld_gfx2:      .text "L1GFX2,S,R"
+ld_gfx3:      .text "L1GFX3,S,R"
 ld_map:       .text "L1MAP,S,R"
+ld_low:       .text "L1LOW,S,R"
 ld_actors:    .text "ACTORS,S,R"
 ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 2H1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 2I - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -391,17 +394,22 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
     .word bytes, sum16
 }
 .if (CW_LEN_ACTORS != 2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
-.if (CW_LEN_COL != CW_ROOMS*20*ceil(CW_ROWS/2)) { .error "Expected one byte per 16x16 metatile" }
-.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > TILE_TAGS) { .error "Collision map overlaps actors or tile IDs" }
+.if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
+.if ($8000+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
 ld_table:
-    LdFile(ld_gfx, ld_map, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
-    LdFile(ld_map, ld_actors, LD_ATTIC_ONLY, $8200000, CW_LEN_MAP, CW_SUM_MAP)
+    LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX)
+    LdFile(ld_gfx2, ld_gfx3, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2)
+    LdFile(ld_gfx3, ld_map, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3)
+    // The map crosses one bank boundary between rows 47 and 48.
+    // Each file can still use the original 16-bit loader descriptors.
+    LdFile(ld_map, ld_low, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP)
+    LdFile(ld_low, ld_actors, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW)
     LdFile(ld_actors, ld_rrb, $8000, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS)
     LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB)
-    LdFile(ld_col, ld_back, COLLISION, $8210000, CW_LEN_COL, CW_SUM_COL)
+    LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL)
     LdFile(ld_back, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK)
 ld_table_end:
-.if (ld_table_end-ld_table != 6*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 2h1 loader overlaps screen" }
+.if (ld_table_end-ld_table != 9*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 2i loader overlaps screen" }
