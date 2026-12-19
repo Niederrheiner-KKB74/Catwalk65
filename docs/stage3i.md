@@ -2,12 +2,15 @@
 
 [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3i/releases/stage3i/CATWALK65.D81) · [Checksums](../releases/stage3i/SHA256SUMS) · [Memory map](memory_map.md)
 
+**Stable.** On 2026-12-19 the owner confirmed [build a9c1232](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/a9c12329e889967ddd42daf5f01c8a21e6a09474)
+on a physical MEGA65.
+
 This first balance trial builds directly on [Stage 3h1](stage3h1.md).
 The first basket stays near the bakery so the player can discover
 sleep early. After that, each pair of streets has one basket.
 The point values stay at 50 for a biscuit, 100 for a fish and 200 for
 yarn. Keeping the same rewards lets us compare the two checkpoint
-layouts on the same route. Both builds await physical MEGA65 feedback.
+layouts on the same route. The separate 3h1 disk remains unconfirmed.
 
 ## Where a retry takes Ami
 
@@ -96,8 +99,8 @@ compared with a saved midpoint. Previously collected items stay collected.
   above, the heart door with 0350 points, game over with 0050 and a
   restart at 0000. All six exits with X accepted a BASIC PRINT command.
   The highest observed raster span was 31 PAL lines modulo one frame.
-- Physical MEGA65 feedback is pending. [Stage 3h](stage3h.md) remains
-  the confirmed baseline.
+- The hardware confirmation applies to the Stage 3i disk. Its release
+  directory retains the original test notes.
 
 ## Reproduce
 

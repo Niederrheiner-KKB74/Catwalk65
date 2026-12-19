@@ -1,16 +1,16 @@
-# Stage 3i test build
+# Stage 3i stable
 
-Stage 3i builds on the 3h1 memory layout. Stage 3h is still the last
-hardware-confirmed release. For the spacing trial keep baskets on
+The owner confirmed Stage 3i (a9c1232) on a physical MEGA65.
+This release builds on the 3h1 memory layout. For the spacing trial keep baskets on
 streets 1, 3, 5 and 7 only. BASKET_ROOMS controls the art and hasBasket
 table together. Keep the 32-tick hold and 50/100/200 score values.
 See docs/stage3i.md. Check verify_naps.py, verify_pickups.py,
 verify.py --preview and Xemu --empty-spot, --nap-collect and --nap-third.
-Keep both test releases separate until the owner reports hardware results.
+The 3h1 disk has no separate hardware confirmation.
 
 # Stage 3h1 test build
 
-Stage 3h remains the approved hardware baseline. Stage 3h1 uses indexed
+Stage 3h1 uses indexed
 collision pages and the relocated live and clean screens. Read
 docs/stage3h1.md and docs/memory_map.md. The loader follows the engine
 and the WZ history overlaps ACTORS and L1COL during boot. Finish decoding

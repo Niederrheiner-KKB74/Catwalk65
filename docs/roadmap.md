@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3h](stage3h.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 3i](stage3i.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). The two-file data
 layout stays with Stage 4a.

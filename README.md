@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3i test build](releases/stage3i)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3i/releases/stage3i/CATWALK65.D81) | [Checkpoint trial and hardware checklist](docs/stage3i.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3i stable](releases/stage3i)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3i/CATWALK65.D81) | [Checkpoint trial and hardware checklist](docs/stage3i.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3i-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3h1 test build](releases/stage3h1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3h1/releases/stage3h1/CATWALK65.D81) | [Memory layout and hardware checklist](docs/stage3h1.md) | [Roadmap](docs/roadmap.md)
 
@@ -43,7 +43,7 @@ Without a save she returns to the current street entrance. She keeps
 her points either way.
 
 [Compare the two retries and see the route times](docs/stage3i.md).
-The first trial keeps the Stage 3h scoring values.
+The owner confirmed Stage 3i on a physical MEGA65 on 2026-12-19.
 
 ## Stage 3h1 - Room for the next stages
 
