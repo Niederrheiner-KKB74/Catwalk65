@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3b](stage3b.md)
-is the hardware-confirmed baseline. [Stage 3c](stage3c.md) is available
-for testing. Planned work starts at Stage 3d.
+The owner agreed to this sequence on 2026-12-19. [Stage 3c](stage3c.md)
+is the hardware-confirmed baseline. Stage 3d is next.
 
 ## Stage 3 — Cat movement and game rules
 

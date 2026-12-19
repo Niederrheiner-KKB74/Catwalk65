@@ -1,7 +1,9 @@
 # Stage 3c — Crouching and sneaking
 
-**Test build.** [Stage 3b](stage3b.md) remains the last version
-confirmed by the owner on a physical MEGA65.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 7de70fd](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/7de70fdf9b69243f7d23a0d9a0737a064ffa8b2b)
+in Xemu and on a physical MEGA65. Crouching, sneaking and the
+transitions to running and jumping work as intended.
 
 [Disk](../releases/stage3c/CATWALK65.D81) · [Checksums](../releases/stage3c/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
@@ -83,8 +85,8 @@ enemy behaviour belong to [Stage 3d](roadmap.md).
   reached Y=720. The emulator recorded 12 logical PAL lines on
   the crouch route, 25 on the passage route and a peak of 29 across
   the suite. All 20 comparable HUDs matched Stage 3b. All four exits
-  returned to BASIC and accepted `PRINT 12345`. Physical MEGA65
-  confirmation is pending.
+  returned to BASIC and accepted `PRINT 12345`. The raster
+  measurements come from Xemu.
 
 ## Reproduce
 

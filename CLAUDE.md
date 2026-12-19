@@ -1,24 +1,25 @@
-# Stage 3c test build
+# Stage 3c stable
 
-Stage 3b remains the hardware-confirmed baseline. See docs/stage3c.md
-for the street 3 planter and the port 2 controls. Preserve the fresh
-straight-down trellis grab, one-pixel sneaking and the clearance check
-before standing or jumping. The street 6 bin stays solid. Run
-verify_sneak.py, verify_climb.py and the Xemu --duck and --sneak
-routes after changing movement.
+Use Stage 3c (7de70fd) as the hardware-confirmed baseline. The owner
+confirmed in Xemu and on a physical MEGA65 that crouching, sneaking
+and the transitions to running and jumping work as intended.
+See docs/stage3c.md for the street 3 planter and port 2 controls.
+Preserve the fresh straight-down trellis grab, one-pixel sneaking
+and the clearance check before standing or jumping. Keep the bin in
+street 6 solid. Run verify_sneak.py, verify_climb.py and the Xemu
+--duck and --sneak routes after changing movement.
 
 Build all eleven packed SEQs and the PRG together. ACTORS now starts
 at $7D00 with one page of HUD text and padding. AMISNEAK and AMIWALL
 share the same guarded pose buffer. Keep both DMA source banks in sync.
 
-# Stage 3b stable
+# Stage 3b stable (historical)
 
-Use Stage 3b (c46f8ea) as the hardware-confirmed baseline. The owner
-confirmed in Xemu and on a physical MEGA65 that climbing and the
-transitions to jumping work as intended. See docs/stage3b.md for
-the trellis routes, setup and tests. The 24px climbing lanes
-come from TRELLISES in assets/source/street_layout.py. Keep the
-painter and input tables in sync. Preserve the separate wall jump
+In Stage 3b (c46f8ea) the owner confirmed in Xemu and on a physical
+MEGA65 that climbing and the transitions to jumping work as intended.
+See docs/stage3b.md for the trellis routes, setup and tests. The
+24px climbing lanes come from TRELLISES in assets/source/street_layout.py.
+Keep the painter and input tables in sync. Preserve the separate wall jump
 input window and both POTX polarities. Run verify_climb.py and
 the Xemu --trellis and --trellis-top routes after movement changes.
 

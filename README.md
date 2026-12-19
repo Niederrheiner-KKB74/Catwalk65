@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3c test build](releases/stage3c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3c/CATWALK65.D81) | [Hardware checklist](docs/stage3c.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3c stable](releases/stage3c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3c/CATWALK65.D81) | [Release notes](docs/stage3c.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3c-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3b stable](releases/stage3b)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3b/CATWALK65.D81) | [Release notes](docs/stage3b.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3b-stable) | [Roadmap](docs/roadmap.md)
 
@@ -23,7 +23,9 @@ the first window. Try going underneath, then jumping back on top.
 Ami stays low until there is room for her ears. The solid bin in
 street 6 still needs a jump.
 
-Stage 3c awaits physical MEGA65 confirmation.
+On 2026-12-19 the owner confirmed Stage 3c in Xemu and on a physical
+MEGA65. Crouching, sneaking and the transitions to running and
+jumping work as intended.
 
 ## Stage 3b — Climbing
 
