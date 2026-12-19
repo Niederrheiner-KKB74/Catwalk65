@@ -1,6 +1,10 @@
 # Stage 2i2 - A clean top edge on upward jumps
 
-**Test build.** [Stage 2i1](stage2i1.md) is the last version confirmed
+**Superseded test build.** The owner saw the first raster alternate
+between black and the correct HUD line during vertical movement.
+[Stage 2i3](stage2i3.md) tests a change to the raster timing.
+
+[Stage 2i1](stage2i1.md) is the last version confirmed
 on a physical MEGA65. The owner reported an intermittent stripe at the
 very top of the display when jumping to a higher ledge. Its colour
 appeared to match an awning.
@@ -62,8 +66,8 @@ addresses as Stage 2i1. No extra graphics transfers are needed.
   the final awning line to the font fetch. The first was frame 1,009
   at camera (1149,206). All 18 spaces could read the eight pixels at
   $57FF8-$57FFF. In Stage 2i2 that count was zero. This compares
-  memory addresses. The number of visible glitches on a physical
-  MEGA65 is unknown.
+  memory addresses only. The reported flicker occurred even with
+  the memory guard in place.
 - Eight Xemu runs passed on the release disk. The default title,
   `--climb`, `--summit`, `--vertical`, `--fall`, `--awning`,
   `--finish` and `--rerun` tests used Win64 build 20260129235930,
@@ -75,7 +79,7 @@ addresses as Stage 2i1. No extra graphics transfers are needed.
   before 18 spaces. In Stage 2i2 all 40 characters had a solid
   background before them. The screenshots matched on both physical
   scanlines of every HUD row. Xemu did not show the visible stripe
-  in either build. A physical MEGA65 test is still needed.
+  in either build.
 
 ## Reproduce
 

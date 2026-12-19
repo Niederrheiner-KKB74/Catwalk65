@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2i2 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2i3 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.

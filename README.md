@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i2 test build](releases/stage2i2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i2/CATWALK65.D81) | [Top edge test](docs/stage2i2.md) | [Stage 2i1 stable](releases/stage2i1)
+**[Stage 2i3 test build](releases/stage2i3)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i3/CATWALK65.D81) | [HUD flicker test](docs/stage2i3.md) | [Stage 2i1 stable](releases/stage2i1)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -9,12 +9,13 @@ in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
 
-## Stage 2i2
+## Stage 2i3
 
-The spaces in the status bar now have a solid background even when
-the camera scrolls up. Try the climb above the café in street 3.
-Watch the very top of the screen as Ami jumps left near the roof.
-Physical MEGA65 confirmation is pending.
+The owner still saw the first line of the status bar flicker between
+black and the tops of the letters in [Stage 2i2](docs/stage2i2.md).
+Stage 2i3 starts the character generator one physical raster earlier.
+On a PAL MEGA65, watch the top line while climbing the awnings in
+street 3 and dropping back to the pavement. Hardware testing is pending.
 
 ## Stage 2i1 stable
 
@@ -77,7 +78,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2i2 tests from build as described in [the test notes](docs/stage2i2.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2i3 tests from build as described in [the test notes](docs/stage2i3.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

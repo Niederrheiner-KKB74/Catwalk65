@@ -26,6 +26,7 @@
 .const STREET_SLOT = 45
 .const VISIBLE = SCREEN
 .const BIAS = 7
+.const PAL_TOP = 88
 .const HUD = VISIBLE+2
 .const ROW_BYTES = CW_COLS*2
 .const HUD_WRAP = VISIBLE+PITCH
@@ -107,7 +108,7 @@ game_start:
  lda #(PITCH/2)
  sta $d05e
  lda $d051
- and #$7f
+ and #$3f                 // RRB double buffering, no extra raster repeat
  sta $d051
  lda #25
  sta $d07b
@@ -116,9 +117,9 @@ game_start:
  lda #1
  sta $d05b
  sta $d04b
- lda #88
+ lda #PAL_TOP
  sta $d048
- sta $d04e
+ sta $d04e                // Display off. preparePage sets the phase before DEN.
  lda #232
  sta $d04a
  ldx #47

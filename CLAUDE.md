@@ -1,10 +1,12 @@
-# Stage 2i2 test build
+# Stage 2i3 test build
 
-Keep the Stage 2i1 hardware baseline until the top edge has been
-checked on a physical MEGA65. HUD spaces use $1601 on both rows.
-The solid glyph at $1600 keeps vertical reads out of the street
-cache at $15FF. Preserve the row 1 mask and run the street 3
-awning test in docs/stage2i2.md when changing the HUD.
+Stage 2i1 remains the hardware baseline. The owner reported black
+flicker across the first raster in Stage 2i2. Test the buffered
+V200 timing on a physical MEGA65 using docs/stage2i3.md.
+Keep $D051 bits 7 and 6 clear, $D048 at 88 and the active display
+origin at 87 - 2 * fineY. Xemu duplicates odd physical lines.
+Preserve the Stage 2i2 space at $1601, its guard at $1600 and the
+row 1 mask. Run the street 3 awning test when changing the HUD.
 
 # Stage 2i1 stable
 

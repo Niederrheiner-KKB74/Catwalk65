@@ -1,3 +1,28 @@
+# Stage 2i3 - Align the two physical rasters of each pixel row
+
+The owner observed a black line across the top of the HUD during
+vertical motion in Stage 2i2. Its space guard protects the font
+addresses, but a fetch one line early still gives a blank row.
+
+The timing model in [verify.py](../tools/verify.py) follows the
+[VIC-IV Y counter reset](https://github.com/MEGA65/mega65-core/blob/6c7cae53a41e229df7ab3e75b0313debf3ebc6ee/src/vhdl/viciv.vhdl#L3642-L3679),
+[vertical scaling](https://github.com/MEGA65/mega65-core/blob/6c7cae53a41e229df7ab3e75b0313debf3ebc6ee/src/vhdl/viciv.vhdl#L3497-L3527) and
+[alternating raster buffers](https://github.com/MEGA65/mega65-core/blob/6c7cae53a41e229df7ab3e75b0313debf3ebc6ee/src/vhdl/viciv.vhdl#L3420-L3438).
+It assumes the first fetch at TEXTYPOS minus one, with the result
+visible two physical lines later. At scale 1, each source line lasts
+two physical rasters. With the old origin of `88 - 2*f`, the first
+pair at the top border sampled rows `f-1` and `f` when `f > 0`.
+GOTOX subtracts `f`, exposing a solid guard line above the text.
+
+[preparePage](../src/scroll.asm) now sets TEXTYPOS to `87 - 2*f`
+with `f = viewY & 7`. The model gives `f, f` at the top and
+`199+f, 199+f` at the bottom. [Initialisation](../src/main.asm)
+clears both NORRDEL and DBLRR so the buffered renderer updates on
+every physical raster. The border, camera, font and GOTOX rows stay
+unchanged. [Xemu's V200 renderer](https://github.com/lgblgblgb/xemu/blob/e2a668f809b6e7ab12d689a82d773ff35a0ea002/targets/mega65/vic4.c#L1728-L1755)
+copies the preceding line on odd rasters, so it cannot establish
+the phase on a physical MEGA65. See the [test plan](stage2i3.md).
+
 # Stage 2i2 - Protect the upper edge of the HUD
 
 [Stage 2i2](stage2i2.md) isolates the entire first text row from the

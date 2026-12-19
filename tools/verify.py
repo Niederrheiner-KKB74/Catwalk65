@@ -1,4 +1,4 @@
-"""Run Stage 2i2 from build/ with py65 and an independent pixel reference.
+"""Run Stage 2i3 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -444,9 +444,9 @@ def snap(render=True):
     assert 0 <= left <= RIGHT and 0 <= top <= BOTTOM
     fx, fy = left % 8, top % 8
     assert m[0xd04c] == 66 and m[0xd05c] == 80
-    assert m[0xd04e] == 88-2*fy and m[0xd048] == 88 and m[0xd07b] == 25
+    assert m.word(0xd04e) == 87-2*fy and m.word(0xd048) == 88 and m[0xd07b] == 25
     assert m.word(0xd058) == STRIDE and m[0xd05e] == 96
-    assert m[0xd05a] == 120 and m[0xd051] & 128 == 0
+    assert m[0xd05a] == 120 and m[0xd051] & 0xc0 == 0
     assert m.word(0xd060) == SCREEN
     image = backdrop_rows(left, top)
     # The first HUD row starts fy lines above the border. Follow the
@@ -514,11 +514,27 @@ def game_start():
     assert rrb() == 0
 
 
+def check_pal_rasters(fy):
+    """Model the buffered VIC-IV in V200. Xemu copies odd rasters."""
+    top, bottom = m.word(0xd048), m.word(0xd04a)
+    assert (top, bottom) == (88, 488)
+    assert m[0xd051] & 0xc0 == 0 and m[0xd05b] == 1
+    # The first fetch is at TEXTYPOS - 1. The alternating raster
+    # buffers put the result on screen two physical lines later.
+    first_fetch = m.word(0xd04e) - 1
+    for raster in range(top, bottom):
+        fetch = raster - 2
+        line = max(0, (fetch - first_fetch) // 2)
+        expected = fy + (raster - top) // 2
+        assert line == expected, ('PAL glyph line', fy, raster, line, expected)
+
+
 def test_hud_edge():
     # Keep a real orange awning (world tile 143,31) in the final cache
     # cell immediately before the font. Exercise each HUD and every fine Y.
     awning = street.crop((1144, 248, 1152, 256)).tobytes()
     assert awning[-8:] == bytes([24])*8
+    m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
     for state in range(4):
         setup(1168, 1024, 56)
@@ -529,6 +545,7 @@ def test_hud_edge():
             call('render')
             assert bytes(m[0x57fc0:0x58000]) == awning
             assert get('fineY') == fy
+            check_pal_rasters(fy)
             check_hud()
 
     # Start on the title screen and reach the same hazard by playing.

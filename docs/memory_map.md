@@ -1,3 +1,16 @@
+# Stage 2i3 memory map
+
+All [Stage 2i2 addresses](#stage-2i2-memory-map) are unchanged.
+The PRG differs at three bytes, the mask at $219B, the origin at
+$2A9B and the loader version at $3E8B. Raster counts are decimal.
+
+| VIC-IV register | Active PAL display |
+|---|---|
+| $D048/$D049, $D04A/$D04B | First visible raster 88, first bottom border raster 488 |
+| $D04E/$D04F | TEXTYPOS = 87 - 2 * fineY, set before enabling the display and on each frame |
+| $D051 bits 7 and 6 | NORRDEL and DBLRR clear for buffered output updated every raster |
+| $D05B | CHRYSCL = 1 for two physical rasters per source row |
+
 # Stage 2i2 memory map
 
 The [Stage 2i1 addresses](#stage-2i1-memory-map) are unchanged.

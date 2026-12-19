@@ -30,7 +30,7 @@
 .const VIC_BBDRPOS   = $d04a     // bottom border position (+$d04b low nibble)
 .const VIC_TEXTXPOS  = $d04c     // (+$d04d low nibble)
 .const VIC_TEXTYPOS  = $d04e     // (+$d04f low nibble)
-.const VIC_D051      = $d051     // bit7 NORRDEL: 0 = RRB double buffering (keep 0, see CLAUDE.md)
+.const VIC_D051      = $d051     // bits 7/6 NORRDEL/DBLRR: keep both clear for buffered V200
 .const VIC_D054      = $d054     // bit0 CHR16, bit2 FCLRHI, bit6 VFAST
 .const VIC_SPRHGTEN  = $d055
 .const VIC_SPRHGHT   = $d056

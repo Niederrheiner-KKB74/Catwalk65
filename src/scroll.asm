@@ -16,7 +16,9 @@ preparePage:
  sta fineY
  asl
  sta fine2
- lda #88
+ // Stage 2i3. With the RRB line buffer enabled, start one physical
+ // raster early so both lines at PAL_TOP show the same glyph row.
+ lda #(PAL_TOP-1)
  sec
  sbc fine2
  sta $d04e
