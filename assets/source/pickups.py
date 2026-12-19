@@ -1,4 +1,4 @@
-"""Stage 3f. Mask static collectibles against their own street cells.
+"""Stage 3j. Mask static collectibles against their own street cells.
 
 A zero in the street reveals the scrolling backdrop. Preserve those
 zeros along with all details of the facade behind the silhouette.
@@ -49,12 +49,14 @@ YARN = (
 )
 
 ICONS = (
-    ('........', '....gg..', 'g..ghgg.', 'ggggg.bg',
-     'gggggggg', 'g..rggg.', '....rr..', '........'),
-    ('..hggg..', '.hggggg.', 'hgbggbgg', 'gbggggbg',
-     'gggbbggg', 'ggbbbbgr', '.rggggr.', '..rrrr..'),
-    ('..aaad..', '.awadad.', 'awadadad', 'aadadaad',
-     'ddaaaddd', '.aaddad.', '..dddd.a', '.....aa.'),
+    # Lowercase v, lowercase l and the countdown colon. Match the white
+    # six-row font in src/street/tiles.bin and leave both bottom rows clear.
+    ('........', '........', '.ww..ww.', '.ww..ww.',
+     '..wwww..', '...ww...', '........', '........'),
+    ('..www...', '...ww...', '...ww...', '...ww...',
+     '...ww...', '...www..', '........', '........'),
+    ('........', '...ww...', '...ww...', '........',
+     '...ww...', '...ww...', '........', '........'),
     # Ami's mask and blue eyes, followed by the multiplication sign.
     ('w......w', 'wh....hw', 'whwwwwhw', 'wwssssww',
      'waswwsaw', 'waassaaw', '.wwssww.', '..wwww..'),
@@ -67,8 +69,30 @@ def tile(rows, x=0, y=0):
     return bytes(INK[c] for row in rows[y:y+8] for c in row[x:x+8])
 
 
+FISH_COUNT, BISCUIT_COUNT, YARN_COUNT = 10, 5, 8
+
+
+def layout(street, section):
+    """Type-major slots. Sectors are only a search index within the level."""
+    def on_ledge(n, shelf, offset, height):
+        left, right, row = street[n][0][shelf]
+        assert left+offset+2 <= right
+        return n*section+(left+offset)*8, row*8-height
+
+    # Eight familiar fish on ledge two and two near the start of each half.
+    fish = [on_ledge(n, 1, 2, 8) for n in range(len(street))]
+    fish.extend(on_ledge(n, 0, 6, 8) for n in (0, 4))
+    # Climb five to ten ledges to earn a biscuit. Yarn is always on the
+    # third or fourth ledge. Keep the first ball just beyond the opening HUD.
+    biscuits = [on_ledge(n, shelf, 2, 16)
+                for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
+    yarn = [on_ledge(n, 2+n%2, 5 if n == 0 else 2, 16) for n in range(len(street))]
+    assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
+    return fish + biscuits + yarn
+
+
 def build(items, street, fish):
-    assert len(items) == 24 and len(fish) == 128
+    assert len(items) == FISH_COUNT+BISCUIT_COUNT+YARN_COUNT and len(fish) == 128
     # The original fish uses 4 for the outside and 1 for its eye.
     # Only the biscuit and yarn use 1 ('.') as the colour key.
     shapes = [(fish, 4)]
@@ -79,12 +103,15 @@ def build(items, street, fish):
     data = bytearray()
     for slot, (x, y) in enumerate(items):
         assert x % 8 == y % 8 == 0
-        shape, key = shapes[slot//8]
+        kind = (slot >= FISH_COUNT) + (slot >= FISH_COUNT+BISCUIT_COUNT)
+        shape, key = shapes[kind]
         for offset in range(0, len(shape), 64):
             u, v = x + (offset//64 % 2)*8, y + offset//128*8
             bg = street.crop((u, v, u+8, v+8)).tobytes()
             data.extend(b if p == key else p for p, b in zip(shape[offset:offset+64], bg))
-    assert len(data) == 80*64
+    assert len(data) == 72*64
+    # Leave eight unused glyphs before the existing icon DMA boundary.
+    data.extend(bytes(8*64))
 
     # GOTOX can sample the end of the preceding glyph. As with the
     # main font, keep a solid sky guard before and after each symbol.

@@ -31,8 +31,8 @@ PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
 # The 512 x 96 map is two consecutive 48 KiB halves in Attic RAM.
-# Logical IDs reserve 1024 positions per bank, but the SEQ length is
-# 16-bit. No file may use the last of those positions.
+# Logical IDs reserve 1024 positions per bank, but each WZ member
+# has 16-bit length fields. No bank uses the final position.
 ROOMS = 8
 MAP_COLS = 512
 MAP_ROWS = 96
@@ -50,9 +50,16 @@ DATA_FILES = (
     ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64),
-    ('FOES', 'foes.bin', 'FOES', 31*512),
+    ('FOES', 'foes.bin', 'FOES', 47*512),
     ('LOOT', 'loot.bin', 'LOOT', 92*64),
 )
+
+# Keep WZ members independent. The PRG stores each member's byte limits
+# and checksum. The order here matches the assembly loader descriptors.
+BUNDLES = {
+    'CORE': ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES'),
+    'LEVEL1': ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW', 'L1COL', 'L1BACK', 'LOOT'),
+}
 
 
 def blocks(size):
@@ -61,7 +68,7 @@ def blocks(size):
 
 
 def stage2_files(gen):
-    entries = []
+    members = {}
     banks = []
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}',
@@ -111,15 +118,20 @@ def stage2_files(gen):
                     row, col = divmod(i, MAP_COLS)
                     sys.exit(f'{source}: invalid FCM word ${word:04x} at ({col}, {row})')
         # Stage 2j. Preserve the decoded size and checksum for the DMA pass.
-        # The KERNAL input loop uses a separate packed length for EOI.
+        # The KERNAL input loop uses a separate packed length per member.
         try:
             packed = lzpack.pack_checked(data)
         except ValueError as exc:
             sys.exit(f'{source}: {exc}')
         constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
         raw_sizes.append(size)
-        entries.append((name, packed, d81.SEQ))
+        members[name] = packed
     (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
+    order = [member for group in BUNDLES.values() for member in group]
+    if len(order) != len(members) or set(order) != set(members):
+        sys.exit('Every WZ member must occur exactly once')
+    entries = [(name, b''.join(members[key] for key in group), d81.SEQ)
+               for name, group in BUNDLES.items()]
     packed_sizes = [len(payload) for _, payload, _ in entries]
     print(f'WZ SEQs: {sum(raw_sizes):,} -> {sum(packed_sizes):,} bytes, '
           f'{sum(map(blocks, raw_sizes))} -> {sum(map(blocks, packed_sizes))} blocks')

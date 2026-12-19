@@ -43,6 +43,10 @@ def replay(build, x, inputs):
         raise AssertionError(f'{name} did not return at ${cpu.pc:04x}')
 
     call('reset')
+    # The current game starts at nine hearts. Compare damage taken on
+    # every frame, independent of the starting energy in the reference.
+    full = ram[s['hp']]
+    assert full == (9 if 'timeLeft' in s else 3)
     ram[s['room']] = x//512
     for key, value in (('worldX', x), ('prevX', x), ('feet', 696), ('camera', max(0, x-132))):
         ram[s[key]:s[key]+2] = value.to_bytes(2, 'little')
@@ -51,6 +55,7 @@ def replay(build, x, inputs):
         call('palFrame')
         call('projectFrame')
         state = {key: ram[s[key]] for key in BYTES}
+        state['hp'] = full-state['hp']
         state.update((key, cpu.WordAt(s[key])) for key in WORDS)
         state['got'] = bytes(ram[s['got']:s['got']+8])
         for key in ('rats', 'ratHi', 'dir'):
@@ -105,7 +110,7 @@ def verify(reference):
                     kicked |= bool(a['lastWall'])
                     total += 1
                 assert kicked == expect and a['grounded'], (x, jump, press, kicked, a)
-    print(f'{total:,} PAL frames match Stage 3a on both walls, including steering and landing')
+    print(f'{total:,} PAL frames match Stage 3a on both walls, including damage, steering and landing')
 
 
 if __name__ == '__main__':

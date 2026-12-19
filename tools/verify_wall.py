@@ -146,9 +146,9 @@ def verify():
             assert word('worldX') == 960 and get('wallTime')
         if t == 499:
             assert get('lastWall') == LEFT
-    assert (word('worldX'), word('feet'), get('hp')) == (932, 584, 3)
+    assert (word('worldX'), word('feet'), get('hp')) == (932, 584, 9)
     assert get('grounded') and get('room') == 1
-    print('Street 2 wall from spawn, both puddles and all hearts OK')
+    print('Second wall from spawn, both puddles and all hearts OK')
 
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.

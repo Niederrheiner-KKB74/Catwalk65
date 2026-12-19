@@ -1,10 +1,144 @@
-// Stage 3d. Two actors per street, sharing the existing 16-bit positions,
-// $ffff removal marker, paw reach and damage timer. The new paths stay
-// within one page on both axes. Check their origins in street2b.py.
+// Stage 3j. Two actors per 512-pixel section share 16-bit positions,
+// paw reach and the damage timer. Each dog or crow stays within one
+// page on both axes. Check their origins in street2b.py.
 .const FOE_SOURCE = $8330000
 .const FOE_BASE = $bc00
-.if (CW_LEN_FOES != 31*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
+.if (CW_LEN_FOES != 47*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 foeKind:  .byte 0,2, 1,0, 0,0, 1,0, 0,2, 1,0, 0,0, 1,0
+
+// Stage 3j. Preserve the usual rat removal. A dog or crow keeps
+// its position and direction. The encounter loop skips all contacts
+// at phases 120 and above, including the rest of the same swat.
+.const RECOVER = STUN+3*40
+.const RISE_TICKS = 34
+.if (CROW_LAND+32 >= STUN || RECOVER > 255) { .error "Invalid stun state" }
+
+swatFoe:
+ lda foeKind,x
+ beq !rat+
+ lda #STUN
+ sta foePhase,x
+ jsr awardFoe
+ jmp !sound+
+!rat:
+ lda #255
+ sta rats,x
+ sta ratHi,x
+!sound:
+ lda #6
+ jmp beep
+
+// A stunned bird drops to its balcony when above it, otherwise
+// to the pavement. Neither actor can hit Ami on the way home.
+stunnedFoe:
+ cmp #RECOVER
+ beq returnHome
+ inc foePhase,x
+ cmp #RECOVER-1
+ beq !release+
+ lda foeKind,x
+ cmp #CROW
+ bne !done+
+ lda #<GROUND
+ sta gap
+ lda ratY,x
+ cmp homeY,x
+ beq !check+
+ bcs !drop+
+!check:
+ // Crow perch is 72 pixels wide. Keep its 24-pixel box on the ledge.
+ lda rats,x
+ sec
+ sbc ratStart,x
+ clc
+ adc #24
+ cmp #49
+ bcs !drop+
+ lda homeY,x
+ sta gap
+!drop:
+ lda ratY,x
+ clc
+ adc #3
+ cmp gap
+ bcc !+
+ lda gap
+!:
+ sta ratY,x
+!done:
+ rts
+!release:
+ // Only the return reads these three fields. Initialise all of them
+ // here, even after an interrupted return and a warm RUN.
+ lda #0
+ sta riseSlope,x
+ ldy #RISE_TICKS
+ lda ratY,x
+ cmp homeY,x
+ beq !+
+ ldy #0
+!:
+ tya
+ sta riseTick,x
+ ldy #$ff
+ lda rats,x
+ sec
+ sbc ratStart,x
+ bcs !+
+ ldy #1
+ eor #255
+ clc
+ adc #1
+!:
+ sta riseDx,x
+ tya
+ sta dir,x
+
+returnHome:
+ ldy riseTick,x
+ cpy #RISE_TICKS
+ bcs !walk+
+ // Span the actual distance in 34 ticks. Horizontal steps stay even
+ // for the compositor. The last step lands exactly on the perch.
+ lda crowRise,y
+ clc
+ adc homeY,x
+ sta ratY,x
+ inc riseTick,x
+ lda riseSlope,x
+ clc
+ adc riseDx,x
+ cmp #(2*RISE_TICKS)
+ bcc !hold+
+ sbc #(2*RISE_TICKS)
+ sta riseSlope,x
+ jmp foeStep
+!hold:
+ sta riseSlope,x
+ rts
+!walk:
+ lda rats,x
+ cmp ratStart,x
+ beq !rest+
+ jmp foeStep
+!rest:
+ // Resume the normal quiet period before another encounter.
+ lda #61
+ ldy foeKind,x
+ cpy #DOG
+ beq !+
+ lda #CROW_LAND
+!:
+ sta foePhase,x
+ rts
+
+// Smooth takeoff from 48 px below the ledge and a shallow crest
+// just before touchdown. Both ends have zero vertical slope.
+.function riseHeight(u) {
+ .return floor(48*(1 - 3*u*u + 2*u*u*u) - 330*u*u*(1-u)*(1-u) + 0.5)
+}
+crowRise:
+ .fill RISE_TICKS, riseHeight((i+1)/RISE_TICKS)
 
 // Only the two local slots may start an encounter. Each trigger zone
 // lies entirely in the home X page. Face the approach, even from behind.
@@ -72,6 +206,11 @@ updateFoes:
 !slot:
  lda foePhase,x
  beq !skip+
+ cmp #STUN
+ bcc !active+
+ jsr stunnedFoe
+ jmp !skip+
+!active:
  lda ratHi,x
  bmi !skip+
  inc foePhase,x
@@ -205,6 +344,43 @@ actorPose:
 foeJob: FromAttic(FOE_SOURCE,FOE_BASE,384)
 
 selectFoe:
+ // Four cels per direction. The three stars orbit every 0.8 seconds.
+ lda foePhase,x
+ cmp #STUN
+ bcc !normal+
+ cmp #RECOVER
+ bcs !returning+
+ lsr
+ lsr
+ lsr
+ and #3
+ ldy dir,x
+ bpl !+
+ ora #4
+!:
+ ldy foeKind,x
+ cpy #DOG
+ beq !+
+ ora #8
+!:
+ clc
+ adc #31
+ rts
+!returning:
+ lda timer
+ lsr
+ lsr
+ and #3
+ ldy foeKind,x
+ cpy #DOG
+ beq !stride+
+ clc
+ adc #18
+ jmp !face+
+!stride:
+ ora #4
+ jmp !dog+
+!normal:
  lda foeKind,x
  cmp #DOG
  bne !bird+

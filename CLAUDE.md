@@ -1,3 +1,17 @@
+# Stage 3j test build
+
+Stage 3i (a9c1232) is the owner-confirmed hardware baseline. The new
+test disk contains CATWALK, CORE and LEVEL1. Keep all thirteen internal
+WZ streams bounded, and preserve the 3h1 memory layout. The eight
+sections are spatial indices only. Keep the single checkpoint, clock,
+paw-hit and pickup rules in docs/stage3j.md. See docs/stage3j-pots.md
+for the proposed flowerpots. Reserve their gameplay and the platform
+redesign for the level design pass. Run verify_loader.py,
+verify_storage.py, verify_naps.py, verify_lives.py, verify_pickups.py,
+verify_enemies.py and verify.py --preview. Include Xemu --start,
+--timeout, --nap-collect, --stun-dog, --return-dog, --stun-crow and
+--return-crow. Preserve the existing release directories.
+
 # Stage 3i stable
 
 The owner confirmed Stage 3i (a9c1232) on a physical MEGA65.

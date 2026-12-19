@@ -55,8 +55,8 @@ def route(n):
 # Puddle X is local to the block, in pixels.
 STREET = [(route(n), 320) for n in range(WIDTH//SECTION)]
 
-# Stage 3i. The same zero-based room IDs drive the artwork and sleep gate.
-BASKET_ROOMS = (0, 2, 4, 6)
+# The midpoint is Ami's saved X. The 48-pixel basket extends beyond her box.
+BED_X = WIDTH//2
 
 
 def patrols():

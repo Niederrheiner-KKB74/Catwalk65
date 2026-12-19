@@ -75,12 +75,12 @@ def run(v):
     v.game_start()
     v.frame(239, 255)
     measure('Run', (v.awning_keys((4*f+4)//5 - 1) for f in range(1, 151)))
-    assert v.value16('worldX') == 240 and v.get('hp') == 3
+    assert v.value16('worldX') == 240 and v.get('hp') == 9
 
     v.game_start()
     v.frame(239, 255)
     measure('Climb', (v.awning_keys((4*f+4)//5 - 1) for f in range(1, 1128)))
-    assert (v.value16('worldX'), v.value16('feet'), v.get('hp')) == (1076, 192, 3)
+    assert (v.value16('worldX'), v.value16('feet'), v.get('hp')) == (1076, 192, 9)
 
     v.game_start()
     v.setup(954, 814, 0)

@@ -96,7 +96,9 @@ project:
 // Render only on the visible page. The next page copy restores the
 // street behind any item Ami just collected, even with a still camera.
 drawSection:
- ldx section
+ ldy section
+ ldx pickupFirst,y
+ bmi !rats+
 !pickup:
  lda got,x
  bne !next+
@@ -122,19 +124,16 @@ drawSection:
  ldy #0
  jsr pickupRow
  lda index
- cmp #CW_ROOMS            // the fish occupies only the first row
+ cmp #FISH_COUNT          // the fish occupies only the first row
  bcc !restore+
  ldy #PITCH
  jsr pickupRow
 !restore:
  ldx index
 !next:
- txa
- clc
- adc #CW_ROOMS
+ lda pickupNext,x
  tax
- cmp #PICKUPS
- bcc !pickup-
+ bpl !pickup-
 !rats:
  lda section
  asl
@@ -196,10 +195,6 @@ pickupRow:
  inx
  }
  rts
-
-pickupTiles:
- .fill CW_ROOMS, <((LOOT>>6)+2*i)
- .fill 2*CW_ROOMS, <((LOOT>>6)+2*CW_ROOMS+4*i)
 
 byteX: .word 0
 cached: .word $ffff

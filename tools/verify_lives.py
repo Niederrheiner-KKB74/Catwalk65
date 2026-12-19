@@ -1,11 +1,11 @@
-"""Replay Stage 3f damage, recovery and nine lives from the D81. Run in build/."""
+"""Replay Stage 3j damage, recovery, three lives and five-minute timer from the D81. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
 
 
 LEFT, RIGHT, FIRE1, FIRE2 = 4, 8, 16, 32
-PLAY, LOST, RETRY = 1, 3, 4
+TITLE, PLAY, HOME, LOST, RETRY = range(5)
 SECTION, GROUND = 512, 744
 
 
@@ -63,16 +63,18 @@ def verify():
         return tuple(block(name, 16) for name in
                      ('rats', 'ratHi', 'ratY', 'dir', 'foePhase', 'foeFrame'))
 
+    def clock():
+        return word('timeLeft'), get('subSecond')
+
     def scene():
         return (word('worldX'), word('feet'), word('camera'), word('cameraY'),
-                get('timer'), get('phase'), get('hurt'), foes())
+                get('timer'), get('phase'), get('hurt'), foes(), clock())
 
-    def check_spawn(room, lives):
-        x = SECTION*room
-        assert status() == (PLAY, lives, 3) and get('room') == room
-        assert word('worldX') == word('prevX') == x and word('feet') == GROUND
-        assert word('camera') == max(0, x-128) and word('cameraY') == 568
-        assert get('grounded') and get('hurt') == (0 if lives == 9 else 64)
+    def check_spawn(lives):
+        assert status() == (PLAY, lives, 9) and get('room') == 0
+        assert word('worldX') == word('prevX') == 0 and word('feet') == GROUND
+        assert word('camera') == 0 and word('cameraY') == 568
+        assert get('grounded') and get('hurt') == (0 if lives == 3 else 64)
         for name in ('pan', 'phase', 'vy', 'attack', 'landing', 'strideTick',
                      'wallTime', 'kickTicks', 'jumping', 'climbing', 'ducked'):
             assert not get(name), name
@@ -80,51 +82,51 @@ def verify():
 
     start()
     home = foes()
-    check_spawn(0, 9)
+    check_spawn(3)
 
     # Stop in the first puddle. A rat at the same spot in the same tick
     # cannot take a second heart. Protection expires exactly on tick 90.
     place(320)
-    for hearts in (2, 1, 0):
+    for hearts in range(8, -1, -1):
         ram[s['rats']], ram[s['ratHi']] = 64, 1
         tick()
         assert get('surface') == 3 and get('hurt') == 90
-        assert status() == ((PLAY, 9, hearts) if hearts else (RETRY, 8, 0))
+        assert status() == ((PLAY, 3, hearts) if hearts else (RETRY, 2, 0))
         if hearts:
             tick(count=89)
             assert get('hp') == hearts and get('hurt') == 1
     tick(FIRE1)
-    check_spawn(0, 8)
+    check_spawn(2)
     place(320)
     tick(count=63)
-    assert get('hp') == 3 and get('hurt') == 1
+    assert get('hp') == 9 and get('hurt') == 1
     tick()
-    assert get('hp') == 2 and get('hurt') == 90
+    assert get('hp') == 8 and get('hurt') == 90
     print('Simultaneous hazards, 90-tick hit protection and 64-tick grace OK')
 
     # Start on a rat, wake a dog or stand under a diving crow. Each can
     # also take the final heart. Movement cannot pan the frozen scene.
     for x, delay in ((120, 1), (632, 13), (386, 21)):
-        for hp in (3, 1):
+        for hp in (9, 1):
             start()
             place(x)
             ram[s['hp']] = hp
             tick(RIGHT if x != 386 else 0)
             tick(count=delay-1)
             assert get('hurt') == 90 and get('hp') == hp-1, (x, hp)
-            if hp == 3:
-                assert status() == (PLAY, 9, 2)
+            if hp == 9:
+                assert status() == (PLAY, 3, 8)
                 continue
-            assert status() == (RETRY, 8, 0)
+            assert status() == (RETRY, 2, 0)
             frozen = scene()
             tick(RIGHT | FIRE2, 100)
             assert scene() == frozen
-            assert status() == (RETRY, 8, 0)
+            assert status() == (RETRY, 2, 0)
             tick(FIRE1)
-            check_spawn(x//SECTION, 8)
+            check_spawn(2)
     print('Rat, dog and crow hits, last-heart loss and frozen retry scene OK')
 
-    # Jump from a high awning into the street 3 puddle. Follow the
+    # Jump from a high awning into the third puddle. Follow the
     # last step of the fall before freezing, even on a fatal landing.
     start()
     place(1344, 360)
@@ -135,61 +137,65 @@ def verify():
     tick(LEFT | FIRE2)
     tick(LEFT, 23)
     tick(RIGHT, 18)
-    assert status() == (RETRY, 8, 0) and word('feet') == GROUND
+    assert status() == (RETRY, 2, 0) and word('feet') == GROUND
     assert word('feet')-word('cameraY') <= 188, scene()[:4]
     frozen = scene()
     tick(RIGHT, 10)
     assert scene() == frozen
     tick(FIRE1)
-    check_spawn(2, 8)
+    check_spawn(2)
     print('Fatal puddle landing stays fully visible while waiting for fire OK')
 
-    # Lose one life per street. Pickups, including the healing biscuit,
-    # stay taken across every retry. A swatted enemy returns at home.
+    # Take every pickup before a retry. Each saved flag and point belongs
+    # to the whole level. Movement back to the start cannot duplicate food.
     start()
-    taken = bytearray(24)
-    for room, yarn in enumerate((320, 400, 112, 200, 112, 400, 112, 200)):
-        base = room*SECTION
-        place(base+block('rats', 16)[room*2]-20)
-        tick(FIRE1)
-        assert block('ratHi', 16)[room*2] == 255
-        ram[s['hp']] = 1
-        for kind, (x, y) in enumerate(((192, 640), (112, 696), (yarn, 584-56*room))):
-            place(base+x, y)
-            tick()
-            taken[kind*8+room] = 1
-            assert block('got', 24) == taken and get('hp') == (1 if not kind else 2)
-        place(base+320)
-        tick(count=160)
-        assert status() == (RETRY, 8-room, 0), (room, status())
-        tick(FIRE1)
-        check_spawn(room, 8-room)
-        assert block('got', 24) == taken
-        assert all(get(k) == room+1 for k in ('score', 'treats', 'yarn'))
-        tick(count=96)
-        assert get('surface') == 2 and get('grounded') and not get('hurt')
-        assert word('worldX') == base and get('hp') == 3
-        ram[s['hp']] = 1
-        place(base+112, 696)
-        tick()
-        assert get('hp') == 1 and block('got', 24) == taken
-    place(base+320)
-    tick()
-    assert status() == (LOST, 0, 0)
+    place(100)
     tick(FIRE1)
-    check_spawn(0, 9)
-    assert not any(block('got', 24)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
-    print('Eight safe spawns, healing, all 24 persistent pickups and full reset OK')
+    assert block('ratHi', 16)[0] == 255 and word('points') == 0
+    ram[s['hp']] = 1
+    for i in range(23):
+        x = block('fishX', 23)[i] + 256*block('fishXHi', 23)[i]
+        y = block('fishY', 23)[i] + 256*block('fishYHi', 23)[i]
+        place(x, y+(8 if 10 <= i < 15 else 16))
+        call('collect')
+        assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i)
+        assert get('hp') == 1+max(0, min(i-9, 5))
+    assert word('points') == 4100
+    assert (get('score'), get('treats'), get('yarn')) == (10, 5, 8)
+    for remaining in (2, 1, 0):
+        ram[s['hp']] = 1
+        place(112, 472)  # First biscuit already eaten.
+        tick()
+        assert get('hp') == 1
+        place(7*SECTION+320)
+        tick()
+        assert status() == (RETRY if remaining else LOST, remaining, 0)
+        stopped = clock()
+        tick(count=100)
+        assert clock() == stopped
+        assert block('got', 23) == bytes([1])*23 and word('points') == 4100
+        tick(FIRE1)
+        if remaining:
+            check_spawn(remaining)
+            assert clock() == stopped
+            assert block('got', 23) == bytes([1])*23 and word('points') == 4100
+            tick(count=96)
+            assert get('surface') == 2 and get('grounded') and not get('hurt')
+            assert word('worldX') == 0 and get('hp') == 9
+    check_spawn(3)
+    assert not any(block('got', 23)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
+    assert not word('points') and clock() == (300, 0)
+    print('All 23 pickups, five heals, 4100 points, ordinary retries and full reset OK')
 
     # One continuous PAL game from here on. No position or health edits.
     # Keep fire pressed from before each fatal hit until after the prompt.
     start()
-    for lives in range(9, 0, -1):
-        check_spawn(0, lives)
+    for lives in range(3, 0, -1):
+        check_spawn(lives)
         for _ in range(200):
             frame(RIGHT)
         assert word('worldX') == 320 and get('surface') == 3
-        for _ in range(240):
+        for _ in range(920):
             frame(FIRE1)
             if get('state') != PLAY:
                 break
@@ -201,9 +207,47 @@ def verify():
         frame()
         assert status() == expected
         frame(FIRE1)
-    check_spawn(0, 9)
+    check_spawn(3)
+    print('PAL joystick replay, two retries, held fire, game over and restart OK')
+
+    # At PAL speed the clock must follow exactly the 40 Hz simulation.
+    # The fifth PAL frame presents the previous state. Title, retry and
+    # both endings consume no time. Cross the 256-second boundary in play.
+    for state in (TITLE, HOME, LOST, RETRY):
+        start()
+        ram[s['state']] = state
+        for _ in range(55):
+            frame()
+        assert clock() == (300, 0)
+    start()
+    for f in range(1, 15001):
+        frame()
+        steps = (4*f+4)//5
+        assert clock() == (300-steps//40, steps % 40), (f, clock())
+        assert status() == ((PLAY, 3, 9) if steps < 12000 else (RETRY, 2, 0))
+    frame(FIRE1)
+    check_spawn(2)
+    assert clock() == (300, 0)
+
+    # On the last tick the timer must take priority over an
+    # otherwise fatal puddle tick and a simultaneous step through the door.
+    for x, remaining in ((320, 1), (4046, 0)):
+        place(x)
+        ram[s['hp']] = 1
+        ram[s['hurt']] = 0
+        ram[s['timeLeft']:s['timeLeft']+2] = [1, 0]
+        ram[s['subSecond']] = 39
+        tick(RIGHT)
+        assert clock() == (0, 0)
+        assert status() == (RETRY if remaining else LOST, remaining, 0)
+        assert word('worldX') == x
+        tick(count=60)
+        assert clock() == (0, 0) and get('lives') == remaining
+        tick(FIRE1)
+        check_spawn(remaining or 3)
+        assert clock() == (300, 0)
     assert bytes(ram[terrain]) == files['L1COL']
-    print('PAL joystick replay, eight retries, held fire, game over and restart OK')
+    print('15,000 PAL frames, menu pauses, timeout priority and countdown resets OK')
 
 
 if __name__ == '__main__':

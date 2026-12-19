@@ -2,8 +2,8 @@
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3i](stage3i.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
-led to the RAM layout in [Stage 3h1](stage3h1.md). The two-file data
-layout stays with Stage 4a.
+led to the RAM layout in [Stage 3h1](stage3h1.md). [Stage 3j](stage3j.md)
+brings the two data files forward and tests the revised game rules.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -24,17 +24,35 @@ layout stays with Stage 4a.
 | [3h](stage3h.md) | HUD and scoring for biscuits, fish and yarn |
 | [3h1](stage3h1.md) | Share identical collision rows and move the display buffers |
 | [3i](stage3i.md) | Trial four sleeping spots in alternate streets and assess the 50/100/200 point values on hardware |
+| [3j](stage3j.md) | One level, one basket, 3 lives, 9 hearts, 5 minutes, new pickups, stuns, CORE and LEVEL1 |
 
 ## Stage 4 — Multiple levels
 
 | Stage | Goal |
 |---|---|
-| 4a | Level data format and loading levels on demand |
+| 4a | Versioned level metadata, validated per-level records and loading levels on demand with shared CORE |
 | 4b | Level transitions and carrying progress forward |
 | 4c | Shared graphics and enemy libraries |
-| 4d | Expand the street level |
+| 4d | Redesign the route, integrate platforms with buildings and test [flowerpots](stage3j-pots.md) |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
+
+### Level design pass
+
+Lay out the route and the buildings together. Put awnings above shop
+fronts, balconies at doors and kick walls against solid masonry. Each
+wall jump needs a visible destination and a reason to take that path.
+Test each descent from the point where the player must commit.
+
+Ami's feet can settle at screen Y = 152. A landing 56 pixels lower then
+starts at Y = 208, outside the 200-pixel frame. Test the actual camera
+after arriving from either direction. Show a safe landing edge before
+takeoff by moving the platform or previewing the lower route. Keep a
+visible path home even when optional high rewards are skipped.
+
+Prototype one warning and falling pot at a visible window. Also test a
+pot that can be swatted to uncover one of the five biscuits. Keep the
+start and midpoint safe. See [placement and rendering limits](stage3j-pots.md).
 
 ## Stages 5 to 7
 

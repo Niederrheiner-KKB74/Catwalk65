@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3j test build](releases/stage3j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3j/releases/stage3j/CATWALK65.D81) | [Game rules and hardware checklist](docs/stage3j.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3i stable](releases/stage3i)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3i/CATWALK65.D81) | [Checkpoint trial and hardware checklist](docs/stage3i.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3i-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3h1 test build](releases/stage3h1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3h1/releases/stage3h1/CATWALK65.D81) | [Memory layout and hardware checklist](docs/stage3h1.md) | [Roadmap](docs/roadmap.md)
@@ -30,13 +32,29 @@
 
 **[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
-Guide Ami home through eight connected streets at sunset. Follow the
-pavement or climb the awnings to the rooftops. The heart door at
-street level in section 8 opens with any number of collectibles.
+Guide Ami home through one continuous level at sunset. Follow the
+pavement or climb the awnings to the rooftops. The heart door at the
+far end opens with any number of collectibles.
+
+## Stage 3j - One level, one basket, five minutes
+
+![Ami starts with three lives, nine hearts and five minutes](docs/img/stage3j-start.png)
+
+Hold down in the basket beside the ice cream shop to save the midpoint.
+A paw biscuit restores one heart. Fish, yarn and biscuits now earn 100,
+200 and 300 points. A swat clears a rat or stuns a dog or crow for
+three seconds. Each new stun earns 50 points.
+
+The D81 now contains **CATWALK, CORE and LEVEL1**. Mount the whole disk
+and use `LOAD "CATWALK",8` followed by `RUN`.
+
+[Game rules, Xemu screenshots and hardware checks](docs/stage3j.md) · [Flowerpot feasibility](docs/stage3j-pots.md)
+
+Physical MEGA65 confirmation is pending for Stage 3j.
 
 ## Stage 3i - Four sleeping spots
 
-Ami can now sleep in streets **1, 3, 5 and 7**. Hold down in a basket
+In the 3i release Ami can sleep in streets **1, 3, 5 and 7**. Hold down in a basket
 for 0.8 seconds. When the crescent appears beside the street number,
 Ami will return to that basket after losing a life in that street.
 Without a save she returns to the current street entrance. She keeps
@@ -279,7 +297,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3i PRG requires all thirteen SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. Use the matching CORE and LEVEL1 data files.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats, continues or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -288,15 +306,15 @@ sideways to let go, or press fire 2 to jump away. A fresh diagonal
 up also jumps. Press **X** to return to BASIC. Enter `RUN` to play again.
 
 On the ground, hold down to crouch or down with left/right to sneak.
-In streets 1, 3, 5 and 7, hold straight down in the basket until the
+At the midpoint by EIS, hold straight down in the basket until the
 crescent appears in the HUD.
 A fresh straight down press on a trellis still starts a descent when
 there is room below. Fire 1 swats even when crouching. Fire 2 jumps
 when there is headroom.
 
-In the first street, jump right onto the low awning, then to the one
-with the fish. Jump right once more and turn left on the third
-awning. Follow the zigzag to the chimney above the bakery.
+Above the bakery, jump right for two fish and yarn on the first three
+awnings. Reverse direction and climb two ledges to the left for the
+first paw biscuit.
 
 ## [Stage 2h stable](releases/stage2h)
 
@@ -316,7 +334,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3i tests from build as described in [the test notes](docs/stage3i.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3j tests from build as described in [the test notes](docs/stage3j.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

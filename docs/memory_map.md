@@ -1,3 +1,49 @@
+# Stage 3j memory map
+
+[Stage 3j](stage3j.md) keeps the [3h1 display and collision areas](#stage-3h1-memory-map).
+The 9,904-byte PRG includes its two-byte load address. All ranges are
+inclusive. CORE and LEVEL1 keep the same thirteen Attic destinations.
+The FOES stream grows to 47 poses and uses the existing 384-byte staging
+area at $BC00. The proposed [pot buffer](stage3j-pots.md) is unallocated.
+
+| Address | Purpose |
+|---|---|
+| $2010-$2091 | Two KERNAL names and 3J messages |
+| $2100-$4126 | Game engine. Spawn at $22C9, material at $2628 |
+| $2C23 and $2C24 | Nap timer and update routine |
+| $312D | Render entry |
+| $3225 and $3235 | Start clock and consume a simulation tick |
+| $325B-$32C6 | Add points for a stun, fish, yarn or biscuit |
+| $32C7-$3321 | Five score digits and decimal conversion scratch |
+| $3322-$335C | Minutes and seconds |
+| $335D-$3367 | Cached state through the high byte of timeLeft |
+| $364D-$3682 | Eight search heads, 23 next indices and 23 first tile IDs |
+| $3683-$36DE | Four 23-byte coordinate arrays |
+| $39A4-$39D6 | Font, pickup and icon DMA descriptors |
+| $3A09 | Paw strike against a rat, dog or crow |
+| $3CA7-$3CB7 and $3F29-$3F39 | Enemy and Ami DMA descriptors |
+| $40B7-$40BD | State, spatial index, hearts, fish, biscuits, yarn and lives |
+| $40BE-$40BF | Binary score, low byte first |
+| $40C0-$40C1 and $40C2 | Seconds remaining and elapsed ticks in the current second |
+| $40D0 | Protection timer |
+| $40F4-$4126 | PAL sampler |
+| $4127-$46AE | Loader with descriptors for CORE at $45DB and LEVEL1 at $4626 |
+| $46AF-$59FF | 4,945 bytes free for code |
+| $BE00-$BE16 | Collected flags for ten fish, five biscuits and eight balls of yarn |
+| $BE17 and $BE18 | Reserved pickup byte and one level-wide save flag |
+| $BE19-$BE1F | Seven unused bytes before the original enemy arrays |
+| $BE20-$BE6F | Enemy X low/high, facing, phase and pose |
+| $BE70-$BE9F | Return tick, displacement and step accumulator for 16 enemy slots |
+| $56800-$579FF | 72 masked pickup glyphs |
+| $57A00-$57BFF | Eight reserved glyphs at the end of the LOOT copy |
+| $5FD00-$5FFFF | Guarded v, l, colon, cat and multiplication glyphs |
+| $8330000-$8335DFF | FOES, 47 slots of 512 bytes, including 16 stun poses |
+
+The live screen remains at $5A00 and the clean page at $9F00. Decode
+both files into Attic RAM before installing resident data. The WZ ring
+still spans $5A00-$99FF during startup. The 48 collision indices follow
+sixteen pages at $9500. The guard before the clean page is unchanged.
+
 # Stage 3i memory map
 
 [Stage 3i](stage3i.md) keeps the [Stage 3h1](#stage-3h1-memory-map)

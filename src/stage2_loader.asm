@@ -80,8 +80,6 @@ load_stage2:
     sta ld_index
 ld_files:
     jsr ld_prepare
-    LdPrint(ld_msg_load)
-    jsr ld_print_name
     jsr ld_seq
     bcs ld_error
     jsr ld_next
@@ -200,10 +198,30 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
+// Stage 3j. One channel for each group of independently bounded WZ
+// streams. LEVEL1 can exceed 64 KiB because counts reset per member.
 ld_seq:
     lda #0
     sta ld_used
     sta ld_bad_size
+    tsx
+    stx wz_stack
+    ldx ld_index
+    cpx #(ld_level_table-ld_table-LD_STRIDE)
+    beq !final+
+    cpx #(ld_table_end-ld_table-LD_STRIDE)
+    bne !set+
+!final:
+    lda #$40                    // READST reports EOI only here.
+!set:
+    sta wz_eoi
+    cpx #0
+    beq !open+
+    cpx #(ld_level_table-ld_table)
+    bne wz_begin                // Continue reading from the current channel.
+!open:
+    LdPrint(ld_msg_load)
+    jsr ld_print_name
     lda #2
     ldx ld_device
     ldy #2
@@ -220,9 +238,7 @@ ld_seq:
     jsr LD_CLRCHN
     sec
     rts
-!:  tsx
-    stx wz_stack
-    ldx #2
+!:  ldx #2
     jsr LD_CHKIN
     bcc wz_begin
     jmp wz_error
@@ -242,7 +258,7 @@ ld_flush:
 !:  sta ld_write+LD_COUNT
     stx ld_write+LD_COUNT+1
     LdRun(ld_write)
-    inc ld_write+LD_DST+1         // file starts on a page boundary
+    inc ld_write+LD_DST+1         // member starts on a page boundary
     rts
 
 // Read the Attic originals or resident chip data via DMA, one page at a time.
@@ -332,7 +348,7 @@ ld_sum:       .word 0
 
 .macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16, packed) {
     .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
-    .if (bytes < 1 || bytes > $ffff) { .error "Invalid SEQ length" }
+    .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
     .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
@@ -351,47 +367,35 @@ ld_sum:       .word 0
 .if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
 .if (BACKDROP+CW_LEN_BACK > ICONS || ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
 ld_table:
-    LdFile(ld_gfx, ld_gfx2, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
-    LdFile(ld_gfx2, ld_gfx3, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2, CW_PACK_GFX2)
-    LdFile(ld_gfx3, ld_map, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3, CW_PACK_GFX3)
-    // The map crosses one bank boundary between rows 47 and 48.
-    // Each file can still use the original 16-bit loader descriptors.
-    LdFile(ld_map, ld_low, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP, CW_PACK_MAP)
-    LdFile(ld_low, ld_actors, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
-    LdFile(ld_actors, ld_rrb, ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
-    LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
-    LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
-    LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
-    LdFile(ld_wall, ld_sneak, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
-    LdFile(ld_sneak, ld_foes, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
-    LdFile(ld_foes, ld_loot, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
-    LdFile(ld_loot, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, CW_LEN_LOOT, CW_SUM_LOOT, CW_PACK_LOOT)
+    LdFile(ld_core, ld_level, ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
+    LdFile(ld_core, ld_level, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
+ld_level_table:
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2, CW_PACK_GFX2)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3, CW_PACK_GFX3)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP, CW_PACK_MAP)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
+    LdFile(ld_level, ld_names_end, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
+    LdFile(ld_level, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, CW_LEN_LOOT, CW_SUM_LOOT, CW_PACK_LOOT)
 ld_table_end:
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-.if (ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 5*LD_STRIDE || ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
 .if (* > SCREEN) { .error "Loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
 *=$2010
 .encoding "petscii_upper"
-ld_gfx:       .text "L1GFX,S,R"
-ld_gfx2:      .text "L1GFX2,S,R"
-ld_gfx3:      .text "L1GFX3,S,R"
-ld_map:       .text "L1MAP,S,R"
-ld_low:       .text "L1LOW,S,R"
-ld_actors:    .text "ACTORS,S,R"
-ld_rrb:       .text "AMIRRB,S,R"
-ld_col:       .text "L1COL,S,R"
-ld_back:      .text "L1BACK,S,R"
-ld_wall:      .text "AMIWALL,S,R"
-ld_sneak:     .text "AMISNEAK,S,R"
-ld_foes:      .text "FOES,S,R"
-ld_loot:      .text "LOOT,S,R"
+ld_core:      .text "CORE,S,R"
+ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3I - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3J - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

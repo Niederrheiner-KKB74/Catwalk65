@@ -1,3 +1,39 @@
+# Stage 3j — One level and one clock
+
+The 4,096-pixel route has one start, one optional save and one goal.
+The eight 512-pixel regions only narrow the search for nearby actors
+and pickups. They never select a respawn, score, timer or HUD number.
+The art generator and the game share the midpoint coordinate. Draw the
+basket after paving both halves so the join cannot erase its right edge.
+
+A new game starts with three lives, nine hearts and 300 seconds. A valid
+hit takes one heart and starts 90 ticks of protection. A biscuit heals
+one point up to nine. A retry restores nine hearts and 64 ticks of
+protection. It keeps collected flags, points, the midpoint save and any
+time still on the clock. Only a retry from zero starts a new five minutes.
+The clock advances during play, including sleep, at 40 ticks per second.
+Expiration ends the tick before damage or the goal can consume it again.
+
+The first 23 pickup flags use a per-region list generated from the same
+positions as the masked art. The legacy score byte counts fish. The
+five-digit display reads a separate 16-bit binary total, saturated at
+65,535. A fresh dog or crow stun earns 50. Additional swats cannot extend
+the three-second stun or score during recovery. Rats disappear after a
+hit. The crow can settle on the ledge or pavement and takes a curved
+path back to its perch. The stars are part of each pose, so the four
+existing enemy buffers suffice.
+
+The loader opens CORE once for common poses and HUD data, then LEVEL1
+once for the art, map, collision, parallax and contextual pickup pixels.
+Each WZ stream starts a fresh history. The loader checks packed and
+expanded lengths and verifies the checksum of each destination. It
+expects end-of-input only on the last byte in each physical file.
+The matching PRG still holds the member descriptors and local positions.
+Stage 4a can move those level-specific records into validated level data.
+
+See [the test disk and hardware checks](stage3j.md) and
+[the flowerpot feasibility study](stage3j-pots.md).
+
 # Stage 3i — Four sleeping spots
 
 Keep the first basket as a chance to learn the down hold, then place

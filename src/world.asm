@@ -3,6 +3,7 @@
 .const DOG = 1
 .const CROW = 2
 .const CROW_LAND = 84
+.const STUN = 120
 .const GOAL_X = CW_COLS*8-48
  lda keys
  and #4
@@ -45,7 +46,7 @@
  jsr stepLeft
 moved:
  jsr checkSide
-// Sections are an index into nearby objects and the HUD, never a
+// Sections are a search index for nearby objects, never a
 // component of the player's coordinates.
 findRoom:
  lda worldX+1
@@ -74,8 +75,8 @@ vertical:
 
 #import "collision.asm"
 
-// Type-major arrays. Within each set, the current street selects
-// exactly one pickup. All three are optional and have independent flags.
+// Type-major slots. Traverse only the local entries. The extra flag
+// after the final item is reserved so the other RAM arrays stay put.
 collect:
  clc
  lda worldX
@@ -84,7 +85,9 @@ collect:
  lda worldX+1
  adc #0
  sta centre+1
- ldx room
+ ldy room
+ ldx pickupFirst,y
+ bmi enemies
 !pickup:
  lda got,x
  bne !next+
@@ -108,32 +111,36 @@ collect:
  cpy #30
  bcs !next+
  inc got,x
- txa
- lsr
- lsr
- lsr
- tax
- inc score,x
- // A biscuit still counts at full energy. Never bank spare hearts.
- cpx #1
+ cpx #FISH_COUNT
+ bcs !other+
+ inc score
+ jsr awardFish
+ lda #48
  bne !tone+
+!other:
+ cpx #(FISH_COUNT+BISCUIT_COUNT)
+ bcs !yarn+
+ inc treats
+ jsr awardBiscuit
+ // Still earn points at full energy. Never bank spare hearts.
  lda hp
  cmp #ENERGY
- bcs !tone+
+ bcs !full+
  inc hp
+!full:
+ lda #60
+ bne !tone+
+!yarn:
+ inc yarn
+ jsr awardYarn
+ lda #72
 !tone:
- lda pickupNote,x
  jsr beep
  jmp enemies
 !next:
- txa
- clc
- adc #CW_ROOMS
+ lda pickupNext,x
  tax
- cmp #PICKUPS
- bcc !pickup-
- jmp enemies
-pickupNote: .byte 48,60,72
+ bpl !pickup-
 enemies:
  lda surface
  cmp #WATER
@@ -206,6 +213,9 @@ next:
 enemy:
  lda ratHi,x
  bmi next
+ lda foePhase,x
+ cmp #STUN
+ bcs next
  jsr noticeFoe
  // Compare the full height before narrowing the contact band.
  sec
@@ -271,11 +281,7 @@ enemy:
  adc #6
  cmp #34
  bcs contact
- lda #255
- sta rats,x
- sta ratHi,x
- lda #6
- jsr beep
+ jsr swatFoe
  jmp next
 contact:
  jsr dangerous
@@ -300,6 +306,7 @@ damage:
  jsr beep
  dec hp
  bne survive
+loseLife:
  dec lives
  beq !loss+
  lda #RETRY

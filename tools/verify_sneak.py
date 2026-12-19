@@ -166,15 +166,15 @@ def verify():
     assert get('room') == 0 and word('worldX') == 511
     setup(307)
     tick(DOWN | RIGHT)
-    assert get('hp') == 2 and get('hurt')
+    assert get('hp') == 8 and get('hurt')
     for attack in (0, SWAT):
         setup(120)
         tick(DOWN | attack)
-        assert get('hp') == (3 if attack else 2) and get('ducked')
+        assert get('hp') == (9 if attack else 8) and get('ducked')
         assert (get('ratHi') == 255) == bool(attack)
     call('reset')
     assert not get('ducked') and call('choosePose') == 0
-    print('World clamps, street crossing, puddle, rat contact and reset OK')
+    print('World clamps, section crossing, puddle, rat contact and reset OK')
 
 
 if __name__ == '__main__':

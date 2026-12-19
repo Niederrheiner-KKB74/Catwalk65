@@ -2,6 +2,9 @@
 // counts. Up, sideways movement, jumping or a swat wake Ami at once.
 napTicks: .byte 0
 updateNap:
+ lda state
+ cmp #1
+ bne !cancel+
  lda ducked
  beq !cancel+
  lda keys
@@ -15,30 +18,25 @@ updateNap:
  lda feet+1
  cmp #>GROUND
  bne !cancel+
- // Probe the centre of the 24-pixel box. In each 512-pixel street,
- // the central 25 pixels of the cushion are at X = 256..280.
+ // Only the central 25 positions of this one cushion count. The window
+ // straddles a page boundary. Compare the full unsigned difference.
+ sec
  lda worldX
- clc
- adc #12
+ sbc #<(CHECKPOINT_X-12)
  tay
  lda worldX+1
- adc #0
- lsr
- bcc !cancel+
+ sbc #>(CHECKPOINT_X-12)
+ bne !cancel+
  cpy #25
  bcs !cancel+
- // Only the streets with a visible basket allow sleep.
- ldx room
- lda hasBasket,x
- beq !cancel+
  inc napTicks
  lda napTicks
  cmp #32
  bcc !done+
  bne !asleep+
- lda rested,x
+ lda rested
  bne !done+
- inc rested,x
+ inc rested
  lda #$ff
  sta lastHud
  lda #80

@@ -1,4 +1,4 @@
-"""Run Stage 3i from build/ with py65 and an independent pixel reference.
+"""Run Stage 3j from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -24,40 +24,33 @@ sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
-BASKET_ROOMS = (0, 2, 4, 6)  # Independent expectation for streets 1, 3, 5 and 7.
+BASKET = WIDTH//2
+FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
+ITEMS = (*FISH, *BISCUITS, *YARN)
+FOE_POSES = 47
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
 assert files['ACTORS'][256:] == decode_wz(d81.read_file(stable, 'ACTORS'))
 terrain = expand_collision(files['L1COL'])
 check_map(decode_wz(d81.read_file(stable, 'L1COL')), terrain)
-# Removing beds renumbers the street tiles. Check those by decoded pixels
-# below. All other assets, including the full collision map, must match 3h.
-stage3h = (root/'releases/stage3h/CATWALK65.D81').read_bytes()
+# Tile numbers can change when a basket moves. Compare decoded pixels below.
+approved = (root/'releases/stage3i/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
-for name in files.keys() - {'CATWALK', *streets}:
-    data = terrain if name == 'L1COL' else files[name]
-    assert data == decode_wz(d81.read_file(stage3h, name)), name
+for name in ('L1COL', 'L1BACK', 'AMIRRB', 'AMIWALL', 'AMISNEAK'):
+    assert files[name] == decode_wz(d81.read_file(approved, name)), name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Stage 3h replaced the old C glyph and updated the HUD and lookup tables.
-approved = (root/'releases/stage3g1/CATWALK65.D81').read_bytes()
-for name in files.keys() - {'CATWALK', 'ACTORS', *streets}:
-    data = terrain if name == 'L1COL' else files[name]
-    assert data == decode_wz(d81.read_file(approved, name)), name
 prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
 for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
 prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
-assert files['L1GFX'][:28*64] == prior_tiles[:28*64]
-assert files['L1GFX'][29*64:64*64] == prior_tiles[29*64:64*64]
-star = files['L1GFX'][28*64:29*64]
-assert set(star) == {1, 8, 22, 23} and star != prior_tiles[28*64:29*64]
+assert files['FOES'][:31*512] == decode_wz(d81.read_file(approved, 'FOES'))
+assert len(files['FOES']) == FOE_POSES*512
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
-old_gfx = d81.read_file(previous, 'L1GFX')
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
 assert len(raw) == 176*32*24 and set(raw) <= {0, *range(32, 48)}
@@ -115,11 +108,12 @@ ROW_BYTES = CACHE_COLS*4
 cache = range(0x1000, 0x15a0)
 font = range(0x1600, 0x1640)
 pickups = range(0x15a0, 0x15f0)
-# Independent 40-cell reference. Lowercase codes are icons, including
-# the five miniatures in the separate bank above the main font.
-hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*/4!NOL')}
+# Independent 40-cell reference. The second bank holds the two
+# lowercase letters of Lvl., the timer separator and two life icons.
+hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL')}
 hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
-hud_words.update(a=0x17fc, x=0x17fe, f=0x17f6, b=0x17f8, y=0x17fa, h=0x163c, m=0x163e)
+hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
+hud_words[':'] = 0x17fa
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
@@ -168,7 +162,7 @@ class Ram(list):
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j == s['foeJob']:
             pose, off = divmod(src-0x8330000, 512)
-            assert 0 <= pose < 31 and off == 0 and n == 384 and dst == 0xbc00
+            assert 0 <= pose < FOE_POSES and off == 0 and n == 384 and dst == 0xbc00
             assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
@@ -270,7 +264,6 @@ class Ram(list):
 
 
 m = Ram(boot(files, s))
-assert bytes(m[s['hasBasket']:s['hasBasket']+8]) == bytes(i in BASKET_ROOMS for i in range(8))
 cpu = MPU(memory=m)
 
 
@@ -385,19 +378,23 @@ def expected_hud():
     state = get('state')
     if state == 0:
         return tuple(0x1600+code for code in prior_actors[:40])
-    fish, biscuits, yarn = get('score'), get('treats'), get('yarn')
-    points = 100*fish + 50*biscuits + 200*yarn
+    points = value16('points')
     if state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
-        line = f' {result:10} *{points:04d}  FEUER FUER NEUSTART  '
+        line = f' {result:10} *{points:05d} FEUER FUER NEUSTART  '
     else:
         assert state in (1, 4)
-        lives, room = get('lives'), get('room')
-        assert room in BASKET_ROOMS or not get('rested', room)
-        moon = 'm' if get('rested', room) else ' '
-        hearts = 'h'*get('hp')
-        middle = f'{hearts:3} f{fish}/8 b{biscuits}/8 y{yarn}/8' if state == 1 else '  WEITER MIT FEUER'
-        line = f' ax{lives} {middle} *{points:04d} {moon} STR {room+1}/8 '
+        assert 0 <= get('hp') <= 9 and 1 <= get('lives') <= 3
+        assert value16('timeLeft') <= 300 and get('subSecond') < 40
+        minutes, seconds = divmod(value16('timeLeft'), 60)
+        lives = get('lives')
+        moon = 'm' if get('rested') else ' '
+        if state == 1:
+            hearts = 'h'*get('hp')
+            row = f' ax{lives} {hearts:9} Lvl.1  *{points:05d}  '
+        else:
+            row = f' ax{lives}   WEITER MIT FEUER *{points:05d}'
+        line = f'{row} {moon} {minutes}:{seconds:02d}   '
     assert len(line) == 40, line
     return tuple(hud_words[c] for c in line)
 
@@ -492,7 +489,12 @@ def grounded_yarn(original):
     return bytes(out)
 
 
-yarn_art = grounded_yarn(old_loot[256:512])
+alpha = bytes([0]+[255]*255)
+ITEM_SHAPES = (
+    (FISH, (root/'src/street/tiles.bin').read_bytes()[31*64:33*64], 4),
+    (BISCUITS, old_loot[:256], 1),
+    (YARN, grounded_yarn(old_loot[256:512]), 1),
+)
 
 
 def released_street(disk):
@@ -504,73 +506,52 @@ def released_street(disk):
     prior = Image.new('L', street.size)
     for i, word in enumerate(unpack('<49152H', old['L1MAP']+old['L1LOW'])):
         prior.paste(art[word], (8*(i % 512), 8*(i//512)))
-    return prior, old['L1GFX'][:64*64]
+    return prior
 
 
 def check_cutouts():
-    prior, old_font = released_street((root/'releases/stage3g/CATWALK65.D81').read_bytes())
-    beds, font3h = released_street(stage3h)
-    pavement, _ = released_street((root/'releases/stage3f/CATWALK65.D81').read_bytes())
-    assert tiles[:64*64] == font3h
-    diff = ImageChops.difference(prior, beds)
-    # Preserve the HUD moon and its guards. The old badge covered two
-    # overlapping rectangles, including the upper left wickerwork.
-    assert prior_tiles[:64*64] == old_font
-    moon = tiles[62*64:63*64]
-    changed = 0
-    for room in range(8):
-        x, y = room*SECTION+244, GROUND-16
-        badge = (x+3, y+1, x+11, y+9)
-        assert prior.crop(badge).tobytes() == moon
-        assert beds.crop(badge).tobytes() != moon
-        # The newly exposed left rim must mirror the unobscured right rim.
-        left = beds.crop((x+1, y+6, x+7, y+9))
-        right = beds.crop((x+41, y+6, x+47, y+9))
-        assert left.tobytes() == right.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
-        assert beds.crop((x+8, GROUND-3, x+40, GROUND-2)).tobytes() == bytes(
-            26 if (i-6) % 4 < 2 else 7 for i in range(8, 40))
-        for area in ((x+2, y, x+12, y+9), (x+1, y+2, x+13, y+7)):
-            changed += sum(diff.crop(area).histogram()[1:])
-            diff.paste(0, area)
-    assert diff.getbbox() is None, 'Unexpected edit outside the eight moon badges'
-    assert changed == 623
-    # Stage 3f supplies the original pavement under the four removed beds.
-    # Require exact artwork in those rectangles and 3h everywhere else.
-    diff = ImageChops.difference(beds, street)
-    changes = []
-    for room in range(8):
-        if room in BASKET_ROOMS:
-            continue
-        x = room*SECTION+244
-        area = (x, GROUND-13, x+48, GROUND)
-        assert street.crop(area).tobytes() == pavement.crop(area).tobytes(), room+1
-        changes.append(sum(diff.crop(area).histogram()[1:]))
-        diff.paste(0, area)
-    assert changes == [460, 461, 460, 518], changes
-    assert diff.getbbox() is None, 'Unexpected edit outside the four removed beds'
-    print(f'Four plain baskets, {sum(changes)} restored pixels, score star and guarded font OK')
+    # Compare against the street before any beds were introduced. Check
+    # every old bed at once and require the approved wickerwork at centre.
+    pavement = released_street((root/'releases/stage3f/CATWALK65.D81').read_bytes())
+    beds = released_street((root/'releases/stage3h/CATWALK65.D81').read_bytes())
+    x, y = BASKET-12, GROUND-13
+    area = (x, y, x+48, GROUND)
+    diff = ImageChops.difference(pavement, street)
+    diff.paste(0, area)
+    assert diff.getbbox() is None, 'Unexpected edit outside the centre basket'
+    # Recover the ink mask independently of the current level generator.
+    # Combine the eight old sites to cover same-colour pavement pixels.
+    expected = pavement.crop(area)
+    for old in range(244, WIDTH, SECTION):
+        rect = (old, y, old+48, GROUND)
+        wicker = beds.crop(rect)
+        mask = ImageChops.difference(pavement.crop(rect), wicker).point(alpha)
+        expected.paste(wicker, (0, 0), mask)
+    assert expected.tobytes() == street.crop(area).tobytes()
+    print('Single centre basket with approved wickerwork and original pavement elsewhere OK')
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
-    fish = (root/'src/street/tiles.bin').read_bytes()[31*64:33*64]
     offset = masked = sky_pixels = 0
-    for kind, (art, key) in enumerate(((fish, 4), (old_loot[:256], 1), (yarn_art, 1))):
-        for slot in range(8*kind, 8*kind+8):
+    # Check the three reward tiers against a fixed world reference.
+    placed = [(room, 192, 632) for room in range(8)]
+    placed.extend([(0, 112, 688), (4, 112, 688),
+                   (0, 112, 456), (2, 112, 456), (4, 112, 344),
+                   (6, 112, 232), (7, 200, 176)])
+    placed.extend((room, x, 568 if room % 2 == 0 else 512)
+                  for room, x in enumerate((320, 400, 112, 200, 296, 400, 112, 200)))
+    for slots, art, key in ITEM_SHAPES:
+        for slot in slots:
             x, y = coord('fishX', slot), coord('fishY', slot)
-            if kind != 1:
-                room = slot % 8
-                left, right, row = STREET[room][0][1 if kind == 0 else room+2]
-                floor = row*8
-                assert room*SECTION+left*8 <= x <= room*SECTION+right*8-16
-                assert y+len(art)//16 == floor
-                # Check the tail and fin, or the ball itself and its thread,
-                # against the actual cream awning or brass balcony edge.
-                contacts = (0, 11) if kind == 0 else (5, 6, 7, 8, 10, 14)
+            assert (*divmod(x, SECTION), y) == placed[slot], slot
+            floor = y+len(art)//16
+            assert any(row*8 == floor and left*8 <= x%SECTION <= right*8-16
+                       for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
+            if slot not in BISCUITS:
+                contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
                     assert art[index] != key and street.getpixel((x+col, floor)) in (8, 9), slot
-                if slot == 16:
-                    assert x >= 320, 'Half a ball visible under the opening HUD'
             for i, pixel in enumerate(art):
                 tile, p = divmod(i, 64)
                 bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
@@ -579,14 +560,17 @@ def check_cutouts():
                 offset += 1
                 masked += pixel == key
                 sky_pixels += pixel == key and bg == 0
-    assert offset == 80*64 and 0 < sky_pixels < masked
-    print(f'16 grounded items, 24 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+    assert offset == 72*64 and 0 < sky_pixels < masked
+    assert files['LOOT'][offset:80*64] == bytes(8*64)
+    print(f'18 grounded fish and yarn, 23 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
 check_cutouts()
-for i in range(31):
-    assert prior_tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
+for i in range(32):
+    if i != 15:  # Lvl. uses a period in the former slash slot.
+        assert tiles[128*i:128*i+64] == prior_tiles[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
+assert tiles[30*64:31*64] != prior_tiles[30*64:31*64]
 assert files['L1BACK'][128:256] == bytes(128)
 assert files['L1COL'] == bytes(m[COLLISION])
 sky = Image.frombytes('L', (320, 56), Path('gen/sky.bin').read_bytes())
@@ -594,7 +578,6 @@ skyline = Image.frombytes('L', (512, 232), Path('gen/skyline.bin').read_bytes())
 town = Image.new('L', (1024, 484), 6)
 for x in (0, 512):
     town.paste(skyline, (x, 252))
-alpha = bytes([0]+[255]*255)
 
 
 def backdrop(left, top):
@@ -730,6 +713,7 @@ def game_start():
     run_until(s['loop'])
     assert get('state') == get('room') == value16('worldX') == camera() == 0
     assert get('timer') == get('sound') == get('last') == 0
+    assert value16('timeLeft') == 300 and value16('points') == get('rested') == 0
     check_cache()
     assert m.tile_count == 41*24
     assert value16('peakLines') == 0
@@ -775,18 +759,11 @@ def test_hud_edge():
         setup(1168, 1024, 56)
         set_word('feet', 192)
         m[s['state']] = state
-        m[s['rested']+get('room')] = 1
-        if state:
-            # Show all four digits at every fine offset, including a full
-            # collection at home and a trailing 50 on the retry screen.
-            counts = {1: (1, 2, 4), 2: (8, 8, 8), 3: (6, 3, 6), 4: (8, 7, 8)}[state]
-            for kind, field in enumerate(('score', 'treats', 'yarn')):
-                n = counts[kind]
-                m[s[field]] = n
-                first = s['got']+8*kind
-                m[first:first+n] = [1]*n
+        m[s['rested']] = 1
+        set_word('points', (0, 12350, 65535, 4300, 4050)[state])
+        set_word('timeLeft', (300, 299, 128, 0, 59)[state])
         if state in (3, 4):
-            m[s['lives']], m[s['hp']] = (0 if state == 3 else 8), 0
+            m[s['lives']], m[s['hp']] = (0 if state == 3 else 2), 0
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
@@ -795,20 +772,31 @@ def test_hud_edge():
             check_pal_rasters(fy)
             check_hud()
 
-    # Move through all streets with every available bed activated. An earlier
-    # successful nap must not leave the moon lit on the following street.
+    # Changing a single field must refresh the cached row. Include the
+    # low-byte wrap in the clock, the high score byte and the saved moon.
     setup()
-    for room in BASKET_ROOMS:
-        m[s['rested']+room] = 1
-    for room in range(8):
-        m[s['room']] = room
-        set_word('worldX', room*SECTION+256)
-        set_word('prevX', value16('worldX'))
-        set_word('camera', room*SECTION+128)
-        for state in (1, 4):
-            m[s['state']] = state
-            call('render')
-            check_hud()
+    for seconds in (300, 299, 256, 255, 240, 239, 60, 59, 10, 9, 1, 0):
+        set_word('timeLeft', seconds)
+        call('render')
+        check_hud()
+    for points in (0, 50, 300, 4100, 10000, 22800, 65535):
+        set_word('points', points)
+        call('render')
+        check_hud()
+    for hp in range(9, 0, -1):
+        m[s['hp']] = hp
+        call('render')
+        check_hud()
+    # A completed hold invalidates the HUD even when the clock and
+    # every cached field are unchanged during that tick.
+    setup(BASKET, BASKET-132)
+    call('render')
+    check_hud()
+    m[s['keys']], m[s['ducked']], m[s['napTicks']] = 2, 1, 31
+    call('updateNap')
+    assert get('rested') == 1
+    call('render')
+    check_hud()
 
     # Re-enter the title without changing state, then exercise the warm start.
     game_start()
@@ -819,16 +807,16 @@ def test_hud_edge():
     for f in range(1, 1128):
         t = (4*f+4)//5 - 1
         frame(255-awning_keys(t), 255)
-        assert get('hp') == 3
+        assert get('hp') == 9
         if f == 1009:
             assert displayed()[:2] == (1149, 206)
-            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 11
+            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 13
         if get('fineY') and bytes(m[slot:slot+64]) == awning:
             assert bytes(m[0x57fc0:0x58000]) == awning
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
     assert exposed >= 119
-    print(f'Five HUDs, scores through 2800, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+    print(f'Five HUDs, scores through 65535, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
 
 
 def test_fire2():
@@ -883,13 +871,17 @@ def test_fire2():
 
 
 def nap_trip(preview):
-    """Walk to the first basket, sleep, lose a life and return, all via port 2."""
+    """Reach the midpoint with four seconds left, nap and retry on timeout."""
     game_start()
     frame(239, 255)
+    setup(BASKET-32, BASKET-164)
+    set_word('timeLeft', 4)
+    call('render')
+    cpu.pc = s['loop']
     frames, poses = [], set()
 
-    def step(keys=0, jump=False):
-        frame(255-keys, 0 if jump else 255)
+    def step(keys=0):
+        frame(255-keys, 255)
         if preview and step.number % 2 == 0:
             image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
             image.putpalette(rgb)
@@ -897,9 +889,9 @@ def nap_trip(preview):
         step.number += 1
 
     step.number = 0
-    for f in range(1, 161):
-        step(8, f == 31)
-    assert value16('worldX') == 256 and get('treats') == 1
+    for _ in range(20):
+        step(8)
+    assert value16('worldX') == BASKET
     assert get('grounded') and not get('rested')
     for f in range(1, 136):
         step(2)
@@ -909,33 +901,31 @@ def nap_trip(preview):
         if f > 40:
             poses.add(rrb())
     assert poses == set(range(168, 172)), poses
-    for _ in range(40):
-        step(8)
-    assert value16('worldX') == 320 and not get('napTicks')
-    for _ in range(240):
-        step()
+    for _ in range(45):
+        step(4)
         if get('state') != 1:
             break
-    assert get('state') == 4 and get('lives') == 8
+    assert get('state') == 4 and get('lives') == 2
+    assert value16('worldX') < BASKET and not value16('timeLeft')
     for _ in range(48):
         step()
     step(16)
-    assert displayed()[:3] == (128, BOTTOM, GROUND)
-    assert value16('worldX') == value16('prevX') == 256
-    assert get('rested') == get('treats') == get('got', 8) == 1
-    assert get('hp') == 3 and get('hurt') == 64
+    assert displayed()[:3] == (BASKET-128, BOTTOM, GROUND)
+    assert value16('worldX') == value16('prevX') == BASKET
+    assert get('rested') == 1 and value16('timeLeft') == 300
+    assert get('hp') == 9 and get('hurt') == 64
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     for _ in range(88):
         step()
     assert not get('hurt') and rrb() == 0
     if preview:
-        frames[0].save('stage3g1.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3j-nap.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print(f'{step.number} PAL frames through biscuit, four sleeping poses, retry and checkpoint OK')
+    print(f'{step.number} PAL frames through midpoint, four sleeping poses, timeout and checkpoint OK')
 
 
 def life_trip(preview):
-    """Run into the first puddle. Wait through both cooldowns and resume."""
+    """Run into the first puddle, wait through all cooldowns and resume."""
     game_start()
     frame(239, 255)
     frames, hits = [], []
@@ -946,7 +936,7 @@ def life_trip(preview):
             image.putpalette(rgb)
             frames.append(image)
 
-    for f in range(1, 501):
+    for f in range(1, 1201):
         hp = get('hp')
         frame(247 if f <= 200 else 255, 255)
         capture(f)
@@ -955,15 +945,17 @@ def life_trip(preview):
             hits.append(f)
         if get('state') == 4:
             break
-    assert len(hits) == 3 and get('lives') == 8 and get('hp') == 0, hits
+    assert len(hits) == 9 and get('lives') == 2 and get('hp') == 0, hits
     assert get('state') == 4 and value16('worldX') == 320
     frozen = snap(render=False).tobytes()
+    time_left = value16('timeLeft')
     for f in range(60):
         frame(255, 255)
         assert snap(render=False).tobytes() == frozen
         capture(f)
     frame(239, 255)
-    assert get('state') == 1 and get('lives') == 8 and get('hp') == 3
+    assert get('state') == 1 and get('lives') == 2 and get('hp') == 9
+    assert value16('timeLeft') == time_left
     assert value16('worldX') == camera() == get('room') == 0
     assert value16('feet') == GROUND and value16('cameraY') == BOTTOM
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
@@ -971,11 +963,11 @@ def life_trip(preview):
     for f in range(1, 91):
         frame(255, 255)
         capture(f)
-    assert not get('hurt') and get('hp') == 3
+    assert not get('hurt') and get('hp') == 9
     if preview:
-        frames[0].save('stage3f.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3j-retry.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print(f'PAL damage at frames {hits}, frozen retry, 8 lives and three fresh hearts OK')
+    print(f'PAL damage at frames {hits}, frozen retry, two lives and nine fresh hearts OK')
 
 
 def pickup_trip(preview):
@@ -988,22 +980,26 @@ def pickup_trip(preview):
         t = (4*f+4)//5 - 1
         keys = 8*(t < 157) + int(t in (24, 73, 125))
         frame(255-keys, 255)
-        assert get('hp') == 3 and not get('hurt')
+        assert get('hp') == 9 and not get('hurt')
         current = tuple(get(field) for field in ('score', 'treats', 'yarn'))
         if current != previous:
             changes.append(current)
             previous = current
-        assert tuple(get('got', i) for i in (0, 8, 16)) == current
+        assert get('got', 8) == int(current[0] >= 1)
+        assert get('got', 0) == int(current[0] == 2)
+        assert get('got', 15) == current[2]
+        assert value16('points') == 100*current[0] + 200*current[2]
         if preview and f % 2:
             image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
             image.putpalette(rgb)
             frames.append(image)
-    assert changes == [(0, 1, 0), (1, 1, 0), (1, 1, 1)], changes
+    assert changes == [(1, 0, 0), (2, 0, 0), (2, 0, 1)], changes
+    assert value16('points') == 400
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage3h.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3j.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print('235 PAL frames through biscuit, fish and yarn with all hearts and 0050, 0150, 0350 points OK')
+    print('235 PAL frames through two fish and yarn with all hearts and 00100, 00200, 00400 points OK')
 
 
 def enemy_trip(preview):
@@ -1027,7 +1023,7 @@ def enemy_trip(preview):
             else:
                 keys = 8 if t < 23 or t >= 46 else 2
             frame(255-keys, 255)
-            assert get('hp') == 3, (mode, t)
+            assert get('hp') == 9, (mode, t)
             shown.add(get('foeFrame', slot))
             if mode == 'quiet':
                 assert not get('foePhase', slot)
@@ -1070,7 +1066,7 @@ def crow_trip(preview):
             else:
                 keys = 0
             frame(255-keys, 255)
-            assert get('hp') == 3 and camera() == home-148
+            assert get('hp') == 9 and camera() == home-148
             phase = get('foePhase', slot)
             pose = get('foeFrame', slot)
             if 44 <= phase < 54:
@@ -1112,7 +1108,7 @@ def sneak_trip(preview):
         keys = 8*right + 4*left + 2*down + 16*(t == 67)
         frame(255-keys, 0 if t in (78, 128) else 255)
         pose = rrb()
-        assert pose is not None and get('hp') == 3
+        assert pose is not None and get('hp') == 9
         shown.add(pose)
         if 16 <= t < 26:
             assert value16('worldX') == 1448 and not get('ducked')
@@ -1153,7 +1149,7 @@ def trellis_trip(preview):
             keys = 4 if t < 326 else 0
         frame(255-keys, 255)
         pose = rrb()
-        assert get('hp') == 3 and pose is not None
+        assert get('hp') == 9 and pose is not None
         if 116 <= pose < 124:
             poses.add(pose)
         if 142 <= t < 160:
@@ -1203,8 +1199,8 @@ def wall_trip(preview, delay=0):
                 image = image.resize((528, 432), Image.Resampling.NEAREST)
                 image.putpalette(rgb)
                 frames.append(image)
-    assert get('grounded') and value16('feet') == 584 and get('hp') == 3
-    assert 88 <= value16('worldX')+12 < 160 and not get('score')
+    assert get('grounded') and value16('feet') == 584 and get('hp') == 9
+    assert 88 <= value16('worldX')+12 < 160 and get('score') == get('got', 8)
     grip = [92, 93, 94, 95, 96] if delay else [92, 93]
     assert shown == grip + [89, 90, 91], shown
     if preview:
@@ -1272,7 +1268,7 @@ for x in range(0, goal, 2):
     jump = local == 300 or (block in (2, 5) and local == 408)
     tick(8 | (16 if x % 18 == 0 else 0) | int(jump))
     assert value16('worldX') == x+2, (x, value16('feet'))
-assert get('state') == 2 and get('hp') == 3 and not get('score')
+assert get('state') == 2 and get('hp') == 9 and not get('score')
 assert camera() == RIGHT and any(rat_x(i) == 65535 for i in range(16))
 
 
@@ -1288,9 +1284,10 @@ def restart():
     assert m.tile_count == prior + 41*24
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     assert get('room') == camera() == 0 and value16('cameraY') == BOTTOM
-    assert get('state') == 1 and get('hp') == 3 and get('lives') == 9 and get('score') == 0
-    assert not get('treats') and not get('yarn')
-    assert all(not get('got', i) for i in range(24))
+    assert get('state') == 1 and get('hp') == 9 and get('lives') == 3 and get('score') == 0
+    assert not get('treats') and not get('yarn') and not value16('points')
+    assert value16('timeLeft') == 300 and not get('rested')
+    assert all(not get('got', i) for i in ITEMS)
     assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
 
 
@@ -1298,8 +1295,8 @@ restart()
 # Exercise the full game-over path on the last life. life_trip covers
 # the intermediate prompt and the protected street restart.
 m[s['lives']] = 1
-for _ in range(700):
-    tick(8)
+for _ in range(1000):
+    tick(8 if value16('worldX') < 320 else 0)
     if get('state') != 1:
         break
 assert get('state') == 3 and not get('hp') and not get('lives')
@@ -1344,7 +1341,7 @@ for _ in range(32):
 assert camera() == 4*SECTION-154 and get('pan') == 0
 print('Camera tracking, reverse, limits, persistent state and airborne transition OK')
 
-# This time take the two low awnings in each block to reach all fish.
+# Take the two low awnings in each block to reach all ten fish.
 setup()
 views = Image.new('RGB', (640, 800))
 for room in range(8):
@@ -1355,15 +1352,14 @@ for room in range(8):
         assert value16('worldX') == room*SECTION+x+2
         if x == 192:
             views.paste(colour(snap()), (320*(room % 2), 200*(room//2)))
-            assert m[HUD+72] == get('msg4', room+1) and m[HUD+76] == get('msg4', 8)
-            assert m[HUD+20] == m[HUD+30] == get('msg4', room+1)
-    assert get('score') == room+1 and get('hp') == 3
+            assert get('got', room) and get('hp') == 9
+    assert get('score') == room+2+int(room >= 4) and get('hp') == 9
 assert get('state') == 2 and camera() == RIGHT
 call('render')
 check_hud()
 views.save('Street.png')
 views.resize((1280, 1600), 0).save('Spielbilder.png')
-print('Eight fish, full health, goal and restart OK')
+print('Ten fish, full health, goal and restart OK')
 
 
 # Verify that loading and playing a complete level left every strip intact.
@@ -1453,15 +1449,17 @@ print('Walk-off without a false jump pose OK')
 
 # Pixel oracle. Paste the raw sprites and icons at their world positions on a
 # crop of the original street. Pillow clips each sprite to the visible area.
-icons = (Path(__file__).resolve().parents[1]/'src/street/tiles.bin').read_bytes()
-
 
 def enemy_pixels(i):
     kind, phase = get('foeKind', i), get('foePhase', i)
     left = get('dir', i) == 255
     if not kind:
         return rats[left]
-    if kind == 1:
+    if 120 <= phase < 240:
+        pose = 31 + (phase//8 % 4) + 4*left + 8*(kind == 2)
+    elif phase == 240:
+        pose = (4 + 8*left if kind == 1 else 18 + 6*left) + get('timer')//4 % 4
+    elif kind == 1:
         if 1 <= phase <= 12:
             pose = 2 + phase//4 % 2
         elif 13 <= phase <= 60:
@@ -1489,23 +1487,16 @@ def compare(cat=0):
     def overlay(actor, x, y):
         expected.paste(actor, (x-left, y-top), actor.point(lambda i: 255 if i else 0))
 
-    for room in range(8):
-        if not get('got', room):
-            for part in range(2):
-                icon = Image.frombytes('L', (8, 8), icons[(31+part)*64:(32+part)*64])
-                x = coord('fishX', room) + part*8
-                expected.paste(icon, (x-left, coord('fishY', room)-top), icon.point(lambda i: 0 if i == 4 else 255))
-        for kind in (1, 2):
-            i = room+kind*8
+    for slots, art, key in ITEM_SHAPES:
+        for i in slots:
             if get('got', i):
                 continue
-            art = old_loot[:256] if kind == 1 else yarn_art
-            for part in range(4):
+            for part in range(len(art)//64):
                 offset = 64*part
-                # The reference does not use the masked per-street tiles.
                 stamp = Image.frombytes('L', (8, 8), art[offset:offset+64])
-                stamp = stamp.point(lambda p: 0 if p == 1 else p)
+                stamp = stamp.point(lambda p: 0 if p == key else p)
                 overlay(stamp, coord('fishX', i)+8*(part%2), coord('fishY', i)+8*(part//2))
+    for room in range(8):
         for i in (room*2+1, room*2):
             if rat_x(i) != 65535:
                 actor = Image.frombytes('L', (24, 24), enemy_pixels(i))
@@ -1588,7 +1579,7 @@ assert len(seen) == 176*8
 print('176 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
-# Read back the physical FCM tiles for all 31 enemy poses.
+# Read back all the physical FCM tiles including the stun and return poses.
 # Vary the camera by one pixel and the actor by two, its native step.
 seen_foes = set()
 for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22, 44, 49))]:
@@ -1613,12 +1604,23 @@ for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22, 
                 compare()
                 assert get('foeFrame', i) == expected_pose
                 seen_foes.add((expected_pose, offset))
-assert len(seen_foes) == 31*8
-print('All 31 enemy poses at eight pixel offsets match the source across DMA and FCM')
+    for left in (0, 1):
+        m[s['dir']+i] = 255 if left else 1
+        for phase in (128, 136, 144, 152, 240):
+            m[s['foePhase']+i] = phase
+            m[s['timer']] = 8
+            for offset in range(8):
+                m[s['ratY']+i] = (y-offset) & 255
+                m[s['rats']+i] = (home+2*offset) & 255
+                set_word('camera', home-196+offset)
+                compare()
+                seen_foes.add((get('foeFrame', i), offset))
+assert len(seen_foes) == FOE_POSES*8
+print(f'All {FOE_POSES} enemy poses at eight pixel offsets match the source across DMA and FCM')
 
 # Read the actual tiles at every pickup, then remove it without moving
 # the camera. Include both edges, the HUD seam and the last partial row.
-for slot in range(24):
+for slot in ITEMS:
     x, y = coord('fishX', slot), coord('fishY', slot)
     for dx, dy in ((313, 96), (-7, 96), (144, 5), (144, 197), (144, 80)):
         left = min(RIGHT, max(0, x-dx))
@@ -1629,10 +1631,13 @@ for slot in range(24):
         compare()
         previous = m.map_rows
         m[s['got']+slot] = 1
-        m[s[('score', 'treats', 'yarn')[slot//8]]] = 1
+        field, amount = (('score', 100) if slot in FISH else
+                         ('treats', 300) if slot in BISCUITS else ('yarn', 200))
+        m[s[field]] = 1
+        set_word('points', amount)
         compare()
         assert m.map_rows == previous
-print('24 pickups, edge clipping, HUD seam and stationary removal OK')
+print('23 pickups, edge clipping, HUD seam and stationary removal OK')
 
 # Partial actors at both edges, a byte wrap and the last clipped column.
 for left in [0, 8, 255, 256, 511, 512, 2047, 2048, RIGHT-1, RIGHT] + [
@@ -1674,8 +1679,8 @@ for room in range(8):
     set_word('worldX', base+STREET[room][1])
     tick(0)
     tick(0)
-    assert get('hp') == 2 and get('hurt')
-print('Eight fish overlays, removal and puddle damage OK')
+    assert get('hp') == 8 and get('hurt')
+print('Fish overlays, removal and eight puddles OK')
 
 setup(RIGHT+178, RIGHT)
 for i, pos in enumerate((RIGHT+172, RIGHT+186), 14):
@@ -1693,6 +1698,7 @@ def route_state():
     fields = ('state', 'room', 'vy', 'grounded', 'pan', 'landing', 'strideTick',
               'face', 'hp', 'hurt', 'score', 'treats', 'yarn', 'attack', 'timer')
     return (camera(), value16('cameraY'), value16('worldX'), value16('feet'),
+            value16('points'), value16('timeLeft'), get('subSecond'),
             *(get(f) for f in fields), *(rat_x(i) for i in range(16)))
 
 
@@ -1713,7 +1719,7 @@ def ascent():
         if t == 663:
             assert value16('cameraY') == 0 and value16('feet') == 38
     assert {row*8 for _, _, row in STREET[0][0][:-1]} <= visited, visited
-    assert get('state') == get('score') == 1 and get('hp') == 3
+    assert get('state') == 1 and get('score') == 2 and get('hp') == 9
     return trace
 
 

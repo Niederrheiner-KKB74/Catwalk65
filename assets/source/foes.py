@@ -1,4 +1,4 @@
-"""Stage 3d1. Native 24x16 enemy cels in the street palette.
+"""Stage 3j. Native 24x16 enemy cels in the street palette.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
 starts on a 512-byte boundary in Attic RAM. Fetch only its 384 pixels.
@@ -150,9 +150,43 @@ def bank(front=False, left=False):
     return p.pixels(left)
 
 
+def dazed(bird, frame, left):
+    """Three gold stars circle a drooping head inside the existing 24x16 crop."""
+    p = Cel()
+    if bird:
+        # Feet tucked in, wing hanging low and beak pressed down.
+        p.put(3, 8, '....vvvppppppp', '...vppppppppnn', '..vpppnnnnnnnn',
+              '.pppnnnnnnnnnn', 'pnnn..nnnnnnn', 'nn....nnonno', '.......gy.gyy')
+        p.put(4, 9, '....vllvpp', '...vpppppp', '..vpppnpn', '.ppnnpn', 'ppnnp', 'nn')
+        p.put(13, 7, '.vvpp', 'vppppn', 'ppw#wn', 'pn#wnnyy', 'nnw#wnogy', 'nnnnn')
+    else:
+        # Dog slumps on his paws. Keep the muzzle and brass tag visible.
+        p.put(3, 7, '...hhhhh', '.hhggggggh', 'hgggggggggo', 'gggooogggoo')
+        p.put(1, 10, '..ggoooooooog', '..goobbbbbooo', 'hgggoogggoorr',
+              '.hhhhhgggorrwww..www', '...gggggoorhhhhhhhhhh')
+        p.put(11, 7, '..bbgghhh', '.brbgggggh', 'brrogg#g#g', 'brroggg#gh',
+              'bbbogg#g#h##', '.bogghwwww#', '.cccygwww')
+    # Solid outlines keep the stars legible against bright shop windows.
+    star = ('...#...', '..#y#..', '##ywy##', '.#yyy#.', '.#y#y#.', '.#.#.#.')
+    glint = ('..#..', '.#y#.', '#ywy#', '.#y#.', '..#..')
+    spark = ('.#.', '#y#', '.#.')
+    orbit = (
+        ((5, 1, star), (13, 0, glint), (20, 2, spark)),
+        ((8, 0, star), (16, 1, glint), (4, 3, spark)),
+        ((12, 0, star), (19, 2, glint), (7, 3, spark)),
+        ((16, 1, star), (4, 1, glint), (11, 3, spark)),
+    )
+    stamps = [(24-x-len(stamp[0]) if left else x, y, stamp)
+              for x, y, stamp in orbit[frame]]
+    return p.pixels(left, stamps)
+
+
 if __name__ == '__main__':
     poses = [draw(i, left) for draw, count in ((dog, 8), (crow, 6))
              for left in (False, True) for i in range(count)]
     poses.extend((bank(), bank(front=True), bank(left=True)))
-    assert len(set(poses)) == 31 and all(len(p) == 512 and not any(p[384:]) for p in poses)
+    # Preserve the first 31 IDs used by the normal encounters and turns.
+    poses.extend(dazed(bird, frame, left) for bird in (False, True)
+                 for left in (False, True) for frame in range(4))
+    assert len(set(poses)) == 47 and all(len(p) == 512 and not any(p[384:]) for p in poses)
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

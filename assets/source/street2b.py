@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 import pickups
-from street_layout import (BALCONIES, BASKET_ROOMS, OBSTACLES, STAND, GROUND,
+from street_layout import (BALCONIES, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, LANDINGS, STREET, TRELLISES,
                            WALLS, WIDTH, collision_map, compact_collision, patrols)
 
@@ -278,20 +278,19 @@ def tables():
     # A vertical GOTOX offset can read into the previous glyph. For
     # spaces use the second of the two solid sky cells at $1600/$1601.
     # All other text uses an even glyph between two sky guards.
-    # These are the glyphs in src/street/tiles.bin. The former C is
-    # free now that both final messages use FEUER FUER NEUSTART.
-    glyph = {c: 2*i for i, c in enumerate(' AMIHEWGFURZST*/4!NOL012356789')}
-    glyph.update({' ': 1, 'a': 0xfc, 'x': 0xfe, 'f': 0xf6, 'b': 0xf8, 'y': 0xfa})
+    # The former C and slash now hold the star and the dot in Lvl.
+    glyph = {c: 2*i for i, c in enumerate(' AMIHEWGFURZST*.4!NOL012356789')}
+    glyph.update({' ': 1, 'a': 0xfc, 'x': 0xfe, 'v': 0xf6, 'l': 0xf8, ':': 0xfa})
     assert len(STREET) == 8 and glyph['*'] == STAR_TILE
-    # The five lowercase icons live one bank above the main font.
+    # The cat, multiplication sign, v, l and colon use the icon bank.
     # Digits and hearts are patched by render only on a HUD change.
     rows = {
         'msg0':     '    AMI  HEIMWEG    FEUER ZUM START     ',
-        'msg1':     ' ax9     f0/8 b0/8 y0/8 *0000   STR 1/8 ',
-        'msg2':     ' ZU HAUSE!  *0000  FEUER FUER NEUSTART  ',
-        'msg3':     ' OH NEIN!   *0000  FEUER FUER NEUSTART  ',
+        'msg1':     ' ax3           Lvl.1  *00000     5:00   ',
+        'msg2':     ' ZU HAUSE!  *00000 FEUER FUER NEUSTART  ',
+        'msg3':     ' OH NEIN!   *00000 FEUER FUER NEUSTART  ',
         'msg4':     '0123456789',
-        'retryMsg': ' ax9   WEITER MIT FEUER *0000   STR 1/8 ',
+        'retryMsg': ' ax2   WEITER MIT FEUER *00000   0:00   ',
     }
     text = bytearray()
     lines = ['.label HEART = 60']
@@ -313,9 +312,7 @@ def tables():
             lines.append(name + suffix + ': .byte ' +
                          ','.join(str((v >> shift) & 255) for v in values))
 
-    assert all(0 <= n < len(STREET) for n in BASKET_ROOMS)
-    lines.append('hasBasket: .byte ' +
-                 ','.join(str(int(n in BASKET_ROOMS)) for n in range(len(STREET))))
+    lines.append(f'.label CHECKPOINT_X = {BED_X}')
     assert len(TRELLISES) == len(STREET)
     for n, (x, top, bottom) in enumerate(TRELLISES):
         assert x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0
@@ -325,18 +322,24 @@ def tables():
             for h in (top, bottom))
     for label, coords in zip(('vineX', 'vineTop', 'vineBottom'), zip(*TRELLISES)):
         positions(label, coords)
-    # The first eight entries retain the original gold fish. A biscuit
-    # sits on each first awning. The yarn climbs one shelf per street.
-    items = []
-    for kind in range(3):
-        for n, (platforms, _) in enumerate(STREET):
-            # Anchor the pictures to the walkable edge. On the first
-            # ledge with yarn, start just beyond the opening viewport
-            # so the HUD does not cut the ball in half at spawn.
-            shelf, offset, height = ((1, 2, 8), (0, 6, 16), (n+2, 5 if n == 0 else 2, 16))[kind]
-            left, right, row = platforms[shelf]
-            assert left+offset+2 <= right
-            items.append((n*SECTION+(left+offset)*8, row*8-height))
+    # Traverse only the local items for both collection and rendering.
+    items = pickups.layout(STREET, SECTION)
+    first, following = [255]*len(STREET), [255]*len(items)
+    for slot in reversed(range(len(items))):
+        n = items[slot][0]//SECTION
+        following[slot], first[n] = first[n], slot
+    lines.append(f'.label FISH_COUNT = {pickups.FISH_COUNT}')
+    lines.append(f'.label BISCUIT_COUNT = {pickups.BISCUIT_COUNT}')
+    lines.append(f'.label ITEM_COUNT = {len(items)}')
+    lines.append('pickupFirst: .byte ' + ','.join(map(str, first)))
+    lines.append('pickupNext: .byte ' + ','.join(map(str, following)))
+    lines.extend((
+        '.if (ITEM_COUNT > PICKUPS || ITEM_COUNT > 127) { .error "Invalid pickup table" }',
+        '.if ((2*FISH_COUNT+4*(ITEM_COUNT-FISH_COUNT))*64 > LOOT_BYTES) { .error "Pickup glyph overflow" }',
+        'pickupTiles:',
+        '.fill FISH_COUNT, <((LOOT>>6)+2*i)',
+        '.fill ITEM_COUNT-FISH_COUNT, <((LOOT>>6)+2*FISH_COUNT+4*i)',
+    ))
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])
     # Use the same coordinates for collision and the masked FCM pictures.
@@ -437,8 +440,6 @@ def draw_street():
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
-        if n in BASKET_ROOMS:
-            basket(base+244)  # Centre at X=268, 12 px inside Ami's hit box.
         trellis(*TRELLISES[n])
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
@@ -456,6 +457,8 @@ def draw_street():
         jump_wall(*wall)
     for left, right, top in LANDINGS:
         canopy(left, top, right-left, (18, 16, 19))
+    # Draw once after paving both sides of the old section boundary.
+    basket(BED_X-12)
 
 
 # A seven-pixel gold star with a white glint and an amber lower edge.
@@ -483,6 +486,8 @@ def compile_map():
     for i in range(31):
         tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
     tiles[STAR_TILE] = bytes(MOON_INK[p] for row in STAR for p in row)
+    tiles[30] = bytes(9 if x in (2, 3) and y in (4, 5) else 1
+                      for y in range(8) for x in range(8))
     # The fish now comes from LOOT. Reuse its old header slots for a
     # guarded crescent without changing the map's first tile number.
     tiles.extend((bytes(MOON_INK[p] for row in MOON for p in row), bytes([1])*64))

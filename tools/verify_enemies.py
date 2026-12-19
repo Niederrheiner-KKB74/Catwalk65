@@ -1,4 +1,4 @@
-"""Replay Stage 3d1 encounters on the assembled PRG and L1COL. Run in build/."""
+"""Replay Stage 3j encounters on the assembled PRG and L1COL. Run in build/."""
 from math import pi, sin
 
 from py65.devices.mpu6502 import MPU
@@ -53,6 +53,9 @@ def verify():
     def put(name, value):
         ram[s[name]:s[name]+2] = value.to_bytes(2, 'little')
 
+    def word(name):
+        return cpu.WordAt(s[name])
+
     def pos(i):
         return (get('rats', i)+256*get('ratHi', i),
                 get('ratY', i)+256*get('ratYHi', i))
@@ -78,6 +81,8 @@ def verify():
         for name in ('keys', 'last', 'edge', 'timer'):
             ram[s[name]] = 0
         place(x, y)
+        # Exclude points and healing from items, even at the perch.
+        ram[s['got']:s['got']+23] = [1]*23
 
     def tick(keys=0, count=1):
         for _ in range(count):
@@ -104,7 +109,6 @@ def verify():
         x, y = home[i]
         setup(x)
         ram[s['section']] = i//2
-        ram[s['got']+i//2] = 1
         ram[s['rats']+(i ^ 1)] = ram[s['ratHi']+(i ^ 1)] = 255
         for left, top, visible in ((x-160, 568, True), (x-352, 568, False),
                                    (x+8, 568, False), (x-160, 312, False)):
@@ -156,11 +160,12 @@ def verify():
             for fight in (False, True):
                 setup(x+side*(reach+2))
                 tick(key, 12)
-                assert get('foePhase', i) == 12 and get('hp') == 3
+                assert get('foePhase', i) == 12 and get('hp') == 9
                 tick(key | (SWAT if fight else 0))
                 tick(key, 20)
-                assert get('hp') == (3 if fight else 2), (i, side, fight)
-                assert (pos(i)[0] == 65535) == fight
+                assert get('hp') == (9 if fight else 8), (i, side, fight)
+                assert pos(i)[0] != 65535 and (get('foePhase', i) >= 120) == fight
+                assert word('points') == (50 if fight else 0)
                 if not dog and not fight:
                     # Run past the perch and reverse. A hit must not
                     # cause another dive or change the bank direction.
@@ -168,11 +173,11 @@ def verify():
                     for dx, dy in path[30:]:
                         tick(LEFT if side < 0 else RIGHT)
                         assert pos(i) == (x+side*dx, y+dy)
-                    assert get('hp') == 2
+                    assert get('hp') == 8
                 if fight:
                     place(512 if i == 1 else 0)
-                    tick(count=100)
-                    assert pos(i)[0] == 65535
+                    tick(count=160)
+                    assert pos(i) == home[i] and word('points') == 50
                     call('reset')
                     assert pos(i) == home[i] and not get('foePhase', i)
 
@@ -180,29 +185,92 @@ def verify():
         for px, py in ((x+(256 if dog else -256), GROUND), (x, y-256)):
             setup(px, py)
             tick(SWAT)
-            assert get('hp') == 3 and not get('foePhase', i) and pos(i) == home[i]
-    print('Both approaches, parabolic dives, banked returns, cooldown and swat removal OK')
+            assert get('hp') == 9 and not get('foePhase', i) and pos(i) == home[i]
+    print('Both approaches, parabolic dives, banked returns, cooldown and swat scoring OK')
+
+    # Each dog and crow can be stunned again after returning. Repeated
+    # swings inside the first stun cannot earn points or restart the clock.
+    seen = set()
+    for i in DOGS+CROWS:
+        x, y = home[i]
+        dog = i in DOGS
+        for side, key in ((-1, RIGHT), (1, LEFT)):
+            setup(x+side*(58 if dog else 66))
+            tick(key, 12)
+            tick(key | SWAT)
+            for _ in range(10):
+                if get('foePhase', i) == 120:
+                    break
+                tick(key)
+            assert get('foePhase', i) == 120 and word('points') == 50
+            hit_x, hit_y = pos(i)
+            assert hit_x != x and (dog or hit_y > y)
+            for age in range(120):
+                assert get('foePhase', i) == 120+age
+                assert pos(i) == (hit_x, min(GROUND, hit_y+3*age))
+                assert word('points') == 50 and get('hp') == 9
+                cpu.x = i
+                call('selectFoe')
+                pose = (31 if dog else 39) + (4 if side < 0 else 0) + (((120+age)//8) % 4)
+                assert cpu.a == pose
+                seen.add(cpu.a)
+                # Keep Ami in swat range, even after the crow drops.
+                tick(SWAT if age % 16 == 1 else 0)
+            last_x, last_y = hit_x, GROUND
+            route = []
+            while get('foePhase', i) == 240:
+                px, py = pos(i)
+                assert abs(px-last_x) <= 2 and abs(x-px) <= abs(x-last_x)
+                assert abs(py-last_y) <= 4 and home[i][1]-8 <= py <= GROUND
+                assert get('hp') == 9 and word('points') == 50
+                route.append((px, py))
+                assert len(route) <= 34
+                last_x, last_y = px, py
+                tick()
+            assert pos(i) == home[i] and get('foePhase', i) == (61 if dog else 84)
+            if not dog:
+                assert len(route) == 34 and min(py for _, py in route) < PERCH
+            # Re-enter after cooldown and swat again. Isolate other slots.
+            place(512 if i == 1 else 0)
+            tick(count=32)
+            assert get('foePhase', i) == 0
+            place(x, y)
+            tick(SWAT)
+            assert pos(i) == home[i] and get('foePhase', i) == 120 and word('points') == 100
+            place(512 if i == 1 else 0)
+            tick(count=120)
+            assert pos(i) == home[i] and get('foePhase', i) == (61 if dog else 84)
+    assert seen == set(range(31, 47))
+    print('Three-second stuns, sixteen star poses, one 50-point award per hit and smooth recovery OK')
+
+    # Rats still disappear on the spot and give no stun bonus.
+    setup(108)
+    tick(SWAT)
+    assert pos(0)[0] == 65535 and word('points') == 0
+    tick(count=200)
+    assert pos(0)[0] == 65535 and get('hp') == 9 and word('points') == 0
+    print('Rat removal without points OK')
 
     for i in DOGS:
         x, _ = home[i]
         setup(x)
         tick(count=20)
-        assert not get('foePhase', i) and get('hp') == 3
+        assert not get('foePhase', i) and get('hp') == 9
         tick(RIGHT)
         tick(count=11)
-        assert get('foePhase', i) == 12 and get('hp') == 3
+        assert get('foePhase', i) == 12 and get('hp') == 9
         tick()
-        assert get('foePhase', i) == 13 and get('hp') == 2
+        assert get('foePhase', i) == 13 and get('hp') == 8
         for side, key in ((-1, RIGHT), (1, LEFT)):
             setup(x+60*side)
             tick(DOWN | key, 120)
             assert cpu.WordAt(s['worldX']) == x-60*side and get('ducked')
-            assert not get('foePhase', i) and pos(i) == home[i] and get('hp') == 3
+            assert not get('foePhase', i) and pos(i) == home[i] and get('hp') == 9
             setup(x+60*side)
             tick(key, 10)
             tick(FIRE2 | key)
             tick(key, 40)
-            assert get('hp') == 3 and (cpu.WordAt(s['worldX'])-x)*side < 0
+            assert get('hp') == 9 and (cpu.WordAt(s['worldX'])-x)*side < 0
         setup(x+40)
         tick(FIRE2)
         tick(count=21)
@@ -213,7 +281,7 @@ def verify():
         tick(DOWN | SWAT)
         assert get('ducked') and get('foePhase', i) == 1
         tick(DOWN, 32)
-        assert get('hp') == 2  # ducking cannot protect against a ground attack
+        assert get('hp') == 8  # ducking cannot protect against a ground attack
     print('Quiet stops, sneak past, jump over, landing and noisy swats OK')
 
     for i in CROWS:
@@ -225,30 +293,30 @@ def verify():
         for dy in (-13, -12, 0, 12, 13):
             setup(x, y+dy)
             tick(DOWN)
-            assert get('hp') == 3-int(abs(dy) <= 12)
+            assert get('hp') == 9-int(abs(dy) <= 12)
         for side, key in ((-1, RIGHT), (1, LEFT)):
             # Meet at the very bottom, then keep sneaking as Ami and the
             # crow cross one another. A miss must also finish the flight.
             setup(x+57*side)
             tick(DOWN | key, 27)
             assert get('ducked') and pos(i) == (x+30*side, y+30)
-            assert cpu.WordAt(s['worldX']) == pos(i)[0] and get('hp') == 3
+            assert cpu.WordAt(s['worldX']) == pos(i)[0] and get('hp') == 9
             tick(DOWN | key, 57)
-            assert get('foePhase', i) == 84 and pos(i) == home[i] and get('hp') == 3
+            assert get('foePhase', i) == 84 and pos(i) == home[i] and get('hp') == 9
 
             # A stationary target under the low point is in horizontal
             # range throughout the danger window, including both edges.
             setup(x+30*side)
             tick(count=20)
-            assert get('hp') == 3 and pos(i)[1] == GROUND-25
+            assert get('hp') == 9 and pos(i)[1] == GROUND-25
             tick()
-            assert get('hp') == 2 and pos(i)[1] == GROUND-23
+            assert get('hp') == 8 and pos(i)[1] == GROUND-23
             for stand in range(21, 35):
                 setup(x+30*side)
                 tick(DOWN, stand-1)
-                assert get('hp') == 3
+                assert get('hp') == 9
                 tick()
-                assert get('hp') == 3-int(stand <= 33), (i, side, stand)
+                assert get('hp') == 9-int(stand <= 33), (i, side, stand)
         tick(count=15)
         assert get('foePhase', i) == 49 and pos(i) != home[i]
         call('reset')

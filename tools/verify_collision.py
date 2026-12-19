@@ -125,7 +125,7 @@ def verify():
             setup(centre-12, GROUND-4, 32)
             tick()
             assert word('feet') == GROUND and get('grounded')
-            assert get('hp') == 3-int(left <= centre < left+24), centre
+            assert get('hp') == 9-int(left <= centre < left+24), centre
     print(f'{len(ledges)} one-way spans, upward passage, fast falls and 8 puddle edges OK')
 
     # Derive a route from the disk, with no imported platform table.
@@ -160,8 +160,10 @@ def verify():
             assert left <= word('worldX')+12 < right
             if i+1 < len(route):
                 takeoff = right-14 if route[i+1][0] >= right else left-12
-        assert get('got', room) and get('score') == 1 and get('hp') == 3
-    print('All four roof routes climbed across eight streets, including every fish')
+        # Two sections also offer a second fish on the first ledge.
+        assert get('got', room) and get('score') == 1 + (room in (0, 4))
+        assert get('hp') == 9
+    print('All four roof routes climbed across all eight sections, including all ten fish')
 
     # Jump from the last two pixels of a real roof ledge. The first
     # alley leads to a low awning and the second to street 3. Check
@@ -187,7 +189,7 @@ def verify():
             if get('grounded'):
                 break
         assert speed == 32 and apex == 38 and lowest <= 188, (edge, speed, apex, lowest)
-        assert get('grounded') and word('feet') == target and get('hp') == 3
+        assert get('grounded') and word('feet') == target and get('hp') == 9
     print('Roof jumps to low awning and pavement, terminal speed and PAL tracking OK')
 
     # Inject two ledges near the end of the map. Cross X and Y pages in
@@ -282,25 +284,30 @@ def verify():
                 setup(x, feet, patrols=True)
                 tick(key)
                 close = abs(feet-y) <= 12
-                assert get('hp') == 3-int(close and not key), (i, feet, key)
-                assert (rat_x(i) == 65535) == (close and bool(key)), (i, feet, key)
+                assert get('hp') == 9-int(close and not key), (i, feet, key)
+                hit = close and bool(key)
+                crow = i in (1, 9)
+                assert (rat_x(i) == 65535) == (hit and not crow), (i, feet, key)
+                assert (get('foePhase', i) == 120) == (hit and crow)
+                assert word('points') == 50*int(hit and crow)
 
     # Identical low bytes in the same street are still 256 pixels apart.
     setup(16, patrols=True)
     ram[s['rats']], ram[s['ratHi']] = 16, 1
     tick(SWAT)
-    assert rat_x(0) == 272 and get('hp') == 3
+    assert rat_x(0) == 272 and get('hp') == 9
     setup(0, patrols=True)
     start = rat_x(1)
     setup(start, rat_y(1), patrols=True)
     tick(SWAT)
+    assert get('foePhase', 1) == 120 and word('points') == 50
     for key in (RIGHT, LEFT):
         for _ in range(48):
             tick(key)
-            assert rat_x(1) == 65535
+            assert rat_x(1) == start and 120 <= get('foePhase', 1) < 240
         assert get('room') == int(key == RIGHT)
     call('reset')
-    assert rat_x(1) == start
+    assert rat_x(1) == start and not get('foePhase', 1) and not word('points')
     assert word('cameraY') == 568 and word('feet') == GROUND
     print('Balcony patrols, vertical attack and damage bounds, persistence and reset OK')
 

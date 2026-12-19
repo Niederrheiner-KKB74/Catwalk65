@@ -47,8 +47,8 @@ wz_offset:
     sta wz_distance+1
     ora wz_distance
     bne wz_match
-    // Offset zero ends the file. Require exactly the advertised
-    // input and output lengths, and EOI on the final offset byte.
+    // Offset zero ends one member. Require the exact advertised
+    // lengths. EOI is checked on the last member of each SEQ.
     lda wz_token
     and #15
     ora ld_remaining
@@ -59,8 +59,10 @@ wz_offset:
     lda ld_used
     beq !+
     jsr ld_flush
-!:  jsr ld_close
-    clc
+!:  lda wz_eoi
+    beq !+
+    jsr ld_close
+!:  clc
     rts
 wz_bad:
     inc ld_bad_size
@@ -74,7 +76,7 @@ wz_error:
 
 wz_match:
     // Window includes distance $4000. Reject references before the
-    // beginning of this file, even if the previous file filled the ring.
+    // start of the member, even if a previous member filled the ring.
     lda wz_distance+1
     cmp #$40
     bcc !+
@@ -199,11 +201,13 @@ wz_get:
     beq !ok+
 !last:
     lda ld_status
-    beq wz_overflow
+    cmp wz_eoi
+    bne wz_overflow
 !ok:
     lda wz_byte
     rts
 
+wz_eoi:      .byte 0
 wz_stack:    .byte 0
 wz_byte:     .byte 0
 wz_token:    .byte 0

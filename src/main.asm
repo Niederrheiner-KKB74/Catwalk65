@@ -4,17 +4,17 @@
 .const ATLAS = $40000
 .const CACHE_COLS = 45
 .const FONT = $58000
-// Stage 3e1. Reserve three columns of the old cache for the 80
-// masked FCM cells. No per-frame pixel work or new scroll transfers.
+// The former three cache columns hold 72 masked FCM cells and room
+// for eight more. No per-frame pixel work or new scroll transfers.
 .const LOOT_SOURCE = $8340000
 .const LOOT = $56800
-.const LOOT_BYTES = CW_ROOMS*(2+4+4)*64
+.const LOOT_BYTES = 80*64        // 72 pickup cells and eight reserved before the icons
 .const ICONS = $5fd00
 .const ICON_BYTES = 12*64   // Two sky cells, then five icon/guard pairs.
-.const START_LIVES = 9
-.const ENERGY = 3
+.const START_LIVES = 3
+.const ENERGY = 9
 .const RETRY = 4
-.const PICKUPS = 3*CW_ROOMS
+.const PICKUPS = 24             // 23 items and one reserved flag
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
@@ -236,6 +236,7 @@ loop:
  jmp loop
 // Only a new game clears the collection. Lives include the one in play.
 reset:
+ jsr startClock
  lda #START_LIVES
  sta lives
  lda #0
@@ -243,8 +244,10 @@ reset:
  sta score
  sta treats
  sta yarn
- // Street checkpoints immediately follow the collectible flags.
- ldx #(PICKUPS+CW_ROOMS-1)
+ sta points
+ sta points+1
+ // The single saved flag immediately follows the collectible flags.
+ ldx #PICKUPS
 !clearLoot:
  sta got,x
  dex
@@ -281,6 +284,7 @@ spawn:
  sta cached
  sta cached+1
  sta cachedY
+ sta lastHud
  ldx #(2*CW_ROOMS-1)
 !initPair:
  lda #0
@@ -369,27 +373,44 @@ update:
  beq !continue+
  jmp reset
 !continue:
+ lda timeLeft
+ ora timeLeft+1
+ bne !resume+
+ jsr startClock             // A timeout grants a fresh five minutes.
+!resume:
  jsr spawn
- // Match both endpoints. A saved basket is one page after the
- // street entrance. Leave 128 px behind Ami where possible.
- ldx room
- txa
- asl
- ora rested,x
+ lda #0
+ sta room
+ lda rested
+ beq !protect+
+ lda #<CHECKPOINT_X
+ sta worldX
+ sta prevX
+ lda #>CHECKPOINT_X
  sta worldX+1
  sta prevX+1
- beq !protect+
- sec
- sbc #1
- sta camera+1
- lda #128
+ lsr
+ sta room
+ lda #<(CHECKPOINT_X-128)
  sta camera
+ lda #>(CHECKPOINT_X-128)
+ sta camera+1
 !protect:
  lda #64
  sta hurt
 !:
  rts
 play:
+ jsr stepClock
+ bcc !move+
+ // Resolve the timeout before collisions so it only costs one life.
+ lda #0
+ sta hp
+ sta napTicks
+ lda #3
+ jsr beep
+ jmp loseLife
+!move:
  lda worldX
  sta prevX
  lda worldX+1
@@ -454,7 +475,7 @@ render:
  jsr preparePage
  jsr depthPage
  // Keep the text and its guarded second span until a status byte changes.
- ldx #6
+ ldx #10
 !check:
  lda state,x
  cmp lastHud,x
@@ -463,7 +484,7 @@ render:
  bpl !check-
  jmp !copy+
 !refresh:
- ldx #6
+ ldx #10
 !save:
  lda state,x
  sta lastHud,x
@@ -486,16 +507,19 @@ readMsg:
  dex
  bpl readMsg
  lda state
- beq showFish
+ beq !wrapStart+
  cmp #1
  beq !playing+
  cmp #RETRY
- beq !lives+
- ldy #26                    // Win or loss, first digit in column 13
- bne !points+
+ beq !retry+
+ ldy #26                     // Win or loss
+ jsr drawPoints
+ jmp !wrapStart+
 !playing:
+ inc HUD+33                  // v and l in Lvl. use the icon bank
+ inc HUD+35
  ldx hp
- beq !+
+ beq !score+
  lda #HEART
  ldy #10
 !hearts:
@@ -504,39 +528,25 @@ readMsg:
  iny
  dex
  bne !hearts-
-!:
- // The icons live one glyph bank above the main font. The text
- // table already contains their low bytes. Keep the high byte on wrap.
- inc HUD+19
- inc HUD+29
- inc HUD+39
- ldx score
- lda msg4,x
- sta HUD+20
- ldx treats
- lda msg4,x
- sta HUD+30
- ldx yarn
- lda msg4,x
- sta HUD+40
+!score:
+ ldy #46
+ bne !lives+
+!retry:
+ ldy #50
 !lives:
- inc HUD+3
+ inc HUD+3                   // Cat and multiplication sign
  inc HUD+5
  ldx lives
  lda msg4,x
  sta HUD+6
- ldx room
- lda msg4+1,x
- sta HUD+72
- lda rested,x
+ lda rested
  beq !plain+
- lda #62                    // Gold crescent and sky guard in font slots 62/63
- sta HUD+60
+ lda #62                     // Only a saved midpoint lights the crescent
+ sta HUD+62
 !plain:
- ldy #50                    // Play or retry, first digit in column 25
-!points:
  jsr drawPoints
-showFish:
+ jsr drawClock
+!wrapStart:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
  // at $1600, clear of the cell at $15ff.
@@ -578,42 +588,8 @@ showFish:
  jsr streetTokens
  jmp drawAmi
 
-// Stage 3h. The three persistent totals are the only source of points.
-// A biscuit is worth 50, a fish 100 and a ball of yarn 200. With eight
-// streets the sum is at most 56 units of 50. Both ASLs clear carry.
-// Y selects the first digit in the playing/retry or final message.
-// The template supplies the trailing zero, including on a fresh game.
-drawPoints:
- lda yarn
- asl
- adc score
- asl
- adc treats
- ldx #0
-!thousands:
- cmp #20
- bcc !remainder+
- sbc #20
- inx
- bne !thousands-
-!remainder:
- pha
- lda msg4,x
- sta HUD,y
- pla
- lsr
- tax
- lda msg4,x
- sta HUD+2,y
- ldx #0
- bcc !tens+
- ldx #5
-!tens:
- lda msg4,x
- sta HUD+4,y
- rts
-
-lastHud: .fill 7,0
+#import "status.asm"
+lastHud: .fill 11,0
 #import "ami_motion.asm"
 // Each 24x24 actor skips the empty top row. Address one page before
 // its first real tile, leaving four contiguous 12-tile buffers.
@@ -832,17 +808,23 @@ score: .byte 0      // Fish collected, as in Stage 3d1.
 treats: .byte 0
 yarn: .byte 0
 lives: .byte 0
-.if (lives != state+6 || yarn != state+5 || score != state+3) { .error "HUD state must be contiguous" }
+points: .word 0
+timeLeft: .word 0
+subSecond: .byte 0
+.if (timeLeft != state+9 || lives != state+6 || score != state+3) { .error "HUD state must be contiguous" }
 // Writable arrays share the retired pickup buffer. reset and spawn
 // populate them before the first rendered frame, including a warm RUN.
 .label got = $be00
 .label rested = got + PICKUPS
-.label rats = rested + CW_ROOMS
+.label rats = $be20           // Keep the existing arrays after the single save byte.
 .label ratHi = rats + 2*CW_ROOMS
 .label dir = ratHi + 2*CW_ROOMS
 .label foePhase = dir + 2*CW_ROOMS
 .label foeFrame = foePhase + 2*CW_ROOMS
-.if (got < FOE_BASE+384 || foeFrame+2*CW_ROOMS > $c000) { .error "Street state overlaps actor buffer" }
+.label riseTick = foeFrame + 2*CW_ROOMS
+.label riseDx = riseTick + 2*CW_ROOMS
+.label riseSlope = riseDx + 2*CW_ROOMS
+.if (got < FOE_BASE+384 || rested >= rats || riseSlope+2*CW_ROOMS > $c000) { .error "Street state overlaps actor buffer" }
 worldX: .word 0
 worldY:
 feet: .word 0

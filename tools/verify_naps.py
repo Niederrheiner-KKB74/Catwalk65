@@ -1,4 +1,4 @@
-"""Exercise Stage 3i sleep and street checkpoints from the D81. Run in build/."""
+"""Exercise Stage 3j sleep and the single midpoint checkpoint from the D81. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
@@ -6,9 +6,7 @@ from verify_loader import assets, symbols
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
 PLAY, HOME, LOST, RETRY = 1, 2, 3, 4
-SECTION, GROUND, BASKET = 512, 744, 256
-# Independent of the layout generator. Streets 1, 3, 5 and 7 keep a basket.
-BASKETS = bytes([1, 0])*4
+SECTION, GROUND, BASKET, GOAL = 512, 744, 2048, 4048
 
 
 def verify():
@@ -55,56 +53,58 @@ def verify():
         ram[s['keys']] = keys
         call('palFrame')
 
-    def flags():
-        return bytes(ram[s['rested']:s['rested']+8])
-
-    def check_spawn(room, x, lives):
-        assert get('room') == room and get('state') == PLAY
+    def check_spawn(x, lives):
+        assert get('room') == x//SECTION and get('state') == PLAY
         assert word('worldX') == word('prevX') == x and word('feet') == GROUND
         assert word('camera') == max(0, x-128) and word('cameraY') == 568
-        assert get('hp') == 3 and get('lives') == lives
-        assert get('grounded') and get('hurt') == (0 if lives == 9 else 64)
+        assert get('hp') == 9 and get('lives') == lives
+        assert get('grounded') and get('hurt') == (0 if lives == 3 else 64)
         assert not any(get(k) for k in ('napTicks', 'ducked', 'attack', 'phase'))
         assert call('choosePose') == 0
+        assert get('rested') == int(x == BASKET)
 
-    assert bytes(ram[s['hasBasket']:s['hasBasket']+8]) == BASKETS
-    ram[s['rested']:s['rested']+8] = [1]*8
+    ram[s['rested']] = 1
     start()
-    assert not any(flags())
+    check_spawn(0, 3)
 
-    # The window straddles the low-byte wrap. Reject the same low byte
-    # half a street away and a crouch on the awning directly overhead.
-    for x, y in ((0, GROUND), (12, GROUND), (500, GROUND), (243, GROUND),
-                 (269, GROUND), (244, 640)):
-        start()
-        place(x, y)
-        tick(DOWN, 40)
-        assert word('feet') == y and get('ducked')
-        assert not get('napTicks') and not any(flags()), (x, y)
-    for x in (244, 255, 256, 268):
+    # The cushion straddles the boundary between the two middle sections.
+    # Check every position, including both one-pixel misses and Y aliases.
+    for x in range(BASKET-13, BASKET+14):
         start()
         place(x)
+        active = abs(x-BASKET) <= 12
         tick(DOWN, 31)
-        assert get('napTicks') == 31 and not any(flags()) and call('choosePose') == 132
+        assert get('napTicks') == 31*active and not get('rested')
+        assert call('choosePose') == 132
+        ram[0xd401] = 0
         tick(DOWN)
-        assert get('napTicks') == 32 and flags() == bytes([1])+bytes(7)
-        assert word('worldX') == x and ram[0xd401] == 80
-    print('Basket edges, low-byte aliases, elevated crouch and exact 32-tick hold OK')
+        assert get('napTicks') == 32*active and get('rested') == active, x
+        assert word('worldX') == x and ram[0xd401] == 80*active
+    for height in (GROUND-1, GROUND-256, GROUND-512):
+        start()
+        place(BASKET, height)
+        ram[s['keys']], ram[s['ducked']] = DOWN, 1
+        for _ in range(40):
+            call('updateNap')
+        assert not get('napTicks') and not get('rested')
+    print('Basket edges, elevated crouch and exact 32-tick hold OK')
 
-    # Both edges and the page boundary of each former basket must be
-    # ordinary pavement. Hold past activation and check every tick for a cue.
-    for room, active in enumerate(BASKETS):
-        if active:
+    # Every old basket and every other matching low byte must be bare
+    # pavement. Hold past activation and check every tick for a cue.
+    for base in range(0, 4096, 256):
+        if base == BASKET:
             continue
-        for local in (244, 255, 256, 268):
+        for x in (base-12, base, base+12):
+            if x < 0:
+                continue
             start()
-            place(room*SECTION+local)
+            place(x)
             ram[0xd401] = 0
             for _ in range(40):
                 tick(DOWN)
-                assert get('ducked') and not get('napTicks') and not any(flags())
-                assert ram[0xd401] == 0 and call('choosePose') == 132, (room, local)
-    print('Streets 2, 4, 6 and 8 have no hidden nap, chime or checkpoint OK')
+                assert get('ducked') and not get('napTicks') and not get('rested')
+                assert ram[0xd401] == 0 and call('choosePose') == 132, x
+    print('Former basket positions and page aliases have no hidden nap or checkpoint OK')
 
     # A tap confined to the fifth PAL frame is buffered as a crouch.
     # It must never count as a held direction on the next active tick.
@@ -115,7 +115,7 @@ def verify():
     frame(DOWN)
     assert get('edge') & DOWN and not get('napTicks')
     frame()
-    assert get('ducked') and not get('napTicks') and not any(flags())
+    assert get('ducked') and not get('napTicks') and not get('rested')
 
     # Releasing on a display-only frame breaks the hold too. Without
     # the release, tick 32 would be reached on PAL frame 39.
@@ -128,7 +128,7 @@ def verify():
     assert not get('napTicks')
     for _ in range(38):
         frame(DOWN)
-    assert get('napTicks') == 31 and not any(flags())
+    assert get('napTicks') == 31 and not get('rested')
     frame(DOWN)
     assert get('napTicks') == 32 and get('rested') == 1
     frame()
@@ -136,16 +136,16 @@ def verify():
 
     # Sneaking, attacks and a jump must each break the hold.
     start()
-    place(236)
+    place(BASKET-20)
     tick(RIGHT | DOWN, 36)
-    assert word('worldX') == 272 and not get('napTicks')
+    assert word('worldX') == BASKET+16 and not get('napTicks')
     tick(LEFT | DOWN, 16)
     assert word('worldX') == BASKET and not get('napTicks')
     for key in (0, LEFT, RIGHT, FIRE1 | DOWN, FIRE2 | DOWN):
         tick(DOWN, 31)
-        assert not any(flags()) and get('napTicks') == 31
+        assert not get('rested') and get('napTicks') == 31
         tick(key)
-        assert not get('napTicks') and not any(flags()), key
+        assert not get('napTicks') and not get('rested'), key
         if key & FIRE1:
             tick(DOWN, 10)
             assert get('attack') and not get('napTicks')
@@ -157,7 +157,7 @@ def verify():
         assert not get('napTicks')
     assert word('feet') == GROUND and not get('napTicks')
     tick(DOWN, 31)
-    assert not any(flags())
+    assert not get('rested')
     tick(DOWN)
     assert get('rested') == 1
     print('Buffered taps, sneaking, releases, changing direction, swats and jumps OK')
@@ -176,9 +176,9 @@ def verify():
             frame(DOWN)
             assert 32 <= get('napTicks') < 96 and get('ducked')
             assert word('worldX') == BASKET and word('feet') == GROUND
-            assert get('state') == PLAY and get('lives') == 9 and get('hp') == 2
-            assert not any(get(k) for k in ('score', 'treats', 'yarn'))
-            assert flags() == bytes([1])+bytes(7)
+            assert get('state') == PLAY and get('lives') == 3 and get('hp') == 2
+            assert not word('points') and not any(get(k) for k in ('score', 'treats', 'yarn'))
+            assert get('rested') == 1
             if i >= 5:
                 assert not get('sound')
             poses.add(call('choosePose'))
@@ -203,126 +203,119 @@ def verify():
             assert word('feet') == GROUND-11
     print('Eight sleeping poses, repeat nap, one chime, no healing and immediate wake OK')
 
-    # Visit every street out of sequence. A saved basket centres Ami
-    # even after an off-centre nap. Other streets use their own entrance.
-    start()
-    saved = bytearray(8)
-    for n, room in enumerate((7, 0, 5, 1, 6, 3, 2, 4)):
-        base = room*SECTION
-        place(base+BASKET-11)
-        tick(DOWN, 32)
-        saved[room] = BASKETS[room]
-        assert get('napTicks') == 32*BASKETS[room]
-        assert flags() == saved and word('worldX') == base+BASKET-11
-        ram[s['hp']] = 1
-        tick(RIGHT, 32)
-        assert word('worldX') == base+308 and get('surface') == 3
-        assert get('state') == RETRY and not get('napTicks')
-        tick(FIRE1)
-        spawn = base+BASKET*BASKETS[room]
-        check_spawn(room, spawn, 8-n)
-        assert flags() == saved
-        tick(count=100)
-        assert get('hp') == 3 and not get('hurt') and word('worldX') == spawn
-    assert flags() == BASKETS
-    place(base+320)
-    tick(count=181)
-    assert get('state') == LOST
-    tick(FIRE1)
-    check_spawn(0, 0, 9)
-    assert not any(flags())
+    # Retry after losing a life anywhere in the level, including after
+    # backtracking past the activated basket. Only that one save matters.
+    for room in range(8):
+        for saved in (False, True):
+            start()
+            if saved:
+                place(BASKET-11)
+                tick(DOWN, 32)
+                assert word('worldX') == BASKET-11
+                tick(RIGHT)  # Wake before moving the fixture to the hazard.
+                assert not get('napTicks')
+            place(room*SECTION+320)
+            ram[s['hp']] = 1
+            tick()
+            assert get('state') == RETRY and not get('napTicks')
+            tick(FIRE1)
+            spawn = BASKET if saved else 0
+            check_spawn(spawn, 2)
+            tick(count=100)
+            assert get('hp') == 9 and not get('hurt') and word('worldX') == spawn
 
-    # A previous save must not affect an unvisited street with a basket.
+    # Running out of time while asleep wakes Ami. Retry with five fresh
+    # minutes and the same activated basket, independent of movement.
+    start()
     place(BASKET)
     tick(DOWN, 32)
-    place(2*SECTION+320)
-    tick(count=181)
-    assert get('state') == RETRY
+    ram[s['timeLeft']:s['timeLeft']+2] = [1, 0]
+    ram[s['subSecond']] = 39
+    tick(DOWN)
+    assert get('state') == RETRY and not get('napTicks') and not word('timeLeft')
     tick(FIRE1)
-    check_spawn(2, 2*SECTION, 8)
-    assert flags() == bytes([1])+bytes(7)
-    place(4046)
-    tick(RIGHT)
-    assert get('state') == HOME
-    tick(FIRE1)
-    check_spawn(0, 0, 9)
-    assert not any(flags())
-    print('Four checkpoints, street fallback and both full resets OK')
+    check_spawn(BASKET, 2)
+    assert word('timeLeft') == 300 and not get('subSecond')
 
-    def run_step(x, room, local):
-        jump = local == 300 or (room in (2, 5) and local == 408)
-        tick(RIGHT | (FIRE1 if x % 18 == 0 else 0) | (FIRE2 if jump else 0))
+    # A new game always clears the saved position after either ending.
+    for ending in (HOME, LOST):
+        start()
+        place(BASKET)
+        tick(DOWN, 32)
+        if ending == HOME:
+            place(GOAL-2)
+            tick(RIGHT)
+        else:
+            ram[s['hp']] = ram[s['lives']] = 1
+            place(320)
+            tick()
+        assert get('state') == ending
+        tick(FIRE1)
+        check_spawn(0, 3)
+    print('All death locations return to origin or midpoint, both full resets OK')
 
-    # Reach every basket on a single life. Stay on the pavement and
-    # jump the puddles and obstacles with all encounters enabled.
-    start()
-    for x in range(0, 4048, 2):
+    def run_keys(x):
         room, local = divmod(x, SECTION)
-        assert word('worldX') == x and get('room') == room
-        if local == 0:
-            assert flags() == BASKETS[:room] + bytes(8-room)
-        if local == BASKET:
+        jump = local == 300 or (room in (2, 5) and local == 408)
+        return RIGHT | (FIRE1 if x % 18 == 0 else 0) | (FIRE2 if jump else 0)
+
+    # Reach home on a single life and save on the way.
+    start()
+    for x in range(0, GOAL, 2):
+        assert word('worldX') == x and get('room') == x//SECTION
+        if x == BASKET:
             tick(count=12)  # Let the previous swat finish.
             tick(DOWN, 32)
-            assert get('napTicks') == 32*BASKETS[room]
-            assert flags() == BASKETS[:room+1] + bytes(7-room)
-        run_step(x, room, local)
-    assert get('state') == HOME and get('hp') == 3 and get('lives') == 9
-    assert flags() == BASKETS
+            assert get('napTicks') == 32 and get('rested') == 1
+        tick(run_keys(x))
+    assert get('state') == HOME and get('hp') == 9 and get('lives') == 3
+    assert get('rested') == 1
     tick()
     tick(FIRE1)
-    check_spawn(0, 0, 9)
-    assert not any(flags())
-    print('Home via eight streets and four baskets on one life, full hearts and new-game reset OK')
-
-    # A full joystick route through every retry. Keep each biscuit,
-    # try every midpoint and finish on the ninth life.
-    start()
-    for room, active in enumerate(BASKETS):
-        base = room*SECTION
-        assert word('worldX') == base
-        for x in range(0, BASKET, 2):
-            tick(RIGHT | (FIRE2 if x == 48 else 0))
-        assert word('worldX') == base+BASKET and get('treats') == room+1
-        tick(DOWN, 40)
-        assert get('napTicks') == active*40
-        tick(RIGHT, 32)
-        tick(count=181)
-        assert get('state') == RETRY
-        tick(FIRE1)
-        spawn = base+BASKET*active
-        check_spawn(room, spawn, 8-room)
-        assert flags() == BASKETS[:room+1] + bytes(7-room)
-        assert get('treats') == room+1 and get('got', 8+room)
-        for x in range(spawn, min(base+SECTION, 4048), 2):
-            run_step(x, room, x-base)
-    assert get('state') == HOME and get('lives') == 1
-    assert (get('treats'), get('score'), get('yarn')) == (8, 0, 0)
-    print('Home with eight biscuits after eight retries and four saves OK')
+    check_spawn(0, 3)
+    print('Home via the midpoint basket with full hearts and new-game reset OK')
 
     # One uninterrupted PAL run. Only joystick input from here onwards.
-    # Jump to the biscuit, drop to the basket and wait in the puddle.
+    # Collect a fish, retry at the start, then save, retry and finish.
+    def walk_to(stop):
+        start_x = word('worldX')
+        assert get('phase') == 0 and (stop-start_x) % 8 == 0
+        for f in range((stop-start_x)//8*5):
+            step = 4*(f//5)+min(3, f % 5)  # Hold through the fifth PAL frame.
+            frame(run_keys(start_x+2*step))
+        assert word('worldX') == stop
+
+    def retry_at(spawn, lives):
+        score = word('points')
+        for _ in range(920):
+            frame()
+            if get('state') == RETRY:
+                break
+        assert get('state') == RETRY and get('lives') == lives
+        frame(FIRE1)
+        check_spawn(spawn, lives)
+        assert word('points') == score and get('score') == get('got', 8) == 1
+
     start()
-    for f in range(1, 161):
+    for f in range(1, 201):
         frame(RIGHT | (FIRE2 if f == 31 else 0))
-    assert word('worldX') == BASKET and get('treats') == get('got', 8) == 1
+    assert word('worldX') == 320 and get('surface') == 3 and word('points') == 100
+    retry_at(0, 2)
+    walk_to(BASKET)
+    for _ in range(15):
+        frame()
     for f in range(1, 41):
         frame(DOWN)
         assert get('napTicks') == (4*f+4)//5
         assert get('rested') == int(f >= 39)
-    for _ in range(40):
+    for _ in range(200):
         frame(RIGHT)
-    assert word('worldX') == 320 and not get('napTicks')
-    for _ in range(240):
-        frame()
-        if get('state') == RETRY:
-            break
-    assert get('state') == RETRY and get('lives') == 8
-    frame(FIRE1)
-    check_spawn(0, BASKET, 8)
-    assert get('rested') == get('treats') == get('got', 8) == 1
+    assert word('worldX') == BASKET+320 and not get('napTicks')
+    retry_at(BASKET, 1)
+    walk_to(GOAL)
+    assert get('state') == HOME and get('lives') == 1 and get('score') == 1
     assert bytes(ram[terrain]) == files['L1COL']
-    print('PAL route through biscuit, nap, life loss and checkpoint with pickup retained OK')
+    print('PAL route through a fish, both retry points and the heart door OK')
 
 
 if __name__ == '__main__':
