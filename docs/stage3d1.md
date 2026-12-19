@@ -1,6 +1,8 @@
 # Stage 3d1 — The crow's flight path
 
-**Test build.** [Stage 3d](stage3d.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 084e9c8](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/084e9c810cbfdc87398cc845454f7a08f02cede5)
+on a physical MEGA65 and approved the crow's revised flight path.
 
 [Disk](../releases/stage3d1/CATWALK65.D81) · [Checksums](../releases/stage3d1/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 

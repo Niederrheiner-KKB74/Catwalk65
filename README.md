@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3d1 test build](releases/stage3d1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d1/CATWALK65.D81) | [Hardware checklist](docs/stage3d1.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3d1 stable](releases/stage3d1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d1/CATWALK65.D81) | [Release notes](docs/stage3d1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3d stable](releases/stage3d)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3d/CATWALK65.D81) | [Release notes](docs/stage3d.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3d-stable) | [Roadmap](docs/roadmap.md)
 
@@ -26,7 +26,8 @@ hold down. Watch it pass over Ami, climb beyond her, bank and
 settle back on the balcony. Try approaching from the right as well.
 The warning and the timing for ducking on the pavement are unchanged.
 
-Stage 3d1 is ready for hardware testing. Stage 3d remains stable.
+On 2026-12-19 the owner confirmed Stage 3d1 on a physical MEGA65,
+including the crow's continuous dive, turn and return to the balcony.
 
 ## Stage 3d — Sleeping dogs and diving crows
 
