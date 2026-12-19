@@ -52,11 +52,23 @@ def replay(build, x, inputs):
         yield state
 
 
+def check_map(previous, current):
+    """The only change is the six open squares under the street 3 planter."""
+    expected = bytearray(previous)
+    for y in (728, 736):
+        for x in (1472, 1480, 1488):
+            index = y//16*256 + x//16
+            shift = 4*((y//8) % 2) + 2*((x//8) % 2)
+            assert (expected[index] >> shift) & 3 == 2
+            expected[index] &= ~(3 << shift)
+    assert expected == current, 'Unexpected collision map change'
+
+
 def verify(reference):
     old, new = load(reference), load(Path.cwd())
     release = Path(__file__).resolve().parents[1]/'releases/stage3a/CATWALK.PRG'
     assert old[1] == release.read_bytes(), 'Reference PRG must match Stage 3a'
-    assert old[2] == new[2], 'Collision map changed'
+    check_map(old[2], new[2])
     total = 0
     for x, into, away in ((76, LEFT, RIGHT), (940, RIGHT, LEFT)):
         for jump in (UP, FIRE2):

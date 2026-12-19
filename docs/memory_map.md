@@ -1,3 +1,41 @@
+# Stage 3c memory map
+
+Changes from [Stage 3b](#stage-3b-memory-map), with inclusive addresses.
+
+| Address | Purpose |
+|---|---|
+| $2010–$20FD | KERNAL names and loader messages including AMISNEAK |
+| $2100–$3A6B | Engine, state, renderer, exit and PAL sampler |
+| $28AD–$293C | Wall state, jump, contact and offsets |
+| $293D–$2A79 | Trellis grip flag and movement |
+| $2A7A–$2A7B | Horizontal step size and ducked flag |
+| $2A7C–$2AFD | Ground input, headroom check and low pose selection |
+| $304C–$304F | HUD state cache |
+| $3052 | Wall contact age |
+| $3305–$3334 | Trellis X, top and bottom as six tables of eight bytes |
+| $3821 | Current streamed pose ID |
+| $3822–$3832 | DMA descriptor, source bank selected per pose |
+| $3A39–$3A6B | PAL sampler |
+| $3A6C–$3ABF | 84 bytes free |
+| $3AC0–$3FEF | Loader with eleven descriptors at $3F4B–$3FEF |
+| $3FF0–$3FFF | 16 bytes free before the startup window |
+| $7C00–$7CFF | Startup scratch, first 192 bytes reused for projection |
+| $7D00–$7DA9 | Four 40-byte HUD messages and ten digit glyph IDs |
+| $7DAA–$7DFF | 86 bytes of padding |
+| $7E00–$847F | Resident strip indices, palette, padding and rat poses as in Stage 3b |
+| $B700–$BB3F | Shared DMA slot for the wall, trellis and low poses |
+| $8000000–$800F97F | Expanded L1GFX, 63,872 bytes |
+| $8010000–$801F97F | Expanded L1GFX2, 63,872 bytes |
+| $8020000–$802F8FF | Expanded L1GFX3, 63,744 bytes |
+| $8300000–$830077F | Expanded ACTORS, 1,920 bytes copied to $7D00–$847F |
+| $8310000–$831C03F | AMIWALL, 48 KiB of poses plus one guard |
+| $8320000–$832903F | AMISNEAK, 36 KiB of poses plus one guard |
+
+The extra HUD page reuses WZ history only after all eleven streams
+have been unpacked into Attic RAM. Checksum scratch stops immediately
+before it. The collision map stays at $8500–$B4FF and the peak raster
+span at $B600–$B601. The 2,992 FCM tiles occupy 998, 998 and 996 slots.
+
 # Stage 3b memory map
 
 Changes from [Stage 3a1](#stage-3a1-memory-map), with inclusive addresses.

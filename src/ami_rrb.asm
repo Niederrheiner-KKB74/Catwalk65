@@ -6,6 +6,7 @@
 .const AMI_SLOT = 89
 .const WALL_BASE = $b700
 .const WALL_SOURCE = $8310000
+.const SNEAK_SOURCE = $8320000
 .const AMI_FIRST = $2000 + PITCH + 2*AMI_SLOT
 // End with a transparent cell at 319. It reaches the right edge even
 // at fine X = 7 and avoids starting the last fetch inside the border.
@@ -88,8 +89,17 @@ drawAmi:
  cmp wallCache
  beq !ready+
  sta wallCache
+ ldx #((WALL_SOURCE >> 16) & 15)
+ cmp #132
+ bcc !wallFrame+
+ inx
+ sbc #132
+ jmp !source+
+!wallFrame:
  sec
  sbc #84
+!source:
+ stx wallJob+11
  asl
  asl
  sta wallJob+10
@@ -207,6 +217,7 @@ stripWord:
 
 .if (WALL_BASE+1088 > $c000 || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
 .if (CW_LEN_WALL != 48*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
+.if (CW_LEN_SNEAK != 36*1024+64 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
 wallCache: .byte 0
 wallJob: FromAttic(WALL_SOURCE,WALL_BASE,1088)
 
@@ -214,7 +225,7 @@ amiLo: .fill 4,0
 amiHi: .fill 4,0
 amiX: .word 0
 amiPart: .byte 0
-.label amiColumns = ACTOR_BASE
+.label amiColumns = ACTOR_BASE+256
 amiColorJob:
  .byte $80,0,$81,$ff,$0a,0,3
  .word 1,$90

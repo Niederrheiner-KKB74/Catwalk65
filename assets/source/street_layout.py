@@ -1,9 +1,10 @@
-"""Single source for Stage 3b play surfaces, objects and street furniture."""
+"""Single source for Stage 3c play surfaces, objects and street furniture."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
 BALCONIES = (0, 2, 4, 6)
-BINS = {2: 448, 5: 448}
+STAND = 2  # Street 3 has a raised planter instead of a solid bin.
+OBSTACLES = {STAND: 448, 5: 448}
 
 # World pixels, right and bottom exclusive. Each wall has a striped
 # landing canopy. The lower edges clear a full jump from the pavement.
@@ -47,7 +48,7 @@ def route(n):
     ledges = [(8, 20, 87), (22, 33, 80)]
     for i, (left, right) in enumerate(ROUTES[n % 4]):
         ledges.append((left, right, max(13, 73-7*i)))
-    ledges.append((45, 54, 87) if n in BINS else (49, 58, 87))
+    ledges.append((45, 54, 87) if n in OBSTACLES else (49, 58, 87))
     return ledges
 
 
@@ -90,10 +91,10 @@ def collision_map():
         for left, right, row in platforms:
             for col in range(left, right):
                 put(base+col*8, row*8, LEDGE)
-        if n in BINS:
+        if n in OBSTACLES:
             for dx in range(0, 24, 8):
-                for dy in range(8, 25, 8):
-                    put(base+BINS[n]+dx, GROUND-dy, SOLID)
+                for dy in ((24,) if n == STAND else (8, 16, 24)):
+                    put(base+OBSTACLES[n]+dx, GROUND-dy, SOLID)
     for left, top, right, bottom in WALLS:
         for x in range(left, right, 8):
             for y in range(top, bottom, 8):

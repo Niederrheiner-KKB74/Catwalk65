@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3c test build](releases/stage3c)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3c/CATWALK65.D81) | [Hardware checklist](docs/stage3c.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3b stable](releases/stage3b)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3b/CATWALK65.D81) | [Release notes](docs/stage3b.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3b-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3a1 stable](releases/stage3a1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a1/CATWALK65.D81) | [Release notes](docs/stage3a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a1-stable)
@@ -10,6 +12,18 @@ Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
 or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
+
+## Stage 3c — Crouching and sneaking
+
+![Ami sneaks under the flower stand, swats and jumps back on top](docs/img/stage3c.gif)
+
+Hold down to crouch. Push diagonally down to sneak at half speed.
+In street 3, pass the puddle and look for the flower stand under
+the first window. Try going underneath, then jumping back on top.
+Ami stays low until there is room for her ears. The solid bin in
+street 6 still needs a jump.
+
+Stage 3c awaits physical MEGA65 confirmation.
 
 ## Stage 3b — Climbing
 
@@ -99,13 +113,18 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3b PRG requires all ten SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3c PRG requires all eleven SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
 Up also jumps unless Ami can climb straight up. On a trellis, move
 sideways to let go, or press fire 2 to jump away. A fresh diagonal
 up also jumps. Press **X** to return to BASIC. Enter `RUN` to play again.
+
+On the ground, hold down to crouch or down with left/right to sneak.
+A fresh straight down press on a trellis still starts a descent when
+there is room below. Fire 1 swats even when crouching. Fire 2 jumps
+when there is headroom.
 
 In the first street, jump right onto the low awning, then to the one
 with the fish. Jump right once more and turn left on the third
@@ -129,7 +148,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3b tests from build as described in [the test notes](docs/stage3b.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3c tests from build as described in [the test notes](docs/stage3c.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

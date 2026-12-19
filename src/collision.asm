@@ -67,28 +67,36 @@ probeAt:
  sta probeX+1
  rts
 
-// The leading column of the 24x24 box cannot enter solid scenery.
-// Four samples cover every 8-pixel row even between tile boundaries.
+// Normal height is 24. A crouched Ami occupies the lowest two
+// tile rows and is always grounded, with tile-aligned feet.
 checkSide:
  lda worldX
  cmp prevX
  beq !done+
- // At a two-pixel stride, only these two offsets enter a new
- // column. A vertical sweep already checked the occupied columns.
- and #7
+ // Probe only when the leading edge enters another tile column.
+ // Movement is at most two pixels and can cross a page boundary.
  ldx face
  bne !left+
- cmp #2
- bne !done+
+ // X+23 and X-1 have the same distance to a tile boundary.
+ sec
+ sbc #1
+ and #7
+ cmp stepSize
+ bcs !done+
  lda #23
  bne !test+
 !left:
- cmp #6
- bne !done+
+ eor prevX
+ and #$f8
+ beq !done+
  lda #0
 !test:
  jsr probeAt
  lda #3
+ ldx ducked
+ beq !height+
+ lda #1
+!height:
  sta sample
 !point:
  ldx sample

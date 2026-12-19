@@ -113,7 +113,7 @@ def paint(phase, attack, stamp, mask, body):
 
 def encode(frames):
     """The next frame's leading guard also protects the final column."""
-    assert len(set(frames)) == len(frames) == 48
+    assert 0 < len(frames) < 64 and all(len(f) == 768 for f in frames)
     data = bytearray()
     for frame in frames:
         for x in range(0, 32, 8):

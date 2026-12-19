@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 import ami_climb
+import ami_sneak
 import ami_wall
 
 W, H = 32, 24
@@ -246,12 +247,23 @@ def generate(out):
             grid = [['.'] * W for _ in range(H)]
             ami_climb.paint(grid, phase, attack)
             walls.append(outline(grid))
-    # Loaded at $7e00 after the decoder releases its history. The rat
-    # poses still start at $8000, so no change to the compositor.
+    low = []
+    for attack in (False, True):
+        right = []
+        for phase in range(9):
+            grid = [['.'] * W for _ in range(H)]
+            ami_sneak.paint(grid, phase, attack, MASK)
+            right.append(outline(grid))
+        low.extend(right)
+        low.extend(mirror(frame) for frame in right)
+    assert len(set(low)) == 36 and len(set(walls)) == 48
+    # The new page at $7d00 holds HUD text. The strip tables and rats
+    # stay at their Stage 3b addresses after the decoder releases RAM.
     assert len(columns) == 336 and len(planes) == 144
-    (out/'actors.bin').write_bytes(columns+bytes(planes)+bytes(32)+rats)
+    (out/'actors.bin').write_bytes((out/'hud.bin').read_bytes()+columns+bytes(planes)+bytes(32)+rats)
     (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls))
-    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls))
+    (out/'ami_sneak.bin').write_bytes(ami_wall.encode(low))
+    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls+low))
     (out/'ami_rrb.bin').write_bytes(data)
     (out/'ami_columns.bin').write_bytes(columns)
 

@@ -30,7 +30,7 @@ climbStep:
  lda keys
  and #12
  bne !outside+
- // Centre must be strictly inside both rails. X always moves by two.
+ // Allow ten pixels of error on either side, including odd X.
  sec
  lda worldX
  sbc vineX,x
@@ -96,7 +96,7 @@ centreGrip:
 !right:
  clc
  lda worldX
- adc #2
+ adc stepSize
  sta worldX
  bcc !aligned+
  inc worldX+1

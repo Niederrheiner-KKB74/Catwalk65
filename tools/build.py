@@ -44,11 +44,12 @@ DATA_FILES = (
     ('L1GFX3', 'tiles3.bin', 'GFX3', None),
     ('L1MAP', 'maps.bin', 'MAP', HALF_MAP_BYTES),
     ('L1LOW', 'lower.bin', 'LOW', HALF_MAP_BYTES),
-    ('ACTORS', 'actors.bin', 'ACTORS', 512 + 2 * 576),
+    ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
     ('L1COL', 'collision.bin', 'COL', (MAP_COLS // 2) * (MAP_ROWS // 2)),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
+    ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 36*1024+64),
 )
 
 
@@ -86,7 +87,7 @@ def stage2_files(gen):
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         if name == 'ACTORS':
             # Both rat poses share one crop. Retain the full originals on disk.
-            rats = data[512:]
+            rats = data[768:]
             rows = [i % 24 for i in range(48) if any(rats[i*24:i*24+24])]
             if not rows or min(rows) < 8:
                 sys.exit('Rat compositor needs a transparent first tile row')

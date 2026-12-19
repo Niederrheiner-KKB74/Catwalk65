@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3c smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -35,7 +35,8 @@ ORIGIN = 7  # The VIC starts seven logical pixels before the left border.
 BLANK = 0x16a3  # Unused 64-byte block in the backdrop directory.
 RESIDENT_POSES = 84
 FIRST_CLIMB = RESIDENT_POSES + 32
-POSES = FIRST_CLIMB + 16
+FIRST_DUCK = FIRST_CLIMB + 16
+POSES = FIRST_DUCK + 36
 LEFT_SLIDE = range(92, 97)
 WALL_BUFFER = 0xb700
 WALL_WORDS = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
@@ -123,6 +124,10 @@ def play(hwnd, mode):
     key(5, 0x4c)
     time.sleep(.15)
     key(5, 0x4c, True)
+    if mode == 'duck':
+        key(2, 0x50)
+        time.sleep(20/GAME_HZ)
+        return
     key(6, 0x4d)
     routes = {
         'awning': (awning_keys, 4, 828),
@@ -178,17 +183,17 @@ def play(hwnd, mode):
         time.sleep(440/GAME_HZ)
         key(6, 0x4d, True)
         return
-    if mode in ('finish', 'restart', 'exit-win', 'bin', 'bin-jump'):
+    if mode in ('finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
         # PAL route, one attack edge every eight ticks. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
-        stop_at_bin = mode in ('bin', 'bin-jump')
+        stop_at_stand = mode in ('bin', 'bin-jump', 'sneak')
         # Jump when Ami reaches x=296 within each 512-pixel section.
-        # Both bin tests deliberately take the third puddle hit.
-        jumps = [148+n*256 for n in range(2 if stop_at_bin else 8)]
-        if not stop_at_bin:
+        # All three short routes deliberately take the third puddle hit.
+        jumps = [148+n*256 for n in range(2 if stop_at_stand else 8)]
+        if not stop_at_stand:
             jumps.extend(206+n*256 for n in (2, 5))
-        for t in range(780 if stop_at_bin else 2016):
+        for t in range(780 if stop_at_stand else 2016):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
             if t % 4 == 0:
                 key(5, 0x4c, bool(t % 8))
@@ -196,16 +201,20 @@ def play(hwnd, mode):
                 key(8, 0x48)
             elif t-5 in jumps:
                 key(8, 0x48, True)
-        if stop_at_bin:
+        if stop_at_stand:
             key(5, 0x4c, True)  # The shorter route ends on a fire press.
-            # Push into the solid side first, then jump from rest and
-            # release right above the lid. Let the paw animation settle.
+            # Start flush with the stand. Keep the two legacy mode names.
             if mode == 'bin-jump':
                 key(8, 0x48)
                 time.sleep(5/GAME_HZ)
                 key(8, 0x48, True)
                 time.sleep(8/GAME_HZ)
+            elif mode == 'sneak':
+                key(2, 0x50)
+                time.sleep(24/GAME_HZ)
             key(6, 0x4d, True)
+            if mode == 'sneak':
+                key(2, 0x50, True)  # Let go under the stand. Ami must stay low.
             time.sleep(30/GAME_HZ)
             return
         time.sleep(50/GAME_HZ)
@@ -318,7 +327,7 @@ def check_basic(ram, labels, mode):
     print('Xemu OK: X exited to BASIC, PRINT 12345 returned 12345 and READY.')
 
 
-def ami_lookup(strips, wall, frames):
+def ami_lookup(strips, streamed, frames):
     # Derive the glyphs for each pose independently of the assembled
     # lookup tables. A shared column has one guard and three FCM glyphs.
     assert len(frames) == POSES*768
@@ -338,18 +347,18 @@ def ami_lookup(strips, wall, frames):
         poses[words] = i
     # Each streamed pose has four whole strips. The following pose's
     # leading guard also protects the fourth column at a fine Y offset.
-    assert len(wall) == (POSES-RESIDENT_POSES)*1024+64 and wall[-64:] == bytes(64)
+    assert len(streamed) == (POSES-RESIDENT_POSES)*1024+64 and streamed[-64:] == bytes(64)
     for i in range(RESIDENT_POSES, POSES):
         frame = frames[i*768:(i+1)*768]
         start = (i-RESIDENT_POSES)*1024
         for x in range(0, 32, 8):
             column = b''.join(frame[j:j+8] for j in range(x, 768, 32))
-            assert wall[start:start+256] == bytes(64)+column, ('Wall strip', i, x)
+            assert streamed[start:start+256] == bytes(64)+column, ('Streamed strip', i, x)
             start += 256
     return poses
 
 
-def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, wall):
+def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
     # The street and Ami use the same fine X. The sky has its own token.
     x = max(0, world_x + dx - 4 - (camera & ~7)) - camera % 8
     y = feet - 24 - (top & ~7)
@@ -368,10 +377,10 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, wall):
             first = tuple(glyphs)
             if first == WALL_WORDS:
                 pose = get('wallCache')
-                assert RESIDENT_POSES <= pose < POSES, ('Wall pose', pose)
+                assert RESIDENT_POSES <= pose < POSES, ('Streamed pose', pose)
                 start = (pose-RESIDENT_POSES)*1024
-                assert ram[WALL_BUFFER:WALL_BUFFER+1088] == wall[start:start+1088], (
-                    'Stale wall pose or guard', pose)
+                assert ram[WALL_BUFFER:WALL_BUFFER+1088] == streamed[start:start+1088], (
+                    'Stale streamed pose or guard', pose)
             else:
                 assert first in poses, ('Unknown Ami strips', first)
                 pose = poses[first]
@@ -410,6 +419,8 @@ def check_picture(mode, ram, files, camera, top, feet, ami, blinking, frames):
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
     shown = check_ami_pixels(image, colors, frames, ami, blinking)
+    if mode in ('duck', 'sneak'):
+        assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'slide':
         # A phase transition may separate the screenshot from the RAM dump.
         assert shown in LEFT_SLIDE and ami[2] in LEFT_SLIDE, ('Slide poses', shown, ami[2])
@@ -591,7 +602,7 @@ def check_cache(ram, files, labels, camera, top):
     print('Checked', len(used), 'cache cells from world tile', camera//8, top//8+1)
 
 
-def check_collision(data, x, feet, grounded):
+def check_collision(data, x, feet, grounded, ducked):
     # Test the simulation position, not the interpolated RRB position.
     # Each 16x16 byte contains four 8x8 quadrants, left to right then down.
     def surface(u, v):
@@ -600,7 +611,8 @@ def check_collision(data, x, feet, grounded):
         shift = 2*((u//8) % 2 + 2*((v//8) % 2))
         return (cell >> shift) & 3
 
-    for row in range((feet-24)//8, (feet-1)//8+1):
+    head = feet - (16 if ducked else 24)
+    for row in range(head//8, (feet-1)//8+1):
         for col in range(x//8, (x+23)//8+1):
             assert surface(8*col, 8*row) != 2, ('Inside solid tile', col, row)
     if grounded:
@@ -617,7 +629,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
-                 'trellis', 'trellis-top', 'climb', 'summit',
+                 'trellis', 'trellis-top', 'duck', 'sneak', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -647,8 +659,8 @@ def main():
     print(args.mode, 'camera', camera, top, 'world', world_x, word('feet'),
           'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
           'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
-    assert 0 <= world_x <= GOAL and world_x % 2 == 0 and get('room') == world_x//SECTION
-    check_collision(files['L1COL'], world_x, word('feet'), get('grounded'))
+    assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
+    check_collision(files['L1COL'], world_x, word('feet'), get('grounded'), get('ducked'))
     assert get('pan') in (0, 1, 255)
     expected_state = {'title': 0, 'rerun': 0, 'finish': 2}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
@@ -695,14 +707,23 @@ def main():
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
-    if args.mode in ('bin', 'bin-jump'):
+    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak'))
+    if args.mode == 'duck':
+        assert digital == 2 and world_x == word('prevX') == camera == 0
+        assert get('grounded') and get('hp') == 3 and word('feet') == GROUND
+    if args.mode in ('bin', 'bin-jump', 'sneak'):
         assert get('room') == 2 and get('grounded') and not digital
         assert get('hp') == 2 and not get('hurt'), 'Expected one puddle hit and recovery'
         assert world_x == word('prevX') and get('pan') == 0
         if args.mode == 'bin':
-            assert world_x == 1448 and word('feet') == GROUND, 'Bin side did not stop Ami'
+            assert world_x == 1448 and word('feet') == GROUND, 'Stand did not stop Ami'
+        elif args.mode == 'sneak':
+            # Allow for keypad jitter around 24 one-pixel steps. Walking
+            # at full speed or staying blocked would both miss this window.
+            assert abs(world_x-1472) <= 4 and word('feet') == GROUND
+            assert not get('climbing') and not get('vy') and not get('attack')
         else:
-            assert 1472 <= world_x+12 < 1496 and word('feet') == GROUND-24, 'Missed bin lid'
+            assert 1472 <= world_x+12 < 1496 and word('feet') == GROUND-24, 'Missed stand'
     if args.mode == 'turn':
         assert get('face') == 0 and not digital and get('pan') == 0
         assert abs(centre-144) <= 2, 'Repeated turns lost the right look-ahead'
@@ -744,8 +765,13 @@ def main():
         assert 128 < top < 440 and 12 < get('vy') <= 32 and get('keys') & 8
         assert 256 < word('feet') < 584 and not get('grounded')
     frames = Path('gen/ami_frames.bin').read_bytes()
-    poses = ami_lookup(files['AMIRRB'], files['AMIWALL'], frames)
-    ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, files['AMIWALL'])
+    # Each bank has an extra trailing guard. The next bank starts with
+    # its own identical zero guard, so use one continuous pose index.
+    wall = files['AMIWALL']
+    assert len(wall) == (FIRST_DUCK-RESIDENT_POSES)*1024+64 and wall[-64:] == bytes(64)
+    streamed = wall[:-64] + files['AMISNEAK']
+    poses = ami_lookup(files['AMIRRB'], streamed, frames)
+    ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
     check_picture(args.mode, ram, files, camera, top, feet, ami, get('hurt') > 0, frames)
     print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 

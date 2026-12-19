@@ -342,7 +342,7 @@ ld_sum:       .word 0
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16, packed
 }
-.if (CW_LEN_ACTORS != 512+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
+.if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (CW_LEN_COL != CW_COLS*CW_ROWS/4) { .error "Expected one byte per 16x16 metatile" }
 .if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > savedPalette) { .error "Collision map overlaps actors or saved state" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
@@ -359,10 +359,11 @@ ld_table:
     LdFile(ld_rrb, ld_col, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
     LdFile(ld_col, ld_back, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
     LdFile(ld_back, ld_wall, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
-    LdFile(ld_wall, ld_names_end, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
+    LdFile(ld_wall, ld_sneak, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
+    LdFile(ld_sneak, ld_names_end, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
 ld_table_end:
-.if (ld_table_end-ld_table != 10*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Stage 3b loader overlaps screen" }
+.if (ld_table_end-ld_table != 11*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > SCREEN) { .error "Stage 3c loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit all startup strings in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -378,8 +379,9 @@ ld_rrb:       .text "AMIRRB,S,R"
 ld_col:       .text "L1COL,S,R"
 ld_back:      .text "L1BACK,S,R"
 ld_wall:      .text "AMIWALL,S,R"
+ld_sneak:     .text "AMISNEAK,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3B - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 3C - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

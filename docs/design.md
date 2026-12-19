@@ -1,3 +1,54 @@
+# Stage 3c — Crouching and sneaking
+
+[Ground input](../src/sneak.asm) gives the existing trellis grip the
+first chance to consume a fresh vertical direction. A straight down
+press on a platform above a trellis descends. Down with left or
+right lets Ami sneak across it. Away from the rails, down on the
+ground lowers Ami. Fire 2 or a fresh up takes priority when there
+is room to stand. The PAL edge latch catches short diagonal taps
+even on the fifth frame. Air steering and wall kicks keep their
+usual speed.
+
+## One-pixel steps
+
+Sneaking advances one pixel per 40 Hz tick. The existing camera
+and PAL interpolation already accept a one-pixel delta. Normal
+movement and trellis centring use a single pixel to leave an odd
+coordinate, then return to two-pixel steps. This preserves the
+world clamps and avoids overshooting the trellis centre. The side
+test checks the leading column as it crosses an 8-pixel boundary.
+The walk cycle takes 16 ticks, the low gait 32. Both cover 32 pixels.
+A blocked step or stop rests the paws.
+
+## Headroom
+
+The standing box covers 24 by 24 pixels. Its lower 16 pixels
+remain occupied while crouched. All walkable rows are tile-aligned,
+so two side probes suffice when low. Before restoring the upper
+eight pixels, the engine tests the full width of the missing row
+against solid cells. An obstructed cat stays low even with the
+stick centred. A blocked jump edge is consumed, so holding fire
+until the exit cannot cause a late jump. Walking off a ledge ends
+the crouch. Rats, fish, puddles and the heart door still use the
+same contact rules.
+
+The planter at X=1472–1495 in street 3 retains the original solid
+top at Y=720–727. Its recessed legs leave a passage at Y=728–743.
+Only the six 8-by-8 squares under the top changed in L1COL. The
+street 6 bin remains solid at every height. Both obstacles support
+Ami on top.
+
+## Rendering
+
+[The low poses](../assets/source/ami_sneak.py) keep the native eye
+and muzzle pixels, lower the ears and fold the legs. Each facing
+has a resting pose and eight moving poses. Fire 1 selects a matching
+low swat. The 36 frames fit the bottom 16 lines of the regular
+32-by-24 canvas. Pose IDs 132–167 select AMISNEAK in the next Attic
+bank. Both streamed banks share one 1,088-byte buffer including
+the two boundary guards. The displayed pose determines the bank
+after PAL interpolation. A repeated pose needs no DMA.
+
 # Stage 3b - Climbing
 
 [Eight trellises](../assets/source/street_layout.py) connect existing

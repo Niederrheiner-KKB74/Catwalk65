@@ -1,4 +1,4 @@
-"""Exercise the Stage 3a collision code directly from the assembled disk.
+"""Exercise the Stage 3c collision code directly from the assembled disk.
 
 Run from build/ after tools/build.py. The oracle expands L1COL without
 using the generator or any of the engine's lookup tables.
@@ -214,14 +214,16 @@ def verify():
 
     for room in (2, 5):
         left = room*SECTION+448
-        assert all(row[left//8:left//8+3] == [SOLID]*3 for row in rows[90:93])
+        assert rows[90][left//8:left//8+3] == [SOLID]*3
+        lower = AIR if room == 2 else SOLID
+        assert all(row[left//8:left//8+3] == [lower]*3 for row in rows[91:93])
         for key, step, stop in ((RIGHT, 2, left-24), (LEFT, -2, left+24)):
             setup(stop-step)
             for _ in range(5):
                 tick(key)
                 assert word('worldX') == stop and word('feet') == GROUND
             assert get('grounded') and not get('strideTick')
-            # Start flush with the wall, hold towards the bin, then let
+            # Start flush with the wall, hold towards the obstacle, then let
             # go above it. Continue to the opposite edge after landing.
             for t in range(28):
                 tick((JUMP if t == 0 else 0) | (key if word('worldX') != left else 0))
@@ -237,7 +239,7 @@ def verify():
             setup(stop+step, GROUND-31, 32)
             tick()
             assert word('feet') == GROUND-24 and get('grounded')
-    print('Solid bins block both sides and support Ami through the last two pixels')
+    print('Stand and bin stop a standing Ami on both sides and support her through the last two pixels')
 
     def rat_x(i):
         return get('rats', i) + 256*get('ratHi', i)

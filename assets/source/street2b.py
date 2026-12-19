@@ -1,4 +1,4 @@
-"""Stage 3b. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3c. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 import backdrop
 import facades
-from street_layout import (BALCONIES, BINS, GROUND, HEIGHT, HOUSES, SECTION,
+from street_layout import (BALCONIES, OBSTACLES, STAND, GROUND, HEIGHT, HOUSES, SECTION,
                            LANDINGS, STREET, TRELLISES, WALLS, WIDTH, collision_map, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
@@ -226,6 +226,30 @@ def trellis(x, top, bottom):
                 leaf(3, y+4, 1, 1, 8)
 
 
+def flower_stand(x):
+    """Green planter on two recessed supports. Leave a 16px crawl space."""
+    y = GROUND-24
+    for u in (x+2, x+19):
+        box(u, y+8, 3, 16, 1)
+        box(u+1, y+8, 1, 15, 17)
+        box(u-1, y+22, 5, 2, 1)
+    for dx, dy, shade in ((3, 5, 21), (8, 8, 23), (14, 4, 6), (19, 7, 21)):
+        u = x+dx
+        box(u, y-dy, 1, dy, 18)
+        box(u-2, y-3, 2, 2, 19)
+        box(u+1, y-2, 2, 2, 18)
+        box(u-1, y-dy-2, 3, 5, shade)
+        box(u-2, y-dy-1, 5, 3, shade)
+        box(u, y-dy, 1, 1, 9)
+    box(x, y, 24, 8, 1)
+    box(x+1, y, 22, 3, 18)
+    box(x+1, y, 22, 1, 8)
+    box(x+2, y+3, 20, 4, 17)
+    box(x+3, y+4, 18, 2, 18)
+    for u in (x+3, x+19):
+        box(u, y+4, 2, 2, 23)
+
+
 def wheelie_bin(x):
     # A 24x24 solid obstacle, with the rim exactly 24 px above the pavement.
     y = GROUND-24
@@ -258,10 +282,15 @@ def tables():
     msg = lines[1].split('.byte ')[1].split(',')
     msg[35] = digits[len(STREET)]
     lines[1] = 'msg1: .byte ' + ','.join(msg)
+    # Move the read-only text to ACTORS after the WZ history is released.
+    text = bytearray()
     for n in range(5):
         label, glyphs = lines[n].split('.byte ')
         codes = [2*int(i) for i in glyphs.split(',')]
-        lines[n] = label + '.byte ' + ','.join(str(code or 1) for code in codes)
+        lines[n] = f'.label msg{n} = ACTOR_BASE+{len(text)}'
+        text.extend(code or 1 for code in codes)
+    assert len(text) == 170
+    (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
     lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
@@ -329,8 +358,9 @@ def draw_street():
         base = n*SECTION
         pavement(base, water)
         trellis(*TRELLISES[n])
-        if n in BINS:
-            wheelie_bin(base+BINS[n])
+        if n in OBSTACLES:
+            paint = flower_stand if n == STAND else wheelie_bin
+            paint(base+OBSTACLES[n])
         for i, (l, r, row) in enumerate(ledges):
             x, y, w = base+l*8, row*8, (r-l)*8
             support(x, y, w)

@@ -1,4 +1,4 @@
-"""Run Stage 3b from build/ with py65 and an independent pixel reference.
+"""Run Stage 3c from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -14,6 +14,7 @@ import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, symbols
 from verify_pace import awning_keys, trellis_keys, view, wall_keys
+from verify_wall_timing import check_map
 import verify_perf
 
 s = symbols()
@@ -25,16 +26,17 @@ from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND, patrols
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 rat_feet = [p[3] for p in patrols()]
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
-stable = (root/'releases/stage3a1/CATWALK65.D81').read_bytes()
-assert files['AMIWALL'][:32*1024+64] == decode_wz(d81.read_file(stable, 'AMIWALL'))
-assert files['L1COL'] == decode_wz(d81.read_file(stable, 'L1COL'))
-assert files['ACTORS'][512:] == d81.read_file(previous, 'ACTORS')
+stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
+assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
+assert files['ACTORS'][256:] == decode_wz(d81.read_file(stable, 'ACTORS'))
+check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
+assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 old_gfx = d81.read_file(previous, 'L1GFX')
-rats = [files['ACTORS'][512:1088], files['ACTORS'][1088:]]
+rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
-assert len(raw) == 132*32*24 and set(raw) <= {0, *range(32, 48)}
+assert len(raw) == 168*32*24 and set(raw) <= {0, *range(32, 48)}
 ami_frames = [Image.frombytes('L', (32, 24), raw[i:i+768]) for i in range(0, len(raw), 768)]
 
 # Derive the FCM words from unencoded art, independently of the generated
@@ -53,15 +55,20 @@ assert len(pose_ids) == 84, 'Two poses have identical artwork'
 expected_rrb = b''.join(bytes(64)+art for art in strips) + bytes(64)
 assert 0x12000+len(expected_rrb) <= 0x1f800
 assert files['AMIRRB'] == expected_rrb, 'Wrong RRB strip order, padding or glyph data'
-# The 48 extra poses share one display slot. Reconstruct the bank from
+# All streamed poses share one display slot. Reconstruct both banks from
 # the unencoded images and identify each frame by all 1,088 bytes.
 wall_words = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
 wall_data = b''.join(bytes(64)+im.crop((x, 0, x+8, 24)).tobytes()
                      for im in ami_frames[84:] for x in range(0, 32, 8)) + bytes(64)
-assert wall_data == files['AMIWALL']
-wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(48)}
-assert len(wall_ids) == 48
-pose_words.extend([wall_words]*48)
+assert wall_data == files['AMIWALL'][:-64]+files['AMISNEAK']
+for first in (132, 150):
+    for i in range(9):
+        im = ami_frames[first+i]
+        assert im.getbbox()[1] >= 8 and im.getbbox()[3] == 24
+        assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[first+i+9].tobytes()
+wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(84)}
+assert len(wall_ids) == 84
+pose_words.extend([wall_words]*84)
 for first in (84, 100):
     for i in range(8):
         im = ami_frames[first+i]
@@ -127,7 +134,11 @@ class Ram(list):
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
-            assert 84 <= pose < 132 and src == 0x8310000+(pose-84)*1024
+            assert 84 <= pose < 168
+            if pose < 132:
+                assert src == 0x8310000+(pose-84)*1024
+            else:
+                assert src == 0x8320000+(pose-132)*1024
             assert dst == 0xb700 and n == 1088
             self.wall_loads.append(pose)
         elif j == s['fetchJob']:
@@ -316,7 +327,7 @@ def tick(keys):
     limit = max(limit, value16('feet')-before-188)
     assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
     assert 0 <= camera() <= RIGHT and abs(camera()-old_x) <= 4
-    assert get('room') == value16('worldX')//SECTION and value16('worldX') % 2 == 0
+    assert get('room') == value16('worldX')//SECTION and 0 <= value16('worldX') <= WIDTH-48
     # Ami's whole pose must remain below the HUD and above the bottom edge.
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
 
@@ -662,6 +673,46 @@ def test_fire2():
     print('Both POTX levels, press, hold through landing, release, re-press, five PAL phases and restart OK')
 
 
+def sneak_trip(preview):
+    """Approach the planter in street 3. Use only real inputs after setup."""
+    game_start()
+    frame(239, 255)
+    setup(1416, 1284)
+    call('render')
+    cpu.pc = s['loop']
+    frames, shown = [], set()
+    for f in range(1, 211):
+        t = (4*f+4)//5 - 1
+        right = t < 26 or 38 <= t < 62 or 86 <= t < 118
+        left = 128 <= t < 144
+        down = 26 <= t < 62 or 86 <= t < 118
+        keys = 8*right + 4*left + 2*down + 16*(t == 67)
+        frame(255-keys, 0 if t in (78, 128) else 255)
+        pose = rrb()
+        assert pose is not None and get('hp') == 3
+        shown.add(pose)
+        if 16 <= t < 26:
+            assert value16('worldX') == 1448 and not get('ducked')
+        if 62 <= t < 86:
+            assert get('ducked') and get('grounded') and value16('worldX') == 1472
+            assert value16('feet') == GROUND
+        if 86 <= t < 118:
+            assert get('ducked') and value16('worldX') == 1472+(t-85)
+        if 118 <= t < 128:
+            assert not get('ducked') and value16('worldX') == 1504
+        if preview and f % 2:
+            image = snap(render=False).crop((64, 72, 256, 200))
+            image = image.resize((576, 384), Image.Resampling.NEAREST)
+            image.putpalette(rgb)
+            frames.append(image)
+    assert {132, 150, *range(133, 141)} <= shown, shown
+    assert get('grounded') and value16('feet') == 720 and value16('worldX') == 1472
+    if preview:
+        frames[0].save('stage3c.gif', save_all=True, append_images=frames[1:],
+                       duration=40, loop=0, optimize=True)
+    print('210 PAL frames through stand, crouch, swat, jump lock and landing OK')
+
+
 def trellis_trip(preview):
     """Use port 2 inputs to climb, pause, descend and leave for the fish."""
     game_start()
@@ -744,6 +795,10 @@ def wall_trip(preview, delay=0):
 assert bytes(m[8197:8202]) == b'\x9e8448'
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
+    sys.exit(0)
+if '--preview' in sys.argv or '--sneak-preview' in sys.argv or len(sys.argv) == 1:
+    sneak_trip('--preview' in sys.argv or '--sneak-preview' in sys.argv)
+if '--sneak-preview' in sys.argv:
     sys.exit(0)
 trellis_trip('--preview' in sys.argv or '--trellis-preview' in sys.argv)
 if '--trellis-preview' in sys.argv:
@@ -1028,7 +1083,7 @@ for i in range(32):
     compare()
 # Decouple the previous displayed pose from the current foot position
 # to cover even offsets that would not occur in a steady climbing cycle.
-for pose in range(116, 132):
+for pose in range(116, 168):
     setup(272, scroll=5)
     no_rats()
     m[s['phase']] = 3
@@ -1043,8 +1098,8 @@ for pose in range(116, 132):
         seen.add((pose, dy))
     assert m.wall_loads[before:] == [pose]
 setup()
-assert len(seen) == 132*8
-print('132 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
+assert len(seen) == 168*8
+print('168 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
 # Partial actors at both edges, a byte wrap and the last clipped column.

@@ -10,8 +10,8 @@
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $8500
 .const SCRATCH = $7c00
-.const ACTOR_BASE = $7e00
-.const LOADER = $3ad0
+.const ACTOR_BASE = $7d00
+.const LOADER = $3ac0
 .const SCREEN = $4000
 .const PAGE = $5600
 .const PITCH = 96*2
@@ -240,6 +240,7 @@ reset:
  sta prevX+1
  sta pan
  sta climbing
+ sta ducked
  sta jumping
  jsr clearWall
  sta strideTick
@@ -348,7 +349,7 @@ play:
  lda #10
  jsr beep
 !:
- jsr climbStep
+ jsr groundInput
  bcc !+
  jmp collect
 !:
@@ -369,6 +370,7 @@ play:
 #import "world.asm"
 #import "wall_jump.asm"
 #import "climb.asm"
+#import "sneak.asm"
 
 beep:
  sta $d401
@@ -685,7 +687,7 @@ offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 column: .fill 32,floor(i/8)*64+mod(i,8)
-.label palette = ACTOR_BASE+4*84
+.label palette = amiColumns+4*84
 .if (palette+3*EXIT_COLOURS+32 != $8000) { .error "Unexpected palette size" }
 
 resumeDisplay: .byte 0

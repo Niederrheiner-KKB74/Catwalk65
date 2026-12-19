@@ -26,14 +26,24 @@ updateStride:
  cmp #1
  bne !stop+
  lda grounded
+ bne !ground+
+ lda #0
+ sta ducked
  beq !stop+
+!ground:
  lda landing
  bne !stop+
  lda worldX
  cmp prevX
  beq !stop+
  lda strideTick
+ ldx ducked
+ beq !normal+
+ and #31
+ jmp !advance+
+!normal:
  and #15
+!advance:
  clc
  adc #1
  sta strideTick
@@ -63,6 +73,10 @@ choosePose:
 !normal:
  lda grounded
  beq inAir
+ lda ducked
+ beq !tall+
+ jmp lowPose
+!tall:
  lda strideTick
  beq !stationary+
  sec

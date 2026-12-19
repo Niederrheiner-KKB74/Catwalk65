@@ -1,3 +1,16 @@
+# Stage 3c test build
+
+Stage 3b remains the hardware-confirmed baseline. See docs/stage3c.md
+for the street 3 planter and the port 2 controls. Preserve the fresh
+straight-down trellis grab, one-pixel sneaking and the clearance check
+before standing or jumping. The street 6 bin stays solid. Run
+verify_sneak.py, verify_climb.py and the Xemu --duck and --sneak
+routes after changing movement.
+
+Build all eleven packed SEQs and the PRG together. ACTORS now starts
+at $7D00 with one page of HUD text and padding. AMISNEAK and AMIWALL
+share the same guarded pose buffer. Keep both DMA source banks in sync.
+
 # Stage 3b stable
 
 Use Stage 3b (c46f8ea) as the hardware-confirmed baseline. The owner

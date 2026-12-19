@@ -18,7 +18,7 @@
  sta face
  clc
  lda worldX
- adc #2
+ adc stepSize
  sta worldX
  bcc !+
  inc worldX+1
@@ -257,7 +257,7 @@ survive:
 stepLeft:
  sec
  lda worldX
- sbc #2
+ sbc stepSize
  sta worldX
  bcs !+
  dec worldX+1
