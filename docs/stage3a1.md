@@ -1,7 +1,10 @@
 # Stage 3a1 — Wall animation
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3a](stage3a.md) remains the stable release.
+**Stable.** On 2026-12-19 the owner confirmed
+[build bd8f0c9](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/bd8f0c94e469c499d8a16c1ee8fcc8374a0436ba)
+in Xemu and on a physical MEGA65. Both the slide down the wall and
+the push-off now look much more natural. The original release files
+and their test notes remain unchanged.
 
 [Disk](../releases/stage3a1/CATWALK65.D81) · [Checksums](../releases/stage3a1/SHA256SUMS) · [Full jump at game speed](img/stage3a1.gif) · [Design](design.md) · [Memory map](memory_map.md)
 

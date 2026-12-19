@@ -1,19 +1,17 @@
-# Stage 3a1 test build
+# Stage 3a1 stable
 
-Stage 3a is still the hardware-confirmed movement baseline. Stage 3a1
-introduces contact, slide and kick artwork with unchanged input and
-physics. Hardware feedback on the new poses is pending. See
+Use Stage 3a1 (bd8f0c9) as the hardware-confirmed baseline. The owner
+confirmed in Xemu and on a physical MEGA65 that the wall slide and
+rebound look much more natural. Preserve the Stage 3a jump timing. See
 docs/stage3a1.md for the two-build timing comparison, the Xemu --slide
 test and the hardware checklist. Keep the ten packed SEQs together.
 AMIRRB still contains the original 84 poses. AMIWALL supplies 32 more
 via one 1,088-byte buffer at $B700. Preserve both guard glyphs.
 
-# Stage 3a stable
+# Stage 3a stable (historical)
 
-Use Stage 3a (098d8d3) as the hardware-confirmed baseline. The owner
-confirmed both wall jumps and the timing in Xemu and on a physical
-MEGA65. Improve the wall animation, especially the slide, while
-preserving this movement, collision handling and jump window.
+The owner confirmed both wall jumps and the timing in Stage 3a
+(098d8d3) in Xemu and on a physical MEGA65.
 See docs/roadmap.md for the agreed sequence and docs/stage3a.md for
 reproduction and test instructions. Keep the 40 Hz kick, the PAL
 edge latch and both POTX polarities under test. Run verify_wall.py,

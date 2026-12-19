@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3a1 test build](releases/stage3a1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a1/CATWALK65.D81) | [Hardware checklist](docs/stage3a1.md)
+**[Stage 3a1 stable](releases/stage3a1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a1/CATWALK65.D81) | [Release notes](docs/stage3a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a1-stable)
 
 **[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
@@ -17,6 +17,9 @@ Ami reaches for the wall with her front paws, shifts her weight
 during the slide and extends her hind legs to spring away. Try a
 short tap and a longer slide on either wall. The Stage 3a jump
 window, height and horizontal push are unchanged.
+
+On 2026-12-19 the owner confirmed Stage 3a1 in Xemu and on a physical
+MEGA65. The slide and push-off now look much more natural.
 
 ## Stage 3a — Wall jumps
 
