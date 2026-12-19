@@ -1,7 +1,11 @@
 # Stage 3a — Wall jumps
 
-**Test build.** Physical MEGA65 confirmation is pending. The
-[Stage 2j release](stage2j.md) remains the stable baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 098d8d3](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/098d8d30cc071a9490dd49372920446cfe6c1c3d)
+in Xemu and on a physical MEGA65. The wall jumps work as intended and
+the input window feels right. The owner requested a more natural
+animation, particularly when sliding. The original release files and
+their test notes remain unchanged.
 
 [Disk](../releases/stage3a/CATWALK65.D81) · [Checksums](../releases/stage3a/SHA256SUMS) · [Roadmap](roadmap.md) · [Design](design.md) · [Memory map](memory_map.md)
 

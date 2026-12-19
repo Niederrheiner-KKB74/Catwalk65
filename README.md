@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3a test build](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Hardware checklist](docs/stage3a.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 2j stable](releases/stage2j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2j/CATWALK65.D81) | [Release notes](docs/stage2j.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2j-stable)
 
@@ -19,8 +19,9 @@ fire 2 again and centre the stick. She rebounds to the green canopy.
 Up works too. Try the opposite direction above the last awning in
 street 2. Both detours are optional.
 
-The test disk uses 327 blocks. Stage 2j remains the hardware-confirmed
-release until the new movement has been tested on a physical MEGA65.
+On 2026-12-19 the owner confirmed Stage 3a on a physical MEGA65 and
+in Xemu. The wall jumps and timing feel right. The slide animation
+still needs work. The disk uses 327 data blocks.
 
 ## Stage 2j stable
 

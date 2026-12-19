@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 2j](stage2j.md)
-is the hardware-confirmed baseline. [Stage 3a](stage3a.md) is the
-first test build in the next phase. Later entries describe planned work.
+The owner agreed to this sequence on 2026-12-19. [Stage 3a](stage3a.md)
+is the hardware-confirmed baseline. Later entries describe planned work.
 
 ## Stage 3 — Cat movement and game rules
 

@@ -1,15 +1,17 @@
-# Stage 3a test build
+# Stage 3a stable
 
-Stage 3a adds two marked walls and two optional canopies. Physical
-MEGA65 testing is pending. Stage 2j remains the stable baseline.
+Use Stage 3a (098d8d3) as the hardware-confirmed baseline. The owner
+confirmed both wall jumps and the timing in Xemu and on a physical
+MEGA65. Improve the wall animation, especially the slide, while
+preserving this movement, collision handling and jump window.
 See docs/roadmap.md for the agreed sequence and docs/stage3a.md for
 reproduction and test instructions. Keep the 40 Hz kick, the PAL
 edge latch and both POTX polarities under test. Run verify_wall.py,
 verify_collision.py and the Xemu --wall route after movement changes.
 
-# Stage 2j stable
+# Stage 2j stable (historical)
 
-Use Stage 2j (4ed18f0) as the hardware-confirmed baseline. The owner
+Stage 2j (4ed18f0) introduced disk packing. The owner
 reported a peak of 92 logical PAL lines after a game on a physical
 MEGA65. The Xemu tests peaked at 29 on their own routes.
 Build the PRG and all nine WZ streams together. Only the disk payloads
