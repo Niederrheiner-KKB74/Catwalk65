@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3f test build](releases/stage3f)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3f/releases/stage3f/CATWALK65.D81) | [Hardware checklist](docs/stage3f.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3f stable](releases/stage3f)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3f/CATWALK65.D81) | [Release notes](docs/stage3f.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3f-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3e2 stable](releases/stage3e2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e2/CATWALK65.D81) | [Release notes](docs/stage3e2.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e2-stable) | [Roadmap](docs/roadmap.md)
 
@@ -36,7 +36,10 @@ to their starting positions. After the ninth life, fire 1 starts
 a new game.
 
 [See the Xemu screenshots and hardware checklist](docs/stage3f.md).
-Physical MEGA65 confirmation is pending.
+
+On 2026-12-19 the owner confirmed in Xemu and on a physical MEGA65
+that paw biscuits restore a missing heart and Ami returns to the
+start of the current street after losing a life.
 
 ## Stage 3e2 - Fish and yarn on the ledge
 

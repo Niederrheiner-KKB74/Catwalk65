@@ -1,6 +1,8 @@
-# Stage 3f test build
+# Stage 3f stable
 
-Stage 3e2 is the hardware-confirmed baseline. See docs/stage3f.md.
+Use Stage 3f (fcb77e6) as the hardware-confirmed baseline. The owner
+confirmed healing with paw biscuits and the street restart after
+a lost life in Xemu and on a physical MEGA65. See docs/stage3f.md.
 Lives include the one in play. Only a new game clears the collection.
 Use spawn for the protected street restart and reset for a new game.
 Keep the fire edge and the X exit working on the retry screen.
@@ -8,11 +10,11 @@ Run verify_lives.py, verify_pickups.py, verify_exit.py and verify.py
 --preview. In Xemu check --heal, --retry, --respawn, --exit-retry
 and --exit-loss. The last route plays through nine lives.
 
-# Stage 3e2 stable
+# Stage 3e2 stable (historical)
 
-Use Stage 3e2 (121021b) as the hardware-confirmed baseline. The owner
-confirmed the placement of fish and yarn in Xemu and on a physical
-MEGA65. See docs/stage3e2.md for the comparison.
+In Stage 3e2 (121021b) the owner confirmed the placement of fish
+and yarn in Xemu and on a physical MEGA65. See docs/stage3e2.md
+for the comparison.
 The lower fin, the ball and the loose thread sit
 directly above the walkable pixel row. Keep the first ball clear of
 the HUD at spawn. Run verify_pickups.py, verify.py --preview and the

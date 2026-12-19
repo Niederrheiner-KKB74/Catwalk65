@@ -1,7 +1,10 @@
 # Stage 3f - Nine lives
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3e2](stage3e2.md) remains the approved baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build fcb77e6](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/fcb77e69af1b86d2bb73ac898de69efc5cb5b8ae)
+in Xemu and on a physical MEGA65. Paw biscuits restore a missing
+heart and Ami resumes at the start of the current street after
+losing a life.
 
 [Disk](../releases/stage3f/CATWALK65.D81) · [Checksums](../releases/stage3f/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
