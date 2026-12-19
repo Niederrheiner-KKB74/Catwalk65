@@ -1,9 +1,13 @@
 # Stage 2i3 - Keep the first HUD line steady during vertical scrolling
 
-**Test build.** [Stage 2i1](stage2i1.md) remains the version confirmed
-on a physical MEGA65. The owner reported that in [Stage 2i2](stage2i2.md)
-the top line sometimes turned black while the camera moved vertically.
-At other times it showed the first pixel row of the HUD correctly.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 4351a82](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/4351a82f25b9b3adb7a7cf33d88178c13c4a5306)
+in Xemu and on a physical MEGA65. The top line of the HUD no longer
+flickers during vertical scrolling. In [Stage 2i2](stage2i2.md) that
+line sometimes turned black when the camera moved.
+
+Both binaries match the SHA-256 manifest. The release directory
+retains its original test notes.
 
 [Disk](../releases/stage2i3/CATWALK65.D81) | [Checksums](../releases/stage2i3/SHA256SUMS) | [Timing model](design.md) | [Registers](memory_map.md)
 
@@ -25,8 +29,8 @@ At other times it showed the first pixel row of the HUD correctly.
 
 ![In street 3, jump left from this awning towards the birds](img/stage2i2-awning.png)
 
-The screenshot from Stage 2i2 shows the test location. If the line
-still flickers, note whether it changes when the camera stops on a
+The screenshot from Stage 2i2 shows the test location. If the flicker
+returns, note whether it changes when the camera stops on a
 ledge and whether the same thing happens on the way down.
 
 ## What changed
@@ -44,7 +48,7 @@ All nine SEQ files are identical to Stage 2i2.
   test position, the model reproduced a blank first line in Stage 2i2
   at fine offsets 1 through 7. The second line contained 71 foreground
   pixels. In Stage 2i3 both lines contained the same 71 foreground
-  pixels at all eight offsets. This prediction needs a hardware test.
+  pixels at all eight offsets. The owner confirmed the visible result.
 - **Regression tests.** The clean build reproduced the PRG and disk.
   The CPU test checked all 400 physical rasters at each offset for
   the title, game, win and loss screens. The 1,127-frame climb passed

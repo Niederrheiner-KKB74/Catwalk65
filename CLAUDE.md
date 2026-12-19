@@ -1,18 +1,16 @@
-# Stage 2i3 test build
+# Stage 2i3 stable
 
-Stage 2i1 remains the hardware baseline. The owner reported black
-flicker across the first raster in Stage 2i2. Test the buffered
-V200 timing on a physical MEGA65 using docs/stage2i3.md.
+Use Stage 2i3 (4351a82) as the hardware-confirmed baseline.
+The owner confirmed in Xemu and on a physical MEGA65 that the top
+HUD line stays steady during vertical scrolling. See docs/stage2i3.md.
 Keep $D051 bits 7 and 6 clear, $D048 at 88 and the active display
 origin at 87 - 2 * fineY. Xemu duplicates odd physical lines.
 Preserve the Stage 2i2 space at $1601, its guard at $1600 and the
 row 1 mask. Run the street 3 awning test when changing the HUD.
 
-# Stage 2i1 stable
+# Stage 2i1 stable (historical)
 
-Use Stage 2i1 (9e3abb6) as the hardware-confirmed baseline. Fire 2
-jumps on press. The owner reported an intermittent stripe at the
-top of the screen on upward jumps. On port 2, sample the idle side of the
+Stage 2i1 (9e3abb6) fixed fire 2. On port 2, sample the idle side of the
 $D419 threshold on the title screen. Keep keys bit 5 active on press
 for both polarities. Preserve the independent up and fire 1 edges.
 See docs/stage2i1.md and the raw POTX tests in tools/verify.py.

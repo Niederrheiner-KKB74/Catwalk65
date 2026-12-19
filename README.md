@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i3 test build](releases/stage2i3)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i3/CATWALK65.D81) | [HUD flicker test](docs/stage2i3.md) | [Stage 2i1 stable](releases/stage2i1)
+**[Stage 2i3 stable](releases/stage2i3)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i3/CATWALK65.D81) | [Release notes](docs/stage2i3.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage2i3-stable)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -9,15 +9,14 @@ in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
 
-## Stage 2i3
+## Stage 2i3 stable
 
-The owner still saw the first line of the status bar flicker between
-black and the tops of the letters in [Stage 2i2](docs/stage2i2.md).
-Stage 2i3 starts the character generator one physical raster earlier.
-On a PAL MEGA65, watch the top line while climbing the awnings in
-street 3 and dropping back to the pavement. Hardware testing is pending.
+On 2026-12-19 the owner confirmed [Stage 2i3](docs/stage2i3.md) in
+Xemu and on a physical MEGA65. The top line of the HUD now stays
+steady during vertical scrolling. The character generator starts
+one physical raster earlier, with the visible border unchanged.
 
-## Stage 2i1 stable
+## [Stage 2i1 stable](releases/stage2i1)
 
 **Leave fire 2 released when starting with fire 1.** The game learns
 the idle signal on the title screen. Press fire 2 to jump. Holding it

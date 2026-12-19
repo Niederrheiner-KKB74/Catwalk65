@@ -21,7 +21,9 @@ clears both NORRDEL and DBLRR so the buffered renderer updates on
 every physical raster. The border, camera, font and GOTOX rows stay
 unchanged. [Xemu's V200 renderer](https://github.com/lgblgblgb/xemu/blob/e2a668f809b6e7ab12d689a82d773ff35a0ea002/targets/mega65/vic4.c#L1728-L1755)
 copies the preceding line on odd rasters, so it cannot establish
-the phase on a physical MEGA65. See the [test plan](stage2i3.md).
+the phase on a physical MEGA65. On 2026-12-19 the owner confirmed
+[Stage 2i3](stage2i3.md) in Xemu and on a physical MEGA65. The
+first line stays steady as the camera moves vertically.
 
 # Stage 2i2 - Protect the upper edge of the HUD
 
