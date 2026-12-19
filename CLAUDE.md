@@ -1,16 +1,18 @@
-# Stage 3e2 test build
+# Stage 3e2 stable
 
-Stage 3e1 remains the hardware-confirmed baseline. See docs/stage3e2.md
-for the comparison. The lower fin, the ball and the loose thread sit
+Use Stage 3e2 (121021b) as the hardware-confirmed baseline. The owner
+confirmed the placement of fish and yarn in Xemu and on a physical
+MEGA65. See docs/stage3e2.md for the comparison.
+The lower fin, the ball and the loose thread sit
 directly above the walkable pixel row. Keep the first ball clear of
 the HUD at spawn. Run verify_pickups.py, verify.py --preview and the
 Xemu --restart, --trellis-top and --collect routes after placement
 or artwork changes.
 
-# Stage 3e1 stable
+# Stage 3e1 stable (historical)
 
-Use Stage 3e1 (3970424) as the hardware-confirmed baseline. The owner
-confirmed the transparent pickups in Xemu and on a physical MEGA65.
+In Stage 3e1 (3970424) the owner confirmed the transparent pickups
+in Xemu and on a physical MEGA65.
 See docs/stage3e1.md.
 Build the street and LOOT together. The pickup silhouettes are masked
 against the street at their actual coordinates. Preserve the fish eye,

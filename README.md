@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 3e2 test build](releases/stage3e2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3e2/releases/stage3e2/CATWALK65.D81) | [Screenshots and hardware checklist](docs/stage3e2.md) | [Roadmap](docs/roadmap.md)
+**[Stage 3e2 stable](releases/stage3e2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e2/CATWALK65.D81) | [Release notes](docs/stage3e2.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e2-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3e1 stable](releases/stage3e1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3e1/CATWALK65.D81) | [Release notes](docs/stage3e1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3e1-stable) | [Roadmap](docs/roadmap.md)
 
@@ -29,6 +29,10 @@ street level in section 8 opens with any number of collectibles.
 Fish and balls of yarn now rest on the awnings and balconies.
 Look for the first ball beside the lamp, a little farther right
 on the third awning. [Compare the screenshots](docs/stage3e2.md#xemu-comparison).
+
+On 2026-12-19 the owner confirmed in Xemu and on a physical MEGA65
+that the fish and balls of yarn rest on the awnings and balconies
+as intended.
 
 ## Stage 3e1 - Transparent collectibles
 

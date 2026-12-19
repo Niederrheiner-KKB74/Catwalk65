@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3e1](stage3e1.md)
-is the hardware-confirmed baseline. [Stage 3e2](stage3e2.md) tests the
-placement of fish and yarn on the platforms.
+The owner agreed to this sequence on 2026-12-19. [Stage 3e2](stage3e2.md)
+is the hardware-confirmed baseline.
 
 ## Stage 3 — Cat movement and game rules
 

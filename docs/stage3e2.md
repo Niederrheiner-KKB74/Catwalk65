@@ -1,7 +1,9 @@
 # Stage 3e2 — Fish and yarn on the ledge
 
-**Test build.** Physical MEGA65 confirmation is pending.
-[Stage 3e1](stage3e1.md) remains the hardware-confirmed baseline.
+**Stable.** On 2026-12-19 the owner confirmed
+[build 121021b](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/121021b869df13a0ecae186de45e3261015e18d0)
+in Xemu and on a physical MEGA65. The fish and balls of yarn rest
+on the awnings and balconies as intended.
 
 [Disk](../releases/stage3e2/CATWALK65.D81) · [Checksums](../releases/stage3e2/SHA256SUMS) · [Design](design.md) · [Memory map](memory_map.md)
 
