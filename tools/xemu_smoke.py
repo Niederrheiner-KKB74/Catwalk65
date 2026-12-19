@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3g1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 3h smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -54,6 +54,8 @@ MAX_SHIFT = MAX_PAN + 2
 PICKUP_HUD = (0x17f6, 0x17f8, 0x17fa)
 LIVES_HUD = (0x17fc, 0x17fe)
 HUD_ICONS = PICKUP_HUD + LIVES_HUD
+# Independent FCM font order. The zero cell guards the space at $1601.
+HUD_FONT = {c: 0x1600 + (2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*/4!NOL012356789')}
 MOON = 0x163e
 CHECKPOINT = ('checkpoint', 'nap-collect')
 # Durations include the approach, stop, down hold, and optional restart.
@@ -194,16 +196,25 @@ def play(hwnd, mode):
         key(2, 0x50)
         time.sleep(20/GAME_HZ)
         return
-    if mode in ('retry', 'exit-retry', 'exit-loss'):
+    if mode in ('retry', 'exit-retry', 'exit-loss', 'loss'):
         # Stop in the first puddle. Three hits cost one life. Allow for
         # both 90-tick hit timers even if the approaching rat misses.
-        for life in range(9 if mode == 'exit-loss' else 1):
+        for life in range(9 if mode in ('exit-loss', 'loss') else 1):
             if life:
                 key(5, 0x4c)
                 time.sleep(.15)
                 key(5, 0x4c, True)
             key(6, 0x4d)
-            time.sleep(160/GAME_HZ)
+            if not life and mode in ('retry', 'loss'):
+                # Take one biscuit, then drop into the puddle. The 50
+                # points should survive all the way to the loss screen.
+                time.sleep(22/GAME_HZ)
+                key(8, 0x48)
+                time.sleep(5/GAME_HZ)
+                key(8, 0x48, True)
+                time.sleep(133/GAME_HZ)
+            else:
+                time.sleep(160/GAME_HZ)
             key(6, 0x4d, True)
             time.sleep(200/GAME_HZ)
         return
@@ -264,7 +275,7 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
+    if mode in ('finish', 'score-finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
         # PAL route, one attack edge every eight ticks. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
@@ -272,6 +283,10 @@ def play(hwnd, mode):
         # Jump when Ami reaches x=296 within each 512-pixel section.
         # All three short routes deliberately take the third puddle hit.
         jumps = [148+n*256 for n in range(2 if stop_at_stand else 8)]
+        if mode in ('score-finish', 'restart'):
+            # Collect all three items in street 1 and run off the balcony
+            # over its puddle. Rejoin the normal route in street 2.
+            jumps[:1] = [22, 70, 122]
         if not stop_at_stand:
             jumps.extend(206+n*256 for n in (2, 5))
         for t in range(780 if stop_at_stand else 2016):
@@ -786,11 +801,11 @@ def check_pickups(ram, labels, mode):
     assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
     counts = tuple(ram[labels[n]] for n in ('score', 'treats', 'yarn'))
     assert counts == tuple(sum(flags[i:i+8]) for i in (0, 8, 16)), (counts, flags)
-    if mode in ('title', 'rerun', 'restart'):
+    if mode in ('title', 'rerun', 'restart', 'finish'):
         assert counts == (0, 0, 0)
-    if mode in ('collect', 'respawn', 'nap-collect'):
+    if mode in ('collect', 'respawn', 'nap-collect', 'score-finish'):
         assert flags == (bytes([1])+bytes(7))*3, ('Expected all three street 1 items', flags)
-    if mode == 'heal':
+    if mode in ('heal', 'retry', 'loss'):
         assert counts == (0, 1, 0) and flags[8]
     rested = ram[labels['rested']:labels['rested']+8]
     expected_spots = bytearray(8)
@@ -798,25 +813,41 @@ def check_pickups(ram, labels, mode):
         expected_spots[int(mode == 'nap-collect')] = 1
     assert rested == expected_spots, ('Unexpected checkpoint flags', rested, expected_spots)
     state = ram[labels['state']]
-    if state in (1, 4):
-        words = struct.unpack_from('<40H', ram, SCREEN+2)
-        digits = ram[labels['msg4']:labels['msg4']+10]
-        start = labels['msg1' if state == 1 else 'retryMsg']
-        expected = [0x1600+d for d in ram[start:start+40]]
+    # Derive the entire row from the pickup flags and the game state.
+    # This also checks the fixed words independently of the HUD templates.
+    fish, treats, yarn = counts
+    points = 100*fish + 50*treats + 200*yarn
+    expected = [HUD_FONT[' ']]*40
+
+    def put(col, text):
+        expected[col:col+len(text)] = [HUD_FONT[c] for c in text]
+
+    if state == 0:
+        put(4, 'AMI  HEIMWEG    FEUER ZUM START')
+    elif state in (1, 4):
         expected[1:3] = LIVES_HUD
-        expected[3] = 0x1600+digits[ram[labels['lives']]]
+        put(3, str(ram[labels['lives']]))
         if state == 1:
             for i in range(ram[labels['hp']]):
                 expected[5+i] = 0x1600+labels['HEART']
-            for col, icon, n in zip((10, 16, 22), PICKUP_HUD, counts):
+            for col, icon, n in zip((9, 14, 19), PICKUP_HUD, counts):
                 expected[col] = icon
-                expected[col+1] = 0x1600+digits[n]
-                expected[col+3] = 0x1600+digits[8]
-        if rested[ram[labels['room']]]:
-            expected[26] = MOON
-        expected[36] = 0x1600+digits[ram[labels['room']]+1]
-        assert words == tuple(expected), ('HUD and game state differ', words, expected)
-    print('Fish, treats and yarn', *counts)
+                put(col+1, f'{n}/8')
+        else:
+            put(7, 'WEITER MIT FEUER')
+        put(24, f'*{points:04d}')
+        room = ram[labels['room']]
+        if rested[room]:
+            expected[30] = MOON
+        put(32, f'STR {room+1}/8')
+    else:
+        assert state in (2, 3)
+        put(1, 'ZU HAUSE!' if state == 2 else 'OH NEIN!')
+        put(12, f'*{points:04d}')
+        put(19, 'FEUER FUER NEUSTART')
+    words = struct.unpack_from('<40H', ram, SCREEN+2)
+    assert words == tuple(expected), ('HUD and game state differ', words, expected)
+    print('Fish, treats and yarn', *counts, 'points', points)
 
 
 def main():
@@ -828,7 +859,8 @@ def main():
     parser.set_defaults(mode='title')
     for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
-                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'score-finish', 'loss',
+                 'restart', 'exit-title', 'exit-play',
                  'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun', *NAP_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
@@ -860,11 +892,15 @@ def main():
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
     check_collision(files['L1COL'], world_x, word('feet'), get('grounded'), get('ducked'))
     assert get('pan') in (0, 1, 255)
-    expected_state = {'title': 0, 'rerun': 0, 'finish': 2, 'retry': 4, 'nap-retry': 4}.get(args.mode, 1)
+    expected_state = {'title': 0, 'rerun': 0, 'finish': 2, 'score-finish': 2, 'loss': 3,
+                      'retry': 4, 'nap-retry': 4}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
-    assert get('lives') == (8 if args.mode in ('retry', 'respawn', 'nap-retry', *CHECKPOINT) else 9)
-    assert 0 < get('hp') <= 3 if expected_state != 4 else get('hp') == 0
-    if args.mode == 'finish':
+    if args.mode == 'loss':
+        assert get('lives') == 0
+    else:
+        assert get('lives') == (8 if args.mode in ('retry', 'respawn', 'nap-retry', *CHECKPOINT) else 9)
+    assert 0 < get('hp') <= 3 if expected_state not in (3, 4) else get('hp') == 0
+    if args.mode in ('finish', 'score-finish'):
         assert world_x == GOAL and get('room') == 7 and camera == RIGHT and get('hp') > 0
     if args.mode in ('title', 'rerun', 'restart'):
         assert camera == get('room') == world_x == 0 and top == BOTTOM
@@ -933,7 +969,7 @@ def main():
         assert abs(world_x-108) <= 6 and word('feet') == 696
         assert get('grounded') and not digital
         assert get('hurt') and get('hp') == 3, 'Expected a healed rat hit'
-    if args.mode in ('retry', 'nap-retry'):
+    if args.mode in ('retry', 'nap-retry', 'loss'):
         assert 320 <= world_x+12 < 344 and get('surface') == 3
         assert word('feet') == GROUND and get('grounded') and not digital
     if args.mode in ('respawn', *CHECKPOINT):

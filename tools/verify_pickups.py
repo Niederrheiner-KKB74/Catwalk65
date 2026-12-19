@@ -1,4 +1,6 @@
-"""Stage 3f. Exercise pickup logic from the assembled disk. Run in build/."""
+"""Stage 3h. Exercise pickups and points from the assembled disk. Run in build/."""
+from itertools import product
+
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
@@ -71,6 +73,30 @@ def verify():
         ram[s['keys']] = keys
         call('sampleInput')
         call('tick')
+
+    # Exercise the actual formatter with every possible set of totals.
+    # Check all four templates including the pre-filled final zero. Use
+    # a sentinel for high bytes and verify that no other cell is touched.
+    ram[0x7d00:0x7d00+len(files['ACTORS'])] = files['ACTORS']
+    digits = bytes(ram[s['msg4']:s['msg4']+10])
+    hud = 0x5a02
+    for template, col in (('msg1', 25), ('retryMsg', 25), ('msg2', 13), ('msg3', 13)):
+        row = bytearray([0xa5]*80)
+        row[::2] = bytes(ram[s[template]:s[template]+40])
+        assert row[2*col-2] == 28 and row[2*col:2*col+8:2] == digits[:1]*4
+        for fish, treats, yarn in product(range(9), repeat=3):
+            totals = fish, treats, yarn
+            for name, value in zip(COUNTERS, totals):
+                ram[s[name]] = value
+            ram[hud:hud+80] = row
+            cpu.y = 2*col
+            call('drawPoints')
+            points = fish*100 + treats*50 + yarn*200
+            expected = row.copy()
+            expected[2*col:2*col+8:2] = bytes(digits[int(c)] for c in f'{points:04d}')
+            assert bytes(ram[hud:hud+80]) == expected, (template, totals, points)
+            assert tuple(get(k) for k in COUNTERS) == totals
+    print('729 combinations in play, retry, win and loss, 0000 to 2800 points OK')
 
     positions = []
     for kind in range(3):

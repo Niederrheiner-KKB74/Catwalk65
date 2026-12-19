@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage3g1.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage3h.md for Xemu.
 """
 import re
 import struct
@@ -69,6 +69,7 @@ def assets():
     assert len(files['ACTORS']) == 768+1152
     hud = files['ACTORS'][:256]
     assert hud == Path('gen/hud.bin').read_bytes()
+    assert hud[210:242] == bytes(64*(i//8) + i%8 for i in range(32))
     for row in (hud[40:80], hud[170:210]):  # Play and retry
         assert row[1:3] == b'\xfc\xfe'
         assert row[3] in hud[160:170]  # Lives use the existing digit table
@@ -254,7 +255,7 @@ def boot(files, labels, fault='', device=8, streams=None):
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
     if fault != 'no attic':
-        assert 'CATWALK65 3G1 - ATTIC OK' in text
+        assert 'CATWALK65 3H - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -373,4 +374,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3g1 loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 3h loader OK, {len(faults)+count} simulated errors rejected with short fixtures')

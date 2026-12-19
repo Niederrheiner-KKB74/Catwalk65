@@ -1,3 +1,15 @@
+# Stage 3h test build
+
+Stage 3g1 remains the hardware-confirmed baseline. See docs/stage3h.md.
+The gold star labels 50 points per paw biscuit, 100 per fish and 200
+per ball of yarn. The three persistent counters drive the whole score.
+Keep the legacy score byte as the fish count. Preserve both HUD spans
+and the crescent. The ACTORS header now includes the compositor column
+table. There are only two bytes free before the loader.
+Run verify_pickups.py, verify.py --preview and the Xemu --collect,
+--nap-collect, --retry, --score-finish, --loss and --restart routes.
+Physical MEGA65 confirmation is pending for Stage 3h.
+
 # Stage 3g1 stable
 
 Use Stage 3g1 (e8f42cd) as the hardware-confirmed baseline.

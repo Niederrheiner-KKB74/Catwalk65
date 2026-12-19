@@ -1,3 +1,38 @@
+# Stage 3h — HUD and scoring
+
+The gold star marks the points earned in the current game. Stage 3h
+uses trial values of 50 per paw biscuit, 100 per fish and 200 per ball
+of yarn. The harder climb to the yarn earns the most. A biscuit still
+earns points at full health. Clearing a street, swatting, sleeping
+and losing a life leave the total alone. The goal stays open even
+when Ami has collected nothing.
+
+The renderer derives points from the same three persistent counters
+used by the icons. The legacy `score` byte still counts fish. Each of
+the 24 flags allows exactly one increment. A restart at a basket or
+street entrance retains these counts and a new game clears them.
+There is no second total to synchronise on a retry.
+
+On a HUD refresh, `drawPoints` computes `4*yarn + 2*score + treats`
+in units of 50. With eight streets the largest possible result is 56.
+Subtracting 20 at most twice gives the thousands digit. Halving the
+remainder gives the hundreds digit and the carry selects 0 or 5 for
+the tens. The message supplies the final zero. No decimal mode is
+needed. The cached row and its second, guarded span still move
+together at all eight camera offsets.
+
+| Zero-based columns | Playing | Retry |
+|---|---|---|
+| 1 to 3 | Ami and remaining lives | Same |
+| 5 to 22 | Hearts, fish, biscuits and yarn | WEITER MIT FEUER from column 7 |
+| 24 to 28 | Star and four digits | Same |
+| 30 | Active checkpoint crescent | Same |
+| 32 to 38 | STR and street number out of eight | Same |
+
+Both final messages show the star in column 12, the score in
+columns 13 to 16 and the fire prompt starting at column 19.
+The title stays unchanged. See [Stage 3h](stage3h.md).
+
 # Stage 3g1 — Plain wicker baskets
 
 The teal quilt and wicker ends identify a sleeping spot. Drawing ends

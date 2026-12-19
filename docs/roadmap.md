@@ -1,7 +1,7 @@
 # Catwalk65 roadmap
 
 The owner agreed to this sequence on 2026-12-19. [Stage 3g1](stage3g1.md)
-is the hardware-confirmed baseline.
+is the hardware-confirmed baseline. [Stage 3h](stage3h.md) is in testing.
 
 ## Stage 3 — Cat movement and game rules
 
@@ -19,8 +19,8 @@ is the hardware-confirmed baseline.
 | [3f](stage3f.md) | Nine lives, damage, healing and street restarts |
 | [3g](stage3g.md) | Sleeping spots as checkpoints |
 | [3g1](stage3g1.md) | Remove basket badges and keep the active checkpoint indicator in the HUD |
-| 3h | HUD and scoring |
-| 3i | Balance and hardware playtesting, including how many sleeping spots to keep and where to place them |
+| [3h](stage3h.md) | HUD and scoring for biscuits, fish and yarn |
+| 3i | Balance and hardware playtesting, including point values and the number and spacing of sleeping spots |
 
 ## Stage 4 — Multiple levels
 

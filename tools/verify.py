@@ -1,4 +1,4 @@
-"""Run Stage 3g1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 3h from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -32,14 +32,19 @@ check_map(decode_wz(d81.read_file(stable, 'L1COL')), files['L1COL'])
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
-# Keep all previous motion, pickup masks, collisions and enemy poses.
-approved = (root/'releases/stage3g/CATWALK65.D81').read_bytes()
+# Only the old C glyph, HUD messages and lookup tables can change in the assets.
+approved = (root/'releases/stage3g1/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
-for name in files.keys() - {'CATWALK', *streets}:
+for name in files.keys() - {'CATWALK', 'ACTORS', 'L1GFX'}:
     assert files[name] == decode_wz(d81.read_file(approved, name)), name
-# Banner, loader strings and descriptors can change. Game code stays identical.
-engine = slice(0x2100-0x1fff, 0x3e90-0x1fff)
-assert files['CATWALK'][engine] == d81.read_file(approved, 'CATWALK')[engine]
+prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
+for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
+    assert files['ACTORS'][start:stop] == prior_actors[start:stop]
+prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
+assert files['L1GFX'][:28*64] == prior_tiles[:28*64]
+assert files['L1GFX'][29*64:] == prior_tiles[29*64:]
+star = files['L1GFX'][28*64:29*64]
+assert set(star) == {1, 8, 22, 23} and star != prior_tiles[28*64:29*64]
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
@@ -101,7 +106,11 @@ ROW_BYTES = CACHE_COLS*4
 cache = range(0x1000, 0x15a0)
 font = range(0x1600, 0x1640)
 pickups = range(0x15a0, 0x15f0)
-icon_words = {1: 0x17fc, 2: 0x17fe, 10: 0x17f6, 16: 0x17f8, 22: 0x17fa}
+# Independent 40-cell reference. Lowercase codes are icons, including
+# the five miniatures in the separate bank above the main font.
+hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*/4!NOL')}
+hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
+hud_words.update(a=0x17fc, x=0x17fe, f=0x17f6, b=0x17f8, y=0x17fa, h=0x163c, m=0x163e)
 dynamic = range(0x1c0, 0x1f0)
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x4400, 0x5a00, 192
@@ -360,34 +369,38 @@ def tick(keys):
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
 
 
+def expected_hud():
+    """Derive every displayed word without using the game's HUD templates."""
+    state = get('state')
+    if state == 0:
+        return tuple(0x1600+code for code in prior_actors[:40])
+    fish, biscuits, yarn = get('score'), get('treats'), get('yarn')
+    points = 100*fish + 50*biscuits + 200*yarn
+    if state in (2, 3):
+        result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
+        line = f' {result:10} *{points:04d}  FEUER FUER NEUSTART  '
+    else:
+        assert state in (1, 4)
+        lives, room = get('lives'), get('room')
+        moon = 'm' if get('rested', room) else ' '
+        hearts = 'h'*get('hp')
+        middle = f'{hearts:3} f{fish}/8 b{biscuits}/8 y{yarn}/8' if state == 1 else '  WEITER MIT FEUER'
+        line = f' ax{lives} {middle} *{points:04d} {moon} STR {room+1}/8 '
+    assert len(line) == 40, line
+    return tuple(hud_words[c] for c in line)
+
+
 def check_hud():
     """Check all VIC reads, including the prefix usually hidden by the border."""
     fy = get('fineY')
-    # Rebuild the desired text independently on every frame. An old cached
-    # message could have correct font addresses but the wrong contents.
-    state = get('state')
-    base = s['retryMsg'] if state == 4 else s[f'msg{state}']
-    expected_text = m[base:base+40]
-    if state == 1:
-        expected_text[5:5+get('hp')] = [60]*get('hp')
-        for col, field in zip((11, 17, 23), ('score', 'treats', 'yarn')):
-            expected_text[col] = get('msg4', get(field))
-    if state in (1, 4):
-        expected_text[3] = get('msg4', get('lives'))
-        expected_text[36] = get('msg4', get('room')+1)
-        if get('rested', get('room')):
-            expected_text[26] = 62
-    assert m[HUD:HUD+80:2] == expected_text, ('stale HUD', state)
+    expected_text = expected_hud()
     for start in (HUD, HUD_TAIL):
         assert m.word(start-2) == (0x1007 | fy << 13)
     for col in range(40):
         text = m.word(HUD+2*col)
         tail = m.word(HUD_TAIL+2*col)
-        icon = (state == 1 and col in icon_words) or (state == 4 and col in (1, 2))
-        if icon:
-            assert text == icon_words[col], (col, hex(text))
-        else:
-            assert text == 0x1601 or text in range(0x1602, 0x1640, 2), (col, hex(text))
+        assert text == expected_text[col], ('stale HUD', get('state'), col, hex(text), hex(expected_text[col]))
+        icon = text >= 0x17f6
         assert tail == (text | 1)
         # GOTOX subtracts fy from the absolute glyph-line address. A
         # single early raster can sample the last line of the predecessor.
@@ -472,7 +485,8 @@ yarn_art = grounded_yarn(old_loot[256:512])
 
 def check_cutouts():
     # Tile IDs move between banks. Compare decoded pixels against Stage 3g.
-    old = {name: decode_wz(d81.read_file(approved, name)) for name in streets}
+    old_disk = (root/'releases/stage3g/CATWALK65.D81').read_bytes()
+    old = {name: decode_wz(d81.read_file(old_disk, name)) for name in streets}
     old_banks = [old[n] for n in streets[:3]]
     prior = Image.new('L', street.size)
     for i, word in enumerate(unpack('<49152H', old['L1MAP']+old['L1LOW'])):
@@ -482,7 +496,7 @@ def check_cutouts():
     diff = ImageChops.difference(prior, street)
     # Preserve the HUD moon and its guards. The old badge covered two
     # overlapping rectangles, including the upper left wickerwork.
-    assert tiles[:64*64] == old_banks[0][:64*64]
+    assert prior_tiles[:64*64] == old_banks[0][:64*64]
     moon = tiles[62*64:63*64]
     changed = 0
     for room in range(8):
@@ -500,7 +514,7 @@ def check_cutouts():
             changed += sum(diff.crop(area).histogram()[1:])
             diff.paste(0, area)
     assert diff.getbbox() is None, 'Unexpected edit outside the eight moon badges'
-    print(f'Eight plain baskets, {changed} changed pixels, original HUD and game code OK')
+    print(f'Eight plain baskets, {changed} changed pixels since Stage 3g, score star and guarded font OK')
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
@@ -537,7 +551,7 @@ def check_cutouts():
 
 check_cutouts()
 for i in range(31):
-    assert tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
+    assert prior_tiles[128*i:128*i+64] == old_gfx[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
 assert files['L1BACK'][128:256] == bytes(128)
 assert files['L1COL'] == bytes(m[0x8500:0xb500])
@@ -728,8 +742,17 @@ def test_hud_edge():
         set_word('feet', 192)
         m[s['state']] = state
         m[s['rested']+get('room')] = 1
-        if state == 4:
-            m[s['lives']], m[s['hp']] = 8, 0
+        if state:
+            # Show all four digits at every fine offset, including a full
+            # collection at home and a trailing 50 on the retry screen.
+            counts = {1: (1, 2, 4), 2: (8, 8, 8), 3: (6, 3, 6), 4: (8, 7, 8)}[state]
+            for kind, field in enumerate(('score', 'treats', 'yarn')):
+                n = counts[kind]
+                m[s[field]] = n
+                first = s['got']+8*kind
+                m[first:first+n] = [1]*n
+        if state in (3, 4):
+            m[s['lives']], m[s['hp']] = (0 if state == 3 else 8), 0
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
@@ -750,13 +773,13 @@ def test_hud_edge():
         assert get('hp') == 3
         if f == 1009:
             assert displayed()[:2] == (1149, 206)
-            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 12
+            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 11
         if get('fineY') and bytes(m[slot:slot+64]) == awning:
             assert bytes(m[0x57fc0:0x58000]) == awning
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
     assert exposed >= 119
-    print(f'Five HUDs, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+    print(f'Five HUDs, scores through 2800, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
 
 
 def test_fire2():
@@ -929,9 +952,9 @@ def pickup_trip(preview):
     assert changes == [(0, 1, 0), (1, 1, 0), (1, 1, 1)], changes
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage3e2.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage3h.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print('235 PAL frames through biscuit, fish and yarn with all hearts OK')
+    print('235 PAL frames through biscuit, fish and yarn with all hearts and 0050, 0150, 0350 points OK')
 
 
 def enemy_trip(preview):
@@ -1155,9 +1178,10 @@ if '--preview' in sys.argv or '--life-preview' in sys.argv or len(sys.argv) == 1
     life_trip('--preview' in sys.argv or '--life-preview' in sys.argv)
 if '--life-preview' in sys.argv:
     sys.exit(0)
-if '--preview' in sys.argv or '--pickup-preview' in sys.argv or len(sys.argv) == 1:
-    pickup_trip('--preview' in sys.argv or '--pickup-preview' in sys.argv)
-if '--pickup-preview' in sys.argv:
+score_preview = '--score-preview' in sys.argv or '--pickup-preview' in sys.argv
+if '--preview' in sys.argv or score_preview or len(sys.argv) == 1:
+    pickup_trip('--preview' in sys.argv or score_preview)
+if score_preview:
     sys.exit(0)
 if '--preview' in sys.argv or '--crow-preview' in sys.argv or len(sys.argv) == 1:
     crow_trip('--preview' in sys.argv or '--crow-preview' in sys.argv)
@@ -1208,6 +1232,7 @@ def restart():
     # the complete refresh after previously displaying a distant page.
     tick(0)
     call('render')
+    check_hud()
     prior = m.tile_count
     cpu.pc = s['loop']
     frame(239, 255)
@@ -1282,9 +1307,11 @@ for room in range(8):
         if x == 192:
             views.paste(colour(snap()), (320*(room % 2), 200*(room//2)))
             assert m[HUD+72] == get('msg4', room+1) and m[HUD+76] == get('msg4', 8)
-            assert m[HUD+22] == m[HUD+34] == get('msg4', room+1)
+            assert m[HUD+20] == m[HUD+30] == get('msg4', room+1)
     assert get('score') == room+1 and get('hp') == 3
 assert get('state') == 2 and camera() == RIGHT
+call('render')
+check_hud()
 views.save('Street.png')
 views.resize((1280, 1600), 0).save('Spielbilder.png')
 print('Eight fish, full health, goal and restart OK')

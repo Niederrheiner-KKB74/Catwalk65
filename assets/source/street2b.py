@@ -1,4 +1,4 @@
-"""Stage 3g1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Stage 3h. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
 from pathlib import Path
 import struct
 import sys
@@ -277,39 +277,34 @@ def tables():
     # A vertical GOTOX offset can read into the previous glyph. For
     # spaces use the second of the two solid sky cells at $1600/$1601.
     # All other text uses an even glyph between two sky guards.
-    hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
-    lines = hud.splitlines()
-    digits = lines[4].split('.byte ')[1].split(',')
-    # Reuse the established letters, digits and slash. Five reserved
-    # low bytes select the guarded miniatures in the next FCM bank.
-    play = lines[1].split('.byte ')[1].split(',')
-    msg = ['0']*40
-    msg[3] = digits[9]         # Lives, including the current life
-    msg[28:35] = play[24:31]   # STRASSE
-    for col in (11, 17, 23, 36):
-        msg[col:col+3] = [digits[0], play[34], digits[len(STREET)]]
-    lines[1] = 'msg1: .byte ' + ','.join(msg)
-    # Move the read-only text to ACTORS after the WZ history is released.
+    # These are the glyphs in src/street/tiles.bin. The former C is
+    # free now that both final messages use FEUER FUER NEUSTART.
+    glyph = {c: 2*i for i, c in enumerate(' AMIHEWGFURZST*/4!NOL012356789')}
+    glyph.update({' ': 1, 'a': 0xfc, 'x': 0xfe, 'f': 0xf6, 'b': 0xf8, 'y': 0xfa})
+    assert len(STREET) == 8 and glyph['*'] == STAR_TILE
+    # The five lowercase icons live one bank above the main font.
+    # Digits and hearts are patched by render only on a HUD change.
+    rows = {
+        'msg0':     '    AMI  HEIMWEG    FEUER ZUM START     ',
+        'msg1':     ' ax9     f0/8 b0/8 y0/8 *0000   STR 1/8 ',
+        'msg2':     ' ZU HAUSE!  *0000  FEUER FUER NEUSTART  ',
+        'msg3':     ' OH NEIN!   *0000  FEUER FUER NEUSTART  ',
+        'msg4':     '0123456789',
+        'retryMsg': ' ax9   WEITER MIT FEUER *0000   STR 1/8 ',
+    }
     text = bytearray()
-    for n in range(5):
-        label, glyphs = lines[n].split('.byte ')
-        codes = [2*int(i) for i in glyphs.split(',')]
-        lines[n] = f'.label msg{n} = ACTOR_BASE+{len(text)}'
-        text.extend(code or 1 for code in codes)
-    assert len(text) == 170
-    for col, code in zip((1, 2, 10, 16, 22), (0xfc, 0xfe, 0xf6, 0xf8, 0xfa)):
-        text[40+col] = code
-    # Reuse the native alphabet and the lives/street fields during a retry.
-    retry = bytearray([1]*40)
-    retry[1:4] = text[41:44]
-    retry[28:39] = text[68:79]
-    alphabet = ' AMIHEWGFURZSTC'
-    retry[9:25] = bytes(2*alphabet.index(c) or 1 for c in 'WEITER MIT FEUER')
-    lines.append(f'.label retryMsg = ACTOR_BASE+{len(text)}')
-    text.extend(retry)
+    lines = ['.label HEART = 60']
+    for label, row in rows.items():
+        assert len(row) == (10 if label == 'msg4' else 40)
+        lines.append(f'.label {label} = ACTOR_BASE+{len(text)}')
+        text.extend(glyph[c] for c in row)
+    # Reuse the tail of this page for the original enemy compositor
+    # column offsets. This frees 32 bytes before the PRG loader.
     assert len(text) == 210
+    lines.append(f'.label column = ACTOR_BASE+{len(text)}')
+    text.extend(i//8*64 + i%8 for i in range(32))
+    assert len(text) <= 256
     (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
-    lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
         assert all(0 <= v < 65536 for v in values)
@@ -458,6 +453,21 @@ def draw_street():
         canopy(left, top, right-left, (18, 16, 19))
 
 
+# A seven-pixel gold star with a white glint and an amber lower edge.
+# Reuse one guarded font cell. The world still starts at tile 64.
+STAR_TILE = 28
+STAR = (
+    '...w....',
+    '...g....',
+    'wwggggg.',
+    '.wgggo..',
+    '..ggg...',
+    '.ggooo..',
+    '.o...o..',
+    '........',
+)
+
+
 def compile_map():
     source = (SRC/'tiles.bin').read_bytes()
     # The first glyph also guards the space against the last street tile.
@@ -467,6 +477,7 @@ def compile_map():
     tiles = []
     for i in range(31):
         tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
+    tiles[STAR_TILE] = bytes(MOON_INK[p] for row in STAR for p in row)
     # The fish now comes from LOOT. Reuse its old header slots for a
     # guarded crescent without changing the map's first tile number.
     tiles.extend((bytes(MOON_INK[p] for row in MOON for p in row), bytes([1])*64))

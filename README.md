@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 3h test build](releases/stage3h)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3h/releases/stage3h/CATWALK65.D81) | [Scoring and hardware checklist](docs/stage3h.md) | [Roadmap](docs/roadmap.md)
+
 **[Stage 3g1 stable](releases/stage3g1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g1/CATWALK65.D81) | [Screenshot comparison](docs/stage3g1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g1-stable) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3g stable](releases/stage3g)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3g/CATWALK65.D81) | [Release notes](docs/stage3g.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3g-stable) | [Roadmap](docs/roadmap.md)
@@ -27,6 +29,19 @@
 Guide Ami home through eight connected streets at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at
 street level in section 8 opens with any number of collectibles.
+
+## Stage 3h - The gold star
+
+![Ami collects a biscuit, a fish and a ball of yarn for 350 points](docs/img/stage3h.gif)
+
+Look for the gold star in the top row. A paw biscuit earns 50 points,
+a fish 100 and a ball of yarn 200. Collecting all 24 items earns 2,800.
+You can still reach home with zero points.
+
+The three item counters and your points carry over when Ami loses
+a life. The final score stays on screen until you start a new game.
+[See the Xemu screenshots and hardware checklist](docs/stage3h.md).
+Physical MEGA65 confirmation is pending for Stage 3h.
 
 ## Stage 3g1 - Plain wicker baskets
 
@@ -243,7 +258,7 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. The Stage 3g1 PRG requires all thirteen SEQ files from this disk.
+`LOAD "CATWALK",8` and then `RUN`. The Stage 3h PRG requires all thirteen SEQ files from this disk.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats, continues or restarts,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -279,7 +294,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3g1 tests from build as described in [the test notes](docs/stage3g1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 3h tests from build as described in [the test notes](docs/stage3h.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

@@ -1,3 +1,37 @@
+# Stage 3h memory map
+
+Changes from [Stage 3g1](#stage-3g1-memory-map), with inclusive addresses.
+The PRG still occupies 9,208 bytes. The engine has two bytes left
+before the loader. Any substantial extension needs to free space first.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20FC | File names and 3H loader messages |
+| $2100-$3E8D | Engine, state, renderer, exit and PAL sampler |
+| $30F8 | Render entry |
+| $320C-$323E | Convert item totals into HUD digits |
+| $323F-$3245 | Cached state, street, hearts, three item totals and lives |
+| $352B-$358A | Four 24-byte pickup coordinate arrays |
+| $3850-$3882 | Font, pickup and icon DMA descriptors |
+| $3A50-$3A60 | Enemy pose DMA descriptor |
+| $3C95-$3CA5 | Ami pose DMA descriptor |
+| $3E23-$3E29 | State, street, hearts, fish, biscuits, yarn and lives |
+| $3E37 | Remaining protection in simulation ticks |
+| $3E5B-$3E8D | PAL sampler |
+| $3E8E-$3E8F | Free before the loader |
+| $3E90-$43F6 | Loader |
+| $7D00-$7D9F | Four 40-byte message rows |
+| $7DA0-$7DA9 | Ten digit glyph IDs |
+| $7DAA-$7DD1 | Retry row |
+| $7DD2-$7DF1 | 32 enemy compositor column offsets moved from the PRG |
+| $7DF2-$7DFF | Unused tail of the ACTORS header |
+| $58700-$5873F | Gold star, FCM $161C |
+
+The two final prompts now share the same wording. This releases the C
+glyph for the star. The sky guards on both sides, the crescent at
+$163E, all 12 icon cells, the 192-byte screen pitch and the 45-column
+cache stay in place. Total unpacked size is unchanged at 496,512 bytes.
+
 # Stage 3g1 memory map
 
 The [Stage 3g map](#stage-3g-memory-map) still applies. The 3G1 banner

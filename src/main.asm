@@ -485,11 +485,13 @@ readMsg:
  dex
  bpl readMsg
  lda state
+ beq showFish
  cmp #1
  beq !playing+
  cmp #RETRY
- bne showFish
  beq !lives+
+ ldy #26                    // Win or loss, first digit in column 13
+ bne !points+
 !playing:
  ldx hp
  beq !+
@@ -504,18 +506,18 @@ readMsg:
 !:
  // The icons live one glyph bank above the main font. The text
  // table already contains their low bytes. Keep the high byte on wrap.
- inc HUD+21
- inc HUD+33
- inc HUD+45
+ inc HUD+19
+ inc HUD+29
+ inc HUD+39
  ldx score
  lda msg4,x
- sta HUD+22
+ sta HUD+20
  ldx treats
  lda msg4,x
- sta HUD+34
+ sta HUD+30
  ldx yarn
  lda msg4,x
- sta HUD+46
+ sta HUD+40
 !lives:
  inc HUD+3
  inc HUD+5
@@ -526,9 +528,13 @@ readMsg:
  lda msg4+1,x
  sta HUD+72
  lda rested,x
- beq showFish
+ beq !plain+
  lda #62                    // Gold crescent and sky guard in font slots 62/63
- sta HUD+52
+ sta HUD+60
+!plain:
+ ldy #50                    // Play or retry, first digit in column 25
+!points:
+ jsr drawPoints
 showFish:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
@@ -570,6 +576,41 @@ showFish:
 !ami:
  jsr streetTokens
  jmp drawAmi
+
+// Stage 3h. The three persistent totals are the only source of points.
+// A biscuit is worth 50, a fish 100 and a ball of yarn 200. With eight
+// streets the sum is at most 56 units of 50. Both ASLs clear carry.
+// Y selects the first digit in the playing/retry or final message.
+// The template supplies the trailing zero, including on a fresh game.
+drawPoints:
+ lda yarn
+ asl
+ adc score
+ asl
+ adc treats
+ ldx #0
+!thousands:
+ cmp #20
+ bcc !remainder+
+ sbc #20
+ inx
+ bne !thousands-
+!remainder:
+ pha
+ lda msg4,x
+ sta HUD,y
+ pla
+ lsr
+ tax
+ lda msg4,x
+ sta HUD+2,y
+ ldx #0
+ bcc !tens+
+ ldx #5
+!tens:
+ lda msg4,x
+ sta HUD+4,y
+ rts
 
 lastHud: .fill 7,0
 #import "ami_motion.asm"
@@ -778,7 +819,7 @@ frameHi: .byte >RAT_PIXELS,>(RAT_PIXELS+576),>FOE_BASE
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
-column: .fill 32,floor(i/8)*64+mod(i,8)
+.if (column != ACTOR_BASE+210 || column+32 > amiColumns) { .error "Invalid actor column lookup" }
 .label palette = amiColumns+4*84
 .if (palette+3*EXIT_COLOURS+32 != $8000) { .error "Unexpected palette size" }
 
