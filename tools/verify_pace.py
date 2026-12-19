@@ -1,4 +1,14 @@
-"""Independent PAL position oracle for CPU tests and Xemu memory dumps."""
+"""Shared PAL replay inputs and independent position oracle for CPU and Xemu."""
+
+
+def awning_keys(t, hold=1):
+    """40 Hz route from the start to the high awnings in street 3."""
+    # Take off eight pixels inside the ledge to tolerate keypad jitter.
+    jumps = (148, 404, 536, 582, 604, 644, 668, 716, 764, 786, 834, 882)
+    right = t < 601 or 664 <= t < 783
+    swat = t < 512 and t % 8 < hold
+    jump = any(0 <= t - start < hold for start in jumps)
+    return (8 if right else 4) | (16 if swat else 0) | int(jump)
 
 
 def view(get, word):

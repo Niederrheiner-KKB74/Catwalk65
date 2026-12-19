@@ -417,13 +417,13 @@ readMsg:
  lda msg4+1,x
  sta HUD+66
 showFish:
- // Each font glyph is followed by a solid sky glyph. The offset reads
- // the HUD tail and then covers every remaining line under the street.
+ // Stage 2i2. Even text cells wrap to their following sky guard.
+ // A space uses $1601 on both rows. Its preceding cell is solid sky
+ // at $1600, never the changing street cache at $15ff.
  ldx #78
 !wrap:
  lda HUD,x
- clc
- adc #1
+ ora #1
  sta HUD_WRAP+2,x
  lda #FONT_HI
  sta HUD_WRAP+3,x
@@ -442,6 +442,8 @@ showFish:
  jsr streetTokens
  jmp drawAmi
 
+ // Keep the remaining engine and state at their Stage 2i1 addresses.
+ .byte 0
 #import "ami_motion.asm"
 dst: .byte $6c,$70,$74,$78
 address:

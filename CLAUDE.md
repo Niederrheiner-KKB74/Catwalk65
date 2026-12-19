@@ -1,3 +1,11 @@
+# Stage 2i2 test build
+
+Keep the Stage 2i1 hardware baseline until the top edge has been
+checked on a physical MEGA65. HUD spaces use $1601 on both rows.
+The solid glyph at $1600 keeps vertical reads out of the street
+cache at $15FF. Preserve the row 1 mask and run the street 3
+awning test in docs/stage2i2.md when changing the HUD.
+
 # Stage 2i1 stable
 
 Use Stage 2i1 (9e3abb6) as the hardware-confirmed baseline. Fire 2

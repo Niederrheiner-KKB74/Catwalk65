@@ -1,3 +1,26 @@
+# Stage 2i2 - Protect the upper edge of the HUD
+
+[Stage 2i2](stage2i2.md) isolates the entire first text row from the
+scrolling tile cache. With a negative GOTOX offset of f lines, the
+[VIC-IV glyph address calculation](https://github.com/MEGA65/mega65-core/blob/6c7cae53a41e229df7ab3e75b0313debf3ebc6ee/src/vhdl/viciv.vhdl#L4458-L4493)
+starts at `64 * glyph - 8 * f`. The top border normally hides the
+first f lines. Even a single exposed line matters.
+
+In Stage 2i1 the first glyph ($1600) represented a space. For f = 1..7
+the prefix came from $15FF, the last slot of the street cache. In the
+third street, map cell (143,31) occupies this slot. Its last eight bytes
+are the lower edge of an awning. The HUD could therefore sample the
+awning under every space while scrolling.
+
+Now the [message generator](../assets/source/street2b.py) selects
+$1601 for a space. $1600 and $1601 both contain solid background
+pixels. All other characters retain their even glyph numbers. The
+[renderer](../src/main.asm) sets bit zero to select the second row.
+This keeps a space at $1601 and advances every other character to
+its following background cell. The HUD and its entire prefix stay
+inside $58000-$58F7F. No extra DMA or RAM is needed. The street
+mask on row 1 and the camera timing are unchanged.
+
 # Stage 2i1 - Fire 2 on press
 
 [Stage 2i1](stage2i1.md) is the hardware-confirmed development baseline.

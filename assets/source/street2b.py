@@ -176,7 +176,9 @@ def wheelie_bin(x):
 
 
 def tables():
-    # Each HUD glyph now occupies an even slot, followed by solid sky.
+    # A vertical GOTOX offset can read into the previous glyph. For
+    # spaces use the second of the two solid sky cells at $1600/$1601.
+    # All other text uses an even glyph between two sky guards.
     hud = (SRC/'hud.asm').read_text(encoding='ascii').split('lefts:')[0]
     lines = hud.splitlines()
     digits = lines[4].split('.byte ')[1].split(',')
@@ -185,7 +187,8 @@ def tables():
     lines[1] = 'msg1: .byte ' + ','.join(msg)
     for n in range(5):
         label, glyphs = lines[n].split('.byte ')
-        lines[n] = label + '.byte ' + ','.join(str(2*int(i)) for i in glyphs.split(','))
+        codes = [2*int(i) for i in glyphs.split(',')]
+        lines[n] = label + '.byte ' + ','.join(str(code or 1) for code in codes)
     lines[5] = '.label HEART = 60'
     # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
@@ -262,6 +265,9 @@ def draw_street():
 
 def compile_map():
     source = (SRC/'tiles.bin').read_bytes()
+    # The first glyph also guards the space against the last street tile.
+    if source[:64] != bytes([1])*64:
+        raise ValueError('HUD space needs a solid sky predecessor')
     # Row one completes the HUD, followed by solid sky to clear old pixels.
     tiles = []
     for i in range(31):

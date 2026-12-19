@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 2i1 stable](releases/stage2i1)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i1/CATWALK65.D81) | [Test results](docs/stage2i1.md) | [Stage 2i stable](releases/stage2i)
+**[Stage 2i2 test build](releases/stage2i2)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage2i2/CATWALK65.D81) | [Top edge test](docs/stage2i2.md) | [Stage 2i1 stable](releases/stage2i1)
 
 Guide Ami home through eight connected streets at sunset. Collect up
 to eight fish, jump across puddles and swat rats. Follow the pavement
@@ -8,6 +8,13 @@ or climb the awnings to the rooftops. The heart door at street level
 in section 8 is the goal.
 
 ![Ami climbs past the bakery windows to the first chimney](docs/img/stage2i.gif)
+
+## Stage 2i2
+
+The spaces in the status bar now have a solid background even when
+the camera scrolls up. Try the climb above the café in street 3.
+Watch the very top of the screen as Ami jumps left near the roof.
+Physical MEGA65 confirmation is pending.
 
 ## Stage 2i1 stable
 
@@ -19,7 +26,7 @@ On 2026-12-19 the owner confirmed
 in Xemu and on a physical MEGA65. Fire 2 jumps on press. The owner
 also noticed an intermittent stripe at the top during upward jumps.
 
-## Stage 2i stable
+## [Stage 2i stable](releases/stage2i)
 
 Ami's route now spans 4,096 by 768 pixels. Look for cats in the lit
 windows, follow the striped awnings past the upper floors and jump
@@ -70,7 +77,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2i1 tests from build as described in [the test notes](docs/stage2i1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 2i2 tests from build as described in [the test notes](docs/stage2i2.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

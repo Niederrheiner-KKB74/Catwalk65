@@ -1,3 +1,17 @@
+# Stage 2i2 memory map
+
+The [Stage 2i1 addresses](#stage-2i1-memory-map) are unchanged.
+All numbers below are hexadecimal. Each FCM glyph holds 64 bytes.
+
+| Address | Usage at the upper screen edge |
+|---|---|
+| $2DAF-$2DDE | HUD continuation, section calls and one byte of padding |
+| $3025-$30C4 | Four 40-byte message tables. Spaces now use index 1 |
+| $57FC0-$57FFF | Final street cache slot $15FF, excluded from HUD reads |
+| $58000-$5803F | Solid sky $1600 preceding the space |
+| $58040-$5807F | Solid sky $1601 used for spaces on both rows |
+| $58080-$58F7F | Remaining 30 text glyphs and their sky guards |
+
 # Stage 2i1 memory map
 
 Only the input routine, idle byte and loader version change the

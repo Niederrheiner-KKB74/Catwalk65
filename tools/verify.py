@@ -1,4 +1,4 @@
-"""Run Stage 2i1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 2i2 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
 import d81
 from verify_loader import assets, boot, symbols
-from verify_pace import view
+from verify_pace import awning_keys, view
 
 s = symbols()
 files = assets()
@@ -294,6 +294,31 @@ def tick(keys):
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
 
 
+def check_hud():
+    """Check all VIC reads, including the prefix usually hidden by the border."""
+    fy = get('fineY')
+    for start in (HUD, HUD_TAIL):
+        assert m.word(start-2) == (0x1007 | fy << 13)
+    for col in range(40):
+        text = m.word(HUD+2*col)
+        tail = m.word(HUD_TAIL+2*col)
+        assert text == 0x1601 or text in range(0x1602, 0x163e, 2), (col, hex(text))
+        assert tail == (text | 1)
+        # GOTOX subtracts fy from the absolute glyph-line address. A
+        # single early raster can sample the last line of the predecessor.
+        start = text*64 - 8*fy
+        assert start >= 0x58000 and (tail+1)*64 <= 0x58f80
+        assert bytes(m[start:text*64]) == bytes([1])*(8*fy), ('HUD prefix', col, fy)
+        # The two spans must join to restore the complete original glyph,
+        # then cover the old line buffer with solid sky below the text.
+        second = tail*64 - 8*fy
+        actual = bytes(m[text*64:start+64] + m[second:second+64])
+        index = 0 if text == 0x1601 else text-0x1600
+        expected = tiles[index*64:(index+1)*64] + bytes([1])*(64-8*fy)
+        assert actual == expected, ('HUD seam', col, fy)
+    assert m.colour[STRIDE+FG-2:STRIDE+FG] == bytes([0x98, (255 << fy) & 255])
+
+
 def frame(joy, pot):
     if get('state') != 1 and not joy & 16:
         m.last_rect = None
@@ -302,6 +327,7 @@ def frame(joy, pot):
     m[0xd012] = 249
     run_until(s['loop'])
     check_cache()
+    check_hud()
 
 
 def setup(x=0, scroll=0, scrollY=BOTTOM):
@@ -413,6 +439,7 @@ def rrb(image=None):
 def snap(render=True):
     if render:
         call('render')
+        check_hud()
     left, top, _, _ = displayed()
     assert 0 <= left <= RIGHT and 0 <= top <= BOTTOM
     fx, fy = left % 8, top % 8
@@ -430,7 +457,7 @@ def snap(render=True):
         yoff = token >> 13
         for col in range(40):
             word = m.word(start+2*col)
-            assert word == m.word(HUD+2*col)+row and word in font and word%2 == row
+            assert word in font
             addr = word*64 - 8*yoff
             first = 0 if row else fy
             last = 8
@@ -487,6 +514,41 @@ def game_start():
     assert rrb() == 0
 
 
+def test_hud_edge():
+    # Keep a real orange awning (world tile 143,31) in the final cache
+    # cell immediately before the font. Exercise each HUD and every fine Y.
+    awning = street.crop((1144, 248, 1152, 256)).tobytes()
+    assert awning[-8:] == bytes([24])*8
+    game_start()
+    for state in range(4):
+        setup(1168, 1024, 56)
+        set_word('feet', 192)
+        m[s['state']] = state
+        for fy in range(8):
+            set_word('cameraY', 56+fy)
+            call('render')
+            assert bytes(m[0x57fc0:0x58000]) == awning
+            assert get('fineY') == fy
+            check_hud()
+
+    # Start on the title screen and reach the same hazard by playing.
+    game_start()
+    frame(239, 255)
+    exposed = 0
+    for f in range(1, 1128):
+        t = (4*f+4)//5 - 1
+        frame(255-awning_keys(t), 255)
+        assert get('hp') == 3
+        if f == 1009:
+            assert displayed()[:2] == (1149, 206)
+            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 18
+        if get('fineY') and bytes(m[0x57fc0:0x58000]) == awning:
+            exposed += 1
+    assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
+    assert exposed >= 119
+    print(f'Four HUDs, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+
+
 def test_fire2():
     # Raw POTX, not a pre-computed key bit. The release bug only shows
     # up if the button starts low, goes high and stays down until landing.
@@ -539,6 +601,7 @@ def test_fire2():
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
+test_hud_edge()
 test_fire2()
 game_start()
 print('Cold cache, projection and pinned HUD and fish OK')

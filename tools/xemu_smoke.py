@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 2i smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 2i2 smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -18,7 +18,7 @@ import time
 from PIL import Image
 
 from verify_loader import SLOTS, assets, symbols
-from verify_pace import view
+from verify_pace import awning_keys, view
 
 WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
@@ -119,6 +119,19 @@ def play(hwnd, mode):
     time.sleep(.15)
     key(5, 0x4c, True)
     key(6, 0x4d)
+    if mode == 'awning':
+        # Leave ample time for each key edge. Stop after turning left
+        # on the upper route, with the awning tile in cache slot $15ff.
+        start = time.monotonic()
+        old = 8
+        for t in range(828):
+            time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
+            new = awning_keys(t, hold=4)
+            for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c), (1, 8, 0x48)):
+                if (old ^ new) & bit:
+                    key(number, scan, not (new & bit))
+            old = new
+        return
     if mode in ('climb', 'summit', 'fall', 'vertical'):
         # Follow the first facade's twelve ledges. At the left wall
         # wait a few ticks before changing direction, so a one-frame
@@ -385,11 +398,16 @@ def check_picture(mode, ram, files, camera, top, ami, blinking, frames):
         rgb = image.getpixel((80+2*x, 88+2*y))
         return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
 
+    # Inspect both physical rasters of every HUD line. X=719 belongs
+    # to the right border and was checked above.
     for y in range(8):
         for x in range(320):
             word = struct.unpack_from('<H', ram, SCREEN+2+2*(x//8))[0]
-            assert word in range(0x1600, 0x163e, 2)
+            assert word == 0x1601 or word in range(0x1602, 0x163e, 2)
             assert matches(x, y, gfx[(word-0x1600)*64+y*8+x%8]), ('HUD shifted', x, y)
+        line = 88+2*y
+        assert image.crop((80, line, 719, line+1)).tobytes() == image.crop(
+            (80, line+1, 719, line+2)).tobytes(), ('Single raster in HUD', y)
 
     def sample(left, y0):
         sky_count = city_count = front_count = 0
@@ -559,7 +577,7 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall',
+    for mode in ('play', 'scroll', 'reverse', 'turn', 'settle', 'climb', 'summit', 'vertical', 'fall', 'awning',
                  'bin', 'bin-jump', 'finish', 'restart', 'exit-title', 'exit-play',
                  'exit-win', 'exit-loss', 'rerun'):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -610,7 +628,9 @@ def main():
     for col in range(40):
         text = struct.unpack_from('<H', ram, SCREEN+2+2*col)[0]
         tail = struct.unpack_from('<H', ram, HUD_WRAP+2+2*col)[0]
-        assert text in range(0x1600, 0x163e, 2) and tail == text+1
+        assert text == 0x1601 or text in range(0x1602, 0x163e, 2)
+        assert tail == (text | 1)
+        assert ram[64*(text-1):64*text] == bytes([1])*64, 'Unsafe HUD predecessor'
         assert ram[64*tail:64*(tail+1)] == bytes([1])*64
     mask = (0xff << (top % 8)) & 0xff
     assert word('maskData') == (0x98 | mask << 8), 'Wrong HUD mask'
@@ -647,6 +667,9 @@ def main():
         assert get('face') == 5 and not digital and get('grounded')
         assert get('pan') == 0 and 116 <= centre <= 132, 'Camera drifted after short turn'
         assert camera > 0 and top == BOTTOM and world_x == word('prevX')
+    if args.mode == 'awning':
+        assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
+        assert ram[0x57ff8:0x58000] == bytes([24])*8, 'Awning missing at the font boundary'
     if args.mode == 'climb':
         assert word('feet') == 472 and get('grounded') and 0 < top < 384 and top % 8
         assert get('score') == 1, 'Missed the first fish'
