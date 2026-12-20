@@ -1,4 +1,12 @@
-# Stage 4d2 hardware test
+# Stage 4d3 hardware test
+
+Stage 4d remains the hardware baseline. Read docs/stage4d3.md.
+Keep the marked grates aligned with the fire escape and the solid
+roof continuation. Check the camera framing for both roof heights
+when editing the street. Run verify_mobility.py, verify_climb.py,
+verify_route.py and the display tests from build/.
+
+# Stage 4d2 previous test
 
 Stage 4d remains the hardware baseline. Read docs/stage4d2.md.
 Define ground-floor openings in STOREFRONTS and upper windows and

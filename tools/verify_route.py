@@ -1,10 +1,10 @@
-"""Stage 4d2. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d3. Run from build. Drive both complete levels from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
-HALF, SECOND = 1073, 1107  # Two kicks before the basket, four after it.
+HALF, SECOND = 1079, 1113  # Two kicks before the basket, four after it.
 
 
 def route_keys(t, level=1):
@@ -13,6 +13,10 @@ def route_keys(t, level=1):
         t -= HALF
     elif t >= 434:
         t += 34  # Skip the two extra kicks on the introductory climb.
+    if 504 <= t < 510:
+        return DOWN | PAW*(t >= 506)
+    if t >= 510:
+        t -= 6
     jumps = (22, 68, 106, 278, 325, 390, 400, 417, 434, 451, 614, 661, 710, 748)
     jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)

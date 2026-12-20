@@ -1,4 +1,4 @@
-"""Draw both Stage 4d2 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d3 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -11,6 +11,7 @@ import facades
 import pickups
 from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
+                           GRATE_END, ROOF_END,
                            WIDTH, walls, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
@@ -420,6 +421,24 @@ def iron_flight(x, y, end, bottom):
         box(u-3, v, 11, 1, 10)
 
 
+def roof_hatch(x, y, w):
+    # Slotted iron under the railing. The descending arrow lines up
+    # with the first flight and is visible above a standing cat.
+    balcony(x, y, w)
+    deck(x, y, w)
+    for dx in range(0, w, 8):
+        box(x+dx+2, y+1, 4, 2, 23)
+    u = x+w//2
+    box(u-2, y-35, 4, 35, 1)
+    box(u-1, y-28, 1, 26, 11)
+    box(u-10, y-46, 20, 20, 1)
+    box(u-9, y-45, 18, 18, 23)
+    box(u-8, y-44, 16, 16, 16)
+    box(u-2, y-42, 4, 9, 9)
+    for i in range(6):
+        box(u-6+i, y-36+i, 12-2*i, 1, 9)
+
+
 def escape_stairs(base):
     # The fire exits are on the two real floors. The intermediate
     # platforms are supported by the stringers, without extra doors.
@@ -521,12 +540,10 @@ def draw_street(level):
                 for u in (x+4, x+w-10):
                     box(u, y+6, 6, 5, 13)
                     box(u+1, y+6, 4, 3, 23)
-            elif kind in ('terrace', 'balcony'):
+            elif kind == 'balcony':
                 balcony(x, y, w)
-                if kind == 'terrace':
-                    box(x+w-5, y-24, 3, 24, 1)
-                    box(x+w-7, y-26, 7, 9, 1)
-                    box(x+w-6, y-25, 5, 6, 23)
+            elif kind == 'terrace':
+                roof_hatch(x, y, w)
             elif kind == 'awning':
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
@@ -556,7 +573,20 @@ def draw_street(level):
                 raise ValueError(f'No artwork for {kind}')
         trellis(*TRELLISES[n])
     for x, y, end, bottom in walls(level):
-        if x % 2048 in (288, 736, 1824):
+        if x % 2048 == GRATE_END:
+            # Solid stone coping runs flush to the taller neighbour.
+            box(x, y, end-x, 2, 9)
+            for u in range(x, end, 16):
+                box(u, y, 1, 7, 11)
+        elif x % 2048 == ROOF_END:
+            # A rainwater pipe picks out the projecting edge of the gable.
+            box(x, y, 8, bottom-y, 1)
+            box(x+1, y, 5, bottom-y, 12)
+            box(x+2, y, 2, bottom-y, 10)
+            for v in range(y, bottom, 32):
+                box(x, v, 8, 4, 1)
+                box(x+1, v, 6, 2, 11)
+        elif x % 2048 in (288, 736, 1824):
             works(x, y, end-x)
         else:
             jump_wall(x, y, end, bottom)

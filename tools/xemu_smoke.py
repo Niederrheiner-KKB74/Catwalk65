@@ -248,18 +248,39 @@ def nap_keys(t, mode):
     return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
 
 
-STREET_STOPS = {'garden': 777, 'tower': HALF+500, 'shop': 106,
+STREET_STOPS = {'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
+                'garden': 777, 'tower': HALF+500, 'shop': 106,
                 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
                 'knot': 694, 'escape': 729}
 
 
 def street_keys(t, mode):
-    if mode == 'garden':
-        if t < 648:
+    if mode in ('catch', 'launch', 'drop'):
+        if t < 56:
             return route_keys(t)
-        if t < 670:
-            return 5 if t < 652 else 4
-        return int(680 <= t < 755)
+        if t < 88:
+            return 9  # hold the incoming jump diagonal to catch
+        if mode == 'catch':
+            return 0
+        if t < 139:
+            return 1
+        if t < 143:
+            return 0
+        if t < 158:
+            return 5 if t < 147 else 4
+        if mode == 'drop' and 183 <= t < 198:
+            return 2 | 16*(t >= 190)
+        return 0
+    if mode == 'roof':
+        return route_keys(t) if t < 466 else 8 if t < 580 else 0
+    if mode == 'hatch':
+        return route_keys(t) if t < 470 else 0
+    if mode == 'garden':
+        if t < 654:
+            return route_keys(t)
+        if t < 676:
+            return 5 if t < 658 else 4
+        return int(686 <= t < 761)
     if mode == 'tower':
         return route_keys(t) if t < HALF+489 else 0
     if mode == 'shop':
@@ -274,12 +295,12 @@ def street_keys(t, mode):
         left = 235 <= t < 253
         jump = 286 <= t < 291
         return 4*left | int(jump) | 8*(308 <= t < 312) | 16*(309 <= t < 315)
-    stops = dict(pot=114, alley=383, grip=406, kick=455, knot=671, escape=695)
+    stops = dict(pot=114, alley=383, grip=406, kick=455, knot=677, escape=701)
     if t >= stops[mode]:
         return 0
     if mode == 'pot' and t >= 100:
         return 8
-    return route_keys(t) & (15 if mode == 'knot' and t >= 644 else 255)
+    return route_keys(t) & (15 if mode == 'knot' and t >= 650 else 255)
 
 
 def play(hwnd, mode):
@@ -304,7 +325,7 @@ def play(hwnd, mode):
         for t in range(duration):
             time.sleep(max(0, start+t/GAME_HZ-time.monotonic()))
             new = route_keys(t, level) if t <= HALF+SECOND-66 else 8
-            for bit, number, scan in ((16, 5, 0x4c), (1, 8, 0x48)):
+            for bit, number, scan in ((8, 6, 0x4d), (2, 2, 0x50), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
             old = new
@@ -1111,7 +1132,7 @@ def check_pickups(ram, labels, mode):
     elif mode == 'campaign':
         assert 220 <= remaining <= 250
     elif mode in ('finish', 'score-finish'):
-        assert remaining == 247, ('Expected 53 whole seconds elapsed', remaining)
+        assert remaining == 246, ('Expected 54 whole seconds elapsed', remaining)
     elif mode == 'nap':
         assert remaining == 272, ('Expected 28 whole seconds elapsed', remaining)
     elif mode in ('collect', 'collect2'):
@@ -1397,16 +1418,25 @@ def main():
     if args.mode in STREET_STOPS:
         # The fifth PAL frame samples the physical stick but skips
         # the tick that would press Ami into the west face.
-        assert bool(get('grounded')) == (args.mode != 'grip')
+        assert bool(get('grounded')) == (args.mode not in ('grip', 'catch'))
         assert not get('last') & 31
         assert digital in ((0, 4) if args.mode == 'grip' else (0,))
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
         if args.mode == 'pot':
             assert get('potPhase') == 48 and get('hp') == 8 and feet == 640
+        elif args.mode == 'catch':
+            assert get('climbing') and world_x == 152 and 586 <= feet <= 614
+        elif args.mode in ('launch', 'drop'):
+            assert 110 <= world_x <= 134 and not get('climbing') and not get('attack')
+            assert feet == (448 if args.mode == 'launch' else 496)
+        elif args.mode == 'roof':
+            assert world_x == 1000 and feet == 472 and 584+8-top <= 200
+        elif args.mode == 'hatch':
+            assert 832 <= world_x <= 850 and feet == 472 and 584+8-top <= 200
         elif args.mode == 'garden':
             assert world_x == 1160 and feet == 448 and 584+8-top <= 200
         elif args.mode == 'tower':
-            assert feet == 336 and 2832 <= world_x <= 2874
+            assert feet == 336 and 2832 <= world_x <= 2874 and 448+8-top <= 200
         elif args.mode == 'shop':
             assert feet == 640 and 164 <= world_x <= 188
         elif args.mode == 'alley':

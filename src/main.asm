@@ -378,6 +378,8 @@ spawn:
  sta prevX+1
  sta pan
  sta climbing
+ sta vineLock
+ sta dropRequest
  sta looking
  sta lookDelay
  sta ducked
@@ -535,6 +537,7 @@ play:
  jsr beep
  jmp loseLife
 !move:
+ jsr readDrop
  jsr lookDown
  bcc !step+
  rts
@@ -554,6 +557,10 @@ play:
  lda attack
  beq !+
  dec attack
+!:
+ jsr dropStep
+ bcc !+
+ jmp vertical
 !:
  lda edge
  and #16

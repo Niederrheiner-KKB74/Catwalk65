@@ -1,36 +1,189 @@
-// Stage 3b. One trellis per street. Coordinates are shared with the
-// painter. Carry set bypasses gravity, never collection or enemy checks.
+// Stage 4d3. One trellis per section. Carry bypasses gravity only.
 climbing: .byte 0
+vineLock: .byte 0
+dropRequest: .byte 0
+
+// A fresh fire 1 with DOWN alone is reserved for a vertical drop.
+// Keep a request through a camera return and through a skipped PAL tick.
+readDrop:
+ lda edge
+ and #16
+ beq !done+
+ lda keys
+ ora edge
+ and #$2f
+ cmp #2
+ bne !done+
+ lda grounded
+ ora climbing
+ beq !done+
+ lda #1
+ sta dropRequest
+!done:
+ rts
+
+// Check the actual support, including the folding escape. One pixel
+// below this row is enough to skip just this ledge on the normal sweep.
+// Never push the 24px body through adjacent solid masonry.
+dropStep:
+ lda dropRequest
+ beq !no+
+ lda #0
+ sta dropRequest
+ lda feet
+ sta probeY
+ lda feet+1
+ sta probeY+1
+ jsr solidRow
+ beq !no+
+ lda climbing
+ bne !fall+
+ lda #12
+ jsr probeAt
+ jsr material
+ cmp #ONE_WAY
+ bne !no+
+!fall:
+ jsr clearWall
+ sta climbing
+ sta vineLock
+ sta jumping
+ sta attack
+ sta landing
+ sta ducked
+ sta vy
+ sta lookDelay
+ sta edge
+ inc feet
+ bne !skip+
+ inc feet+1
+!skip:
+ sec
+ rts
+!no:
+ clc
+ rts
 
 climbStep:
  ldx room
+ lda keys
+ and #1
+ bne !held+
+ sta vineLock
+!held:
  lda climbing
  beq !approach+
  lda edge
  and #32
  bne !release+
+ // Keep climbing when the original approach diagonal is held.
+ // A new sideways push while holding UP jumps on a one-button stick.
  lda keys
  and #12
- bne !release+
- jmp centreGrip
+ beq !continue+
+ lda keys
+ and #1
+ beq !release+
+ lda edge
+ and #13
+ beq !continue+
+ lda edge
+ ora #1
+ sta edge
 !release:
- // A fresh diagonal up or fire 2 can use the regular jump impulse.
- // Walking sideways simply starts the usual sweep with zero speed.
  lda #0
  sta climbing
  inc grounded
+ lda #1
+ sta vineLock
  clc
  rts
+!continue:
+ jmp centreGrip
+
 !approach:
+ lda grounded
+ beq !air+
+ lda #0
+ sta vineLock
  lda edge
  and #35
- beq !outside+
+ beq !miss+
  cmp #3
- bcs !outside+
+ bcs !launch+
  lda keys
  and #12
- bne !outside+
- // Allow ten pixels of error on either side, including odd X.
+ beq !test+
+!launch:
+ // A ground jump starting on a lane must clear it, or release UP,
+ // before the same held direction can grab again.
+ jsr inLane
+ bcc !miss+
+ inc vineLock
+!miss:
+ clc
+ rts
+!air:
+ lda vineLock
+ beq !free+
+ jsr inLane
+ bcs !miss-
+ lda #0
+ sta vineLock
+!free:
+ lda edge
+ and #1
+ bne !test+
+ lda keys
+ and #1
+ beq !downTap+
+ // A quick diagonal jump past a vine is still a jump. A deliberate
+ // new UP press catches immediately, held UP catches after takeoff.
+ lda vy
+ bpl !test+
+ cmp #$fa
+ bcc !miss-
+ bcs !test+
+!downTap:
+ lda edge
+ and #2
+ beq !miss-
+ lda keys
+ and #12
+ bne !miss-
+!test:
+ jsr inLane
+ bcc !miss-
+ lda keys
+ ora edge
+ and #1
+ beq !down+
+ lda feet
+ cmp vineTop,x
+ bne !grab+
+ lda feet+1
+ cmp vineTopHi,x
+ beq !miss-
+ jmp !grab+
+!down:
+ lda feet
+ cmp vineBottom,x
+ bne !grab+
+ lda feet+1
+ cmp vineBottomHi,x
+ beq !miss-
+!grab:
+ jsr clearWall
+ sta jumping
+ sta vy
+ sta grounded
+ sta surface
+ sta landing
+ inc climbing
+ jmp centreGrip
+
+// Carry set inside the full 16-bit lane, ten pixels either side.
+inLane:
  sec
  lda worldX
  sbc vineX,x
@@ -57,33 +210,11 @@ climbStep:
  lda vineBottomHi,x
  sbc feet+1
  bcc !outside+
- lda edge
- and #1
- beq !down+
- lda feet
- cmp vineTop,x
- bne !grab+
- lda feet+1
- cmp vineTopHi,x
- bne !grab+
+ sec
+ rts
 !outside:
  clc
  rts
-!down:
- lda feet
- cmp vineBottom,x
- bne !grab+
- lda feet+1
- cmp vineBottomHi,x
- beq !outside-
-!grab:
- jsr clearWall
- sta jumping
- sta vy
- sta grounded
- sta surface
- sta landing
- inc climbing
 centreGrip:
  // The width check makes a signed low-byte delta unambiguous.
  lda worldX

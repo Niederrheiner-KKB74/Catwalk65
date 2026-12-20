@@ -101,7 +101,7 @@ def verify():
             left = right
     assert puddles == [room*SECTION+320 for room in range(8)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    landings = {(96, 192, 496), (112, 176, 448), (808, 856, 472), (2856, 2904, 336), (648, 784, 640)}
+    landings = {(96, 192, 496), (112, 176, 448), (808, 888, 472), (2856, 2936, 336), (648, 784, 640)}
     assert len(ledges) == 68 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 336
 

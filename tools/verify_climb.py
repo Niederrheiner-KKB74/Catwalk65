@@ -1,4 +1,4 @@
-"""Replay Stage 3b trellises on the assembled PRG and L1COL. Run in build/."""
+"""Replay Stage 4d3 trellises on the assembled PRG and L1COL. Run in build/."""
 from pathlib import Path
 import sys
 
@@ -121,16 +121,16 @@ def verify():
         assert get('rats') != rat
         call('reset')
         assert not get('climbing')
-    # Catch the left side in mid-air at the fish awning. The pickup
-    # still fires while centring and cannot be collected twice.
+    # The first trellis is in a gap between the two awnings.
+    # A sideways release in the gap must not manufacture a landing.
     setup(x-10, 642, airborne=True)
     ram[s['vy']] = 8
     tick(UP)
-    assert get('climbing') and word('feet') == 640 and get('score') == 1
+    assert get('climbing') and word('feet') == 640 and word('worldX') == x-8
     tick(LEFT)
-    assert get('score') == 1 and not get('climbing')
-    assert word('feet') == 640 and get('grounded') and get('surface') == LEDGE
-    print('PAL tap, stationary grip, active patrols, reset and fish pickup OK')
+    assert not get('climbing') and not get('grounded')
+    assert word('feet') == 640 and not get('surface')
+    print('PAL tap, stationary grip, active patrols, reset and release between awnings OK')
 
     setup(x, bottom)
     poses = set()

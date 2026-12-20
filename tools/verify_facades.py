@@ -6,7 +6,7 @@ from verify_loader import assets, expand_collision
 from verify_storage import street_tiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
-from street_layout import COLUMNS, GROUND, HOUSES, LEDGE, STOREFRONTS, TOWERS
+from street_layout import COLUMNS, GROUND, HOUSES, LEDGE, SOLID, STOREFRONTS, TOWERS
 
 
 def check(level):
@@ -19,10 +19,10 @@ def check(level):
         value = tiles[y//8*512+x//8][y%8*8+x%8]
         assert value == expected, (level, x, y, value, expected)
 
-    def ledge(x, y):
+    def support(x, y, expected=LEDGE):
         packed = terrain[y//16*256+x//16]
         offset = 4*((y//8)%2)+2*((x//8)%2)
-        assert (packed >> offset) & 3 == LEDGE, (level, x, y, packed)
+        assert (packed >> offset) & 3 == expected, (level, x, y, packed)
 
     awnings = balconies = exits = 0
     for i, (start, width, floors, _) in enumerate(HOUSES):
@@ -39,7 +39,7 @@ def check(level):
                 awnings += 1
                 for x in range(l, r, 8):
                     colour(x, 640, 9)
-                    ledge(x, 640)
+                    support(x, 640)
                 for x in (l+3, r-5):
                     colour(x, 653, 8)  # studs on both outer piers
         for axis, column in COLUMNS[house]:
@@ -53,12 +53,21 @@ def check(level):
                 cx, y = origin+axis, GROUND-160-136*floor
                 colour(cx-5, y-32, 23)
                 colour(cx-16, y-60, 18 if kind == 'e' else 7)
-                ledge(cx, y)
+                support(cx, y)
         if house == 2:
             l, r, roof, kind = TOWERS[half][0]
             assert kind == 'terrace' and roof == GROUND-136*floors
             assert start <= origin+l < origin+r <= start+width
-            ledge(origin+l, roof)
+            for u in range(origin+l, origin+r, 8):
+                support(u, roof)
+                colour(u+2, roof+1, 23)
+            colour(origin+(l+r)//2, roof-40, 9)
+            for u in range(origin+r, start+width, 8):
+                support(u, roof, SOLID)
+            neighbour, _, height, _ = HOUSES[i+1]
+            assert neighbour == start+width and height > floors
+            for v in range(GROUND-136*height, roof, 8):
+                support(neighbour, v, SOLID)
     assert (awnings, balconies, exits) == (22, 6, 3)
     print(f'Level {level} OK - {awnings} awnings, {balconies} balconies, {exits} fire exits, 2 roofs')
 

@@ -1,4 +1,4 @@
-"""Run Stage 4d2 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d3 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -13,7 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
-from verify_pace import awning_keys, trellis_keys, view
+from verify_pace import awning_keys, view
 from verify_pickups import LEVEL1
 import verify_perf
 
@@ -570,7 +570,7 @@ def check_cutouts():
                 contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
-                    assert art[index] != key and street.getpixel((x+col, floor)) in ((8, 10) if slot in (16, 20) else (8, 9)), slot
+                    assert art[index] != key and street.getpixel((x+col, floor)) in ((9,) if slot in (16, 20) else (8, 9)), slot
             for i, pixel in enumerate(art):
                 tile, p = divmod(i, 64)
                 bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
@@ -769,14 +769,14 @@ def check_pal_rasters(fy):
 
 
 def test_hud_edge():
-    # The orange chimney (132,31) now lives inside the narrower cache.
+    # The taller neighbour puts a window in cache cell (132,31).
     # Also seed the old cell before the font to guard against seam leaks.
     slot = 0x40000 + ((132 % CACHE_COLS)*32 + 31)*64
-    awning = street.crop((1056, 248, 1064, 256)).tobytes()
-    assert awning[-8:] == bytes([24])*8
+    pane = street.crop((1056, 248, 1064, 256)).tobytes()
+    assert pane[-8:] == bytes([18])*7 + bytes([1])
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
-    m[0x57fc0:0x58000] = awning
+    m[0x57fc0:0x58000] = pane
     for state in range(6):
         setup(1168, 1024, 56)
         set_word('feet', 192)
@@ -789,7 +789,7 @@ def test_hud_edge():
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
-            assert bytes(m[slot:slot+64]) == bytes(m[0x57fc0:0x58000]) == awning
+            assert bytes(m[slot:slot+64]) == bytes(m[0x57fc0:0x58000]) == pane
             assert get('fineY') == fy
             check_pal_rasters(fy)
             check_hud()
@@ -1145,39 +1145,40 @@ def sneak_trip(preview):
 
 
 def trellis_trip(preview):
-    """Use port 2 inputs to climb, pause, descend and leave for the fish."""
+    """Use physical port 2 samples for the complete bench-to-sill jump and drop."""
+    from xemu_smoke import street_keys
     game_start()
     frame(239, 255)
     frames, poses = [], set()
-    for f in range(1, 421):
-        t = (4*f+4)//5 - 1
-        if t < 160:
-            keys = trellis_keys(t)
-        elif t < 260:
-            keys = trellis_keys(t-18, hold=False)
-        elif t < 316:
-            keys = 2
-        else:
-            keys = 4 if t < 326 else 0
-        frame(255-keys, 255)
+    for f in range(280):
+        t = 4*(f//5)+min(3, f % 5)
+        frame(255-street_keys(t, 'drop'), 255)
         pose = rrb()
         assert get('hp') == 9 and pose is not None
         if 116 <= pose < 124:
             poses.add(pose)
-        if 142 <= t < 160:
-            assert get('climbing') and value16('feet') == 680 and pose == 118
-        if 236 <= t < 260:
-            assert get('grounded') and not get('climbing') and value16('feet') == 528
-        if preview and t >= 80 and f % 2:
+        y = value16('feet')
+        if 78 <= t < 139:
+            assert get('climbing') and value16('worldX') == 152
+        elif 139 <= t < 143:
+            assert get('climbing') and y == 500
+        elif 143 <= t < 158:
+            assert not get('climbing') and not get('grounded') and y < 500
+        elif 168 <= t < 190:
+            assert get('grounded') and y == 448
+        elif 190 <= t < 200:
+            assert not get('grounded') and not get('attack') and 448 < y < 496
+        elif t >= 202:
+            assert get('grounded') and y == 496 and value16('worldX') == 122
+        if preview and t >= 45 and f % 2:
             image = snap(render=False).resize((640, 400), Image.Resampling.NEAREST)
             image.putpalette(rgb)
             frames.append(image)
     assert poses == set(range(116, 124))
-    assert get('grounded') and value16('feet') == 640 and get('score') == 1
     if preview:
-        frames[0].save('stage3b.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d3-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print('420 PAL frames through approach, grip, balcony, descent and fish OK')
+    print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
 
 def wall_trip(preview, delay=0):
@@ -1206,7 +1207,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d2-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d3-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1219,6 +1220,7 @@ def street_trip(preview):
     verify_perf.check_raster(sys.modules[__name__])
     test_hud_edge()
     test_fire2()
+    trellis_trip(preview)
     wall_trip(False)
     wall_trip(False, delay=11)
     frames = []
@@ -1266,7 +1268,7 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        frames[0].save('stage4d2.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d3.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.

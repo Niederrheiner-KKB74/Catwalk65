@@ -1,3 +1,12 @@
+# Stage 4d3 - Rooftops and climbing
+
+[Controls, examples and test plan](stage4d3.md). Run to the higher
+neighbouring house or drop through the iron grating to the escape.
+Use the fresh fire 1 edge with down to drop one platform. A held up
+direction catches a trellis in flight. A fresh jump from a grip uses
+the same impulse as a ground jump. Keep the landing under the arrow
+visible before the player commits.
+
 # Stage 4d2 - Designing the street
 
 [Design study and playtests](stage4d2.md). The ground floor defines

@@ -273,6 +273,10 @@ def verify(level, slots):
             for i in range(56 if room == 1 else 90):
                 tick(RIGHT | FIRE2*(i in ((0, 10, 27) if room == 1 else (0, 10, 27, 44, 61))))
             assert word('feet') == (472 if room == 1 else 336)
+            walk(330)
+            tick(2)
+            tick(2 | SWAT)
+            assert not get('grounded') and not get('attack')
         elif kind == 2:
             walk(198)
             leap(-164, 584)

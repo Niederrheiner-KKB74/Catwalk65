@@ -105,20 +105,46 @@ followY:
  sta relative
  lda feet+1
  sbc cameraY+1
- bmi !above+
+ bpl !positive+
+ jmp !above+
+!positive:
  beq !inView+
  jmp !below+
 !inView:
  // Look farther down while crouching. Keep the 24-pixel actor
  // clear of the HUD even on the first frame of the next jump.
  lda ducked
+ bne !crouch+
+ // On either roof the first step is off to the right. Directly
+ // under the arrow the actual landing is 112px below the grate.
+ lda grounded
  beq !normal+
+ lda feet+1
+ cmp #1
+ bne !normal+
+ lda feet
+ cmp #<336
+ beq !roof+
+ cmp #<472
+ bne !normal+
+!roof:
+ lda relative
+ sec
+ sbc #72
+ bcs !lower+
+ cmp #$fa
+ bcc !above+
+ eor #$ff
+ clc
+ adc #1
+ jmp retreatAxis
+!crouch:
  lda relative
  sec
  sbc #58
- bcs !duck+
+ bcs !lower+
  rts
-!duck:
+!lower:
  cmp #6
  bcs !below+
  jmp advanceAxis
@@ -255,6 +281,12 @@ looking: .byte 0
 lookDelay: .byte 0
 lookOrigin: .word 0
 lookDown:
+ lda dropRequest
+ beq !check+
+ lda looking
+ bne !back+
+ jmp !cancel+
+!check:
  lda looking
  bne !pan+
  lda keys

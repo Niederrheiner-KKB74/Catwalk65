@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4d2 test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d3 test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -10,7 +10,7 @@ OBSTACLES = {STAND: 448, 5: 448}
 # leave a 48px passage. The recessed ground floor leads under the west
 # gable. The east wall ends flush with the roof terrace.
 FRONTS = [(0, 288, 4), (352, 384, 4), (784, 240, 3),
-          (1024, 264, 3), (1368, 456, 3), (1856, 192, 3)]
+          (1024, 264, 4), (1368, 456, 3), (1856, 192, 3)]
 HOUSES = [(base+x, w, 2 if base+x == 784 else floors, style)
           for base, styles in ((0, (0, 1, 2, 3, 1, 0)), (2048, (2, 3, 0, 1, 3, 2)))
           for (x, w, floors), style in zip(FRONTS, styles)]
@@ -39,7 +39,7 @@ COLUMNS = [
     [(56, 'www'), (144, '-sw'), (240, 'sww')],
     [(400, 'www'), (496, 'www'), (592, 'www'), (672, 'www')],
     [(840, 'ee'), (976, '--')],
-    [(1064, 'sw'), (1136, 'bb'), (1232, 'sw')],
+    [(1064, 'sww'), (1136, 'bb-'), (1232, 'sww')],
     [(1448, 'sw'), (1552, 'ww'), (1656, 's-'), (1704, '-s'), (1776, 'b-')],
     [(1904, 'ww'), (2000, 'ww')],
 ]
@@ -105,9 +105,12 @@ STRUCTURES = [
 ]
 # First introduce a two-kick alley. After the basket the same
 # movement spans one extra storey, with twice as many contacts.
+# Grating over the fire escape, then a solid roof to the next house.
+ROOF_END = 1024
+GRATE_END = 888
 TOWERS = [
-    [(808, 856, 472, 'terrace'), (864, 912, 528, 'rest')],
-    [(808, 856, 336, 'terrace'), (864, 888, 392, 'rest'),
+    [(808, GRATE_END, 472, 'terrace'), (864, 912, 528, 'rest')],
+    [(808, GRATE_END, 336, 'terrace'), (864, 888, 392, 'rest'),
      (808, 912, 448, 'landing'), (904, 944, 512, 'rest')],
 ]
 SURFACES = list(openings()) + STRUCTURES + [(808, 976, 584, 'landing')]
@@ -171,7 +174,14 @@ def compact_collision(data):
 
 def walls(level):
     edges = EDGES + ([(1824, 592, 1856, GROUND)] if level == 2 else [])
-    return [(x+base, 472 if x+base == 784 else y, r+base, b)
+    returns = []
+    for half, tower in enumerate(TOWERS):
+        base, roof = half*2048, tower[0][2]
+        neighbour, _, floors, _ = HOUSES[6*half+3]
+        assert neighbour == base+ROOF_END
+        returns.extend([(base+GRATE_END, roof, neighbour, roof+8),
+                        (neighbour, GROUND-136*floors, neighbour+8, roof)])
+    return returns + [(x+base, 472 if x+base == 784 else y, r+base, b)
             for base in (0, 2048) for x, y, r, b in edges]
 
 

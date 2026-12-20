@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d2.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d3.md for Xemu.
 """
 import re
 import struct
@@ -384,7 +384,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D2 - ATTIC OK' in text
+        assert 'CATWALK65 4D3 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -623,4 +623,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision page', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d2 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d3 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
