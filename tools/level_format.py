@@ -1,18 +1,19 @@
-"""Stage 4a CWLV v1. The loader owns all DMA destinations.
+"""Stage 4c CWLV v2. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
 """
 import struct
+import zlib
 
 import lzpack
 
-CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES')
+SHARED_ART = {'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bin'}
+CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', *SHARED_ART, 'L1BACK')
 LEVEL_IDS = (1, 2)
 LEVEL_SOURCES = {
-    'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bin',
-    'L1MAP': 'maps.bin', 'L1LOW': 'lower.bin', 'L1COL': 'collision.bin',
-    'L1BACK': 'backdrop.bin', 'LOOT': 'loot.bin',
+    'LOCAL': 'local.bin', 'L1MAP': 'maps.bin', 'L1LOW': 'lower.bin',
+    'L1COL': 'collision.bin', 'LOOT': 'loot.bin',
 }
 LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
 WIDTH, HEIGHT, SECTION = 4096, 768, 512
@@ -24,8 +25,10 @@ PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
 # Low and high bytes occupy separate arrays, as indexed by the CPU.
 RECORDS = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
-RECORD_OFFSET = PREFIX.size + len(LEVEL_MEMBERS)*ENTRY.size
-RECORD_BYTES = RECORDS.size
+LIBRARY_OFFSET = PREFIX.size + len(LEVEL_MEMBERS)*ENTRY.size
+RECORD_OFFSET = LIBRARY_OFFSET + 4
+PATROL_OFFSET = RECORDS.size - 10*16
+RECORD_BYTES = PATROL_OFFSET + 16
 HEADER_BYTES = RECORD_OFFSET + RECORD_BYTES + 2
 
 
@@ -34,13 +37,13 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 1, level_id, len(LEVEL_MEMBERS), 1, WIDTH, HEIGHT,
+    return PREFIX.pack(b'CWLV', 2, level_id, len(LEVEL_MEMBERS), 2, WIDTH, HEIGHT,
                        ROOMS, 16, 23, 1)
 
 
 def validate_records(records, collision=None):
     """Check all coordinates and every index before writing the disk."""
-    if len(records) != RECORD_BYTES:
+    if len(records) != RECORDS.size:
         raise ValueError('Invalid gameplay record length')
     fields = iter(RECORDS.unpack(records))
 
@@ -95,9 +98,60 @@ def validate_records(records, collision=None):
             raise ValueError(f'Invalid enemy {i}')
 
 
+def patrols(records):
+    # High X bytes are the slot number. Foot Y is always on page 2.
+    for slot, data in enumerate(zip(*RECORDS.unpack(records)[-10:])):
+        start, _, left, _, right, _, y, _, _, kind = data
+        yield bytes((slot & 1, start, left, right, y, kind))
+
+
+class Library:
+    def __init__(self, gen):
+        self.art = {k: (gen/v).read_bytes() for k, v in SHARED_ART.items()}
+        self.art['L1BACK'] = (gen/'backdrop.bin').read_bytes()
+        profiles = {}
+        for level in LEVEL_IDS:
+            folder = gen if level == 1 else gen/f'level{level}'
+            records = (folder/'records.bin').read_bytes()
+            validate_records(records, (folder/'collision.bin').read_bytes())
+            for profile in patrols(records):
+                profiles.setdefault(profile, len(profiles))
+        self.profiles = tuple(profiles)
+        if not 1 <= len(profiles) <= 255:
+            raise ValueError('Enemy library exceeds byte indices')
+        # Bind level IDs to this exact ordering of the banks and profiles.
+        crc = zlib.crc32(b''.join(profiles))
+        for raw in (*self.art.values(), (gen/'actors.bin').read_bytes(), (gen/'foes.bin').read_bytes()):
+            crc = zlib.crc32(struct.pack('<I', len(raw))+raw, crc)
+        self.signature = struct.pack('<I', crc)
+
+    def compact(self, records):
+        return records[:PATROL_OFFSET] + bytes(self.profiles.index(p) for p in patrols(records))
+
+    def expand(self, records):
+        fields = bytearray(records[:PATROL_OFFSET])
+        enemies = []
+        for slot, index in enumerate(records[PATROL_OFFSET:]):
+            if index >= len(self.profiles) or self.profiles[index][0] != slot & 1:
+                raise ValueError(f'Invalid patrol ID in slot {slot}')
+            _, start, left, right, y, kind = self.profiles[index]
+            enemies.append((start, slot, left, slot, right, slot, y, 2, y, kind))
+        for values in zip(*enemies):
+            fields.extend(values)
+        return bytes(fields)
+
+    def assembly(self):
+        names = ('Page', 'Start', 'Left', 'Right', 'Y', 'Kind')
+        lines = [f'.const PROFILE_COUNT = {len(self.profiles)}']
+        for name, values in zip(names, zip(*self.profiles)):
+            lines.append('profile'+name+': .byte '+','.join(map(str, values)))
+        lines.append('libraryID: .byte '+','.join(map(str, self.signature)))
+        return '\n'.join(lines)+'\n'
+
+
 def _validate_members(raw):
     banks = []
-    for name in LEVEL_MEMBERS[:3]:
+    for name in (*SHARED_ART, 'LOCAL'):
         glyphs, tail = divmod(len(raw[name]), 64)
         if tail or not (64 if not banks else 1) <= glyphs < 1024:
             raise ValueError(f'{name}: invalid FCM bank size')
@@ -129,14 +183,16 @@ def _validate_members(raw):
         raise ValueError('Invalid pickup and icon bank size')
 
 
-def decode_level(level_id, payload):
+def decode_level(level_id, payload, library):
     """Verify one complete file, including the final member boundary."""
     header = payload[:HEADER_BYTES]
     if len(header) != HEADER_BYTES or header[:PREFIX.size] != _prefix(level_id):
         raise ValueError('Invalid CWLV header or level ID')
     if sum(header[:-2]) & 0xffff != int.from_bytes(header[-2:], 'little'):
         raise ValueError('CWLV header checksum mismatch')
-    records = header[RECORD_OFFSET:-2]
+    if header[LIBRARY_OFFSET:RECORD_OFFSET] != library.signature:
+        raise ValueError('Level needs a different graphics or enemy library')
+    records = library.expand(header[RECORD_OFFSET:-2])
     raw, packed = {}, {}
     cursor = HEADER_BYTES
     for i, name in enumerate(LEVEL_MEMBERS):
@@ -150,14 +206,14 @@ def decode_level(level_id, payload):
             raise ValueError(f'{name}: decoded size or checksum mismatch')
     if cursor != len(payload):
         raise ValueError('Trailing bytes after final CWLV member')
-    _validate_members(raw)
+    _validate_members({**library.art, **raw})
     validate_records(records, raw['L1COL'])
     return records, raw, packed
 
 
-def encode_level(level_id, raw_members, records):
+def encode_level(level_id, raw_members, records, library):
     """Pack a CWLV file and round-trip both its directory and all bytes."""
-    if set(raw_members) != set(LEVEL_MEMBERS) or len(records) != RECORD_BYTES:
+    if set(raw_members) != set(LEVEL_MEMBERS) or len(records) != RECORDS.size:
         raise ValueError('Incomplete CWLV input')
     header = bytearray(_prefix(level_id))
     streams = bytearray()
@@ -166,10 +222,11 @@ def encode_level(level_id, raw_members, records):
         packed = lzpack.pack(raw)
         header.extend(ENTRY.pack(slot, len(raw), sum(raw) & 0xffff, len(packed)))
         streams.extend(packed)
-    header.extend(records)
+    header.extend(library.signature)
+    header.extend(library.compact(records))
     header.extend(struct.pack('<H', sum(header) & 0xffff))
     payload = bytes(header + streams)
-    checked_records, checked_raw, _ = decode_level(level_id, payload)
+    checked_records, checked_raw, _ = decode_level(level_id, payload, library)
     if checked_records != records or checked_raw != raw_members:
         raise ValueError('CWLV round trip failed')
     return payload

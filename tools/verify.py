@@ -1,4 +1,4 @@
-"""Run Stage 4b from build/ with py65 and an independent pixel reference.
+"""Run Stage 4c from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -126,9 +126,9 @@ projection = [pack(f'<{2*CACHE_COLS}H', *(0x1000 + (x % CACHE_COLS)*32 + y for x
 
 
 def street_reference(data, folder):
-    """Reconstruct each complete map from its own three banks and two halves."""
+    """Reconstruct each complete map from three shared banks, one local bank and two halves."""
     words = unpack('<49152H', data['L1MAP'] + data['L1LOW'])
-    banks = [data[name] for name in streets[:3]]
+    banks = [data[name] for name in (*streets[:3], 'LOCAL')]
     atlas = {0x1000+i*1024+j//64: bank[j:j+64]
              for i, bank in enumerate(banks) for j in range(0, len(bank), 64)}
     assert set(words) <= atlas.keys()
@@ -939,7 +939,7 @@ def nap_trip(preview):
         step()
     assert not get('hurt') and rrb() == 0
     if preview:
-        frames[0].save('stage4b-nap.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4c-nap.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'{step.number} PAL frames through midpoint, four sleeping poses, timeout and checkpoint OK')
 
@@ -985,7 +985,7 @@ def life_trip(preview):
         capture(f)
     assert not get('hurt') and get('hp') == 9
     if preview:
-        frames[0].save('stage4b-retry.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4c-retry.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'PAL damage at frames {hits}, frozen retry, two lives and nine fresh hearts OK')
 
@@ -1017,7 +1017,7 @@ def pickup_trip(preview):
     assert value16('points') == 400
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage4b.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4c.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('235 PAL frames through two fish and yarn with all hearts and 00100, 00200, 00400 points OK')
 

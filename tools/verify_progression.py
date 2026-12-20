@@ -1,7 +1,5 @@
-"""Stage 4b. Exercise both doors and the real WZ loader on one RAM image."""
-from pathlib import Path
+"""Stage 4c. Exercise both doors and the real WZ loader on one RAM image."""
 from py65.devices.mpu6502 import MPU
-import d81
 from verify_loader import assets, boot, symbols
 
 PLAY, HOME, LOST, RETRY, NEXT = range(1, 6)
@@ -9,11 +7,6 @@ RIGHT, FIRE, JUMP = 8, 16, 32
 
 
 def verify():
-    disk = Path('CATWALK65.D81').read_bytes()
-    base = Path(__file__).resolve().parents[1]/'releases/stage4a1/CATWALK65.D81'
-    approved = base.read_bytes()
-    for name in ('CORE', 'LEVEL1', 'LEVEL2'):
-        assert d81.read_file(disk, name) == d81.read_file(approved, name), name
     s = symbols()
     first, second = assets(1), assets(2)
     ram = boot(first, s)

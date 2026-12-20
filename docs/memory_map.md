@@ -1,3 +1,52 @@
+# Stage 4c memory map
+
+[Stage 4c](stage4c.md) uses the fourth logical FCM bank in Attic RAM.
+No new chip buffer or zero-page slot is needed. The 11,376-byte PRG
+includes the load word and ends at $4C6E with 3,473 bytes before $5A00.
+
+| Address | Purpose |
+|---|---|
+| $2001-$200C, $2010-$20A1 | BASIC stub, file names and loader messages |
+| $2100, $210C, $2120, $212F | SYS, switch level, cold display entry, shared display setup |
+| $2270, $22EC, $230E | Frame loop, stick selection, return to title |
+| $2329, $2357-$2359 | beginRound, menu request, held control mask and delay |
+| $235A, $2367, $2383 | Reset run, reset level, spawn |
+| $241A, $252D, $2583 | PAL frame, tick, simulation update |
+| $3208, $33C1 | Render, draw title |
+| $372F-$373E, $373F-$3761 | CWLV v2 prefix and five member descriptors |
+| $3762-$3765 | Library ID from disk |
+| $3766-$3795, $3796-$37B4, $37B5-$3810 | Climbing lanes, pickup chains and coordinates |
+| $3811-$3820, $3821-$3822 | Patrol IDs and header checksum |
+| $3823-$38C2 | Expanded patrol arrays, mutable ratY at $3883 and foeKind at $38B3 |
+| $38C3-$38F2, $38F3-$38F6 | Eight profiles in six arrays and expected library ID |
+| $38F7-$391E, $391F-$398A, $398B-$39A1 | Door message, loading rows and pickup tile offsets |
+| $41F0, $4229, $4288, $42A7 | Keyboard poll, BASIC restore, KERNAL I/O restore, loading screen |
+| $43A4, $43A6, $43AA, $43AB-$43AC | State, energy, lives and points |
+| $43AD-$43AE, $43AF, $43E0 | Remaining seconds, subsecond counter, POTX idle value |
+| $4414, $442F, $44D3 | Warm selection, cold load, restore BASIC on error |
+| $493D-$493E, $493F-$494E | Requested and active levels, expected prefix |
+| $494F, $4A7D, $4B44 | Header reader, collision page validation and patrol expansion |
+| $4B8C-$4C12, $4C13-$4C5D | Nine CORE and five level descriptors |
+| $4C5E-$4C6E | Checksum error message |
+
+The WZ history, clean loading page and game colour area retain the
+[4b1 layout](#stage-4b1-memory-map). All file destinations are fixed
+by the executable. The fourth bank is reused on every switch.
+
+| Attic range used | Lifetime and contents |
+|---|---|
+| $8000000-$800E1FF | CORE bank 0, including the guarded HUD |
+| $8010000-$801E1FF | CORE bank 1 |
+| $8020000-$802E1BF | CORE bank 2 |
+| $8030000-$8033F7F or $8030000-$803437F | Level 1 or 2 local bank 3 |
+| $8204000-$820FFFF, $8210000-$821BFFF | Active map halves |
+| $8220000-$82254FF | CORE backdrop copied to $5A800-$5FCFF |
+| $8230000-$823102F | Active collision map copied to $8500-$952F |
+| $8300000-$830077F, $8302000-$830F63F | CORE actors and resident Ami strips |
+| $8310000-$831C03F, $8320000-$832B03F | CORE wall and sneak strips |
+| $8330000-$8335DFF | CORE dog and crow poses |
+| $8340000-$83416FF | Active pickup cutouts and guarded icons |
+
 # Stage 4b1 memory map
 
 [Stage 4b1](stage4b1.md) reuses the clean page and the existing game

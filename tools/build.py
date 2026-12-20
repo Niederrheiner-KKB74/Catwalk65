@@ -30,7 +30,7 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Only the CORE member descriptors and fixed CWLV v1 layout belong in
+# Only the CORE member descriptors and fixed CWLV v2 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
@@ -38,6 +38,8 @@ CORE_FILES = (
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64),
     ('FOES', 'foes.bin', 'FOES', 47*512),
+    *((name, source, name, None) for name, source in lv.SHARED_ART.items()),
+    ('L1BACK', 'backdrop.bin', 'BACK', None),
 )
 
 
@@ -62,7 +64,7 @@ def stage2_files(gen):
                     or len(data) > 0xd800 or tail != 64):
                 sys.exit('Invalid Ami column directory or bank overflow')
             size = strips*256 + 64
-        if len(data) != size:
+        if size is not None and len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         if name == 'ACTORS':
             # All enemy poses use the last 16 rows of the 24x24 canvas.
@@ -73,23 +75,26 @@ def stage2_files(gen):
             constants.append('.const CW_RAT_TOP = 8')
             constants.append('.const CW_RAT_ROWS = 16')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
-        constants.append(f'.const CW_LEN_{suffix} = {size}')
+        constants.append(f'.const CW_LEN_{suffix} = {len(data)}')
         try:
             packed = lzpack.pack_checked(data)
         except ValueError as exc:
             sys.exit(f'{source}: {exc}')
         constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
-        raw_sizes.append(size)
+        raw_sizes.append(len(data))
         core[name] = packed
     if tuple(core) != lv.CORE_MEMBERS:
         sys.exit('Invalid CORE member order')
     entries = [('CORE', b''.join(core.values()), d81.SEQ)]
+    library = lv.Library(gen)
+    (gen/'library.asm').write_text(library.assembly(), encoding='ascii')
+    print(f'{len(library.profiles)} shared patrol profiles, library ID {library.signature.hex()}')
     for level_id in lv.LEVEL_IDS:
         folder = gen if level_id == 1 else gen / f'level{level_id}'
         raw = {name: (folder / source).read_bytes() for name, source in lv.LEVEL_SOURCES.items()}
         records = (folder / 'records.bin').read_bytes()
         try:
-            payload = lv.encode_level(level_id, raw, records)
+            payload = lv.encode_level(level_id, raw, records, library)
         except ValueError as exc:
             sys.exit(f'LEVEL{level_id}: {exc}')
         entries.append((f'LEVEL{level_id}', payload, d81.SEQ))

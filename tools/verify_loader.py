@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4a.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4c.md for Xemu.
 """
 import re
 import struct
@@ -20,16 +20,17 @@ SLOTS = {
     'L1GFX':  (0x8000000, None, 'tiles.bin'),
     'L1GFX2': (0x8010000, None, 'tiles2.bin'),
     'L1GFX3': (0x8020000, None, 'tiles3.bin'),
+    'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
+    'LOCAL': (0x8030000, None, 'local.bin'),
     'L1MAP':  (0x8204000, None, 'maps.bin'),
     'L1LOW':  (0x8210000, None, 'lower.bin'),
     'L1COL':  (0x8230000, 0x8500, 'collision.bin'),
-    'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
     'LOOT': (0x8340000, None, 'loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:5], tuple(SLOTS)[5:]
+CORE, LEVEL = tuple(SLOTS)[:9], tuple(SLOTS)[9:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL, 'LEVEL2': LEVEL}
-HEADER = 405
-RECORDS = 72
+HEADER = 244
+RECORDS = 55
 STRIDE = 15
 
 
@@ -43,7 +44,7 @@ def disk_members(disk, labels, level=1):
     """Split CORE using the PRG and the selected level using only its header."""
     program = d81.read_file(disk, 'CATWALK')
     data = d81.read_file(disk, f'LEVEL{level}')
-    expected = (b'CWLV', 1, level, 8, 1, 4096, 768, 8, 16, 23, 1)
+    expected = (b'CWLV', 2, level, 5, 2, 4096, 768, 8, 16, 23, 1)
     assert struct.unpack_from('<4sBBBBHHBBBB', data) == expected
     assert sum(data[:HEADER-2]) & 0xffff == struct.unpack_from('<H', data, HEADER-2)[0]
     streams = {}
@@ -76,6 +77,7 @@ def install_level(ram, files, labels, level=1):
     start = labels['levelHeader']
     assert labels['levelRecords'] == start+RECORDS
     ram[start:start+HEADER] = data
+    ram[labels['patrolData']:labels['patrolData']+160] = files['PATROLS']
     for i in range(len(LEVEL)):
         p = labels['ld_level_table'] + STRIDE*i + 9
         ram[p:p+6] = data[17+7*i:23+7*i]
@@ -111,13 +113,16 @@ def assets(level=1):
     gen = Path('gen')
     source = gen if level == 1 else gen/'level2'
     files['HEADER'] = d81.read_file(disk, f'LEVEL{level}')[:HEADER]
-    assert files['HEADER'][RECORDS:-2] == (source/'records.bin').read_bytes()
+    records = (source/'records.bin').read_bytes()
+    assert files['HEADER'][RECORDS:RECORDS+171] == records[:171]
+    files['PATROLS'] = records[171:]
+    assert len(files['PATROLS']) == 160
     for name, stream in disk_members(disk, symbols(), level).items():
         files[name] = unpack(stream)
         directory = gen if name in CORE else source
         assert files[name] == (directory/SLOTS[name][2]).read_bytes(), name
     valid = set()
-    for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3')):
+    for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')):
         n = len(files[name])
         assert 0 < n < 65536 and n % 64 == 0
         start = 0x1000 + 1024*i
@@ -377,7 +382,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4B1 - ATTIC OK' in text
+        assert 'CATWALK65 4C - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -395,6 +400,8 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     assert ram[labels['currentLevel']] == level
     start = labels['levelHeader']
     assert bytes(ram[start:start+HEADER]) == files['HEADER']
+    start = labels['patrolData']
+    assert bytes(ram[start:start+160]) == files['PATROLS']
     for i, name in enumerate(LEVEL):
         p = labels['ld_level_table'] + STRIDE*i + 9
         assert bytes(ram[p:p+6]) == files['HEADER'][17+7*i:23+7*i], name
@@ -488,7 +495,8 @@ def test_wz(files, labels, streams):
 
 def test_metadata(files, labels, ram):
     """Re-sign malformed headers so checksums cannot hide a missing guard."""
-    from level_format import decode_level
+    from level_format import Library, decode_level
+    library = Library(Path('gen'))
 
     streams = disk_members(Path('CATWALK65.D81').read_bytes(), labels, 2)
     tail = b''.join(streams[k] for k in LEVEL)
@@ -509,10 +517,18 @@ def test_metadata(files, labels, ram):
             else:
                 data[slot] = value
             bad[f'{member} {kind}'] = seal(data)
-    for name, i, value in (('short font', 0, 4032), ('off-grid tile', 1, 65),
-                           ('short map', 3, 0xbfff), ('large map', 4, 0xc001),
-                           ('large collision', 5, 0x1031), ('short sky', 6, 0x1b40),
-                           ('icon overlap', 6, 0x5540), ('short items', 7, 5824)):
+    for pos in range(RECORDS-4, RECORDS):
+        data = bytearray(metadata)
+        data[pos] ^= 1
+        bad[f'library ID {pos}'] = seal(data)
+    for slot in range(16):
+        for value in (len(library.profiles), 255, metadata[RECORDS+171+(slot ^ 1)]):
+            data = bytearray(metadata)
+            data[RECORDS+171+slot] = value
+            bad[f'profile {slot} value {value}'] = seal(data)
+    for name, i, value in (('off-grid tile', 0, 65), ('short map', 1, 0xbfff),
+                           ('large map', 2, 0xc001), ('large collision', 3, 0x1031),
+                           ('short items', 4, 5824)):
         data = bytearray(metadata)
         struct.pack_into('<H', data, 17+7*i, value)
         bad[name] = seal(data)
@@ -521,9 +537,7 @@ def test_metadata(files, labels, ram):
     # generated labels actually point inside the file-backed data.
     for field, value in (('vineX', 1), ('vineXHi', 16), ('vineTopHi', 3),
                          ('pickupFirst', 23), ('pickupNext', 0),
-                         ('fishXHi', 16), ('fishYHi', 3), ('ratStart', 1),
-                         ('ratStartHi', 1), ('minX', 254), ('maxX', 0),
-                         ('ratYHi', 1), ('homeY', 1), ('foeKind', 3)):
+                         ('fishXHi', 16), ('fishYHi', 3)):
         data = bytearray(metadata)
         offset = labels[field]-labels['levelHeader']
         assert RECORDS <= offset < HEADER-2 and data[offset] != value, field
@@ -534,7 +548,7 @@ def test_metadata(files, labels, ram):
     old = ram[labels['currentLevel']]
     for name, data in bad.items():
         try:
-            decode_level(2, data+tail)
+            decode_level(2, data+tail, library)
         except ValueError:
             pass
         else:
@@ -574,8 +588,7 @@ if __name__ == '__main__':
     # match decoding. Honour fixed raw lengths and collision index bytes.
     for name in CORE:
         files[name] = files[name][:512+len(files[name]) % 256]
-    for name, size in zip(LEVEL[:3], (4096, 64, 64)):
-        files[name] = files[name][:size]
+    files['LOCAL'] = files['LOCAL'][:64]
     files['L1BACK'] = files['L1BACK'][:0x1b80]
     streams = {name: header(len(files[name]))+b'\xf0'+ext(len(files[name])-15)
                + files[name]+bytes(2) for name in SLOTS}
@@ -583,7 +596,7 @@ if __name__ == '__main__':
     for device in (0, 9):
         boot(files, labels, device=device, streams=streams)
     faults = [('no attic', 'CATWALK65 REQUIRES ATTIC RAM'),
-              ('bank5', 'CHECKSUM ERROR: LEVEL1')]
+              ('bank5', 'CHECKSUM ERROR: CORE')]
     for name in ('CORE', 'LEVEL1'):
         group = BUNDLES[name]
         for fault in ('missing', 'chkin', 'read', 'read_last'):
@@ -608,4 +621,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision page', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4a loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4c loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

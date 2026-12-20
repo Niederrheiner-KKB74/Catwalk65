@@ -914,15 +914,18 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v1 holds the active level's mutable and read-only tables.
-.const LEVEL_SLOTS = 8
+// CWLV v2 binds maps and patrol IDs to the shared library.
+.const LEVEL_SLOTS = 5
 .const LEVEL_ENTRY = 7
-.const LEVEL_DATA = 331
-.const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + LEVEL_DATA + 2
+.const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 171 + 16 + 2
 levelHeader:    .fill 16,0
 levelDirectory: .fill LEVEL_SLOTS*LEVEL_ENTRY,0
-levelRecords:   .fill LEVEL_DATA,0
+levelLibrary:   .fill 4,0
+levelRecords:   .fill 171,0
+patrolIDs:      .fill 16,0
 levelSum:       .word 0
+patrolData:     .fill 160,0
+#import "../build/gen/library.asm"
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
 #import "enemies.asm"

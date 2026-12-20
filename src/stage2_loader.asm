@@ -123,7 +123,7 @@ ld_copies:
     jsr ld_verify
     bcs ld_wrong_sum
     ldx ld_index
-    cpx #(ld_level_table-ld_table+5*LD_STRIDE)
+    cpx #(ld_level_table-ld_table+3*LD_STRIDE)
     bne !+
     jsr checkCollisionRows
     bcs ld_invalid
@@ -251,7 +251,7 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Each LEVEL file has a 405-byte header followed by eight WZ members.
+// Each LEVEL file has a 244-byte header followed by five WZ members.
 // Counts restart for each member so the file may exceed 64 KiB.
 ld_seq:
     lda #0
@@ -438,20 +438,22 @@ ld_table:
     LdFile(ld_core, ld_level, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
     LdFile(ld_core, ld_level, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
     LdFile(ld_core, ld_level, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8000000, CW_LEN_L1GFX, CW_SUM_L1GFX, CW_PACK_L1GFX)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8010000, CW_LEN_L1GFX2, CW_SUM_L1GFX2, CW_PACK_L1GFX2)
+    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8020000, CW_LEN_L1GFX3, CW_SUM_L1GFX3, CW_PACK_L1GFX3)
+    LdFile(ld_core, ld_level, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    .if (CW_LEN_BACK > ICONS-BACKDROP || CW_LEN_L1GFX < 4096) { .error "Shared graphics exceed slots" }
 ld_level_table:
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8000000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8010000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8020000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, COLLISION, $8230000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, BACKDROP, $8220000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-.if (ld_level_table-ld_table != 5*LD_STRIDE || ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 9*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 .if (* > SCREEN) { .error "Loader overlaps screen" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
@@ -461,7 +463,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 4B1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4C - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

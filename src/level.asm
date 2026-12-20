@@ -1,14 +1,14 @@
-// Stage 4a. CWLV v1, mirrored by tools/level_format.py. No pointer or
+// Stage 4c. CWLV v2, mirrored by tools/level_format.py. No pointer or
 // DMA address comes from disk. Use the same WZ byte reader and channel
 // cleanup as the members, including on premature EOI during the header.
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 levelPrefix:
-    .byte $43,$57,$4c,$56, 1,0, LEVEL_SLOTS,1   // CWLV, version, id, slots, CORE ABI
+    .byte $43,$57,$4c,$56, 2,0, LEVEL_SLOTS,2   // CWLV, version, id, slots, CORE ABI
     .word CW_COLS*8,CW_ROWS*8
     .byte CW_ROOMS,2*CW_ROOMS,ITEM_COUNT,1
-.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 405) { .error "CWLV header layout" }
-.if (vineX != levelRecords || pickupFirst != levelRecords+48 || fishX != levelRecords+79 || ratStart != levelRecords+171 || foeKind+16 != levelSum) { .error "CWLV gameplay layout" }
+.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 244) { .error "CWLV header layout" }
+.if (vineX != levelRecords || pickupFirst != levelRecords+48 || fishX != levelRecords+79 || ratStart != patrolData || foeKind+16 != profilePage) { .error "CWLV gameplay layout" }
 
 readLevelHeader:
     lda requestedLevel
@@ -49,7 +49,12 @@ lvStore:
     bne lvBad
     lda levelSum
     cmp ld_sum
-    bne lvBad
+    beq !valid+
+lvBad:
+    lda #2
+    sta ld_bad_size
+    jmp wz_error
+!valid:
     ldx #15
 !prefix:
     lda levelHeader,x
@@ -57,12 +62,19 @@ lvStore:
     bne lvBad
     dex
     bpl !prefix-
+    ldx #3
+!library:
+    lda levelLibrary,x
+    cmp libraryID,x
+    bne lvBad
+    dex
+    bpl !library-
     jsr checkLevelSizes
     jsr checkVines
     jsr checkItems
     jsr checkPatrols
 
-    // Eight entries in engine order. Copy only raw size, checksum and
+    // Five entries in engine order. Copy only raw size, checksum and
     // packed size into the last six bytes of each trusted descriptor.
     ldx #0
     ldy #9
@@ -94,49 +106,22 @@ lvStore:
     cpx #(LEVEL_SLOTS*LEVEL_ENTRY)
     bne !entry-
     rts
-lvBad:
-    lda #2
-    sta ld_bad_size
-    jmp wz_error
 lvSlot: .byte 0
 
-// Each FCM bank starts on a 64 KiB boundary. A nonzero 16-bit
-// length, divisible by 64, can describe at most 1,023 cells.
+// A local bank holds 1..1023 cells. The shared banks and backdrop
+// have fixed sizes in the trusted CORE descriptors.
 .label lvSize = levelDirectory+1
 checkLevelSizes:
-    lda lvSize+1
-    cmp #$10                     // Bank 0 also supplies 64 font cells.
-    bcc lvBad
-    ldx #(2*LEVEL_ENTRY)
-!bank:
-    lda lvSize,x
+    lda lvSize
     and #63
-    bne lvBad
-    lda lvSize,x
-    ora lvSize+1,x
-    beq lvBad
-    txa
-    sec
-    sbc #LEVEL_ENTRY
-    tax
-    bcs !bank-
-    lda lvSize+6*LEVEL_ENTRY     // Backdrop directory plus guarded glyphs
-    and #63
-    bne lvBad
-    lda lvSize+6*LEVEL_ENTRY
-    cmp #<$1b80
-    lda lvSize+6*LEVEL_ENTRY+1
-    sbc #>$1b80
-    bcc lvBad
-    lda #<(ICONS-BACKDROP)
-    cmp lvSize+6*LEVEL_ENTRY
-    lda #>(ICONS-BACKDROP)
-    sbc lvSize+6*LEVEL_ENTRY+1
-    bcc lvBad
-    CheckFixed(3, CW_LEN_MAP)
-    CheckFixed(4, CW_LEN_LOW)
-    CheckFixed(5, CW_LEN_COL)
-    CheckFixed(7, CW_LEN_LOOT)
+    bne lvSizeBad
+    lda lvSize
+    ora lvSize+1
+    beq lvSizeBad
+    CheckFixed(1, CW_LEN_MAP)
+    CheckFixed(2, CW_LEN_LOW)
+    CheckFixed(3, CW_LEN_COL)
+    CheckFixed(4, CW_LEN_LOOT)
     rts
 lvSizeBad:
     jmp lvBad
@@ -258,76 +243,37 @@ checkItems:
     jmp lvBad
 lvVisits: .byte 0
 
-// V1 keeps one origin per 256-pixel page. A rat advances by two
-// pixels and reverses on equality. Charges and dives use low bytes.
+// Expand each trusted, page-relative profile once per switch. The
+// runtime AI still indexes the original ten arrays with no extra fetch.
 checkPatrols:
     ldx #(2*CW_ROOMS-1)
 !foe:
+    ldy patrolIDs,x
+    cpy #PROFILE_COUNT
+    bcs !bad+
     txa
-    cmp ratStartHi,x
-    bne !bad+
-    cmp minXHi,x
-    bne !bad+
-    cmp maxXHi,x
-    bne !bad+
     and #1
-    beq !+
-    lda maxX,x
-    cmp #233
-    bcs !bad+
-!:  lda minX,x
-    ora ratStart,x
-    ora maxX,x
-    and #1
+    cmp profilePage,y
     bne !bad+
-    lda minX,x
-    cmp ratStart,x
-    bcs !bad+
-    lda ratStart,x
-    cmp maxX,x
-    bcs !bad+
-    lda ratYHi,x
-    cmp #2
-    bne !bad+
-    lda ratY,x
-    cmp homeY,x
-    bne !bad+
-    cmp #233
-    bcs !bad+
-    and #7
-    bne !bad+
-    lda foeKind,x
-    beq !next+
-    cmp #DOG
-    beq !dog+
-    cmp #CROW
-    beq !crow+
+    txa
+    sta ratStartHi,x
+    sta minXHi,x
+    sta maxXHi,x
+    lda profileStart,y
+    sta ratStart,x
+    lda profileLeft,y
+    sta minX,x
+    lda profileRight,y
+    sta maxX,x
+    lda #2
+    sta ratYHi,x
+    lda profileY,y
+    sta ratY,x
+    sta homeY,x
+    lda profileKind,y
+    sta foeKind,x
+    dex
+    bpl !foe-
+    rts
 !bad:
     jmp lvBad
-!crow:
-    txa
-    and #1
-    beq !bad-
-    lda ratStart,x
-    cmp #160
-    bne !bad-
-    lda ratY,x
-    cmp #184
-    bne !bad-
-    beq !next+
-!dog:
-    txa
-    and #1
-    bne !bad-
-    lda ratStart,x
-    cmp #120
-    bne !bad-
-    lda ratY,x
-    cmp #232
-    bne !bad-
-!next:
-    dex
-    bmi !done+
-    jmp !foe-
-!done:
-    rts

@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4b1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4c smoke test. Run in build/ after tools/build.py.
 
 --loading2, --loading1 and --auto-loading stop while the disk is active.
 --title2 selects the second level. --level2 starts it and presses 1 in play.
@@ -13,7 +13,9 @@ with right held through loading. --campaign finishes both levels.
 --restart enters Level 2 directly and tests the final return to title.
 Allow --wait seconds per disk load.
 
-Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
+--bad-library, --bad-patrol, --old-level, --short-level and --missing-level
+alter only Xemu's temporary disk copy. All other tests use the exact D81.
+Each run uses an isolated Xemu instance and a disposable SD image.
 The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
 """
@@ -29,6 +31,8 @@ import tempfile
 import time
 
 from PIL import Image
+
+import d81
 
 from verify_loader import SLOTS, assets, expand_collision, symbols
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
@@ -79,7 +83,10 @@ NAP_ROUTES = {'nap': 1089, 'exit-nap': 1089, 'short-nap': 1073, 'wake': 1150,
               'nap-retry': 1996, 'checkpoint': 2096, 'nap-collect': 2016,
               'empty-spot': 448, 'nap-third': 1576}
 LOADING = {'loading2': (2,), 'loading1': (2, 1)}
-LEVEL_ROUTES = {**LOADING, 'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
+LOAD_ERRORS = {'bad-library': 'INVALID LEVEL', 'bad-patrol': 'INVALID LEVEL',
+               'old-level': 'INVALID LEVEL', 'short-level': 'WRONG SIZE',
+               'missing-level': 'DISK ERROR'}
+LEVEL_ROUTES = {**dict.fromkeys(LOAD_ERRORS, (2,)), **LOADING, 'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
                 'stick-back': (2, 1), 'menu2': (2,), 'reselect': (2, 1, 2), 'restart': (2,),
                 'exit-level2': (2,), 'rerun-level2': (2,)}
 AUTO = ('advance', 'campaign', 'carry', 'auto-loading')
@@ -443,6 +450,28 @@ def play(hwnd, mode):
     time.sleep(3/GAME_HZ)
 
 
+def error_disk(mode):
+    # Re-seal the header to exercise the library checks beyond the checksum.
+    base = Path('CATWALK65.D81').read_bytes()
+    entries = [(name, d81.read_file(base, name), d81.PRG if name == 'CATWALK' else d81.SEQ)
+               for name in ('CATWALK', 'CORE', 'LEVEL1')]
+    data = bytearray(d81.read_file(base, 'LEVEL2'))
+    if mode == 'old-level':
+        old = Path(__file__).resolve().parents[1]/'releases/stage4b1/CATWALK65.D81'
+        data = d81.read_file(old.read_bytes(), 'LEVEL2')
+    elif mode == 'short-level':
+        data = data[:200]
+    elif mode in ('bad-library', 'bad-patrol'):
+        if mode == 'bad-library':
+            data[51] ^= 1
+        else:
+            data[226] = 255
+        struct.pack_into('<H', data, 242, sum(data[:242]) & 65535)
+    if mode != 'missing-level':
+        entries.append(('LEVEL2', bytes(data), d81.SEQ))
+    return d81.build_disk(entries)
+
+
 def run(args, temp):
     exe = temp / 'xmega65.exe'
     shutil.copyfile(args.xemu, exe)
@@ -454,7 +483,10 @@ def run(args, temp):
     shutil.copyfile(args.sd.with_name('i2c.bin'), prefs / 'i2c.bin')
     copy_sd(args.sd, temp / 'card.img')
     shutil.copyfile(args.rom, temp / 'mega65.rom')
-    shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
+    if args.mode in LOAD_ERRORS:
+        (temp / 'play.d81').write_bytes(error_disk(args.mode))
+    else:
+        shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
     cmd = [str(exe), '-skipconfigfile', '-nosound', '-besure', '-fastboot',
            '-sdimg', str(temp / 'card.img'), '-rom', str(temp / 'mega65.rom'), '-8', str(temp / 'play.d81'),
            '-autoload', '-joyport', '2', '-winpos', '12000,12000',
@@ -481,13 +513,13 @@ def run(args, temp):
                 else:
                     select_level(hwnd, number)
                 if args.mode in LOADING and number == LOADING[args.mode][-1]:
-                    time.sleep(1.25)
+                    time.sleep(.35)  # 4c reads only the local graphics and level data.
                 else:
                     time.sleep(args.wait)
-            if args.mode not in (*LOADING, 'title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
+            if args.mode not in (*LOAD_ERRORS, *LOADING, 'title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
                 play(hwnd, 'advance' if args.mode == 'auto-loading' else args.mode)
             if args.mode == 'auto-loading':
-                time.sleep(2.65)  # play() has already spent a second at the door.
+                time.sleep(1.95)  # play() has already spent a second at the door.
             elif args.mode in AUTO:
                 time.sleep(args.wait + 3)
                 send_key(hwnd, 0x66, 0x4d, True)
@@ -910,7 +942,7 @@ def check_cache(ram, files, labels, camera, top):
     # At the two final stops the spare column or row would be outside
     # the world. Else check all 41 x 25 cells, even the clipped edges.
     count = 40 if camera == RIGHT else 41
-    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
     maps = [files[name] for name in ('L1MAP', 'L1LOW')]
     overlays = projected_objects(ram, labels, camera, top)
     used = set()
@@ -924,7 +956,7 @@ def check_cache(ram, files, labels, camera, top):
             assert slot not in used, ('Overlapping cache cells', x, y)
             used.add(slot)
             # Map data is split at row 48. A logical ID selects one
-            # of the three tile files and one 64-byte glyph within it.
+            # of the four tile banks and one 64-byte glyph within it.
             logical, = struct.unpack_from('<H', maps[y//48], (y % 48)*1024 + 2*x)
             bank, glyph = divmod(logical-0x1000, 1024)
             assert 0 <= bank < len(banks) and glyph*64 < len(banks[bank])
@@ -1083,6 +1115,14 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    if args.mode in LOAD_ERRORS:
+        assert ram[labels['currentLevel']] == 1 and ram[labels['requestedLevel']] == 2
+        screen = check_loads(ram, labels, args.mode)
+        text = ''.join(chr(c+64 if c < 32 else c) for c in screen)
+        message = LOAD_ERRORS[args.mode]+': LEVEL2'
+        assert message in text and 'READY.' in text.split(message)[-1]
+        print('Xemu OK:', message, 'and READY.')
+        return
     if args.mode in LOADING or args.mode == 'auto-loading':
         if args.mode == 'auto-loading':
             assert ram[labels['state']] == 5

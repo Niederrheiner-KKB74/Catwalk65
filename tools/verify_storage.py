@@ -1,9 +1,10 @@
-"""Run in build/. Check both Stage 4a files and trial D81 layouts in memory.
+"""Run in build/. Check both Stage 4c files and trial D81 layouts in memory.
 
 Repeat each level independently to estimate capacity with a shared CORE.
 This measures allocation only. The test game supports level IDs 1 and 2.
 """
 from pathlib import Path
+import struct
 
 import d81
 from lzpack import unpack
@@ -47,6 +48,36 @@ def capacity(files, shared):
     return count-1, unused
 
 
+def street_tiles(banks, maps):
+    # Compare indexed colours for every map cell, independent of bank layout.
+    for (word,) in struct.iter_unpack('<H', maps):
+        bank, cell = divmod(word-0x1000, 1024)
+        assert 0 <= bank < len(banks) and cell*64 < len(banks[bank])
+        yield banks[bank][cell*64:cell*64+64]
+
+
+def compare_4b1(previous, name, raw, records):
+    # Read the approved v1 disk without using the current generator.
+    payload = d81.read_file(previous, name)
+    assert payload[:5] == b'CWLV\x01' and payload[72:403] == records
+    old, pos = [], 405
+    for i in range(8):
+        slot, size, checksum, packed = struct.unpack_from('<BHHH', payload, 16+7*i)
+        data = unpack(payload[pos:pos+packed])
+        assert slot == i+1 and len(data) == size and sum(data) & 65535 == checksum
+        old.append(data)
+        pos += packed
+    assert pos == len(payload)
+    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    assert old[0][:4096] == banks[0][:4096]
+    assert old[5:] == [raw[k] for k in ('L1COL', 'L1BACK', 'LOOT')]
+    before = list(street_tiles(old[:3], old[3]+old[4]))
+    after = list(street_tiles(banks, raw['L1MAP']+raw['L1LOW']))
+    assert len(before) == 49152 and before == after
+    print(f'{name} matches 4b1 in all 49,152 street cells, HUD, backdrop, pickups, collision and patrols')
+    return set(before)
+
+
 def verify():
     root = Path(__file__).resolve().parents[1]
     image = Path('CATWALK65.D81').read_bytes()
@@ -62,21 +93,12 @@ def verify():
     for name, data, _ in entries:
         print(f'{name:10} {len(data):6} bytes, {(len(data)+253)//254} blocks')
 
-    old = (root/'releases/stage3j/CATWALK65.D81').read_bytes()
-    # Only the first WZ member changes in each bundle. Compare
-    # every byte outside the three text rows and the new heart.
+    old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
-    for bundle, keys in (('CORE', CORE), ('LEVEL1', LEVEL)):
-        previous = d81.read_file(old, bundle)
-        tail = b''.join(members[k] for k in keys[1:])
-        assert previous.endswith(tail)
-        before = unpack(previous[:-len(tail)])
-        after = unpack(members[keys[0]])
-        assert len(before) == len(after)
-        if bundle == 'LEVEL1':
-            assert before[:60*64] == after[:60*64] and before[61*64:] == after[61*64:]
-        else:
-            assert before[40:80] == after[40:80] and before[160:] == after[160:]
+    # All Ami, enemy and HUD streams must stay byte-identical.
+    assert d81.read_file(old, 'CORE') == b''.join(members[k] for k in CORE[:5])
+    streets = []
+    locals_by_level = []
     for level in (1, 2):
         name = f'LEVEL{level}'
         source = Path('gen') if level == 1 else Path('gen/level2')
@@ -85,6 +107,8 @@ def verify():
                for k, slot in SLOTS.items()}
         for key in SLOTS:
             assert unpack(packed[key]) == raw[key], key
+        streets.append(compare_4b1(old, name, raw, (source/'records.bin').read_bytes()))
+        locals_by_level.append(raw['LOCAL'])
         heart = raw['L1GFX'][60*64:61*64]
         rows = [heart[i:i+8] for i in range(0, 64, 8)]
         assert set(heart) == {1, 21}
@@ -104,6 +128,13 @@ def verify():
                                                      name: bundled[name]}, ('CORE',))):
             copies, unused = capacity({'CATWALK': prg, **files}, shared)
             print(f'  {label}: {copies} copies, {unused} blocks left')
+
+    common = streets[0] & streets[1]
+    art = raw['L1GFX'][4096:] + raw['L1GFX2'] + raw['L1GFX3']
+    for bank, expected in [(art, common), *zip(locals_by_level, (s-common for s in streets))]:
+        assert len(bank) == 64*len(expected)
+        assert {bank[i:i+64] for i in range(0, len(bank), 64)} == expected
+    print(f'{len(common)} street glyphs stored once, both local banks disjoint')
 
 
 if __name__ == '__main__':

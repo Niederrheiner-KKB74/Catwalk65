@@ -319,7 +319,9 @@ def tables(out, level):
     records = bytearray()
 
     def field(name, values):
-        lines.append(f'.label {name} = levelRecords+{len(records)}')
+        origin = 'levelRecords' if len(records) < 171 else 'patrolData'
+        offset = len(records) if origin == 'levelRecords' else len(records)-171
+        lines.append(f'.label {name} = {origin}+{offset}')
         records.extend(values)
 
     # Split absolute pixel coordinates for indexed 6502 loads.
@@ -525,33 +527,51 @@ def compile_map(out):
         for x in range(0, WIDTH, 8):
             tile = world.crop((x, y, x+8, y+8)).tobytes()
             cells.append(ids.setdefault(tile, 64+len(ids)))
-    tiles.extend(ids)
-    # Three balanced banks. Each file fits a 16-bit KERNAL transfer,
-    # and the logical FCM word selects the bank without a lookup table.
-    per_bank = (len(tiles)+2)//3
-    if not 64 <= per_bank < 1024:
-        raise ValueError(f'{len(tiles)} tiles do not fit in three graphics banks')
-    for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin')):
-        (out/name).write_bytes(b''.join(tiles[i*per_bank:(i+1)*per_bank]))
-    words = bytearray()
-    for cell in cells:
-        bank, index = divmod(cell, per_bank)
-        words.extend(struct.pack('<H', 0x1000+bank*1024+index))
-    half = len(words)//2
-    (out/'maps.bin').write_bytes(words[:half])
-    (out/'lower.bin').write_bytes(words[half:])
     (out/'collision.bin').write_bytes(compact_collision(collision_map()))
     (out/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
-    print(f'{WIDTH} x {HEIGHT} street, {len(tiles)} FCM tiles, {len(words)} map bytes')
+    return tiles, list(ids), cells
+
+
+def pack_streets(base, streets):
+    # Keep the 64 guarded font cells at the start of bank zero. The
+    # maps use direct bank numbers so no extra lookup runs during play.
+    font, first, _ = streets[0][1]
+    common = set(first).intersection(*(art for _, (_, art, _) in streets[1:]))
+    shared = [tile for tile in first if tile in common]
+    cells = font + shared
+    stride = (len(cells)+2)//3
+    if not 64 <= stride < 1024:
+        raise ValueError('Shared FCM library exceeds three banks')
+    for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin')):
+        (base/name).write_bytes(b''.join(cells[i*stride:(i+1)*stride]))
+    ids = {tile: 0x1000 + (i//stride)*1024 + i%stride
+           for i, tile in enumerate(shared, 64)}
+    for folder, (glyphs, art, indices) in streets:
+        if glyphs != font:
+            raise ValueError('Levels must use the shared HUD font')
+        local = [tile for tile in art if tile not in common]
+        if len(local) >= 1024:
+            raise ValueError(f'{folder} needs more than one local FCM bank')
+        # Even a level using only shared art needs a nonempty WZ member.
+        (folder/'local.bin').write_bytes(b''.join(local) or bytes(64))
+        lookup = ids | {tile: 0x1c00+i for i, tile in enumerate(local)}
+        words = [lookup[art[i-64]] for i in indices]
+        data = struct.pack(f'<{len(words)}H', *words)
+        half = len(data)//2
+        (folder/'maps.bin').write_bytes(data[:half])
+        (folder/'lower.bin').write_bytes(data[half:])
+        print(f'{folder.name}: {len(shared)} shared and {len(local)} local street tiles')
 
 
 if __name__ == '__main__':
     base = Path(sys.argv[1])
+    streets = []
     for level, out in ((1, base), (2, base/'level2')):
         out.mkdir(parents=True, exist_ok=True)
         world = Image.new('L', (WIDTH, HEIGHT))
         pen = ImageDraw.Draw(world)
         draw_street(level)
-        compile_map(out)
+        streets.append((out, compile_map(out)))
         tables(out, level)
-        backdrop.pack(out)
+    pack_streets(base, streets)
+    backdrop.pack(base)

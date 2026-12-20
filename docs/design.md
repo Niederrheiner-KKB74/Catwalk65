@@ -1,3 +1,31 @@
+# Stage 4c - Shared graphics and enemy profiles
+
+The build draws both streets before assigning any logical tile numbers.
+It intersects the sets of 8 by 8 pixel patterns, keeping first occurrence
+order in the first street. The guarded HUD occupies the first 64 slots.
+Shared street cells follow, balanced across three Attic banks. The fourth
+bank holds patterns used by just the selected level. setupDisplay still
+projects the street through the same cache. The existing twelve-bit
+index already selects all four banks, so no extra lookup runs per frame.
+
+The backdrop is generated once. CORE also retains Ami, both rat poses,
+the dog and crow animations, and the 4b1 HUD. The two maps, collision
+data and masked pickup art remain local to each level. The collision
+maps happen to match today. Keeping them local permits different routes
+in 4d without another format change.
+
+The builder validates absolute enemy coordinates before sharing profiles.
+Each enemy slot corresponds to a 256-pixel page. A profile stores its
+page within a 512-pixel section, local start, both patrol limits, foot
+height within page two and enemy kind. A level chooses one profile per
+slot. The CPU expands it once to the existing ten arrays, including a
+separate live Y and home Y. It rejects out-of-range IDs and mismatched
+page parity. Stun, flight, animation and return code stay unchanged.
+
+The four-byte library ID ties both levels to the generated art and
+profile ordering. The loader checks it before reading any level stream.
+See [CWLV v2](stage4c.md) and the [memory map](memory_map.md).
+
 # Stage 4b1 - Loading screen
 
 Stage 4b restored BASIC before each level file because the WZ decoder

@@ -1,3 +1,11 @@
+# Stage 4c test build
+
+Stage 4b1 remains the hardware baseline. Keep the four files of each
+release together. CWLV v2 references three shared FCM banks, one local
+bank and the shared enemy profiles. See docs/stage4c.md for the format,
+tests and the 4b1 comparison. Changes to the library require rebuilding
+both level files and the executable. Preserve earlier releases.
+
 # Stage 4b1 stable
 
 Stage 4b1 (22e58c7) is the owner-confirmed hardware baseline.

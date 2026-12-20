@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4c test build](releases/stage4c)** | [CATWALK65.D81](releases/stage4c/CATWALK65.D81) | [Shared libraries and hardware checklist](docs/stage4c.md)
+
 **[Stage 4b1 stable](releases/stage4b1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4b1-stable/releases/stage4b1/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/22e58c74ee5cbb16d10c6c81d6d3d34090aac003) | [Loading screen and hardware checklist](docs/stage4b1.md)
 
 **[Stage 4b stable](releases/stage4b)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4b-stable/releases/stage4b/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/8d7475ae26da2fdb541b6f9713716ba0cff5b5c6) | [Level transition and hardware checklist](docs/stage4b.md)
@@ -43,6 +45,14 @@
 Guide Ami home through two levels at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at the
 far end opens with any number of collectibles.
+
+## Stage 4c - Shared graphics and enemy profiles
+
+Both levels use the same street tile banks, backdrop and enemy library.
+The disk saves 150 blocks. Switching to BLUMEN reads 30,162 bytes
+instead of 69,299. Startup reads a slightly larger combined payload.
+Use the complete 4c disk. Both old and new levels have the same file
+names but use different formats. See the [4c test notes](docs/stage4c.md).
 
 ## Stage 4b1 - Loading screen
 
@@ -377,7 +387,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4b1 tests from build as described in [the test notes](docs/stage4b1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4c tests from build as described in [the test notes](docs/stage4c.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 
