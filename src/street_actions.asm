@@ -487,7 +487,7 @@ drawPot:
  rts
 
 // Stage 4d5. Two independently guarded 8x16 columns before Ami.
-// Poses 58..62 start and end each strip with a zero glyph.
+// Poses 66..70 start and end each strip with a zero glyph.
 potPage: .byte 0
 potToken: .word 0
 potPart: .byte 0
@@ -502,7 +502,7 @@ drawDangerRRB:
  lsr
  lsr
  tax
- ldy #58
+ ldy #66
  lda #232+BIAS
  sta potToken
  lda potPhase
@@ -534,7 +534,7 @@ drawDangerRRB:
  lda spent,x
  beq !rest+
 !broken:
- ldy #62
+ ldy #70
  lda scatter
  beq !+
  dey

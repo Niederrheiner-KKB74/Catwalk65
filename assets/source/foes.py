@@ -1,4 +1,4 @@
-"""Stage 4d5. Native 24x16 actors and a two-column RRB pot.
+"""Stage 4d6. Native 24x16 actors and a two-column RRB pot.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
 starts on a 512-byte boundary in Attic RAM. Fetch 384 bytes for the CPU
@@ -184,22 +184,35 @@ def dazed(bird, frame, left):
 
 
 def rat(frame, left):
-    """Two planted strides and two passing poses. Tail trails the bounce."""
+    """A 16-pixel trot. Diagonal pairs alternate support every eight pixels."""
     p = Cel()
-    lift = frame % 2
-    tail = (('..ss', '.s', 's', 's', '.s', '..ssss'),
-            ('..ss', '.s', '.s', '..s', '...sss'),
-            ('...s', '..s', '.s', 's', 'ss', '..ssss'),
-            ('..ss', '..s', '.s', 's', 's', '.sssss'))[frame]
-    p.put(1, 13-len(tail)-lift, *tail)
+    beat = frame % 4
+    lift = int(beat in (1, 2))
+    tail = (('..ss', '.s', 's', 's', '.ss', '...ss'),
+            ('..ss', '.s', '.s', '..s', '...ss'),
+            ('...s', '..s', '.s', 's', 'ss', '..sss'),
+            ('..ss', '..s', '.s', 's', 's', '.ssss'))[beat]
+    p.put(1, 12-len(tail)-lift, *tail)
     p.put(5, 5-lift, '....vvv', '..vvvvvvv', '.vvllvvvvvv', 'vvllvvvvvvvnn',
           'vvvvvvvvvvvnn', 'vvvvvvvvvvnn', '.vvvvvvvvnn', '...nnnnnnn')
     p.put(12, 7-lift, '..vvvvn', '...vvnyyn', '..vvnywyn', '...vnnnnnn',
           '...nnnnnnss', '...nnnnn')
-    p.put(11+int(frame == 3), 3-lift, '..fff', '.fsfff', 'fsfffr', 'fffffr', '.fffr', '..rr')
-    for x, y in (((6, 14), (16, 14)), ((9, 14), (14, 13)),
-                 ((10, 14), (13, 14)), ((7, 13), (17, 14)))[frame]:
-        p.put(x, y-1, '.v', 'sss')
+    p.put(11+int(beat == 3), 3-lift, '..fff', '.fsfff', 'fsfffr', 'fffffr', '.fffr', '..rr')
+    # The first four poses retract a planted paw by exactly the distance
+    # advanced by the body. It swings forward only while off the ground.
+    stride = ((10, 14), (8, 14), (6, 14), (4, 14),
+              (4, 13), (6, 12), (9, 12), (11, 13))
+    for far in (True, False):
+        for fore in (False, True):
+            x, y = stride[(frame+4*(far != fore)) % 8]
+            x += 9*fore
+            hip = 15 if fore else 8
+            knee = (hip+x+1)//2
+            ink = 'n' if far else 'v'
+            for j in range(11-lift, y):
+                u = knee if j < y-1 else x+1
+                p.put(u-1, j, ink*2)
+            p.put(x, y, 'ooo' if far else 'sss')
     return p.pixels(left)
 
 
@@ -251,7 +264,7 @@ if __name__ == '__main__':
                  for left in (False, True) for frame in range(4))
     assert len(set(poses)) == 47 and all(len(p) == 512 and not any(p[384:]) for p in poses)
     poses.extend((pot(), shards(False), shards(True, wide=True)))  # 47..49
-    poses.extend(rat(i, left) for left in (False, True) for i in range(4))
+    poses.extend(rat(i, left) for left in (False, True) for i in range(8))
     poses.extend(strips(cel) for cel in (pot(), pot(-1), pot(1), shards(False), shards(True)))
-    assert len(set(poses)) == 63 and all(len(p) == 512 for p in poses)
+    assert len(set(poses)) == 71 and all(len(p) == 512 for p in poses)
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

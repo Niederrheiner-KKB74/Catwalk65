@@ -1,3 +1,17 @@
+# Stage 4d6 memory map
+
+[Stage 4d6](stage4d6.md) ends at $5536. The PRG includes its load
+word and occupies 13,624 bytes. There are 1,225 bytes free before
+the screen at $5A00. The chip RAM buffers are unchanged from 4d5.
+
+| Address | Purpose |
+|---|---|
+| $4748, $476C, $477D | Actor pose, fetch and DMA descriptor |
+| $4841, $489B, $48A0 | RRB setup, five colour tag steps, Ami |
+| $8330000-$83363FF | FOES 0..49, dogs, crows, reward pot |
+| $8336400-$83383FF | FOES 50..65, eight right and eight left rat poses |
+| $8338400-$8338DFF | FOES 66..70, five guarded RRB pot poses |
+
 # Stage 4d5 memory map
 
 [Stage 4d5](stage4d5.md) ends at $5530. The PRG includes its load

@@ -909,7 +909,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     pot_pixels[(token & 1023)-7+col*8+i%8, row*8-top%8+i//8] = ink
     if mode == 'shake':
         for dx in range(-3, 4):
-            pose = 59 if dx < 0 else 60 if dx else 58
+            pose = 67 if dx < 0 else 68 if dx else 66
             ref = files['FOES'][pose*512:(pose+1)*512]
             pixels = {(232+dx-camera+x, 568-top+y): ref[64+256*(x//8)+8*y+x%8]
                       for x in range(16) for y in range(16)}

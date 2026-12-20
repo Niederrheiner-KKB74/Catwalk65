@@ -1,4 +1,4 @@
-"""Run Stage 4d5 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d6 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -28,7 +28,7 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2
 FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
 ITEMS = (*FISH, *BISCUITS, *YARN)
-FOE_POSES = 63
+FOE_POSES = 71
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
@@ -176,7 +176,7 @@ class Ram(list):
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
-            assert 58 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
+            assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
         elif j == s['foeJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 0 <= pose < FOE_POSES and off == 0 and n == 384 and dst == 0xbc00
@@ -645,7 +645,7 @@ def pot_rrb(image=None):
     x = 2048*half + 232 - left + 7 + shake
     drop = (0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46)
     y = 568 + (56 if broken else drop[max(0, phase-37)]) - (top & ~7)
-    pose = (61 if get('scatter') else 62) if broken else 59 if shake < 0 else 60 if shake else 58
+    pose = (69 if get('scatter') else 70) if broken else 67 if shake < 0 else 68 if shake else 66
     start, fine = divmod(y, 8)
     for row in range(1, 26):
         addr = SCREEN + row*STRIDE + 2*86
@@ -1218,7 +1218,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d5-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d6-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1249,7 +1249,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d5-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d6-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1259,21 +1259,45 @@ def test_animation(preview):
     game_start()
     frame(239, 255)
     seen, reel = set(), []
-    for f in range(144):
+    previous = None
+    contacts = {False: 0, True: 0}
+    for f in range(180):
         frame(255, 255)
-        pose = 50 + 4*(get('dir') == 255) + get('timer')//4 % 4
-        assert not get('foeKind') and get('foeFrame') == pose
+        left = get('dir') == 255
+        pos = rat_x(0)
+        pose = get('foeFrame')
+        assert not get('foeKind') and 50+8*left <= pose < 58+8*left
         seen.add(pose)
         screen = snap(False)
         x, y = rat_x(0)-value16('viewX'), coord('ratY', 0)-value16('viewY')-16
         crop = screen.crop((x, y, x+24, y+16)).tobytes()
         cel = files['FOES'][pose*512:pose*512+384]
         assert all(not ink or ink == pixel for ink, pixel in zip(cel, crop)), (pose, x, y)
-        if preview and f % 2 == 0:
+        # Test the physical contact points, independently of the phase
+        # calculation. The near and far feet swap support together.
+        assert (cel.index(23) % 24 < 12) == left  # eye faces travel
+        feet = crop[14*24:15*24]
+        near, far = feet.index(6), feet.index(25)
+        assert feet.count(6) == feet.count(25) == 3
+        fore = (near < far) == left
+        anchors = (pos+near, pos+far)
+        if previous is not None:
+            old_pos, old_left, old_fore, old_anchors, old_pose = previous
+            if pos == old_pos:
+                assert pose == old_pose
+            elif left == old_left:
+                assert pos-old_pos == (-2 if left else 2)
+                assert pose != old_pose
+                if fore == old_fore:
+                    assert anchors == old_anchors, (pose, anchors, old_anchors)
+                    contacts[left] += 1
+        previous = pos, left, fore, anchors, pose
+        if preview:
             reel.append(colour(screen).resize((640, 400), Image.Resampling.NEAREST))
-    assert seen == set(range(50, 58)), seen
+    assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
+    print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d5-rats.gif', save_all=True, append_images=reel[1:], duration=40, loop=0)
+        reel[0].save('stage4d6-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force the one-column edge case in both halves, including after
     # a retry. Exercise all eight HUD wraps and a high-byte GOTOX.
     for half in (0, 1):
@@ -1297,7 +1321,7 @@ def test_animation(preview):
                 call('streetTokens')
                 call('drawDangerRRB')
                 pot_rrb()
-    print('Eight rat poses, actual FCM pixels, both pot sites and clipped guards OK')
+    print('Sixteen rat poses, actual FCM pixels, both pot sites and clipped guards OK')
 
 
 def street_trip(preview):
@@ -1360,9 +1384,9 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        motion[0].save('stage4d5-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d6-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d5.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d6.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.
@@ -1622,7 +1646,7 @@ def enemy_pixels(i):
     kind, phase = get('foeKind', i), get('foePhase', i)
     left = get('dir', i) == 255
     if not kind:
-        pose = 50 + 4*left + get('timer')//4 % 4
+        pose = 50 + 8*left + ((-1-rat_x(i)//2 if left else rat_x(i)//2) % 8)
         return bytes(192) + files['FOES'][pose*512:pose*512+384]
     if 120 <= phase < 240:
         pose = 31 + (phase//8 % 4) + 4*left + 8*(kind == 2)

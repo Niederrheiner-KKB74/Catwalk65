@@ -1,4 +1,12 @@
-# Stage 4d5 hardware test
+# Stage 4d6 hardware test
+
+Stage 4d remains the hardware baseline. See docs/stage4d6.md.
+Rat steps follow actual travel. Check fixed paw contacts with
+tools/verify.py --preview from build/ after patrol or art changes.
+FOES now has 71 slots. Keep the final five RRB strips in sync
+with the hazard renderer and both display checks.
+
+# Stage 4d5 previous test
 
 Stage 4d remains the hardware baseline. See docs/stage4d5.md.
 Keep screen words 86 through 88 reserved for the RRB hazard after

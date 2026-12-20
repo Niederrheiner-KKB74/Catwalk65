@@ -40,7 +40,8 @@ the two data files and the revised game rules.
 | [4d2](stage4d2.md) | Storefronts, regular storeys, two graded climbs and visible landings. Previous test |
 | [4d3](stage4d3.md) | Walkable roofs, one-platform drops, airborne trellis catches and jumps. Previous test |
 | [4d4](stage4d4.md) | Delayed look down, construction barriers, dry entrances and shop-specific furniture. Previous test |
-| [4d5](stage4d5.md) | RRB flowerpot, persistent shards, rat gait, masonry and lettering. Hardware test |
+| [4d5](stage4d5.md) | RRB flowerpot, persistent shards, rat gait, masonry and lettering. Previous test |
+| [4d6](stage4d6.md) | Rat foot contact tied to patrol distance. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 
