@@ -1,6 +1,8 @@
 # Stage 4d7 - Street life
 
-[Hardware test disk](../releases/stage4d7/CATWALK65.D81) · [Controls and build instructions](../releases/stage4d7/README.md)
+Confirmed on a physical MEGA65 on 2026-12-20 at `94744b6aa2087d0dc2d048c9df3b5ce8418b6e76`.
+
+[Stable disk](../releases/stage4d7/CATWALK65.D81) · [Controls and build instructions](../releases/stage4d7/README.md)
 
 From the first awning, watch the bench outside the bookshop. Two
 pigeons take off six simulation ticks apart. They also react to Ami

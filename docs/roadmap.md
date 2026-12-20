@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 4d](stage4d.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4d7](stage4d7.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -42,7 +42,7 @@ the two data files and the revised game rules.
 | [4d4](stage4d4.md) | Delayed look down, construction barriers, dry entrances and shop-specific furniture. Previous test |
 | [4d5](stage4d5.md) | RRB flowerpot, persistent shards, rat gait, masonry and lettering. Previous test |
 | [4d6](stage4d6.md) | Rat foot contact tied to patrol distance. Previous test |
-| [4d7](stage4d7.md) | Animated street life, shop details and residential facades. Hardware test |
+| [4d7](stage4d7.md) | Animated street life, shop details and residential facades. Confirmed on hardware |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

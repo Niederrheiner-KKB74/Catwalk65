@@ -1,6 +1,6 @@
-# Stage 4d7 hardware test
+# Stage 4d7 stable
 
-Stage 4d remains the hardware baseline. See docs/stage4d7.md.
+Stage 4d7 is confirmed on a physical MEGA65. See docs/stage4d7.md.
 Keep the first 71 FOES poses intact. The ambience frame lists and
 transparent glyphs share the same 64 KiB bank. Check the 43-column
 cache, temporary cells and clip limits with tools/verify.py --ambience
