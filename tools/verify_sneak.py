@@ -159,7 +159,7 @@ def verify():
     assert word('worldX') == 0
     setup(GOAL-1)
     tick(RIGHT)
-    assert get('state') == 2 and word('worldX') == GOAL
+    assert get('state') == 5 and word('worldX') == GOAL
     setup(511)
     tick(DOWN | RIGHT)
     assert get('room') == 1 and word('worldX') == 512

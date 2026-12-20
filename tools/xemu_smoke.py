@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4a1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4b smoke test. Run in build/ after tools/build.py.
 
 --title2 selects the second level. --level2 starts it and presses 1 in play.
 --level-back switches to 2 and back to 1. --collect2 plays three jumps in 2.
@@ -6,6 +6,10 @@
 after walking in Level 2. --loss-title returns to selection after three lives.
 --reselect combines both returns with a 1, 2, 1, 2 sequence in one RUN.
 --exit-level2 and --rerun-level2 exercise BASIC after starting level 2.
+--score-finish checks the Level 1 sign. --advance walks into Level 2
+with right held through loading. --campaign finishes both levels.
+--carry loses a life and a heart before taking the automatic transition.
+--restart enters Level 2 directly and tests the final return to title.
 Allow --wait seconds per disk load.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
@@ -74,8 +78,9 @@ NAP_ROUTES = {'nap': 1089, 'exit-nap': 1089, 'short-nap': 1073, 'wake': 1150,
               'nap-retry': 1996, 'checkpoint': 2096, 'nap-collect': 2016,
               'empty-spot': 448, 'nap-third': 1576}
 LEVEL_ROUTES = {'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
-                'stick-back': (2, 1), 'menu2': (2,), 'reselect': (2, 1, 2),
+                'stick-back': (2, 1), 'menu2': (2,), 'reselect': (2, 1, 2), 'restart': (2,),
                 'exit-level2': (2,), 'rerun-level2': (2,)}
+AUTO = ('advance', 'campaign', 'carry')
 RERUN = ('rerun', 'rerun-level2')
 TITLES = ('title', 'title2', 'level-back', 'stick-back', 'menu2', 'loss-title', 'reselect', *RERUN)
 FOE_ROUTES = {'stun-crow': 266, 'stun-dog': 373, 'return-crow': 414, 'return-dog': 495}
@@ -236,6 +241,15 @@ def play(hwnd, mode):
     key(5, 0x4c)
     time.sleep(.15)
     key(5, 0x4c, True)
+    if mode == 'carry':
+        # Lose one life in the first puddle. Let retry protection expire
+        # at the safe spawn so the first rat takes a heart on the next run.
+        key(6, 0x4d)
+        time.sleep(160/GAME_HZ)
+        key(6, 0x4d, True)
+        time.sleep(750/GAME_HZ)
+        swat(1)
+        time.sleep(2)
     if mode == 'menu2':
         key(6, 0x4d)
         time.sleep(1)
@@ -340,7 +354,7 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('finish', 'score-finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
+    if mode in (*AUTO, 'finish', 'score-finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
         # PAL route, one attack edge every eight ticks. Stop pulsing fire
         # before the door so it cannot start a second game after victory.
         start = time.monotonic()
@@ -348,7 +362,7 @@ def play(hwnd, mode):
         # Jump when Ami reaches x=296 within each 512-pixel section.
         # All three short routes deliberately take the third puddle hit.
         jumps = [148+n*256 for n in range(2 if stop_at_stand else 8)]
-        if mode in ('score-finish', 'restart'):
+        if mode in ('advance', 'campaign', 'score-finish', 'restart'):
             # Collect the first three items and run off the balcony
             # over its puddle. Rejoin the normal route in street 2.
             jumps[:1] = [22, 70, 122]
@@ -356,7 +370,7 @@ def play(hwnd, mode):
             jumps.extend(206+n*256 for n in (2, 5))
         for t in range(780 if stop_at_stand else 2016):
             time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
-            if t % 4 == 0:
+            if t % 4 == 0 and (mode != 'carry' or t >= 96):
                 key(5, 0x4c, bool(t % 8))
             if t in jumps:
                 key(8, 0x48)
@@ -379,6 +393,8 @@ def play(hwnd, mode):
             time.sleep(30/GAME_HZ)
             return
         time.sleep(50/GAME_HZ)
+        if mode in AUTO:
+            return  # Keep right held until after disk I/O.
         key(6, 0x4d, True)
         if mode == 'restart':
             swat(1)  # Return to the title, release and start again.
@@ -465,6 +481,12 @@ def run(args, temp):
                 time.sleep(args.wait)
             if args.mode not in ('title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
                 play(hwnd, args.mode)
+            if args.mode in AUTO:
+                time.sleep(args.wait + 3)
+                send_key(hwnd, 0x66, 0x4d, True)
+                time.sleep(.25)
+                if args.mode == 'campaign':
+                    play(hwnd, 'finish')
             if args.mode.startswith('exit-') or args.mode in RERUN:
                 exit_game(hwnd, args.mode in RERUN)
                 time.sleep(args.wait if args.mode in RERUN else .75)
@@ -480,7 +502,7 @@ def run(args, temp):
 
 
 def check_basic(ram, labels, mode, screen):
-    state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 2,
+    state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 5,
              'exit-loss': 3, 'exit-retry': 4, 'exit-level2': 1}[mode]
     assert ram[labels['state']] == state, 'Unexpected game state before X'
     if mode == 'exit-nap':
@@ -518,6 +540,8 @@ def check_loads(ram, labels, mode):
             pos = screen.find(message, pos+1)
     startup = ['CORE', 'LEVEL1']
     expected = startup + [f'LEVEL{n}' for n in LEVEL_ROUTES.get(mode, ())]
+    if mode in AUTO:
+        expected.append('LEVEL2')
     if mode in RERUN:
         expected += startup
     actual = [name for _, name in sorted(loads)]
@@ -938,7 +962,7 @@ def check_pickups(ram, labels, mode):
     assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
     counts = tuple(get(n) for n in ('score', 'treats', 'yarn'))
     assert counts == (sum(flags[:10]), sum(flags[10:15]), sum(flags[15:])), (counts, flags)
-    if mode in (*TITLES, 'level2', 'restart', 'finish', 'injured', 'timeout', 'start', *FOE_ROUTES):
+    if mode in (*AUTO, *TITLES, 'level2', 'restart', 'finish', 'injured', 'timeout', 'start', *FOE_ROUTES):
         assert counts == (0, 0, 0)
     if mode in ('collect', 'respawn', 'score-finish', *NAP_STOPS):
         assert counts == (2, 0, 1) and flags[0] and flags[8] and flags[15]
@@ -953,7 +977,10 @@ def check_pickups(ram, labels, mode):
 
     fish, treats, yarn = counts
     points, = struct.unpack_from('<H', ram, labels['points'])
-    bonus = points - (100*fish + 300*treats + 200*yarn)
+    carried = {'advance': 700, 'campaign': 700, 'carry': 300}.get(mode, 0)
+    if mode in AUTO:
+        assert points == carried + (300 if mode == 'campaign' else 0), points
+    bonus = points - carried - (100*fish + 300*treats + 200*yarn)
     assert 0 <= bonus <= 300 and bonus % 50 == 0, (points, bonus)
     if mode in ('collect', 'collect2', 'respawn', 'heal', 'retry', 'loss', 'injured', *TITLES, 'level2',
                 'restart', 'timeout', 'play', 'start'):
@@ -974,6 +1001,10 @@ def check_pickups(ram, labels, mode):
         assert not remaining
     elif mode in ('checkpoint', 'nap-collect', 'nap-third', 'respawn'):
         assert 240 <= remaining < 280, 'Retry lost the elapsed time'
+    elif mode in ('advance', 'carry'):
+        assert 275 <= remaining <= 300
+    elif mode == 'campaign':
+        assert 220 <= remaining <= 250
     elif mode in ('finish', 'score-finish'):
         assert remaining == 250, ('Expected 50 whole seconds elapsed', remaining)
     elif mode == 'nap':
@@ -1009,6 +1040,8 @@ def check_pickups(ram, labels, mode):
         if saved:
             expected[31] = MOON
         put(33, clock)
+    elif state == 5:
+        put(1, f'Lvl.1 ZIEL *{points:05d}   WEITER ZU Lvl.2')
     else:
         assert state in (2, 3)
         put(1, 'ZU HAUSE!' if state == 2 else 'OH NEIN!')
@@ -1029,7 +1062,7 @@ def main():
     for mode in ('start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'score-finish', 'loss',
-                 'restart', 'exit-title', 'exit-play', 'loss-title',
+                 *AUTO, 'exit-title', 'exit-play', 'loss-title',
                  'injured', 'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun',
                  'timeout', *LEVEL_ROUTES, *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
@@ -1039,6 +1072,8 @@ def main():
     if args.rom.stat().st_size != 131072:
         parser.error('Expected a 128 KiB MEGA65 ROM')
     level = 1 if args.mode in RERUN else LEVEL_ROUTES.get(args.mode, (1,))[-1]
+    if args.mode in AUTO:
+        level = 2
     files = assets(level)
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
@@ -1070,17 +1105,22 @@ def main():
     check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
                     get('grounded'), get('ducked'))
     assert get('pan') in (0, 1, 255)
-    expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 2, 'score-finish': 2, 'loss': 3,
+    expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 5, 'score-finish': 5, 'campaign': 2, 'loss': 3,
                       'retry': 4, 'timeout': 4, 'nap-retry': 4}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'loss':
         assert get('lives') == 0
+    elif args.mode == 'carry':
+        assert get('lives') == 2 and get('hp') == 8
     else:
         retry = args.mode in ('retry', 'respawn', 'nap-retry', 'timeout', *NAP_RESTARTS)
         assert get('lives') == (2 if retry else 3)
     assert 0 < get('hp') <= 9 if expected_state not in (3, 4) else get('hp') == 0
-    if args.mode in ('finish', 'score-finish'):
+    if args.mode in ('finish', 'score-finish', 'campaign'):
         assert world_x == GOAL and get('room') == 7 and camera == RIGHT and get('hp') > 0
+    if args.mode in ('advance', 'carry'):
+        assert not world_x and not camera and top == BOTTOM
+        assert not get('blockedKeys') and not get('attack') and not get('jumping')
     if args.mode in (*TITLES, 'restart', 'start', 'level2'):
         assert camera == get('room') == world_x == 0 and top == BOTTOM
         assert get('hp') == 9 and get('score') == 0 and word('feet') == GROUND

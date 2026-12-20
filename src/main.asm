@@ -14,6 +14,8 @@
 .const START_LIVES = 3
 .const ENERGY = 9
 .const RETRY = 4
+.const NEXT_LEVEL = 5
+.const NEXT_FRAMES = 125        // 2.5 seconds on PAL
 .const PICKUPS = 24             // 23 items and one reserved flag
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
@@ -59,6 +61,8 @@ end: .word 0
 start:
  // KERNAL disk access must finish before the game takes over IRQs and the CIA.
  cld
+ lda #0                      // RUN after X or a failed switch always starts fresh
+ sta state
  jsr load_stage2
  bcc game_start
  rts
@@ -194,11 +198,8 @@ game_start:
  jsr initAmi
  jsr initCache
  jsr initDepth
- jsr reset
- lda #28                      // Require fresh left/right/fire after disk I/O
- sta last
+ jsr beginRound
  lda #0
- sta state
  sta keys
  sta menuRequest
  sta edge
@@ -247,6 +248,15 @@ loop:
  eor potIdle
  ora keys
  sta keys
+ // A control held through the automatic load must be released once.
+ // Other buttons are immediately available, even if right stays down.
+ lda blockedKeys
+ beq !+
+ and keys
+ sta blockedKeys
+ eor keys
+ sta keys
+!:
  jsr palFrame
  jsr render
  lda resumeDisplay
@@ -284,32 +294,60 @@ selectWithStick:
 // M during play or a retry, or fire after an ending. Reuse the
 // resident level and blank the screen while the viewport is rebuilt.
 returnTitle:
+ lda currentLevel             // M can also cancel the pending switch
+ sta requestedLevel
  lda #0
  sta $d011
  lda #$1b
  sta resumeDisplay
- jsr reset
- lda #28
- sta last
  lda #0
  sta state
  sta menuRequest
  sta edge
+beginRound:
+ // The PRG survives the KERNAL calls. Only the automatic switch leaves
+ // state at NEXT_LEVEL. Direct selection and returnTitle start a new run.
+ lda state
+ cmp #NEXT_LEVEL
+ beq !carry+
+ jsr reset
+ lda #28
+ sta last
+ lda #0
+ sta blockedKeys
+ sta state
+ rts
+!carry:
+ lda hp
+ pha
+ jsr resetLevel
+ pla
+ sta hp
+ lda #63
+ sta blockedKeys
+ lda #0
+ sta last
  rts
 menuRequest: .byte 0
+blockedKeys: .byte 0
+nextDelay: .byte 0
 
-// Only a new game clears the collection. Lives include the one in play.
+// Lives and points belong to the run. The clock, items and basket
+// belong to a level. A retry enters spawn below and keeps both sets.
 reset:
- jsr startClock
  lda #START_LIVES
  sta lives
  lda #0
+ sta points
+ sta points+1
+resetLevel:
+ jsr startClock
+ lda #0
+ sta nextDelay
  sta room
  sta score
  sta treats
  sta yarn
- sta points
- sta points+1
  // The single saved flag immediately follows the collectible flags.
  ldx #PICKUPS
 !clearLoot:
@@ -379,9 +417,22 @@ spawn:
 #import "pace.asm"
 
 tick:
+ lda state
+ cmp #NEXT_LEVEL
+ bne !normal+
+ // Menu ticks run every PAL frame. Leave disk I/O to the top-level
+ // loop so a failed load can still return on the original SYS stack.
+ lda #0
+ sta edge
+ dec nextDelay
+ bne !wait+
+ lda #2
+ sta requestedLevel
+!wait:
+ rts
+!normal:
  // A retry only responds to a fresh press. Consume other input without
  // advancing the patrols, animation or camera while the prompt is up.
- lda state
  cmp #RETRY
  bne !active+
  lda edge
@@ -578,7 +629,14 @@ readMsg:
  beq !playing+
  cmp #RETRY
  beq !retry+
- ldy #26                     // Win or loss
+ cmp #NEXT_LEVEL
+ bne !result+
+ inc HUD+5                   // v and l in both level labels
+ inc HUD+7
+ inc HUD+65
+ inc HUD+67
+!result:
+ ldy #26                     // Level complete, win or loss
  jsr drawPoints
  jmp !wrapStart+
 !playing:
@@ -864,8 +922,8 @@ levelSum:       .word 0
 #import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
-msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg
-msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg
+msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg,<nextMsg
+msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg,>nextMsg
 // Both poses stay resident after loading. Read the non-empty band directly.
 .const RAT_PIXELS = $8000+24*CW_RAT_TOP
 .if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }

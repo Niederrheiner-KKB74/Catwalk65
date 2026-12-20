@@ -68,7 +68,7 @@ def verify():
         raise AssertionError(f'No return to {pc:04x}, stopped at {cpu.pc:04x}')
 
     # Reuse the same program and snapshot area, as with RUN after X.
-    for mode in range(5):  # Title, playing, home, game over, retry
+    for mode in range(6):  # Title, play, home, game over, retry, level clear
         for key in (b'xX12' if mode in (0, 2, 3) else b'xX'):
             expected = {a: (a*23 + mode*31 + key + (a >> 8)) & 255 for a in SAVED}
             expected[0xd011] = 0x1b
@@ -78,7 +78,7 @@ def verify():
             list.__setitem__(m, 0xd011, 0x9b)  # Includes live raster high bit.
             m.keys = list(b'xY')
             cpu.pc = s['game_start']
-            initial_sp = cpu.sp = 0x7f + 32*mode
+            initial_sp = cpu.sp = 0x5f + 32*mode
             cpu.stPushWord(0xffe)  # Simulated SYS calling frame.
             until(s['system_save'])
             assert cpu.p & cpu.INTERRUPT
@@ -158,7 +158,7 @@ def verify():
                 assert m[s['requestedLevel']] == chosen
                 assert bool(cpu.p & cpu.CARRY) == (chosen != level)
     print('Level selection guards, resume and disk error returns OK')
-    print('SYS return passed for X and x in all five states, including held keys.')
+    print('SYS return passed for X and x in all six states, including held keys.')
 
 
 if __name__ == '__main__':

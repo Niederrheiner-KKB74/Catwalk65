@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4b test build](releases/stage4b)** | [CATWALK65.D81](releases/stage4b/CATWALK65.D81) | [Level transition and hardware checklist](docs/stage4b.md)
+
 **[Stage 4a1 stable](releases/stage4a1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a1-stable/releases/stage4a1/CATWALK65.D81) | [Controls and hardware checklist](docs/stage4a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/68b9a18201ff5787b50f7f256b9118905cb0385e)
 
 **[Stage 4a test build](releases/stage4a)** | [Download CATWALK65.D81](releases/stage4a/CATWALK65.D81) | [Level selection and hardware checklist](docs/stage4a.md) | [Roadmap](docs/roadmap.md)
@@ -36,9 +38,19 @@
 
 **[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
-Guide Ami home through one continuous level at sunset. Follow the
+Guide Ami home through two levels at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at the
 far end opens with any number of collectibles.
+
+## Stage 4b - From BACKSTUBE to BLUMEN
+
+Reach the first heart door to continue automatically. Keep the disk in
+drive 8. Level 2 starts with the same lives, hearts and points, a fresh
+five-minute clock and a new basket. Release any held controls once.
+The second door shows the final score. Choose Level 2 on the title
+to practise it with a fresh score and full health.
+
+![Level 1 complete with 700 points](docs/img/stage4b-score-finish.png)
 
 ## Stage 4a1 - Choose a level
 
@@ -53,8 +65,7 @@ to start. Each switch reads only the selected level file.
 ![Ami at the flower shop with Level 2 selected](docs/img/stage4a1-title2.png)
 
 Level 2 reuses the route with different shopfronts, pickups and enemies.
-Both levels use the [Stage 3j rules](docs/stage3j.md). Automatic transitions
-and carrying progress forward are planned for Stage 4b.
+Both levels use the [Stage 3j rules](docs/stage3j.md).
 
 ## Stage 3j - One level, one basket, five minutes
 
@@ -356,7 +367,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4a1 tests from build as described in [the test notes](docs/stage4a1.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4b tests from build as described in [the test notes](docs/stage4b.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

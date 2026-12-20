@@ -290,7 +290,11 @@ def tables(out, level):
         'retryMsg': ' ax2   WEITER MIT FEUER *00000   0:00   ',
     }
     text = bytearray()
-    lines = ['.label HEART = 60']
+    # Store the intermission row in the PRG. CORE and both CWLV files
+    # stay byte-identical to the hardware-confirmed Stage 4a1 version.
+    advance = ' Lvl.1 ZIEL *00000   WEITER ZU Lvl.2    '
+    assert len(advance) == 40
+    lines = ['.label HEART = 60', 'nextMsg: .byte ' + ','.join(str(glyph[c]) for c in advance)]
     for label, row in rows.items():
         assert len(row) == (10 if label == 'msg4' else 40)
         lines.append(f'.label {label} = ACTOR_BASE+{len(text)}')

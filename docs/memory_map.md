@@ -1,3 +1,33 @@
+# Stage 4b memory map
+
+[Stage 4b](stage4b.md) keeps the 4a1 chip and Attic slots, CWLV files
+and zero-page usage. The 11,100-byte PRG includes its load address.
+It ends at $4B5A, leaving 3,749 bytes before $5A00.
+
+| Address | Purpose |
+|---|---|
+| $2001-$200C, $2010-$20A1 | BASIC stub, file names and loader messages |
+| $2100, $210C, $2115 | SYS, switch level, initialise graphics |
+| $2265, $22E1, $2303 | Frame loop, stick selection, return to title |
+| $231E | beginRound chooses between a new run and automatic entry |
+| $234C, $234D, $234E | Menu request, held control mask, PAL frames until switch |
+| $234F, $235C, $2378 | Reset run, reset level, spawn |
+| $240F, $2522, $2578 | PAL frame, tick, simulation update |
+| $31FD, $33B6 | Render, draw title |
+| $3724-$3733, $3734-$376B | CWLV prefix and member descriptors |
+| $376C-$379B, $379C-$37BA | Climbing lanes and pickup chains |
+| $37BB-$3816 | Pickup coordinates |
+| $3817-$38A6, $38A7-$38B6 | Enemy coordinates, limits and kinds. Mutable ratY at $3877 |
+| $38B7-$38B8, $38B9-$38E0, $38E1-$38F7 | Header checksum, next level message, pickup tile offsets |
+| $4146, $417F | Keyboard poll and return to BASIC |
+| $425A, $425C, $4260, $4261-$4262 | State (5 during transition), energy, lives and points |
+| $4263-$4264, $4265, $4296 | Remaining seconds, subsecond counter, POTX idle value |
+| $42CA, $42E2 | Warm selection and cold load |
+| $47CE-$47CF, $47D0-$47DF | Requested and active levels, expected prefix |
+| $47E0-$4A86 | Header reader and validation, collision check at $4930 |
+| $4A87-$4AD1, $4AD2-$4B49 | Five CORE and eight level descriptors |
+| $4B4A-$4B5A | Checksum error message |
+
 # Stage 4a1 memory map
 
 [Stage 4a1](stage4a1.md) keeps the 4a CWLV format and all chip and

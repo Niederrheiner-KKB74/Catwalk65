@@ -38,7 +38,16 @@
  lda feet+1
  cmp #>GROUND
  bne !air+
+ lda currentLevel
+ cmp #1
+ bne !home+
+ lda #NEXT_FRAMES
+ sta nextDelay
+ lda #NEXT_LEVEL
+ bne !finished+
+!home:
  lda #2
+!finished:
  sta state
  lda #60
  jmp beep

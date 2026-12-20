@@ -1,4 +1,4 @@
-"""Run Stage 4a from build/ with py65 and an independent pixel reference.
+"""Run Stage 4b from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -398,7 +398,9 @@ def expected_hud():
         assert len(title) == 40
         return tuple(hud_words[c] for c in title)
     points = value16('points')
-    if state in (2, 3):
+    if state == 5:
+        line = f' Lvl.1 ZIEL *{points:05d}   WEITER ZU Lvl.2    '
+    elif state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
         line = f' {result:10} *{points:05d} FEUER ZUM TITEL      '
     else:
@@ -770,13 +772,13 @@ def test_hud_edge():
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
     m[0x57fc0:0x58000] = awning
-    for state in range(5):
+    for state in range(6):
         setup(1168, 1024, 56)
         set_word('feet', 192)
         m[s['state']] = state
         m[s['rested']] = 1
-        set_word('points', (0, 12350, 65535, 4300, 4050)[state])
-        set_word('timeLeft', (300, 299, 128, 0, 59)[state])
+        set_word('points', (0, 12350, 65535, 4300, 4050, 12345)[state])
+        set_word('timeLeft', (300, 299, 128, 0, 59, 250)[state])
         if state in (3, 4):
             m[s['lives']], m[s['hp']] = (0 if state == 3 else 2), 0
         for fy in range(8):
@@ -831,7 +833,7 @@ def test_hud_edge():
             exposed += 1
     assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
     assert exposed >= 119
-    print(f'Five HUDs, scores through 65535, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+    print(f'Six HUDs, scores through 65535, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
 
 
 def test_fire2():
@@ -937,7 +939,7 @@ def nap_trip(preview):
         step()
     assert not get('hurt') and rrb() == 0
     if preview:
-        frames[0].save('stage4a-nap.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4b-nap.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'{step.number} PAL frames through midpoint, four sleeping poses, timeout and checkpoint OK')
 
@@ -983,7 +985,7 @@ def life_trip(preview):
         capture(f)
     assert not get('hurt') and get('hp') == 9
     if preview:
-        frames[0].save('stage4a-retry.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4b-retry.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'PAL damage at frames {hits}, frozen retry, two lives and nine fresh hearts OK')
 
@@ -1015,7 +1017,7 @@ def pickup_trip(preview):
     assert value16('points') == 400
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage4a.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4b.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('235 PAL frames through two fish and yarn with all hearts and 00100, 00200, 00400 points OK')
 
@@ -1286,7 +1288,7 @@ for x in range(0, goal, 2):
     jump = local == 300 or (block in (2, 5) and local == 408)
     tick(8 | (16 if x % 18 == 0 else 0) | int(jump))
     assert value16('worldX') == x+2, (x, value16('feet'))
-assert get('state') == 2 and get('hp') == 9 and not get('score')
+assert get('state') == 5 and get('hp') == 9 and not get('score')
 assert camera() == RIGHT and any(rat_x(i) == 65535 for i in range(16))
 
 
@@ -1298,6 +1300,11 @@ def restart():
     check_hud()
     prior = m.tile_count
     cpu.pc = s['loop']
+    if get('state') == 5:
+        frame(239, 255)
+        assert get('state') == 5 and get('nextDelay') == 123
+        m[s['menuRequest']] = 5  # M cancels the intermission
+        m.last_rect = None
     frame(239, 255)
     assert m.tile_count == prior + 41*24
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
@@ -1377,7 +1384,7 @@ for room in range(8):
             views.paste(colour(snap()), (320*(room % 2), 200*(room//2)))
             assert get('got', room) and get('hp') == 9
     assert get('score') == room+2+int(room >= 4) and get('hp') == 9
-assert get('state') == 2 and camera() == RIGHT
+assert get('state') == 5 and camera() == RIGHT
 call('render')
 check_hud()
 views.save('Street.png')

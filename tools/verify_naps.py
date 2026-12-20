@@ -5,7 +5,7 @@ from verify_loader import assets, install_level, symbols
 
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
-PLAY, HOME, LOST, RETRY = 1, 2, 3, 4
+PLAY, NEXT, LOST, RETRY = 1, 5, 3, 4
 SECTION, GROUND, BASKET, GOAL = 512, 744, 2048, 4048
 
 
@@ -238,12 +238,12 @@ def verify():
     check_spawn(BASKET, 2)
     assert word('timeLeft') == 300 and not get('subSecond')
 
-    # A new game always clears the saved position after either ending.
-    for ending in (HOME, LOST):
+    # M during the intermission or fire after loss clears the basket.
+    for ending in (NEXT, LOST):
         start()
         place(BASKET)
         tick(DOWN, 32)
-        if ending == HOME:
+        if ending == NEXT:
             place(GOAL-2)
             tick(RIGHT)
         else:
@@ -252,6 +252,9 @@ def verify():
             tick()
         assert get('state') == ending
         tick(FIRE1)
+        if ending == NEXT:
+            assert get('state') == NEXT
+            call('returnTitle')
         assert get('state') == 0 and not get('rested')
         tick()
         tick(FIRE1)
@@ -272,10 +275,12 @@ def verify():
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
         tick(run_keys(x))
-    assert get('state') == HOME and get('hp') == 9 and get('lives') == 3
+    assert get('state') == NEXT and get('hp') == 9 and get('lives') == 3
     assert get('rested') == 1
     tick()
     tick(FIRE1)
+    assert get('state') == NEXT and get('rested')
+    call('returnTitle')
     assert get('state') == 0 and not get('rested')
     tick()
     tick(FIRE1)
@@ -320,7 +325,7 @@ def verify():
     assert word('worldX') == BASKET+320 and not get('napTicks')
     retry_at(BASKET, 1)
     walk_to(GOAL)
-    assert get('state') == HOME and get('lives') == 1 and get('score') == 1
+    assert get('state') == NEXT and get('lives') == 1 and get('score') == 1
     assert bytes(ram[terrain]) == files['L1COL']
     print('PAL route through a fish, both retry points and the heart door OK')
 

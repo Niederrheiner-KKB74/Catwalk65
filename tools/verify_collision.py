@@ -322,7 +322,7 @@ def verify():
         setup(GOAL-2, feet)
         tick(RIGHT)
         assert word('worldX') == (GOAL if feet == GROUND else GOAL-2)
-        assert get('state') == (2 if feet == GROUND else 1)
+        assert get('state') == (5 if feet == GROUND else 1)
     assert bytes(ram[terrain]) == collision
     print('Fish and heart door check full world heights, L1COL intact')
 

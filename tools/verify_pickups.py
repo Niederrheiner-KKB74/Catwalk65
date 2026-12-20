@@ -44,6 +44,7 @@ LAUNCHES = (
 
 def verify(level, slots):
     print(f'LEVEL{level}')
+    ending = 5 if level == 1 else 2
     files, s = assets(level), symbols()
     cpu = MPU()
     ram = cpu.memory
@@ -124,7 +125,7 @@ def verify(level, slots):
     hud = 0x9f02
     totals = [*range(0, 4101, 50), 9, 10, 99, 100, 255, 256, 999, 1000,
               9999, 10000, 32767, 32768, 65534, 65535]
-    for template, offset in (('msg1', 46), ('retryMsg', 50), ('msg2', 26), ('msg3', 26)):
+    for template, offset in (('msg1', 46), ('retryMsg', 50), ('msg2', 26), ('msg3', 26), ('nextMsg', 26)):
         row = bytearray([0xa5]*80)
         row[::2] = bytes(ram[s[template]:s[template]+40])
         assert row[offset-2] == 28 and row[offset:offset+10:2] == digits[:1]*5
@@ -204,9 +205,12 @@ def verify(level, slots):
         assert not ram[0xd401]
     place(GOAL-2, GROUND)
     tick(RIGHT)
-    assert get('state') == 2 and get('hp') == 9 and word('points') == 4100
+    assert get('state') == ending and get('hp') == 9 and word('points') == 4100
     check(set(range(23)))
     tick(SWAT)
+    if level == 1:
+        assert get('state') == 5
+        call('returnTitle')
     assert get('state') == 0 and word('worldX') == 0
     tick()
     tick(SWAT)
@@ -259,7 +263,7 @@ def verify(level, slots):
         check({i for i, (sector, _, _) in enumerate(slots) if sector <= room})
         finish_sector(room)
         collection.append(ticks-begin)
-    assert get('state') == 2 and get('hp') == 9 and word('points') == 4200
+    assert get('state') == ending and get('hp') == 9 and word('points') == 4200
     check(set(range(23)))
     print('Home with all 23 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
@@ -270,7 +274,7 @@ def verify(level, slots):
         begin = ticks
         finish_sector(room)
         pavement.append(ticks-begin)
-    assert get('state') == 2
+    assert get('state') == ending
     check(set())
     assert bytes(ram[terrain]) == files['L1COL']
     print('Home with no pickups and unchanged collision map OK')

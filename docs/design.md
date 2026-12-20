@@ -1,3 +1,22 @@
+# Stage 4b - A run across two levels
+
+The first door enters NEXT_LEVEL. Each PAL frame counts down one of
+125 ticks. Ami, the camera, enemies and clock stay still. The HUD shows
+the run score and the next destination. M can still abandon the run.
+At zero, the main loop requests LEVEL2 through the existing loader.
+This keeps disk access out of the simulation and preserves the SYS
+return path on error. CORE stays in Attic RAM.
+
+Only NEXT_LEVEL selects the carry path in beginRound. resetLevel clears
+pickups and the basket, sets the clock to 300 and spawns Ami at the
+entrance. Lives and the 16-bit score survive. The caller saves energy
+across spawn and restores it before rendering. Each held control becomes
+available on its own first release. The title's POTX calibration survives.
+
+The second door ends the run. Returning to the title, selecting a level
+manually and starting again from BASIC all use a fresh run. See the
+[transition tests](stage4b.md) and [memory map](memory_map.md).
+
 # Stage 4a1 - Return to level selection
 
 The title shows both levels. The gold score star marks currentLevel.
