@@ -1,4 +1,4 @@
-"""Run Stage 4d4 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d5 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -28,7 +28,7 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2
 FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
 ITEMS = (*FISH, *BISCUITS, *YARN)
-FOE_POSES = 51
+FOE_POSES = 63
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
@@ -164,7 +164,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -174,10 +174,13 @@ class Ram(list):
             assert n in (2, 80, 82) and dst == 0x7c00
             assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
+        elif j == s['potJob']:
+            pose, off = divmod(src-0x8330000, 512)
+            assert 58 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
         elif j == s['foeJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 0 <= pose < FOE_POSES and off == 0 and n == 384 and dst == 0xbc00
-            if pose >= 47:
+            if 47 <= pose < 50:
                 assert pose == self[s['actionPose']]
             else:
                 assert pose == self[s['foeFrame']+self[s['index']]]
@@ -216,7 +219,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -233,7 +236,7 @@ class Ram(list):
             dst = self.word(j+12) - 0x2000
             if j == s['amiColorJob']:
                 row, offset = divmod(dst, STRIDE)
-                assert 1 <= row <= 25 and offset in (0, 44*2, 89*2, 94*2)
+                assert 1 <= row <= 25 and offset in (0, 44*2, 86*2, 89*2, 94*2)
             else:
                 assert dst == 0
             count, colour = (PAGE_BYTES, 0) if j == s['clear'] else (1, 0x90)
@@ -632,6 +635,44 @@ def backdrop_rows(left, top):
 print('49,152 world cells decoded, 2h1 art for Ami, rats, sky and town preserved')
 
 
+def pot_rrb(image=None):
+    """Check all three words, including clipped rows and the wrapped HUD."""
+    left, top, _, _ = displayed()
+    phase = get('potPhase')
+    half = int(left >= 1792)
+    broken = phase == 48 or (not phase and get('spent', half))
+    shake = (0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1)[(phase-1) % 12] if 1 <= phase <= 36 else 0
+    x = 2048*half + 232 - left + 7 + shake
+    drop = (0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46)
+    y = 568 + (56 if broken else drop[max(0, phase-37)]) - (top & ~7)
+    pose = (61 if get('scatter') else 62) if broken else 59 if shake < 0 else 60 if shake else 58
+    start, fine = divmod(y, 8)
+    for row in range(1, 26):
+        addr = SCREEN + row*STRIDE + 2*86
+        words = unpack('<3H', bytes(m[addr:addr+6]))
+        part = row-start
+        if not (-8 <= x < 327 and 0 <= part <= 2):
+            assert words == (0x113f, 0x16a3, 0x16a3), (row, words, x, y)
+            continue
+        clipped = x < 0
+        token = 0x1000 | fine << 13 | (x+8*clipped)
+        pair = (0x275+part, 0x16a3) if clipped else (0x271+part, 0x275+part)
+        assert words == (token, *pair), (phase, words, x, y)
+        for i, word in enumerate(pair, int(clipped)):
+            if word == 0x16a3:
+                continue
+            src = word*64-8*fine
+            ref = pose*512+src-0x9c00
+            expected = files['FOES'][ref:ref+64]
+            if row == 1:
+                cut = (top % 8)*8
+                expected = bytes(cut)+expected[cut:]
+            assert bytes(m[src:src+64]) == expected, (phase, pose, row, top)
+            if image is not None:
+                tile = Image.frombytes('L', (8, 8), expected)
+                image.paste(tile, (x-7+8*i, row*8-top%8), tile.point(alpha))
+
+
 def rrb(image=None):
     """Decode the four emitted rows, including the leading/trailing guard pixels."""
     left, top, feet, dx = displayed()
@@ -711,6 +752,7 @@ def snap(render=True):
                 glyph = glyph.crop((0, fy, 8, 8))
             image.paste(glyph, (col*8-fx, row*8-(fy if row != 1 else 0)), glyph.point(alpha))
 
+    pot_rrb(image)
     rrb(image)
     return image
 
@@ -742,7 +784,7 @@ def game_start():
     attributes = bytearray(PAGE_BYTES)
     attributes[0] = 0x90
     for row in range(1, 26):
-        for slot in (0, 44, 89, 94):
+        for slot in (0, 44, 86, 89, 94):
             attributes[row*STRIDE+2*slot] = 0x90
     attributes[STRIDE+FG-2:STRIDE+FG] = bytes([0x98, 255])
     assert m.colour == attributes, 'Wrong GOTOX colours'
@@ -1176,7 +1218,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d4-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d5-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1207,12 +1249,57 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d4-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d5-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
+def test_animation(preview):
+    game_start()
+    frame(239, 255)
+    seen, reel = set(), []
+    for f in range(144):
+        frame(255, 255)
+        pose = 50 + 4*(get('dir') == 255) + get('timer')//4 % 4
+        assert not get('foeKind') and get('foeFrame') == pose
+        seen.add(pose)
+        screen = snap(False)
+        x, y = rat_x(0)-value16('viewX'), coord('ratY', 0)-value16('viewY')-16
+        crop = screen.crop((x, y, x+24, y+16)).tobytes()
+        cel = files['FOES'][pose*512:pose*512+384]
+        assert all(not ink or ink == pixel for ink, pixel in zip(cel, crop)), (pose, x, y)
+        if preview and f % 2 == 0:
+            reel.append(colour(screen).resize((640, 400), Image.Resampling.NEAREST))
+    assert seen == set(range(50, 58)), seen
+    if preview:
+        reel[0].save('stage4d5-rats.gif', save_all=True, append_images=reel[1:], duration=40, loop=0)
+    # Force the one-column edge case in both halves, including after
+    # a retry. Exercise all eight HUD wraps and a high-byte GOTOX.
+    for half in (0, 1):
+        m[s['potPage']] = 8*half
+        for spent in (0, 1):
+            m[s['spent']+half] = spent
+            call('resetFalls')
+            offsets = list(range(228, 250))
+            if half:
+                offsets.append(-40)
+            for offset in offsets:
+                left = 2048*half+offset
+                top = 560+offset%8
+                for field in ('viewX', 'camera'):
+                    set_word(field, left)
+                for field in ('viewY', 'cameraY'):
+                    set_word(field, top)
+                m[s['phase']] = 0
+                set_word('coarseY', top & ~7)
+                m[s['fineY']] = top%8
+                call('streetTokens')
+                call('drawDangerRRB')
+                pot_rrb()
+    print('Eight rat poses, actual FCM pixels, both pot sites and clipped guards OK')
+
+
 def street_trip(preview):
     """Check moving pot composites, the entire fold and the look-down return."""
     from xemu_smoke import projected_objects, street_keys
@@ -1220,10 +1307,12 @@ def street_trip(preview):
     verify_perf.check_raster(sys.modules[__name__])
     test_hud_edge()
     test_fire2()
+    test_animation(preview)
     trellis_trip(preview)
     wall_trip(False)
     wall_trip(False, delay=11)
     frames = []
+    motion = []
     for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 810)):
         game_start()
         frame(239, 255)
@@ -1241,10 +1330,13 @@ def street_trip(preview):
             frame(255-keys, 255)
             left, top, paws, _ = displayed()
             rrb()
+            pot_rrb()
             if mode == 'gate':
                 phases.add(get('escapeStep'))
             else:
                 phases.add(get('potPhase') if mode in ('pot', 'miss') else get('rewardPhase'))
+            if preview and mode == 'miss' and 65 <= t and f % 5 != 4:
+                motion.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
             if t % 8 and not (120 <= t <= 134 or 674 <= t <= 690 or 305 <= t <= 325):
                 continue
             overlays = projected_objects(m, s, left, top)
@@ -1268,7 +1360,9 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        frames[0].save('stage4d4.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        motion[0].save('stage4d5-pot.gif', save_all=True, append_images=motion[1:],
+                       duration=[30]*(len(motion)-1)+[850], loop=0)
+        frames[0].save('stage4d5.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.
@@ -1528,7 +1622,8 @@ def enemy_pixels(i):
     kind, phase = get('foeKind', i), get('foePhase', i)
     left = get('dir', i) == 255
     if not kind:
-        return rats[left]
+        pose = 50 + 4*left + get('timer')//4 % 4
+        return bytes(192) + files['FOES'][pose*512:pose*512+384]
     if 120 <= phase < 240:
         pose = 31 + (phase//8 % 4) + 4*left + 8*(kind == 2)
     elif phase == 240:
@@ -1689,8 +1784,8 @@ for i, phases in [(2, (0, 0, 1, 4, 16, 20, 24, 28)), (1, (0, 1, 16, 18, 20, 22, 
                 set_word('camera', home-196+offset)
                 compare()
                 seen_foes.add((get('foeFrame', i), offset))
-assert len(seen_foes) == FOE_POSES*8
-print(f'All {FOE_POSES} enemy poses at eight pixel offsets match the source across DMA and FCM')
+assert len(seen_foes) == 47*8
+print('All 47 dog and crow poses at eight pixel offsets match the source across DMA and FCM')
 
 # Read the actual tiles at every pickup, then remove it without moving
 # the camera. Include both edges, the HUD seam and the last partial row.

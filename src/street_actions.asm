@@ -2,6 +2,7 @@
 // at a time. Both sites are well clear of the seam and the checkpoint.
 .if (COLLISION+CW_LEN_COL > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
 escapeStep: .byte 0,0
+scatter: .byte 0
 potPhase: .byte 0              // 0 ready, 1..36 warning, 37..47 drop, 48 broken
 spent: .byte 0,0              // set on release, never cleared by spawn
 covered: .byte 1,1
@@ -32,6 +33,7 @@ resetFalls:
 !clear:
  lda #0
  sta potPhase
+ sta scatter
  sta rewardPhase
  rts
 
@@ -189,6 +191,9 @@ fallingPot:
  beq !arm+
  cmp #48
  bne !active+
+ lda scatter
+ beq !done+
+ dec scatter
 !done:
  rts
 !arm:
@@ -228,6 +233,12 @@ fallingPot:
 !active:
  inc potPhase
  lda potPhase
+ cmp #48
+ bne !+
+ lda #5
+ sta scatter
+ rts
+!:
  cmp #37
  bcc !done-
  bne !fall+
@@ -267,8 +278,7 @@ fallingPot:
  cmp #96
  bcs !clear+
 !hit:
- lda #48
- sta potPhase
+ // Hurt immunity covers the rest of the fall. Break at the awning.
  jmp damage
 !clear:
  rts
@@ -283,6 +293,8 @@ piece: .byte 0
 part: .byte 0
 firstPiece: .byte 0
 drawStreetActions:
+ lda #$ff
+ sta potPage
  lda viewX+1
  and #7
  cmp #2
@@ -411,6 +423,7 @@ drawPiece:
 drawPots:
  // Includes the west approach to the next half.
  sta actionPage
+ sta potPage
  lsr
  lsr
  lsr
@@ -418,7 +431,15 @@ drawPots:
  ldy rewardPhase
  bne !fall+
  lda covered,x
- beq !danger+
+ bne !whole+
+ // Leave the two shards on either side of the collectible.
+ lda #132
+ sta actionX
+ lda #<472
+ sta actionY
+ lda #49
+ bne !pose+
+!whole:
  lda #132
  sta actionX
  jmp !height+
@@ -429,7 +450,7 @@ drawPots:
  bcc !height+
  lda #<472
  sta actionY
- lda #50
+ lda #48
  bne !pose+
 !height:
  lda potFall,y
@@ -443,62 +464,6 @@ drawPots:
  // Reuse the distant actor's 4x3 cell window.
  ldy #$75
  sty base
- jsr drawPot
-!danger:
- lda potPhase
- cmp #48
- bcs !done+
- cmp #37
- bcs !active+
- ldx actionPage
- beq !first+
- ldx #1
-!first:
- ldy spent,x
- bne !done+
-!active:
- ldx #0
- ldy #47
- cmp #37
- bcs !drop+
- cmp #0
- beq !steady+
- lsr
- lsr
- and #1
- tay
- iny
- tya
- clc
- adc #47
- tay
-!steady:
- lda #228
- cpy #48
- bne !right+
- lda #226
-!right:
- cpy #49
- bne !place+
- lda #230
-!place:
- sta actionX
- lda potFall,x
- clc
- adc #<560
- sta actionY
- lda #2
- sta actionY+1
- lda #$9b
- sta base
- tya
- jmp drawPot
-!drop:
- sbc #37
- tax
- jmp !steady-
-!done:
- rts
 drawPot:
  sta actionPose
  lda actionX
@@ -519,4 +484,183 @@ drawPot:
  jsr fetchPose
  jmp actor
 !done:
+ rts
+
+// Stage 4d5. Two independently guarded 8x16 columns before Ami.
+// Poses 58..62 start and end each strip with a zero glyph.
+potPage: .byte 0
+potToken: .word 0
+potPart: .byte 0
+potClip: .byte 0
+potJob: FromAttic(FOE_SOURCE,$9c00,512)
+potShake: .byte 0,1,2,3,2,1,0,-1,-2,-3,-2,-1
+
+drawDangerRRB:
+ lda potPage
+ bmi !done+
+ lsr
+ lsr
+ lsr
+ tax
+ ldy #58
+ lda #232+BIAS
+ sta potToken
+ lda potPhase
+ beq !idle+
+ cmp #48
+ beq !broken+
+ cmp #37
+ bcs !drop+
+ sec
+ sbc #1
+!loop:
+ cmp #12
+ bcc !shake+
+ sbc #12
+ jmp !loop-
+!shake:
+ tax
+ lda potShake,x
+ beq !rest+
+ bmi !tilt+
+ iny
+!tilt:
+ iny
+ clc
+ adc potToken
+ sta potToken
+ bne !rest+
+!idle:
+ lda spent,x
+ beq !rest+
+!broken:
+ ldy #62
+ lda scatter
+ beq !+
+ dey
+!:
+ lda #56
+ bne !height+
+!drop:
+ sbc #37
+ tax
+ lda potFall,x
+ jmp !height+
+!rest:
+ lda #0
+!height:
+ clc
+ adc #<568
+ sec
+ sbc coarseY
+ sta potPart
+ lda #>568
+ sbc coarseY+1
+ bne !done+
+ lda potPart
+ cmp #208
+ bcc !screen+
+!done:
+ rts
+!screen:
+ ldx #0
+ stx potClip
+ sec
+ lda potToken
+ sbc viewX
+ sta potToken
+ lda potPage
+ sbc viewX+1
+ sta potToken+1
+ beq !load+
+ cmp #$ff
+ bne !right+
+ // A negative GOTOX would wrap to the far right. The first column
+ // is entirely inside the border. Emit only the second at X+8.
+ lda potToken
+ clc
+ adc #8
+ bcc !done-
+ sta potToken
+ stx potToken+1
+ inc potClip
+ bne !load+
+!right:
+ cmp #1
+ bne !done-
+ lda potToken
+ cmp #64+BIAS
+ bcs !done-
+!load:
+ tya
+ asl
+ sta potJob+10
+ CacheRun(potJob)
+ lda potPart
+ and #7
+ tax
+ lda hudShift,x
+ ora potToken+1
+ sta potToken+1
+ lda potPart
+ lsr
+ lsr
+ lsr
+ tax
+ lda #0
+ sta potPart
+!row:
+ cpx #26
+ bcs !done-
+ cpx #1
+ bcc !next+
+ bne !write+
+ // At the bottom of the map the sill meets the wrapped HUD.
+ // Clear only the leading scanlines hidden by that wrap.
+ lda fineY
+ beq !write+
+ asl
+ asl
+ asl
+ tay
+ lda #0
+!mask:
+ sta $9c3f,y
+ sta $9d3f,y
+ dey
+ bne !mask-
+!write:
+ lda rowLo,x
+ sta $fa
+ lda rowHi,x
+ sta $fb
+ ldy #(POT_SLOT*2)
+ lda potToken
+ sta ($fa),y
+ iny
+ lda potToken+1
+ sta ($fa),y
+ lda potClip
+ bne !second+
+ lda #$71
+ jsr potWord
+!second:
+ lda #$75
+ jsr potWord
+!next:
+ inx
+ inc potPart
+ lda potPart
+ cmp #3
+ bne !row-
+ rts
+
+potWord:
+ iny
+ clc
+ adc potPart
+ sta ($fa),y
+ iny
+ lda #2
+ sta ($fa),y
  rts

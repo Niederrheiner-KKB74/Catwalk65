@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4d4 test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d5 test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -12,7 +12,7 @@ OBSTACLES = {STAND: 448, 5: 448}
 FRONTS = [(0, 288, 4), (352, 384, 4), (784, 240, 3),
           (1024, 264, 4), (1368, 456, 3), (1856, 192, 3)]
 HOUSES = [(base+x, w, 2 if base+x == 784 else floors, style)
-          for base, styles in ((0, (0, 1, 2, 3, 1, 0)), (2048, (2, 3, 0, 1, 3, 2)))
+          for base, styles in ((0, (4, 2, 6, 3, 5, 1)), (2048, (7, 0, 5, 4, 2, 6)))
           for (x, w, floors), style in zip(FRONTS, styles)]
 EDGES = [(288, 584, 320, GROUND), (712, 200, 736, 608),
          (736, 696, 784, GROUND), (784, 336, 808, GROUND), (1368, 528, 1400, GROUND)]

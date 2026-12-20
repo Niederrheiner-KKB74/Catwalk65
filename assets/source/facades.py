@@ -8,7 +8,8 @@ from street_layout import COLUMNS, STOREFRONTS
 
 
 # Deep joints, shaded brick, face, sunlit edge.
-BRICK = ((13, 24, 25, 26), (2, 3, 4, 5), (1, 16, 17, 18), (13, 27, 28, 29))
+BRICK = ((13, 24, 25, 26), (2, 3, 4, 5), (1, 16, 17, 18), (13, 27, 28, 29),
+         (24, 25, 26, 7), (16, 17, 18, 19), (2, 12, 11, 10), (27, 28, 29, 6))
 
 
 class Painter(ImageDraw.ImageDraw):
@@ -268,26 +269,29 @@ def roof(draw, x, y, width, style, kind):
 
 # Five-bit rows for the gilded shop lettering. The font has no host
 # dependencies, so Linux and Windows emit exactly the same tiles.
+# Hand-lettered signwriter's alphabet. Each byte describes one scanline,
+# right aligned. Short letters sit on the same baseline as the capitals.
 LETTERS = {
-    'A': (14, 17, 17, 31, 17, 17, 17),
-    'B': (30, 17, 17, 30, 17, 17, 30),
-    'C': (14, 17, 16, 16, 16, 17, 14),
-    'E': (31, 16, 16, 30, 16, 16, 31),
-    'F': (31, 16, 16, 30, 16, 16, 16),
-    'G': (14, 17, 16, 23, 17, 17, 14),
-    'H': (17, 17, 17, 31, 17, 17, 17),
-    'I': (14, 4, 4, 4, 4, 4, 14),
-    'K': (17, 18, 20, 24, 20, 18, 17),
-    'L': (16, 16, 16, 16, 16, 16, 31),
-    'M': (17, 27, 21, 21, 17, 17, 17),
-    'N': (17, 25, 21, 21, 21, 19, 17),
-    'P': (30, 17, 17, 30, 16, 16, 16),
-    'R': (30, 17, 17, 30, 20, 18, 17),
-    'S': (15, 16, 16, 14, 1, 1, 30),
-    'T': (31, 4, 4, 4, 4, 4, 4),
-    'U': (17, 17, 17, 17, 17, 17, 14),
-    'Ü': (10, 0, 17, 17, 17, 17, 14),
+    'B': 'fc666363667e63636366fc', 'C': '3e63c1c0c0c0c0c0c1633e',
+    'E': 'ff636160647c64606163ff', 'G': '3e63c1c0c0cfc3c3c3633e',
+    'K': 'e762646870786c666363e7', 'P': 'fc66636363667c606060f0',
+    'T': 'ffc399181818181818183c',
+    'a': '3c66063e66666e37', 'b': 'e060606c7663636363766c',
+    'c': '1e3361606061331e', 'd': '0703031b3763636363371b',
+    'e': '3c66667e6061321e', 'f': '0e1b183e18181818183c3c',
+    'h': 'e060606c766666666666e7', 'i': '0606000e0606060606060f',
+    'k': 'e0606067666c78786c66e7', 'l': '0e0606060606060606060f',
+    'm': 'ecf6d6d6d6d6d6d6', 'n': 'ec766666666666e7',
+    'p': 'ec76636363766c6060f0', 'r': '366f6360606060f0',
+    's': '1f3160380e03313e', 't': '0818183e18181818191a0c',
+    'u': 'ee66666666666e37', 'ü': '660000ee66666666666e37',
+    'é': '0c18003c66667e6061321e',
 }
+NAMES = {'CAFE': 'Café'}
+# Recess, painted timber, highlight.
+PAINT = {'BACKSTUBE': (13, 24, 26), 'KUCHEN': (13, 24, 26),
+         'BÜCHER': (1, 3, 4), 'PAPIER': (1, 3, 4),
+         'CAFE': (13, 28, 6), 'EIS': (13, 28, 6)}
 
 
 MENUS = {
@@ -305,22 +309,37 @@ MENUS = {
 
 def shop_sign(draw, x, y, width, title):
     b = draw.box
-    b(x, y, width, 24, 13)
-    b(x, y+1, width, 1, 26)
-    b(x, y+22, width, 1, 25)
-    b(x+3, y+3, width-6, 18, 27 if title in ('PAPIER', 'EIS', 'TEE') else 16)
-    for dx in ((12, width-12) if width-12*len(title) >= 40 else ()):
-        for i in range(-4, 5):
-            n = 4-abs(i)
-            b(x+dx-n, y+12+i, 2*n+1, 1, 26)
-        b(x+dx-1, y+11, 3, 3, 8)
-    x += width//2-6*len(title)+1
-    for ch in title:
-        for i, mask in enumerate(LETTERS[ch]):
-            for j in range(5):
-                if mask & (16 >> j):
-                    b(x+2*j, y+5+i*2, 2, 2, 8 if i < 6 else 7)
-        x += 12
+    dark, paint, light = PAINT.get(title, (16, 17, 18))
+    b(x, y, width, 24, 1)
+    b(x+1, y+1, width-2, 22, paint)
+    b(x+2, y+2, width-4, 20, light)
+    b(x+3, y+3, width-6, 18, dark)
+    b(x+3, y+20, width-6, 1, paint)
+    text = NAMES.get(title, title.capitalize())
+    glyphs = [bytes.fromhex(LETTERS[c]) for c in text]
+    length = sum(max(g).bit_length()+2 for g in glyphs)-2
+    margin = (width-length)//2
+    assert margin >= 5, (title, width)
+    if margin >= 17:
+        for center in (x+margin//2+1, x+width-margin//2-2):
+            for i in range(-3, 4):
+                r = 3-abs(i)
+                b(center-r, y+11+i, 2*r+1, 1, 26)
+            b(center-1, y+10, 3, 3, 8)
+            b(center, y+11, 1, 1, 9)
+            for dx in (-6, 6):
+                b(center+dx, y+11, 1, 1, 7)
+    for shadow in (1, 0):
+        u = x+margin
+        for char, glyph in zip(text, glyphs):
+            w = max(glyph).bit_length()
+            for row, bits in enumerate(glyph):
+                v = 17-len(glyph)+row+2*(char == 'p')
+                for i in range(w):
+                    if bits & (1 << (w-1-i)):
+                        b(u+i+shadow, y+v+shadow, 1, 1, 1 if shadow else
+                          (9 if v < 11 else 8 if v < 16 else 7))
+            u += w+2
 
 
 def ware(draw, x, y, kind):
@@ -412,8 +431,8 @@ def ware(draw, x, y, kind):
 
 def shop_window(draw, x, y, width, title, label=True):
     b = draw.box
+    dark, paint, edge = PAINT.get(title, (16, 17, 18))
     if label:
-        assert width >= len(title)*12+8
         shop_sign(draw, x, y, width, title)
     else:
         b(x, y, width, 24, 16)
@@ -422,7 +441,7 @@ def shop_window(draw, x, y, width, title, label=True):
     count = max(1, (width-12)//48)
     pane = min(64, (width-12)//count)
     b(x, y+24, width, 104, 1)
-    b(x+3, y+24, width-6, 82, 17)
+    b(x+3, y+24, width-6, 82, paint)
     b(x+6, y+24, width-12, 80, 13)
     # The light fades from the shelf lamps into the back of the shop.
     # Food counters are warm. Plants and paper have a cooler backing.
@@ -448,17 +467,17 @@ def shop_window(draw, x, y, width, title, label=True):
             b(u+2, v+20, pane-4, 2, 13)
         b(u+2, y+26, 2, 74, 25)
         b(u+4, y+26, 1, 74, 7)
-        b(u+2, y+109, pane-4, 16, 17)
-        b(u+4, y+111, pane-8, 12, 16)
-        b(u+4, y+122, pane-8, 1, 18)
+        b(u+2, y+109, pane-4, 16, paint)
+        b(u+4, y+111, pane-8, 12, dark)
+        b(u+4, y+122, pane-8, 1, edge)
         # Recessed wooden panel with a copper rosette.
         cx = u+pane//2
         for sign in (-1, 1):
-            b(cx+sign*11-6, y+115, 11, 1, 17)
-            b(cx+sign*11-3, y+117, 6, 1, 17)
+            b(cx+sign*11-6, y+115, 11, 1, paint)
+            b(cx+sign*11-3, y+117, 6, 1, paint)
         draw.polygon(((cx-4, y+116), (cx, y+112),
-                      (cx+4, y+116), (cx, y+120)), 17)
-        b(cx-1, y+115, 3, 3, 18)
+                      (cx+4, y+116), (cx, y+120)), paint)
+        b(cx-1, y+115, 3, 3, edge)
     b(x, y+104, width, 2, 10)
     b(x, y+106, width, 2, 11)
 
@@ -529,16 +548,17 @@ def frontage(draw, x, ground, width, home, title, index):
     b = draw.box
     y = ground-128
     b(x, y, width, 128, 1)
-    b(x, y, width, 124, 16)
+    dark, paint, edge = PAINT.get(title, (16, 17, 18))
+    b(x, y, width, 124, dark)
     for left, right, kind, cover in STOREFRONTS[index]:
         l, r = x-x % 2048+left, x-x % 2048+right
         for u in (l, r-8):
             b(u, y, 8, 120, 1)
-            b(u+1, y+4, 6, 112, 17)
-            b(u+1, y+4, 2, 110, 18)
+            b(u+1, y+4, 6, 112, paint)
+            b(u+1, y+4, 2, 110, edge)
             for v in (0, 112):
-                b(u, y+v, 8, 8, 17)
-                b(u, y+v, 8, 2, 18)
+                b(u, y+v, 8, 8, paint)
+                b(u, y+v, 8, 2, edge)
         if kind == 'door':
             doorstep(draw, (l+r)//2-32, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
         elif home:

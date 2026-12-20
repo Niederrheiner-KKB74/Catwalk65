@@ -1,3 +1,25 @@
+# Stage 4d5 memory map
+
+[Stage 4d5](stage4d5.md) ends at $5530. The PRG includes its load
+word and occupies 13,618 bytes. There are 1,231 bytes free before
+the screen at $5A00. See build/main.sym for all relocated labels.
+
+| Address | Purpose |
+|---|---|
+| $2B16-$2B17, $2B18, $2B19 | Escape steps, scatter countdown, danger pot phase |
+| $2B1A-$2B1D, $2B1E-$2B21, $2B22-$2B2D | Spent and covered pairs, reward state and half, falling offsets |
+| $2B2E, $2B47, $2BFD, $2C6A | Reset street, settle on retry, reward pot, danger pot |
+| $2D27, $2E1C, $2E6E | Street overlays, pot site selection, reward compositor |
+| $2E9F-$2EA3, $2EA4, $2EB5, $2EC1 | Site, token, part and clip, DMA, displacement table, RRB emitter |
+| $3981, $4748, $4766, $4777 | Street tokens, actor pose, pose fetch, actor DMA |
+| $483B, $4895, $489A | RRB setup, five colour tag steps, Ami |
+| $5A00 + 192r + 172..177 | Screen words 86..88, pot GOTOX and two columns for rows 1..25 |
+| $9C00-$9DFF | Two 256-byte guarded FCM strips, first picture glyphs $271 and $275 |
+| $BC00-$BD7F | Shared CPU compositor input for enemies and reward pot |
+| $8000000, $8010000, $8020000 | Shared FCM banks of 858 cells including font and padding |
+| $8030000 | Local bank of 942 or 859 cells |
+| $8330000-$8337DFF | 63 poses at 512-byte intervals. Dogs and crows 0..46, reward 47..49, rats 50..57, RRB hazard 58..62 |
+
 # Stage 4d4 memory map
 
 [Stage 4d4](stage4d4.md) ends at $53F0. The PRG with load word is

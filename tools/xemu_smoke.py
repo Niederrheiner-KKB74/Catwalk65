@@ -251,11 +251,15 @@ def nap_keys(t, mode):
 STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'flowers': 598, 'bakery': 70,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
-                'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
+                'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
                 'knot': 694, 'escape': 729}
 
 
 def street_keys(t, mode):
+    if mode == 'miss':
+        return street_keys(t, 'pot') if t < 96 else 0
+    if mode == 'shake':
+        mode = 'pot'
     if mode == 'door':
         # Backtrack to the previously flooded entrance after the low roof.
         if t < 576:
@@ -890,6 +894,33 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         assert image.crop((80, line, 719, line+1)).tobytes() == image.crop(
             (80, line+1, 719, line+2)).tobytes(), ('Single raster in HUD', y)
 
+    # The screenshot and RAM read are asynchronous. Identify a whole
+    # warning pose, allowing a different wobble step for the screenshot.
+    pot_pixels = {}
+    for row in range(1, 26):
+        token, a, b = struct.unpack_from('<3H', ram, SCREEN+STRIDE*row+2*86)
+        if token == 0x113f and a == b == 0x16a3:
+            continue
+        assert (0x271 <= a <= 0x273 and b == a+4) or (0x275 <= a <= 0x277 and b == 0x16a3)
+        for col, word in enumerate((a, b)):
+            addr = 64*word-8*(token >> 13)
+            for i, ink in enumerate(ram[addr:addr+64]):
+                if ink:
+                    pot_pixels[(token & 1023)-7+col*8+i%8, row*8-top%8+i//8] = ink
+    if mode == 'shake':
+        for dx in range(-3, 4):
+            pose = 59 if dx < 0 else 60 if dx else 58
+            ref = files['FOES'][pose*512:(pose+1)*512]
+            pixels = {(232+dx-camera+x, 568-top+y): ref[64+256*(x//8)+8*y+x%8]
+                      for x in range(16) for y in range(16)}
+            if all(matches(x, y, ink) for (x, y), ink in pixels.items() if ink):
+                pot_pixels = pixels
+                break
+        else:
+            raise AssertionError('No complete RRB warning pose')
+    if mode == 'miss':
+        assert pot_pixels and all(matches(x, y, ink) for (x, y), ink in pot_pixels.items())
+
     def sample(left, y0):
         sky_count = city_count = front_count = 0
         # A few representative rows first reject an adjacent wrong pose.
@@ -904,7 +935,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     continue
                 if not fixed and ax-MAX_SHIFT <= x < ax+32+MAX_SHIFT and ay-32 <= y < ay+56:
                     continue  # Ami is independently checked above.
-                overlay = 0
+                overlay = pot_pixels.get((x+left-camera, y+y0-top), 0)
                 if fixed and ax <= x < ax+32 and ay <= y < ay+24:
                     overlay = idle[(y-ay)*32+x-ax]
                 cell = STREET + STRIDE*(v//8) + 2*(u//8)
@@ -989,16 +1020,14 @@ def projected_objects(ram, labels, camera, top):
     fall = [0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46, 56]
     for half in range(2):
         origin = 2048*half
-        p = ram[labels['potPhase']]
-        if 37 <= p < 48 or (p < 37 and not ram[labels['spent']+half]):
-            wobble = (2 if p & 4 else -2) if 0 < p < 37 else 0
-            stamp(origin+228+wobble, 560+fall[max(0, p-37)], 4, 4, 0x270, 1)
         phase = ram[labels['rewardPhase']]
         if phase:
             y = 472 if phase >= 11 else 424+fall[phase]
             stamp(origin+ram[labels['rewardX']], y, 4, 4, 0x1d8, 1)
         elif ram[labels['covered']+half]:
             stamp(origin+132, 424, 4, 4, 0x1d8, 1)
+        else:
+            stamp(origin+132, 472, 4, 4, 0x1d8, 1)
         step = ram[labels['escapeStep']+half]
         x = origin+1280
         if not step:
@@ -1433,7 +1462,11 @@ def main():
         assert not get('last') & 31
         assert digital in ((0, 4) if args.mode == 'grip' else (0,))
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
-        if args.mode == 'pot':
+        if args.mode == 'shake':
+            assert 0 < get('potPhase') < 37 and get('hp') == 9
+        elif args.mode == 'miss':
+            assert get('potPhase') == 48 and not get('scatter') and get('hp') == 9
+        elif args.mode == 'pot':
             assert get('potPhase') == 48 and get('hp') == 8 and feet == 640
         elif args.mode == 'door':
             assert feet == GROUND and 832 <= world_x+12 < 856

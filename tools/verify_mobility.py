@@ -1,4 +1,4 @@
-"""Stage 4d4. Exercise the assembled movement code on both disk levels."""
+"""Stage 4d5. Exercise the assembled movement code on both disk levels."""
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP, PAW, route_keys
 
 

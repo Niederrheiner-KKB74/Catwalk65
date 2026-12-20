@@ -1,13 +1,15 @@
-"""Stage 3j. Native 24x16 enemy cels in the street palette.
+"""Stage 4d5. Native 24x16 actors and a two-column RRB pot.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
-starts on a 512-byte boundary in Attic RAM. Fetch only its 384 pixels.
+starts on a 512-byte boundary in Attic RAM. Fetch 384 bytes for the CPU
+compositor or 512 bytes including guards for the RRB pot.
 """
 from pathlib import Path
 import sys
 
 INK = {'#': 46, 'b': 33, 'r': 24, 'o': 25, 'g': 26, 'h': 7, 'w': 9,
-       'y': 23, 'c': 21, 'n': 1, 'p': 2, 'v': 3, 'l': 11, 'a': 14}
+       'y': 23, 'c': 21, 'n': 1, 'p': 2, 'v': 3, 'l': 11, 'a': 14,
+       'd': 18, 'm': 19, 's': 6, 'f': 5}
 
 
 class Cel:
@@ -181,26 +183,63 @@ def dazed(bird, frame, left):
     return p.pixels(left, stamps)
 
 
-def pot(warning=0):
-    """Geraniums, a glazed terracotta bowl and a flashing warning."""
+def rat(frame, left):
+    """Two planted strides and two passing poses. Tail trails the bounce."""
     p = Cel()
-    p.put(4, 1, '...cc.....yy', '..cwcc...ywy', '...cc..c..yy',
-          '.aa...ccc....aa', '..aaa..c..aaaa', '....aaaaaaa',
-          '.hhhhhhhhhhhhhh', '.gggyggggggggoo', '..oooooooooooo',
-          '...ghggggggoo', '...ghggggggoo', '....gggggggo', '....ooooooor', '....rrrrrrrr')
-    if warning:
-        p.put(18 if warning == 1 else 2, 1, 'yy', 'ww', 'yy', 'yy', '..', 'yy')
+    lift = frame % 2
+    tail = (('..ss', '.s', 's', 's', '.s', '..ssss'),
+            ('..ss', '.s', '.s', '..s', '...sss'),
+            ('...s', '..s', '.s', 's', 'ss', '..ssss'),
+            ('..ss', '..s', '.s', 's', 's', '.sssss'))[frame]
+    p.put(1, 13-len(tail)-lift, *tail)
+    p.put(5, 5-lift, '....vvv', '..vvvvvvv', '.vvllvvvvvv', 'vvllvvvvvvvnn',
+          'vvvvvvvvvvvnn', 'vvvvvvvvvvnn', '.vvvvvvvvnn', '...nnnnnnn')
+    p.put(12, 7-lift, '..vvvvn', '...vvnyyn', '..vvnywyn', '...vnnnnnn',
+          '...nnnnnnss', '...nnnnn')
+    p.put(11+int(frame == 3), 3-lift, '..fff', '.fsfff', 'fsfffr', 'fffffr', '.fffr', '..rr')
+    for x, y in (((6, 14), (16, 14)), ((9, 14), (14, 13)),
+                 ((10, 14), (13, 14)), ((7, 13), (17, 14)))[frame]:
+        p.put(x, y-1, '.v', 'sss')
+    return p.pixels(left)
+
+
+def pot(tilt=0):
+    """A low pivot at the foot of the bowl. Tip the rim and flowers together."""
+    p = Cel()
+    p.put(5, 1, '...cc.....yy', '..cwcc...ywy', '...cc..m..yy',
+          'mm..d.mmm.d.mm', '.mmdm.d.dmmm', '...dddddddd',
+          'hhhhggggggggoo', 'ggggggggggggoo', '.oooooooooooo',
+          '..ghggggggoo', '..ghggggggoo', '...ggggggoo', '...ooooooor', '...rrrrrrrr')
+    if tilt:
+        p.p = {(x+tilt*(y < 4), y+tilt*(1 < y < 14)*((x >= 15)-(x <= 8))): ink
+               for (x, y), ink in p.p.items()}
     return p.pixels(False)
 
 
-def shards():
+def shards(settled, wide=False):
     p = Cel()
-    p.put(2, 8, 'hg', '.g', 'o')
-    p.put(4, 12, '.gggo', 'orrooo', 'rrr')
-    p.put(10, 4, 'aw', 'aa')
-    p.put(16, 11, '..ghg', '.goo', 'ooo', 'rr')
-    p.put(19, 6, 'hh', 'g')
+    if settled:
+        p.put(5 if not wide else 1, 12, 'hg', 'hgo', 'oooo')
+        p.put(15 if not wide else 19, 11, '..g', '.gg', 'hoo', 'orr')
+        p.put(10, 13, 'g..m', 'oordm')
+        p.put(8, 12, 'cc', 'dc')
+    else:
+        p.put(5, 7, 'hg', '.g', 'o')
+        p.put(6, 12, '.gggo', 'orrooo', 'rrr')
+        p.put(10, 3, 'cw', 'cc', '.d')
+        p.put(14, 11, '..ghg', '.goo', 'ooo', 'rr')
+        p.put(17, 5, 'hh', 'g')
+        p.put(12, 9, '.m', 'mm')
     return p.pixels(False)
+
+
+def strips(pixels):
+    """Crop the central 16 pixels and guard both ends of each RRB column."""
+    for y in range(16):
+        row = pixels[24*y:24*y+24]
+        assert not any(row[:4]+row[20:])
+    return b''.join(bytes(64)+b''.join(pixels[i:i+8] for i in range(x, 384, 24))+bytes(64)
+                    for x in (4, 12))
 
 
 if __name__ == '__main__':
@@ -211,6 +250,8 @@ if __name__ == '__main__':
     poses.extend(dazed(bird, frame, left) for bird in (False, True)
                  for left in (False, True) for frame in range(4))
     assert len(set(poses)) == 47 and all(len(p) == 512 and not any(p[384:]) for p in poses)
-    poses.extend(pot(i) for i in range(3))
-    poses.append(shards())
+    poses.extend((pot(), shards(False), shards(True, wide=True)))  # 47..49
+    poses.extend(rat(i, left) for left in (False, True) for i in range(4))
+    poses.extend(strips(cel) for cel in (pot(), pot(-1), pot(1), shards(False), shards(True)))
+    assert len(set(poses)) == 63 and all(len(p) == 512 for p in poses)
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

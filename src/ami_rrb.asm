@@ -8,14 +8,11 @@
 .const WALL_SOURCE = $8310000
 .const SNEAK_SOURCE = $8320000
 .const AMI_FIRST = $2000 + PITCH + 2*AMI_SLOT
-// End with a transparent cell at 319. It reaches the right edge even
-// at fine X = 7 and avoids starting the last fetch inside the border.
-.const AMI_SKIP = $113f
 
 .if ((CW_LEN_RRB & $ff) != 64 || AMI_BASE < $12000 || AMI_BASE+CW_LEN_RRB > $1f800) { .error "Invalid RRB bank" }
-.if (STREET_SLOT+44 > AMI_SLOT || (AMI_SLOT+7)*2 > PITCH) { .error "RRB row overflow" }
+.if (STREET_SLOT+41 > POT_SLOT || POT_SLOT+3 > AMI_SLOT || (AMI_SLOT+7)*2 > PITCH) { .error "RRB row overflow" }
 // Transparent cells already occupy the clean page. Initialise the two
-// inactive Ami tokens and mark four GOTOX positions per visible row.
+// inactive Ami tokens and mark five GOTOX positions per visible row.
 initAmi:
  lda #0
  sta wallCache
@@ -50,13 +47,13 @@ initAmi:
  inc amiColorDst+1
 !:
  iny
- cpy #4
+ cpy #5
  bne !tag-
  inx
  cpx #26
  bne !row-
  rts
-tokenStep: .byte 2*(STREET_SLOT-1),2*(AMI_SLOT-STREET_SLOT+1),10,PITCH-2*(AMI_SLOT+5)
+tokenStep: .byte 2*(STREET_SLOT-1),2*(POT_SLOT-STREET_SLOT+1),2*(AMI_SLOT-POT_SLOT),10,PITCH-2*(AMI_SLOT+5)
 
 // Apply the same foreground fine shift to Ami's own GOTOX.
 drawAmi:

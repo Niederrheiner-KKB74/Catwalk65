@@ -1,6 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d4 hardware test](releases/stage4d4)** | [CATWALK65.D81](releases/stage4d4/CATWALK65.D81) | [Camera timing, street furniture and roadworks](docs/stage4d4.md)
+**[Stage 4d5 hardware test](releases/stage4d5)** | [CATWALK65.D81](releases/stage4d5/CATWALK65.D81) | [Animated pots, rat patrols and shop signs](docs/stage4d5.md)
+
+[Stage 4d4 earlier test](releases/stage4d4) | [CATWALK65.D81](releases/stage4d4/CATWALK65.D81) | [Camera timing, street furniture and roadworks](docs/stage4d4.md)
 
 [Stage 4d3 earlier test](releases/stage4d3) | [CATWALK65.D81](releases/stage4d3/CATWALK65.D81) | [Walkable roofs, drops and trellis jumps](docs/stage4d3.md)
 

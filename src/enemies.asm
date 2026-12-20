@@ -1,9 +1,8 @@
 // Stage 3j. Two actors per 512-pixel section share 16-bit positions,
 // paw reach and the damage timer. Each dog or crow stays within one
 // page on both axes. Check their origins in street2b.py.
-.const FOE_SOURCE = $8330000
 .const FOE_BASE = $bc00
-.if (CW_LEN_FOES != 51*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
+.if (CW_LEN_FOES != 63*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 
 // Stage 3j. Preserve the usual rat removal. A dog or crow keeps
 // its position and direction. The encounter loop skips all contacts
@@ -322,18 +321,25 @@ dangerous:
  sec
  rts
 
-// Only visible non-rats fetch a pose. The CPU composites it immediately,
+// Only visible actors fetch a pose. The CPU composites it immediately,
 // so one 384-byte staging area serves all four visible slots.
 actorPose:
  lda foeKind,x
  bne !fetch+
- lda #0
+ // Four ticks per step, with a seamless wrap of the byte timer.
+ lda timer
+ lsr
+ lsr
+ and #3
+ clc
+ adc #50
  ldy dir,x
- bpl !+
- lda #1
-!: rts
+ bpl !pose+
+ adc #4
+ bne !pose+
 !fetch:
  jsr selectFoe
+!pose:
  sta foeFrame,x
 fetchPose:
  asl

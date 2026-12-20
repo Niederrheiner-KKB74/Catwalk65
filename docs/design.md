@@ -1,3 +1,12 @@
+# Stage 4d5 - Street animation and signs
+
+[Animation and playtest notes](stage4d5.md). The movement of the pot
+itself signals danger. Keep the warning visible above the awning.
+Leave harmless clay fragments at the impact point for the rest of the
+level. Give the reward biscuit a clear space between the fragments.
+Use the sign lettering at native resolution. Vary masonry separately
+from shop timber so repeated businesses can occupy different houses.
+
 # Stage 4d4 - Pavement and camera
 
 [Street and playtest notes](stage4d4.md). Keep a continuous dry path

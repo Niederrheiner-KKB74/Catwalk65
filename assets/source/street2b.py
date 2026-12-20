@@ -1,4 +1,4 @@
-"""Draw both Stage 4d4 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d5 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct

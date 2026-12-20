@@ -38,6 +38,11 @@
 .const GROUND = CAMERA_BOTTOM+176
 .const GUARD = 3
 .const STREET_SLOT = 45
+.const POT_SLOT = 86
+// End with a transparent cell at 319. It reaches the right edge even
+// at fine X = 7 and avoids starting the last fetch inside the border.
+.const AMI_SKIP = $113f
+.const FOE_SOURCE = $8330000
 .const VISIBLE = SCREEN
 .const BIAS = 7
 .const PAL_TOP = 88
@@ -752,6 +757,7 @@ readMsg:
  jsr drawSection
 !ami:
  jsr streetTokens
+ jsr drawDangerRRB
  jmp drawAmi
 
 #import "status.asm"
@@ -829,11 +835,6 @@ copy:
  ror tileSrc+1
  sta tileSrc+2
  lda #1
- ldx base
- cpx #$9b
- bne !normal+
- lda #2                         // $9c00-$9eff = FCM $0270-$027b
-!normal:
  sta ($fa),y
  lda #>tileJob
  sta $d701

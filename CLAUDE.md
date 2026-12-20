@@ -1,4 +1,12 @@
-# Stage 4d4 hardware test
+# Stage 4d5 hardware test
+
+Stage 4d remains the hardware baseline. See docs/stage4d5.md.
+Keep screen words 86 through 88 reserved for the RRB hazard after
+the street actors and before Ami. Check the wrapped HUD on the
+first shop and both edges of the pot with tools/verify.py --preview.
+Build both streets together and check the local tile counts.
+
+# Stage 4d4 previous test
 
 Stage 4d remains the hardware baseline. See docs/stage4d4.md.
 Keep entrances free of water and furniture. Update the shared surface

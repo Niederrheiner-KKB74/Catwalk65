@@ -172,12 +172,28 @@ depthRow:
 // first so even a rat clipped by the left edge reads a valid glyph.
 streetTokens:
  ldx #25
- ldy #(2*(STREET_SLOT-1))
 !row:
  lda rowLo,x
  sta $fa
  lda rowHi,x
  sta $fb
+ // A right-clipped actor can write all three guard words. Restore
+ // a transparent inactive strip before emitting the pot, then Ami.
+ ldy #(2*POT_SLOT)
+ lda #<AMI_SKIP
+ sta ($fa),y
+ iny
+ lda #>AMI_SKIP
+ sta ($fa),y
+ .for (var i=0; i<2; i++) {
+ iny
+ lda #<BLANK
+ sta ($fa),y
+ iny
+ lda #>BLANK
+ sta ($fa),y
+ }
+ ldy #(2*(STREET_SLOT-1))
  lda streetX
  sta ($fa),y
  iny
