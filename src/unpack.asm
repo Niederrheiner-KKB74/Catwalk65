@@ -1,11 +1,9 @@
 // Stage 2j. WZ sequences from WorldFight65 Stage 10a, src/unpack.asm.
-// Stream from the open KERNAL channel. Until initialisation the display
-// buffer and adjacent RAM at $5A00-$99FF form a 16 KiB history ring.
-// The clean page at $9F00 stays outside it. No zero-page pointers.
-// The pre-load probe and post-load verification can still use SCRATCH.
-.const WZ_BASE = SCREEN
+// The 16 KiB history ring overlays transient enemy state, actors,
+// patrols and parts of both screen buffers. Restore them only once
+// the final stream has ended. The header must remain outside it.
 .const WZ_END = WZ_BASE+$4000
-.if ((WZ_BASE & 255) != 0 || WZ_END > PAGE) { .error "Check WZ history" }
+.if ((WZ_BASE & 255) != 0 || WZ_END > PAGE+PAGE_BYTES) { .error "Check WZ history" }
 
 wz_begin:
     lda #>WZ_BASE

@@ -1,5 +1,5 @@
 // Stage 2h. Each byte covers a 16x16 metatile, with two bits per 8x8
-// quadrant in reading order. Identical rows share a page. L1COL is
+// quadrant in reading order. Identical 32-byte strips share an ID. L1COL is
 // immutable and independent of the
 // VIC-IV display, tile cache, camera and the current HUD section.
 .const ONE_WAY = 1
@@ -8,9 +8,10 @@
 .const META_WIDTH = CW_COLS/4
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
-.if (META_WIDTH != 256 || COLLISION != $8500) { .error "L1COL pages must start at $8500" }
-.label collisionIndex = COLLISION + CW_LEN_COL - META_ROWS
-.if (collisionIndex <= COLLISION || (collisionIndex & 255) != 0) { .error "Invalid collision page directory" }
+.const STRIP_COUNT = (CW_LEN_COL-384)/32
+.label collisionIndex = COLLISION + CW_LEN_COL - 384
+.if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 42) { .error "Invalid collision strip layout" }
+stripColumn: .byte 0
 probeX: .word 0
 probeY: .word 0
 surface: .byte 0
@@ -89,13 +90,42 @@ material:
 !base:
  MetaIndex(probeY)
  php
- // The final 48 bytes hold page numbers. Keep X and the saved Y quadrant.
+ // Directory index = row * 8 + local section. ASL leaves bit 8
+ // in carry. Keep X and the saved Y quadrant intact.
  tay
+ lda probeX+1
+ lsr
+ and #7
+ sta stripColumn
+ tya
+ asl
+ asl
+ asl
+ ora stripColumn
+ tay
+ bcs !tail+
  lda collisionIndex,y
+ bcc !id+
+!tail:
+ lda collisionIndex+256,y
+!id:
+ // Each aligned page holds eight strips of 32 metatiles.
+ tay
+ lsr
+ lsr
+ lsr
+ clc
+ adc #>COLLISION
  sta $fb
- lda #0
+ tya
+ asl
+ asl
+ asl
+ asl
+ asl
  sta $fa
  MetaIndex(probeX)
+ and #31
  tay
  lda ($fa),y
  bcc !left+

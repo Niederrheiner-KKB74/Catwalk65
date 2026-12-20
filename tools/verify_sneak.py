@@ -6,7 +6,7 @@ from verify_pace import view
 
 
 UP, DOWN, LEFT, RIGHT, SWAT, FIRE2 = 1, 2, 4, 8, 16, 32
-GROUND, GOAL = 744, 4048
+GROUND, GOAL = 744, 8144
 
 
 def verify():
@@ -16,7 +16,7 @@ def verify():
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
     install_level(ram, files, s)
-    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
+    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
     def get(name):
@@ -101,18 +101,18 @@ def verify():
     assert not get('grounded') and not get('ducked')
     assert (word('worldX'), word('feet')) == (254, 641)
     # A pure down starts climbing, a diagonal stays on the balcony.
-    setup(208, 528)
+    setup(152, 496)
     tick(DOWN)
-    assert get('climbing') and not get('ducked') and word('feet') == 530
-    setup(208, 528)
+    assert get('climbing') and not get('ducked') and word('feet') == 498
+    setup(152, 496)
     tick(DOWN | RIGHT)
-    assert not get('climbing') and get('ducked') and word('worldX') == 209
+    assert not get('climbing') and get('ducked') and word('worldX') == 153
     for offset in (-9, -1, 1, 9):
-        setup(208+offset)
+        setup(152+offset)
         tick(DOWN)
         tick(UP, 7)
         assert get('climbing') and not get('ducked')
-        assert (word('worldX'), word('feet')) == (208, GROUND-14)
+        assert (word('worldX'), word('feet')) == (152, GROUND-14)
     print('Latched PAL diagonal, jump priority, air speed and odd X trellis catches OK')
 
     # The stand spans [1472,1496). A single pixel under its top must
@@ -159,7 +159,7 @@ def verify():
     assert word('worldX') == 0
     setup(GOAL-1)
     tick(RIGHT)
-    assert get('state') == 5 and word('worldX') == GOAL
+    assert get('state') == 2 and word('worldX') == GOAL
     setup(511)
     tick(DOWN | RIGHT)
     assert get('room') == 1 and word('worldX') == 512

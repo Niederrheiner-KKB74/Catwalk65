@@ -29,7 +29,7 @@ class Street:
         files = assets(level)
         code, self.terrain = files['CATWALK'][2:], files['L1COL']
         self.ram[0x2001:0x2001+len(code)] = code
-        self.ram[0x8500:0x8500+len(self.terrain)] = self.terrain
+        self.ram[0x6700:0x6700+len(self.terrain)] = self.terrain
         install_level(self.ram, files, self.s, level)
         self.reset()
 
@@ -109,7 +109,7 @@ class Street:
         assert get('state') == 2, (t, word('worldX'), word('feet'))
         assert word('worldX') == 8144 and get('lives') == 3 and kicks == 12
         assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
-        assert bytes(self.ram[0x8500:0x8500+len(self.terrain)]) == self.terrain
+        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
         assert word('timeLeft') == 191 and word('points') == 3360
         assert sum(bool(get('spent', i)) for i in range(16)) == 14

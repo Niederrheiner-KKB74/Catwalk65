@@ -1,4 +1,4 @@
-"""Stage 4d9 CWLV v3. The loader owns all DMA destinations.
+"""Stage 4d10 CWLV v4. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -20,7 +20,7 @@ LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
 WIDTH, HEIGHT, SECTION = 8192, 768, 512
 ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
 BAND_BYTES = MAP_COLS * (MAP_ROWS // 4) * 2
-COLLISION_BYTES = 21*256 + MAP_ROWS//2
+COLLISION_BYTES = 42*32 + 384
 LOOT_BYTES = 164*64
 PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
@@ -51,7 +51,7 @@ def join_street(gen):
     # Check every metatile against the overlay in collision.asm.
     west, east = [(d/'collision.bin').read_bytes() for d in folders]
     def cell(m, row, x):
-        return m[(m[-48+row]-0x85)*256+x]
+        return m[m[-384+row*8+x//32]*32 + x%32]
 
     for row in range(48):
         for x in range(256):
@@ -95,7 +95,7 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 3, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
+    return PREFIX.pack(b'CWLV', 4, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
                        ROOMS, 32, 46, 1)
 
 
@@ -111,8 +111,8 @@ def validate_records(records, collision=None):
     def supported(x, y):
         if collision is None:
             return True
-        page = collision[-48 + y//16] - 0x85
-        cell = collision[256*page + (x//16)%256]
+        strip = collision[-384 + (y//16)*8 + (x//512)%8]
+        cell = collision[32*strip + (x//16)%32]
         shift = 4*((y//8) % 2) + 2*((x//8) % 2)
         return ((cell >> shift) & 3) in (1, 2)
 
@@ -223,8 +223,8 @@ def _validate_members(raw):
                 row, col = divmod(i, MAP_COLS)
                 raise ValueError(f'{name}: invalid FCM word ${word:04x} at ({col}, {row})')
     col = raw['L1COL']
-    if len(col) != COLLISION_BYTES or set(col[-48:]) != set(range(0x85, 0x85+(COLLISION_BYTES-48)//256)):
-        raise ValueError('Invalid L1COL page directory or collision buffer size')
+    if len(col) != COLLISION_BYTES or set(col[-384:]) != set(range(42)):
+        raise ValueError('Invalid L1COL strip directory or collision buffer size')
     back = raw['L1BACK']
     # The 27 row-directory pages precede pairs of FCM glyphs. Bank 5
     # from $5fd00 is reserved for the five protected HUD symbols.

@@ -1,6 +1,6 @@
 // Stage 4d9. One regular pot and one window hazard may be in
 // motion together. All other sites keep their own persistent state.
-.if (COLLISION+CW_LEN_COL > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
+.if (SCREEN+PAGE_BYTES > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
 #import "../build/gen/ambience.asm"
 escapeStep: .fill 4,0
 scatter: .byte 0

@@ -18,12 +18,13 @@
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
-.const COLLISION = $8500
+.const COLLISION = $6700
+.const WZ_BASE = $7000
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
-// Stage 3h1. Keep all four enemy buffers at $7000. The clean page
-// now fits above the indexed collision map, below the BASIC snapshot.
-.const SCREEN = $5a00
+// Stage 4d10. Screen and expanded patrols share the space between
+// the actor frames and the pot buffers after decompression finishes.
+.const SCREEN = $8500
 .const PAGE = $9f00
 .const PITCH = 96*2
 .const BACKDROP = $5a800
@@ -51,8 +52,8 @@
 .const CAMERA_MAX = CW_COLS*8-320
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 16 || CW_COLS != 1024 || CW_ROWS != 96 || CW_LEN_MAP != 24*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
-.if (SCREEN+PAGE_BYTES > $7000 || COLLISION+CW_LEN_COL > PAGE || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 192 || PAGE-SCREEN != $4500 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
+.if (SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
+.if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -856,20 +857,20 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v3 binds maps and patrol IDs to the shared library.
+// CWLV v4 binds maps and patrol IDs to the shared library.
 .const LEVEL_SLOTS = 8
 .const LEVEL_ENTRY = 7
 .const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 342 + 32 + 2
-// The WZ ring ends at $99ff. The directory begins immediately
-// after the chip collision rows and stays intact across retries.
-.label levelHeader = $9a30
+// The header must survive the WZ ring and all retries.
+.label levelHeader = $6e00
 .label levelDirectory = levelHeader+16
 .label levelLibrary = levelDirectory+LEVEL_SLOTS*LEVEL_ENTRY
 .label levelRecords = levelLibrary+4
 .label patrolIDs = levelRecords+342
 .label levelSum = patrolIDs+32
-.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > $9c00) { .error "Header buffer overlap" }
-patrolData: .fill 320,0
+.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > WZ_BASE) { .error "Header buffer overlap" }
+.label patrolData = SCREEN+PAGE_BYTES
+.if (patrolData+320 > $9c00) { .error "Patrols overlap pot buffers" }
 .label afterProfiles = *
 *=$20a4 "Trusted profiles"
 #import "../build/gen/library.asm"
@@ -1000,6 +1001,6 @@ sampleRaster:
 !done:
  rts
 
-// Assemble the loader immediately after the engine, up to SCREEN.
+// Assemble the loader immediately after the engine, up to COLLISION.
 .label LOADER = *
 #import "stage2_loader.asm"

@@ -1,10 +1,10 @@
-// Stage 4d9. CWLV v3, mirrored by tools/level_format.py. No pointer or
+// Stage 4d10. CWLV v4, mirrored by tools/level_format.py. No pointer or
 // DMA address comes from disk. Use the same WZ byte reader and channel
 // cleanup as the members, including on premature EOI during the header.
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 levelPrefix:
-    .byte $43,$57,$4c,$56, 3,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
+    .byte $43,$57,$4c,$56, 4,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
     .word CW_COLS*8,CW_ROWS*8
     .byte CW_ROOMS,2*CW_ROOMS,ITEM_COUNT,1
 .if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 452) { .error "CWLV header layout" }
@@ -77,7 +77,7 @@ lvBad:
     // Eight entries in engine order. Copy only raw size, checksum and
     // packed size into the last six bytes of each trusted descriptor.
     ldx #0
-    ldy #9
+    ldy #(LD_STRIDE-6)
     lda #1
     sta lvSlot
 !entry:
@@ -142,18 +142,23 @@ lvSizeBad:
     bne lvSizeBad
 }
 
-// The 48 collision page numbers are absolute chip addresses. Check
-// them only after DMA has restored the map and its checksum has passed.
-checkCollisionRows:
-    ldx #(META_ROWS-1)
-!row:
+// Reject out-of-range IDs before material can index a strip.
+// CMP leaves carry clear on success, set on either error path.
+checkCollisionStrips:
+    ldx #0
+!first:
     lda collisionIndex,x
-    sec
-    sbc #>COLLISION
-    cmp #((collisionIndex-COLLISION)/256)
+    cmp #STRIP_COUNT
+    bcs !done+
+    inx
+    bne !first-
+    ldx #127
+!tail:
+    lda collisionIndex+256,x
+    cmp #STRIP_COUNT
     bcs !done+
     dex
-    bpl !row-
+    bpl !tail-
 !done:
     rts
 
@@ -250,8 +255,7 @@ checkItems:
     jmp lvBad
 lvVisits: .byte 0
 
-// Expand each trusted, page-relative profile once at startup. The
-// runtime AI still indexes the original ten arrays with no extra fetch.
+// Check profile IDs and page parity before accepting the level.
 checkPatrols:
     ldx #(2*CW_ROOMS-1)
 !foe:
@@ -262,6 +266,17 @@ checkPatrols:
     and #1
     cmp profilePage,y
     bne !bad+
+    dex
+    bpl !foe-
+    rts
+!bad:
+    jmp lvBad
+
+// The expanded arrays reuse WZ history after the last stream.
+expandPatrols:
+    ldx #(2*CW_ROOMS-1)
+!foe:
+    ldy patrolIDs,x
     txa
     sta ratStartHi,x
     sta minXHi,x
@@ -282,5 +297,3 @@ checkPatrols:
     dex
     bpl !foe-
     rts
-!bad:
-    jmp lvBad

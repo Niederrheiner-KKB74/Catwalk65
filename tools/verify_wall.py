@@ -14,7 +14,7 @@ def verify():
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
     install_level(ram, files, s)
-    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
+    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
     def get(name):
@@ -57,17 +57,17 @@ def verify():
 
     # Keep the original open-wall tests as a small synthetic fixture.
     # This wall and its landing no longer stand in front of the bakery.
-    # Unshare the edited rows inside this isolated test CPU.
+    # Give the first section private strips in unused test screen RAM.
+    directory = 0x6700+len(files['L1COL'])-384
     for row in range(29, 41):
-        entry = 0x8500+len(files['L1COL'])-48+row
-        src = 256*ram[entry]
-        ram[entry] = 0xa0+row-29
-        dst = ram[entry]*256
-        ram[dst:dst+256] = ram[src:src+256]
+        entry = directory+row*8
+        src = 0x6700+32*ram[entry]
+        ram[entry] = 240+row-29
+        dst = 0x6700+32*ram[entry]
+        ram[dst:dst+32] = ram[src:src+32]
 
     def patch(x, y, kind):
-        page = ram[0x8500+len(files['L1COL'])-48+y//16]
-        index = 256*page+x//16
+        index = 0x6700+32*ram[directory+8*(y//16)]+x//16
         shift = 4*((y//8) % 2)+2*((x//8) % 2)
         ram[index] = (ram[index] & ~(3 << shift)) | (kind << shift)
 
@@ -162,8 +162,7 @@ def verify():
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.
     for row in range(29, 35):
-        page = ram[0x8500+len(files['L1COL'])-48+row]
-        ram[256*page+7] = 0x88
+        ram[0x6700+32*ram[directory+row*8]+7] = 0x88
     setup(56, 548, airborne=True)
     tick(LEFT)
     tick(FIRE2)

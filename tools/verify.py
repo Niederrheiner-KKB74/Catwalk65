@@ -1,4 +1,4 @@
-"""Run Stage 4d9 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d10 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
@@ -116,8 +116,8 @@ hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
 dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
 PROJECTION = 0x59000
-SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
-COLLISION = slice(0x8500, 0x8500+len(files['L1COL']))
+SCREEN, PAGE, STRIDE = 0x8500, 0x9f00, 192
+COLLISION = slice(0x6700, 0x6700+len(files['L1COL']))
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
@@ -1245,7 +1245,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d9-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d10-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1276,7 +1276,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d9-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d10-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1324,7 +1324,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d9-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d10-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1417,11 +1417,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d9-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d10-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d9-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d10-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d9.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d10.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1504,7 +1504,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d9-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d10-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1537,7 +1537,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d9-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d10-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 

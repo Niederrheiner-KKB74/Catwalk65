@@ -33,7 +33,8 @@ def replay(build, x, inputs, files=None):
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
     if files is not None:
         install_level(ram, files, s)
-    ram[0x8500:0x8500+len(collision)] = collision
+    base = 0x8500 if files is None else 0x6700
+    ram[base:base+len(collision)] = collision
 
     def call(name):
         cpu.pc = s[name]

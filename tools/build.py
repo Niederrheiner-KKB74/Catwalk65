@@ -30,7 +30,7 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Only the CORE member descriptors and fixed CWLV v3 layout belong in
+# Only the CORE member descriptors and fixed CWLV v4 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
@@ -160,10 +160,10 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x5a00:
-        sys.exit('PRG must end before the display at $5a00')
+    if 0x2001 + len(data) - 2 > 0x6700:
+        sys.exit('PRG must end before collision data at $6700')
 
-    print(f'Program headroom before screen: {0x5a00-(0x2001+len(data)-2):,} bytes')
+    print(f'Program headroom before collision data: {0x6700-(0x2001+len(data)-2):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
     for fname, payload, _ in files:

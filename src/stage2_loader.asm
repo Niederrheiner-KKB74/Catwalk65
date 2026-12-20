@@ -20,7 +20,7 @@
 .const LD_DST = 12
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
-.const LD_STRIDE = 15
+.const LD_STRIDE = 12
 .const LD_ATTIC_ONLY = 0
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
@@ -77,7 +77,7 @@ load_stage2:
 
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
-    // The WZ ring overlaps ACTORS and L1COL until the final stream ends.
+    // The WZ ring overlaps ACTORS and patrolData until the final stream ends.
     lda #1
     sta requestedLevel
     lda #$31
@@ -107,12 +107,13 @@ ld_copies:
     ldx ld_index
     cpx #(ld_level_table-ld_table+6*LD_STRIDE)
     bne !+
-    jsr checkCollisionRows
+    jsr checkCollisionStrips
     bcs ld_invalid
 !:
     jsr ld_next
     bcc ld_copies
     LdPrint(ld_msg_ok)
+    jsr expandPatrols
     lda #1
     sta currentLevel
     clc
@@ -166,37 +167,42 @@ ld_next:
 // the last eight members are replaced after checking the level header.
 ld_prepare:
     ldx ld_index
-    lda ld_table,x
-    sta ld_name
-    lda ld_table+1,x
+    // All members of a bundle share one filename.
+    lda #<ld_core
+    ldy #(ld_level-ld_core)
+    cpx #(ld_level_table-ld_table)
+    bcc !+
+    lda #<ld_level
+    ldy #(ld_names_end-ld_level)
+!:  sta ld_name
+    sty ld_len
+    lda #>ld_core
     sta ld_name+1
-    lda ld_table+2,x
-    sta ld_len
-    lda ld_table+13,x
+    lda ld_table+10,x
     sta wz_input
-    lda ld_table+14,x
+    lda ld_table+11,x
     sta wz_input+1
     // Chip slots are page-aligned. The descriptor's low byte stays 0.
-    lda ld_table+3,x
+    lda ld_table,x
     sta ld_copy+LD_DST+1
-    lda ld_table+4,x
+    lda ld_table+1,x
     sta ld_copy+LD_DST+2
-    lda ld_table+5,x
+    lda ld_table+2,x
     sta ld_write+LD_DST
     sta ld_copy+LD_SRC
-    lda ld_table+6,x
+    lda ld_table+3,x
     sta ld_write+LD_DST+1
     sta ld_copy+LD_SRC+1
-    lda ld_table+7,x
+    lda ld_table+4,x
     sta ld_write+LD_DST+2
     sta ld_copy+LD_SRC+2
-    lda ld_table+8,x
+    lda ld_table+5,x
     sta ld_write+LD_DST_MB
     sta ld_copy+LD_SRC_MB
-    lda ld_table+9,x
+    lda ld_table+6,x
     sta ld_copy+LD_COUNT
     sta ld_remaining
-    lda ld_table+10,x
+    lda ld_table+7,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
     // Verify the exact chip bank and page used during play.
@@ -327,10 +333,10 @@ ld_add_byte:
 ld_check_sum:
     ldx ld_index
     lda ld_sum
-    cmp ld_table+11,x
+    cmp ld_table+8,x
     bne !+
     lda ld_sum+1
-    cmp ld_table+12,x
+    cmp ld_table+9,x
     bne !+
     clc
     rts
@@ -376,7 +382,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-.macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16, packed) {
+.macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
         .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
         .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
@@ -386,55 +392,54 @@ ld_sum:       .word 0
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
     .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
-    .word fileName
-    .byte nameEnd-fileName
     .word chip >> 8             // Page, then bank
     .word attic & $ffff
     .byte (attic >> 16) & $0f, (attic >> 20) & $ff
     .word bytes, sum16, packed
 }
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
-.if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > PAGE) { .error "Collision map overlaps actors or clean page" }
+.if (ACTOR_BASE+CW_LEN_ACTORS > SCREEN) { .error "Actors overlap screen" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || ICONS-BACKDROP != $5500) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
 .if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
 .if (ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
 ld_table:
-    LdFile(ld_core, ld_level, ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
-    LdFile(ld_core, ld_level, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8000000, CW_LEN_L1GFX, CW_SUM_L1GFX, CW_PACK_L1GFX)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8010000, CW_LEN_L1GFX2, CW_SUM_L1GFX2, CW_PACK_L1GFX2)
-    LdFile(ld_core, ld_level, LD_ATTIC_ONLY, $8020000, CW_LEN_L1GFX3, CW_SUM_L1GFX3, CW_PACK_L1GFX3)
-    LdFile(ld_core, ld_level, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    LdFile(ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
+    LdFile($12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
+    LdFile(LD_ATTIC_ONLY, WALL_SOURCE, CW_LEN_WALL, CW_SUM_WALL, CW_PACK_WALL)
+    LdFile(LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
+    LdFile(LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
+    LdFile(LD_ATTIC_ONLY, $8000000, CW_LEN_L1GFX, CW_SUM_L1GFX, CW_PACK_L1GFX)
+    LdFile(LD_ATTIC_ONLY, $8010000, CW_LEN_L1GFX2, CW_SUM_L1GFX2, CW_PACK_L1GFX2)
+    LdFile(LD_ATTIC_ONLY, $8020000, CW_LEN_L1GFX3, CW_SUM_L1GFX3, CW_PACK_L1GFX3)
+    LdFile(BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
     .if (CW_LEN_BACK > ICONS-BACKDROP || CW_LEN_L1GFX < 4096) { .error "Shared graphics exceed slots" }
 ld_level_table:
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8030000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8040000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8200000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8240000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8250000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, COLLISION, $8230000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8200000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8210000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8240000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, $8250000, 0, 0, 0)
+    LdFile(COLLISION, $8230000, 0, 0, 0)
+    LdFile(LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (ld_level_table-ld_table != 9*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Loader overlaps screen" }
+.if (* > COLLISION) { .error "Loader overlaps collision" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
-// space before SYS 8448. Keep live code and descriptors below SCREEN.
+// space before SYS 8448. Keep live code and descriptors below COLLISION.
 *=$2010
 .encoding "petscii_upper"
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 4D9 - ATTIC OK"
+.if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
+ld_msg_ready: .text "CATWALK65 4D10 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

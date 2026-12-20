@@ -9,7 +9,7 @@ from py65.devices.mpu6502 import MPU
 from verify_loader import assets, symbols
 
 
-SCREEN, PAGE = 0x5a00, 0x9f00
+SCREEN, PAGE = 0x8500, 0x9f00
 
 
 def verify():
@@ -67,16 +67,18 @@ def verify():
                 return
         raise AssertionError((name, hex(cpu.pc)))
 
+    camera_max = 8192-320
+
     def sweep():
-        for x in range(3777):
+        for x in range(camera_max+1):
             yield x, 568
         for y in range(568, -1, -1):
             # Cross a 512-pixel skyline wrap in both directions.
             yield 1023 + (y % 2), y
-        for x in range(3776, -1, -1):
+        for x in range(camera_max, -1, -1):
             yield x, 0
         for y in range(569):
-            yield 3776, y
+            yield camera_max, y
 
     call('initDepth')
     assert ram.transfers == 5
@@ -108,13 +110,13 @@ def verify():
             assert ram[offset+2:offset+84] == data[ref:ref+82], (x, y, row)
             # Independently compare every visible town scanline to the raw
             # plane during the descent, including row 25's partial glyphs.
-            if x == 3776 and row >= 7:
+            if x == camera_max and row >= 7:
                 for dy in range(min(8, 200-8*row+y%8)):
                     screen = 8*row-y%8+dy
                     want = max(48, screen+y//2-252)
                     actual = 8*source-(token >> 13)+dy
                     assert town[actual*512:actual*512+512] == town[want*512:want*512+512]
-    print('All 3,777 X positions and all 569 Y positions in both directions OK')
+    print('All 7,873 X positions and all 569 Y positions in both directions OK')
 
 
 if __name__ == '__main__':

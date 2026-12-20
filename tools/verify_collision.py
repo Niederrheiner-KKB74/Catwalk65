@@ -1,4 +1,4 @@
-"""Exercise compact collision rows directly from the assembled disk.
+"""Exercise compact collision strips directly from the assembled disk.
 
 Run from build/ after tools/build.py. Compare the CPU with the original
 uncompressed layout. The complete playthrough lives in verify_route.py.
@@ -18,7 +18,7 @@ from verify_pace import view
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
 SECTION, GROUND, GOAL = 512, 744, 8144
-COLLISION = 0x8500
+COLLISION = 0x6700
 
 
 def verify():
@@ -69,15 +69,17 @@ def verify():
         call('sampleInput')
         call('tick')
 
-    # Each byte describes four 8x8 squares. The last column needs the
-    # full range of the indirect index, including $ff for world X=4095.
+    # Each byte describes four 8x8 squares. Include both sides of
+    # every strip boundary and the two extra eastern barriers.
+    east = collision_map(2)
     rows = []
     for y in range(96):
         row = []
-        for cell in original[256*(y//2):256*(y//2+1)]:
+        start = 256*(y//2)
+        for cell in original[start:start+256]+east[start:start+256]:
             pair = cell >> (4*(y % 2))
             row.extend((pair & 3, (pair >> 2) & 3))
-        rows.append(row)
+        rows.append(row[:512])
         for x, expected in enumerate(row):
             for offset in (0, 7):
                 put('probeX', x*8+offset)
@@ -86,7 +88,7 @@ def verify():
                 actual = call('material')
                 assert cpu.x == 0xa5, 'Row lookup clobbered the caller index'
                 assert actual == expected, (x, y, offset, expected, actual)
-    print('All 49,152 collision squares match the uncompressed layout at both corners, X preserved')
+    print('All 98,304 collision squares match the uncompressed layout at both corners, X preserved')
 
     ledges, puddles = [], []
     for y, row in enumerate(rows):
@@ -165,8 +167,15 @@ def verify():
     # Inject two ledges near the end of the map. Cross X and Y pages in
     # one step and sweep both tops. Remove the upper one to cause a fall.
     x, y = 3840, 512
-    cell = collision[-48 + y//16]*256 + x//16
-    saved = ram[cell]
+    # The empty strip is shared with the rows above and below. Give
+    # this synthetic obstacle a private strip in unused test screen RAM.
+    entry = COLLISION+len(collision)-384+(y//16)*8+x//512
+    saved = ram[entry]
+    src = COLLISION+32*saved
+    ram[entry] = 240
+    dst = COLLISION+32*ram[entry]
+    ram[dst:dst+32] = ram[src:src+32]
+    cell = dst+(x//16)%32
     ram[cell] = LEDGE | (LEDGE << 4)
     setup(x-14, y-5, 20)
     tick(RIGHT)
@@ -189,7 +198,7 @@ def verify():
         setup(x-24, feet)
         tick(RIGHT)
         assert word('worldX') == x-(24 if y < feet < y+32 else 22)
-    ram[cell] = saved
+    ram[entry] = saved
     print('Synthetic stacked ledges, ceiling and single-pixel side contacts at X=3840, Y=512 OK')
 
     for room in (2, 5):

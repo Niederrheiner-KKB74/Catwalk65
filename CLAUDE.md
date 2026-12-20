@@ -1,4 +1,13 @@
-# Stage 4d9 hardware test
+# Stage 4d10 hardware test
+
+Stage 4d7 remains the hardware baseline. See docs/stage4d10.md and
+docs/memory_map.md. The program has 3,668 free bytes below $6700.
+Keep the CWLV v4 header outside the $7000-$AFFF WZ ring. Expand
+patrols only after the last stream. The strip directory uses relative
+IDs. The screen ends immediately before the patrol arrays. Check
+verify_memory.py against the 4d9 release for this memory-only change.
+
+# Stage 4d9 earlier test
 
 Stage 4d7 remains the hardware baseline. See docs/stage4d9.md and
 releases/stage4d9/README.md. The two districts are now a single CWLV v3

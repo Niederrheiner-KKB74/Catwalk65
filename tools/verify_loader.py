@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d9.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d10.md for Xemu.
 """
 import re
 import struct
@@ -27,27 +27,27 @@ SLOTS = {
     'L1LOW':  (0x8210000, None, 'map1.bin'),
     'L1E': (0x8240000, None, 'map2.bin'),
     'L1SE': (0x8250000, None, 'map3.bin'),
-    'L1COL':  (0x8230000, 0x8500, 'collision.bin'),
+    'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
 CORE, LEVEL = tuple(SLOTS)[:9], tuple(SLOTS)[9:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 452
 RECORDS = 76
-STRIDE = 15
+STRIDE = 12
 
 
 def member_offset(labels, i):
     # Convert the table address to a PRG offset, including the load word.
-    # The size, sum and packed length follow nine destination/name bytes.
-    return 2 + labels['ld_table'] - 0x2001 + i*STRIDE + 9
+    # The size, sum and packed length follow six destination bytes.
+    return 2 + labels['ld_table'] - 0x2001 + i*STRIDE + 6
 
 
 def disk_members(disk, labels, level=1):
     """Split CORE using the PRG and the selected level using only its header."""
     program = d81.read_file(disk, 'CATWALK')
     data = d81.read_file(disk, f'LEVEL{level}')
-    expected = (b'CWLV', 3, level, 8, 3, 8192, 768, 16, 32, 46, 1)
+    expected = (b'CWLV', 4, level, 8, 3, 8192, 768, 16, 32, 46, 1)
     assert struct.unpack_from('<4sBBBBHHBBBB', data) == expected
     assert sum(data[:HEADER-2]) & 0xffff == struct.unpack_from('<H', data, HEADER-2)[0]
     streams = {}
@@ -82,20 +82,19 @@ def install_level(ram, files, labels, level=1):
     ram[start:start+HEADER] = data
     ram[labels['patrolData']:labels['patrolData']+320] = files['PATROLS']
     for i in range(len(LEVEL)):
-        p = labels['ld_level_table'] + STRIDE*i + 9
+        p = labels['ld_level_table'] + STRIDE*i + 6
         ram[p:p+6] = data[17+7*i:23+7*i]
     ram[labels['currentLevel']] = level
     ram[labels['requestedLevel']] = level
 
 
 def expand_collision(data):
-    """Expand the game's page index independently of the asset generator."""
-    count, partial = divmod(len(data)-48, 256)
-    assert 1 <= count <= 25 and not partial
-    pages = {0x85+i: data[256*i:256*(i+1)] for i in range(count)}
-    assert len(set(pages.values())) == count
-    assert set(data[-48:]) == pages.keys(), 'Invalid or missing collision page'
-    return b''.join(pages[i] for i in data[-48:])
+    """Reconstruct the original metatiles independently of the generator."""
+    assert len(data) == 42*32+384
+    strips = [data[i:i+32] for i in range(0, len(data)-384, 32)]
+    assert len(set(strips)) == 42
+    assert set(data[-384:]) == set(range(42)), 'Invalid or missing collision strip'
+    return b''.join(strips[i] for i in data[-384:])
 
 
 def assets(level=1):
@@ -188,7 +187,7 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert self.loader <= j and j+17 <= 0x5a00
+        assert self.loader <= j and j+17 <= 0x6700
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -206,7 +205,7 @@ class StartupRam(list):
                 # permit a transfer to an adjacent file or a stale page.
                 offset = self.emitted
                 assert dst == SLOTS[self.stream][0]+offset
-                assert src == 0x5a00 + offset % 0x4000 and src % 256 == 0
+                assert src == 0x7000 + offset % 0x4000 and src % 256 == 0
                 assert n == min(256, len(self.expected[self.stream])-offset)
                 self.emitted += n
             if self.fault != 'no attic':
@@ -268,7 +267,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         ram.loader = labels['load_stage2']
         program = files['CATWALK']
         assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
-        assert 0x2001+len(program)-2 <= 0x5a00, 'PRG overlaps WZ history'
+        assert 0x2001+len(program)-2 <= 0x6700, 'PRG overlaps collision data'
         for i, name in enumerate(CORE):
             p = member_offset(labels, i)
             assert struct.unpack_from('<HHH', program, p) == (
@@ -390,7 +389,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D9 - ATTIC OK' in text
+        assert 'CATWALK65 4D10 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -411,7 +410,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     start = labels['patrolData']
     assert bytes(ram[start:start+320]) == files['PATROLS']
     for i, name in enumerate(LEVEL):
-        p = labels['ld_level_table'] + STRIDE*i + 9
+        p = labels['ld_level_table'] + STRIDE*i + 6
         assert bytes(ram[p:p+6]) == files['HEADER'][17+7*i:23+7*i], name
     reads = [(0x8000000, 1)] * (0 if warm is not None else 2)
     for name, (attic, chip, _) in SLOTS.items():
@@ -456,7 +455,7 @@ def header(n):
 def test_wz(files, labels, streams):
     """Hand-coded WZ streams, independent of the production encoder."""
     # A period of seven exposes a premature read wrap at $8000 as well as
-    # errors at the true $9A00 boundary. Then copy at maximum distance.
+    # errors at the true $B000 boundary. Then copy at maximum distance.
     ring = (b'ABCDEFG'*2341)[:16384]
     raw = ring + ring + ring[:5]
     end = bytes(3)
@@ -533,7 +532,7 @@ def test_metadata(files, labels, ram):
             data[RECORDS+342+slot] = value
             bad[f'profile {slot} value {value}'] = seal(data)
     for name, i, value in (('off-grid tile', 0, 65), ('short map', 2, 0xbfff),
-                           ('large map', 3, 0xc001), ('large collision', 6, 0x1531),
+                           ('large map', 3, 0xc001), ('large collision', 6, 0x6c1),
                            ('short items', 7, 5824)):
         data = bytearray(metadata)
         struct.pack_into('<H', data, 17+7*i, value)
@@ -608,9 +607,9 @@ if __name__ == '__main__':
 
     # Re-seal the descriptor too. The member checksum now passes, but
     # its directory would allow terrain reads outside the resident map.
-    bad = dict(files, L1COL=files['L1COL'][:-1]+b'\x9a')
-    packed = dict(streams, L1COL=streams['L1COL'][:-3]+b'\x9a\x00\x00')
-    result = boot(fixture(bad, labels, packed), labels, 'collision page', streams=packed)
+    bad = dict(files, L1COL=files['L1COL'][:-1]+b'\xff')
+    packed = dict(streams, L1COL=streams['L1COL'][:-3]+b'\xff\x00\x00')
+    result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d9 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d10 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

@@ -47,7 +47,7 @@ def verify(level, dogs, rat_x):
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
     install_level(ram, files, s, level)
-    terrain = slice(0x8500, 0x8500+len(files['L1COL']))
+    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
     def get(name, i=0):

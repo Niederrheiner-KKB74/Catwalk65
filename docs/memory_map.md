@@ -1,3 +1,34 @@
+# Stage 4d10 memory map
+
+[Stage 4d10](stage4d10.md) keeps the 4d9 Attic addresses. The 17 streams
+occupy 764,800 bytes of 8 MiB. Of 7,623,808 free bytes, 4,970,240 are
+contiguous at the end. L1COL now occupies $8230000-$82306BF.
+
+| Chip address | Purpose |
+|---|---|
+| $2001-$200C | BASIC stub |
+| $2010-$20A3 | Filenames and loader messages |
+| $20A4-$20DF | Eight trusted profiles and library ID |
+| $2100-$58AB | Game, data and loader including 17 descriptors at $57CF-$589A |
+| $58AC-$66FF | 3,668 bytes available for program growth |
+| $6700-$6C3F | 42 shared strips of 32 collision bytes |
+| $6C40-$6DBF | 48 rows of eight relative strip IDs |
+| $6E00-$6FC3 | CWLV v4 header, records and patrol IDs |
+| $7000-$7BFF | Four enemy buffers |
+| $7C00-$7CFF | DMA scratch |
+| $7D00-$847F | HUD, Ami column table, palette and rat poses |
+| $8500-$9ABF | Visible screen, 29 rows of 192 bytes |
+| $9AC0-$9BFF | Ten patrol arrays for 32 foes |
+| $9C00-$9DFF | Two RRB pot strips |
+| $9E00-$9EBF | Temporary scene list and glyphs |
+| $9F00-$B4BF | Clean screen, 29 rows of 192 bytes |
+
+During initial loading the 16 KiB WZ ring reuses $7000-$AFFF. The
+Attic probe precedes decompression and verification follows it. The
+loader restores the actors and expands patrols after the last stream.
+The header and program survive the entire operation. Higher chip RAM
+and the other Attic slots retain the 4d9 layout below.
+
 # Stage 4d9 memory map
 
 [Stage 4d9](stage4d9.md) loads 17 streams into non-overlapping Attic

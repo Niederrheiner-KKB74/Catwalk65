@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4d9 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d10 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
 --restart returns from the door to the title. Allow --wait seconds for boot.
@@ -35,7 +35,7 @@ CACHE_COLS = 41
 PICKUP_WORDS = (0x1568, 0x1590, 0x15b8)  # First fish, biscuit and yarn
 PICKUP_BYTES = 152*64
 STRIDE = 192
-SCREEN = 0x5a00
+SCREEN = 0x8500
 PAGE = 0x9f00
 HUD_WRAP = SCREEN + STRIDE
 STREET = SCREEN + 45*2
