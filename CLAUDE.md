@@ -1,15 +1,15 @@
-# Stage 4d hardware test
+# Stage 4d stable
 
-Stage 4c remains the hardware baseline. Keep the four files of each
+Stage 4d (7511023) is the owner-confirmed hardware baseline. Keep the four files of each
 release together. Read docs/stage4d.md for the two different routes,
 the fixed action sites, loader checks and the PAL and Xemu replays.
 Update street_layout.py, the assembler probes and their tests together
 when moving any pier, window pot or fire escape. The collision directory
 ends at $9B2F. Preserve the pot buffer and the clean page above it.
 
-# Stage 4c stable
+# Stage 4c stable (historical)
 
-Stage 4c (6266963) is the owner-confirmed hardware baseline.
+Stage 4c (6266963) was the owner-confirmed hardware baseline.
 Keep the four files of each release together. CWLV v2 references three shared FCM banks, one local
 bank and the shared enemy profiles. See docs/stage4c.md for the format,
 tests and the 4b1 comparison. Changes to the library require rebuilding

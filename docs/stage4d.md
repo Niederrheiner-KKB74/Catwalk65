@@ -1,8 +1,10 @@
 # Stage 4d – Above the street
 
-**Hardware test build.** [Disk](../releases/stage4d/CATWALK65.D81) ·
+**Stable.** The owner confirmed build `7511023` on a physical MEGA65 on 2026-12-20.
+
+ [Disk](../releases/stage4d/CATWALK65.D81) ·
 [Start and rebuild](../releases/stage4d/README.md) ·
-[Memory map](memory_map.md) · [Hardware baseline](stage4c.md)
+[Memory map](memory_map.md) · [Previous hardware baseline](stage4c.md)
 
 The street is still one continuous 4,096-pixel level with one basket
 halfway along it. Each half introduces three climbs. Level 2 closes
