@@ -1,8 +1,11 @@
 # Stage 3j — Five minutes to get home
 
-[Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage3j/releases/stage3j/CATWALK65.D81) · [Checksums](../releases/stage3j/SHA256SUMS) · [Memory map](memory_map.md) · [Flowerpot study](stage3j-pots.md)
+[Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3j/CATWALK65.D81) · [Checksums](../releases/stage3j/SHA256SUMS) · [Memory map](memory_map.md) · [Flowerpot study](stage3j-pots.md)
 
-**Test build.** [Stage 3i](stage3i.md) is the hardware-confirmed baseline.
+**Stable.** On 2026-12-20 the owner confirmed
+[build 6f31862](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/6f31862ebc7be782dde53d467c4612fccbe41b5b)
+on a physical MEGA65. Stage 3j is the new baseline.
+
 This disk changes the rules for the entire 4,096-pixel journey. The
 pavement, climbing routes and landing surfaces are the same as in 3i.
 The [design pass](roadmap.md#level-design-pass) will revisit blind
@@ -125,7 +128,10 @@ No physical loading time is claimed.
   ended at 0:00 with two lives left. All six exits with X accepted a
   BASIC PRINT command. Warm RUN returned to the title. The highest
   observed raster span was 31 PAL lines modulo one frame.
-- Physical MEGA65 confirmation is pending.
+- On a physical MEGA65 the owner verified that CORE and LEVEL1 load
+  correctly and that the revised rules and stuns for both dogs and
+  crows work as intended. The release directory retains its original
+  test notes.
 
 ## Reproduce
 

@@ -1,9 +1,9 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3i](stage3i.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 3j](stage3j.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
-led to the RAM layout in [Stage 3h1](stage3h1.md). [Stage 3j](stage3j.md)
-brings the two data files forward and tests the revised game rules.
+led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
+the two data files and the revised game rules.
 
 ## Stage 3 — Cat movement and game rules
 
