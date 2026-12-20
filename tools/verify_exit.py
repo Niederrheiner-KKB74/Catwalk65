@@ -91,12 +91,18 @@ def verify():
             m[0xd070] = m[0xd05d] = 0
             m[0xd404], m[0xd418] = 0x11, 0xf
             m[s['state']] = mode
-            for other in (b'', b'aYy9'):
-                cpu.pc = s['poll_exit']
-                m.keys = list(other)
-                cpu.stPushWord(0xffd)
-                until(0xffe)
-                assert not m.keys and not (cpu.p & cpu.CARRY)
+            for current in (1, 2):
+                m[s['levelNumber']] = current
+                for other in (b'', b'aYy9', b'1', b'2'):
+                    m[s['pendingLevel']] = 0
+                    cpu.pc = s['poll_exit']
+                    m.keys = list(other)
+                    cpu.stPushWord(0xffd)
+                    until(0xffe)
+                    assert not m.keys and not (cpu.p & cpu.CARRY)
+                    change = other in (b'1', b'2') and mode == 0 and int(other) != current
+                    assert m[s['pendingLevel']] == (int(other) if change else 0)
+            m[s['pendingLevel']] = 0
             m.keys = [ord('a'), key, ord('z')]
             m.held = mode
             cpu.pc = s['loop']

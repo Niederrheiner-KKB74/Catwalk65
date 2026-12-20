@@ -13,6 +13,7 @@ Structure taken from WorldFight65 Stage 10 (tools/build.py), which came from
 ShooterMega65 Stage 19.
 """
 import argparse
+import binascii
 import hashlib
 import os
 import struct
@@ -51,6 +52,7 @@ DATA_FILES = (
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64),
     ('FOES', 'foes.bin', 'FOES', 47*512),
+    ('META', 'level.bin', 'META', 331),
     ('LOOT', 'loot.bin', 'LOOT', 92*64),
 )
 
@@ -58,7 +60,7 @@ DATA_FILES = (
 # and checksum. The order here matches the assembly loader descriptors.
 BUNDLES = {
     'CORE': ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES'),
-    'LEVEL1': ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW', 'L1COL', 'L1BACK', 'LOOT'),
+    'LEVEL1': ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW', 'L1COL', 'L1BACK', 'META', 'LOOT'),
 }
 
 
@@ -67,14 +69,21 @@ def blocks(size):
     return (size + 253) // 254
 
 
-def stage2_files(gen):
+def level_files(gen, level):
     members = {}
     banks = []
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}',
                  f'.const CW_COLS = {MAP_COLS}']
     for name, source, suffix, size in DATA_FILES:
+        if level == 2 and name in BUNDLES['CORE']:
+            continue
         data = (gen / source).read_bytes()
+        if name == 'META':
+            if data[:16] != struct.pack('<4s6B3H', b'CWLV', 1, level, ROOMS, 16, 23,
+                                       ROOMS, MAP_COLS*8, MAP_ROWS*8, 2048):
+                sys.exit('Invalid CWLV v1 header')
+            constants.append(f'.const CW_CRC_META = ${binascii.crc_hqx(data, 0xffff):04x}')
         if name.startswith('L1GFX'):
             size = len(data)
             if not 64 <= size < 0x10000 or size % 64:
@@ -126,16 +135,24 @@ def stage2_files(gen):
         constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
         raw_sizes.append(size)
         members[name] = packed
-    (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
-    order = [member for group in BUNDLES.values() for member in group]
+    groups = BUNDLES if level == 1 else {'LEVEL2': BUNDLES['LEVEL1']}
+    order = [member for group in groups.values() for member in group]
     if len(order) != len(members) or set(order) != set(members):
         sys.exit('Every WZ member must occur exactly once')
     entries = [(name, b''.join(members[key] for key in group), d81.SEQ)
-               for name, group in BUNDLES.items()]
+               for name, group in groups.items()]
     packed_sizes = [len(payload) for _, payload, _ in entries]
     print(f'WZ SEQs: {sum(raw_sizes):,} -> {sum(packed_sizes):,} bytes, '
           f'{sum(map(blocks, raw_sizes))} -> {sum(map(blocks, packed_sizes))} blocks')
-    return entries
+    return entries, constants
+
+
+def stage2_files(gen):
+    first, constants = level_files(gen, 1)
+    second, extra = level_files(gen/'level2', 2)
+    constants.extend(line.replace('CW_', 'L2_') for line in extra)
+    (gen/'stage2.inc').write_text('\n'.join(constants)+'\n', encoding='ascii')
+    return first+second
 
 
 def find_kickass(arg):
@@ -191,10 +208,10 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x5a00:
-        sys.exit('PRG must end before the display at $5a00')
+    if 0x2001 + len(data) - 2 > 0x5800:
+        sys.exit('PRG must end before the level record at $5800')
 
-    print(f'Program headroom before screen: {0x5a00-(0x2001+len(data)-2):,} bytes')
+    print(f'Program headroom before level data: {0x5800-(0x2001+len(data)-2):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
     for fname, payload, _ in files:

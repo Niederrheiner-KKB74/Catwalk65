@@ -64,10 +64,25 @@ exit_drain:
 
 // Carry set only for ASCII X or x. Consume other keys so they cannot
 // block a later X or be replayed at BASIC's READY prompt.
+pendingLevel: .byte 0
 poll_exit:
  lda EXIT_QUEUE
  beq !done+
  sta EXIT_QUEUE
+ ldx state
+ bne !exit+
+ cmp #$31
+ beq !select+
+ cmp #$32
+ bne !exit+
+!select:
+ and #3
+ cmp levelNumber
+ beq poll_exit
+ sta pendingLevel
+ clc
+ rts
+!exit:
  and #$df
  cmp #$58
  bne poll_exit
@@ -92,6 +107,7 @@ exit_to_basic:
  bpl !release-
  pla
  sta $d614
+restore_basic:
 !border:
  lda $d012
  cmp #248

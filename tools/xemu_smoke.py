@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 3j smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4a smoke test. Run in build/ after tools/build.py.
 
 Uses an isolated Xemu instance, a disposable SD image and unmodified D81.
 The optional input passes send keyboard events only to that child window.
@@ -17,6 +17,7 @@ import time
 
 from PIL import Image
 
+import d81
 from verify_loader import SLOTS, assets, expand_collision, symbols
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
@@ -120,6 +121,10 @@ def exit_game(hwnd, rerun):
     time.sleep(.25)
     send_key(hwnd, ord('X'), 0x2d, True)
     time.sleep(.75)
+    basic_command(hwnd, rerun)
+
+
+def basic_command(hwnd, rerun):
     scans = {'P': 0x19, 'R': 0x13, 'I': 0x17, 'N': 0x31, 'T': 0x14,
              'U': 0x16, ' ': 0x39, '\r': 0x1c, **{str(i): i+1 for i in range(1, 6)}}
     for ch in ('RUN\r' if rerun else 'PRINT 12345\r'):
@@ -401,7 +406,17 @@ def run(args, temp):
     shutil.copyfile(args.sd.with_name('i2c.bin'), prefs / 'i2c.bin')
     copy_sd(args.sd, temp / 'card.img')
     shutil.copyfile(args.rom, temp / 'mega65.rom')
-    shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
+    if args.fault:
+        # Faults affect only the temporary disk, never the build output.
+        disk = Path('CATWALK65.D81').read_bytes()
+        entries = [(name, d81.read_file(disk, name), d81.SEQ if i else d81.PRG)
+                   for i, name in enumerate(('CATWALK', 'CORE', 'LEVEL1'))]
+        if args.fault == 'damaged':
+            data = d81.read_file(disk, 'LEVEL2')
+            entries.append(('LEVEL2', b'X'+data[1:], d81.SEQ))
+        (temp/'play.d81').write_bytes(d81.build_disk(entries))
+    else:
+        shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
     cmd = [str(exe), '-skipconfigfile', '-nosound', '-besure', '-fastboot',
            '-sdimg', str(temp / 'card.img'), '-rom', str(temp / 'mega65.rom'), '-8', str(temp / 'play.d81'),
            '-autoload', '-joyport', '2', '-winpos', '12000,12000',
@@ -417,6 +432,15 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
+            for digit in args.select:
+                scan = int(digit)+1
+                send_key(hwnd, ord(digit), scan)
+                time.sleep(.10)
+                send_key(hwnd, ord(digit), scan, True)
+                time.sleep(args.wait)
+            if args.fault:
+                basic_command(hwnd, False)
+                time.sleep(.75)
             if args.mode not in ('title', 'exit-title'):
                 play(hwnd, args.mode)
             if args.mode.startswith('exit-') or args.mode == 'rerun':
@@ -433,7 +457,7 @@ def run(args, temp):
     return (temp / 'ram.bin').read_bytes()
 
 
-def check_basic(ram, labels, mode):
+def check_basic(ram, labels, mode, fault=None):
     state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 2,
              'exit-loss': 3, 'exit-retry': 4}[mode]
     assert ram[labels['state']] == state, 'Unexpected game state before X'
@@ -455,10 +479,13 @@ def check_basic(ram, labels, mode):
     screen = bytes(c & 127 for c in ram[start:start + 80*25*step:step])
     command = bytes(ord(c) & 63 for c in 'PRINT 12345')
     ready = bytes(ord(c) & 63 for c in 'READY.')
+    if fault:
+        message = 'DISK ERROR' if fault == 'missing' else 'WRONG SIZE'
+        assert bytes(ord(c) & 63 for c in message+': LEVEL2') in screen
     assert command in screen, f'BASIC command missing at ${start:x}'
     result = screen.split(command, 1)[1]
     assert b'12345' in result and ready in result.split(b'12345', 1)[1], 'No BASIC answer'
-    print('Xemu OK: X exited to BASIC, PRINT 12345 returned 12345 and READY.')
+    print('Xemu OK: returned to BASIC, PRINT 12345 returned 12345 and READY.')
 
 
 def ami_lookup(strips, streamed, frames):
@@ -925,14 +952,15 @@ def check_pickups(ram, labels, mode):
 
     state = get('state')
     if state == 0:
-        put(4, 'AMI  HEIMWEG    FEUER ZUM START')
+        put(1, 'AMI HEIMWEG    1  2    FEUER ZUM START')
+        put(15 if get('levelNumber') == 1 else 18, '*')
     elif state in (1, 4):
         expected[1:3] = LIVES_HUD
         put(3, str(get('lives')))
         if state == 1:
             for i in range(get('hp')):
                 expected[5+i] = 0x1600+labels['HEART']
-            put(15, 'Lvl.1')
+            put(15, f"Lvl.{get('levelNumber')}")
             put(22, f'*{points:05d}')
         else:
             put(7, 'WEITER MIT FEUER')
@@ -954,6 +982,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--fault', choices=('missing', 'damaged'),
+                        help='test a missing LEVEL2 or invalid first WZ signature')
+    parser.add_argument('--select', choices=('2', '21', '22'), default='',
+                        help='title keys before the route, e.g. 21 for a round trip')
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
@@ -969,10 +1001,18 @@ def main():
         parser.error('Run with Windows Python and enabled assertions')
     if args.rom.stat().st_size != 131072:
         parser.error('Expected a 128 KiB MEGA65 ROM')
-    files = assets()
+    if args.fault:
+        if args.select or args.mode != 'title':
+            parser.error('--fault runs its own title selection')
+        args.select = '2'
+    level = int(args.select[-1]) if args.select and args.mode != 'rerun' else 1
+    files = assets(level)
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    if args.fault:
+        check_basic(ram, labels, 'exit-title', args.fault)
+        return
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak

@@ -13,6 +13,7 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    ram[0x5800:0x5800+len(files['META'])] = files['META']
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 

@@ -23,6 +23,9 @@ def load(directory):
     prg = (directory/'CATWALK.PRG').read_bytes()
     collision = (directory/'gen/collision.bin').read_bytes()
     assert prg[:2] == b'\x01\x20'
+    if 'levelNumber' in labels:
+        data = (directory/'gen/level.bin').read_bytes()
+        prg = prg.ljust(2+0x5800-0x2001, b'\0')+data
     return labels, prg, collision
 
 

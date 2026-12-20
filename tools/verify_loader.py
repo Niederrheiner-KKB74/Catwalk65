@@ -24,27 +24,30 @@ SLOTS = {
     'L1LOW':  (0x8210000, None, 'lower.bin'),
     'L1COL':  (0x8230000, 0x8500, 'collision.bin'),
     'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
+    'META': (0x8240000, 0x5800, 'level.bin'),
     'LOOT': (0x8340000, None, 'loot.bin'),
 }
 BUNDLES = {'CORE': tuple(SLOTS)[:5], 'LEVEL1': tuple(SLOTS)[5:]}
 STRIDE = 15
 
 
-def member_offset(labels, i):
+def member_offset(labels, i, level=1):
     # Convert the table address to a PRG offset, including the load word.
     # The size, sum and packed length follow nine destination/name bytes.
+    if level == 2 and i >= 5:
+        return 2 + labels['ld_alternate'] - 0x2001 + (i-5)*STRIDE + 9
     return 2 + labels['ld_table'] - 0x2001 + i*STRIDE + 9
 
 
-def disk_members(disk, labels):
+def disk_members(disk, labels, level=1):
     """Split the two SEQs at the lengths declared by the assembled program."""
     program = d81.read_file(disk, 'CATWALK')
     streams = {}
     for filename, names in BUNDLES.items():
-        data = d81.read_file(disk, filename)
+        data = d81.read_file(disk, filename if filename == 'CORE' else f'LEVEL{level}')
         pos = 0
         for name in names:
-            offset = member_offset(labels, len(streams))
+            offset = member_offset(labels, len(streams), level)
             size, = struct.unpack_from('<H', program, offset+4)
             assert size >= 8 and pos+size <= len(data), name
             streams[name] = data[pos:pos+size]
@@ -63,13 +66,13 @@ def expand_collision(data):
     return b''.join(pages[i] for i in data[-48:])
 
 
-def assets():
+def assets(level=1):
     disk = Path('CATWALK65.D81').read_bytes()
     assert len(disk) == 819200
     directory = (39 * 40 + 3) * 256
     assert disk[directory:directory+2] == bytes((0, 255))
-    assert not any(disk[directory+2+3*32:directory+256]), 'Unexpected files'
-    for i, name in enumerate(['CATWALK', *BUNDLES]):
+    assert not any(disk[directory+2+4*32:directory+256]), 'Unexpected files'
+    for i, name in enumerate(['CATWALK', *BUNDLES, 'LEVEL2']):
         entry = directory + i * 32 + 2
         assert disk[entry] == (d81.SEQ if i else d81.PRG)
         assert disk[entry+3:entry+19].rstrip(b'\xa0') == name.encode()
@@ -78,9 +81,11 @@ def assets():
         assert blocks == (len(payload)+253)//254, name
     files = {'CATWALK': d81.read_file(disk, 'CATWALK')}
     assert files['CATWALK'] == Path('CATWALK.PRG').read_bytes()
-    for name, stream in disk_members(disk, symbols()).items():
+    for name, stream in disk_members(disk, symbols(), level).items():
         files[name] = unpack(stream)
-        assert files[name] == Path('gen', SLOTS[name][2]).read_bytes(), name
+        folder = 'gen' if level == 1 or name in BUNDLES['CORE'] else 'gen/level2'
+        assert files[name] == Path(folder, SLOTS[name][2]).read_bytes(), name
+    assert files['META'][:16] == struct.pack('<4s6B3H', b'CWLV', 1, level, 8, 16, 23, 8, 4096, 768, 2048)
     valid = set()
     for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3')):
         n = len(files[name])
@@ -186,6 +191,12 @@ class StartupRam(list):
 def seq_input(name, streams, fault):
     """Feed one contiguous SEQ to CHRIN, optionally damaging a member."""
     data = b''.join(streams[k] for k in BUNDLES[name])
+    if fault == 'swap_indices' and name == 'LEVEL1':
+        # Literal-only fixture, swap two pickup links without changing the sum.
+        start = sum(len(streams[k]) for k in BUNDLES[name][:7])
+        offset = start + 8 + 64
+        assert data[offset:offset+2] == bytes((0, 1))
+        return data[:offset]+bytes((1, 0))+data[offset+2:]
     if fault == f'long_{name}':
         return data + b'?'
     if fault == f'first_{name}':
@@ -208,24 +219,37 @@ def seq_input(name, streams, fault):
     return data
 
 
-def boot(files, labels, fault='', device=8, streams=None):
+def boot(files, labels, fault='', device=8, streams=None, *, resident=None, level=1):
+    # Reuse the same Attic RAM and self-modified program for title changes.
+    switching = resident is not None
+    target = f'LEVEL{level}'
+    requested = [target] if switching else ['CORE', 'LEVEL1']
+    skip = len(BUNDLES['CORE']) if switching else 0
     if streams is None:
         # Feed CHRIN from the actual disk. No recompression in this path.
         disk = Path('CATWALK65.D81').read_bytes()
-        streams = disk_members(disk, labels)
-    ram = StartupRam(fault)
+        streams = disk_members(disk, labels, level)
+    ram = resident if switching else StartupRam()
+    ram.fault = fault
+    ram.reads.clear()
+    ram.chrin = 0
     ram.loader = labels['load_stage2']
     ram.expected = files
     program = files['CATWALK']
     assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
-    assert 0x2001+len(program)-2 <= 0x5a00, 'PRG overlaps WZ history'
+    assert 0x2001+len(program)-2 <= 0x5800, 'PRG overlaps level record'
     for i, name in enumerate(SLOTS):
-        p = member_offset(labels, i)
+        p = member_offset(labels, i, level)
         assert struct.unpack_from('<HHH', program, p) == (
             len(files[name]), sum(files[name]) & 0xffff, len(streams[name])), name
-    ram[0x2001:0x2001+len(program)-2] = program[2:]
-    ram[0xba] = device
-    cpu = MPU(memory=ram, pc=8448)
+    if switching:
+        ram[labels['pendingLevel']] = level
+        # The ring may no longer contain any intact CORE bytes.
+        ram[0x5a00:0x9a00] = [0xa5]*0x4000
+    else:
+        ram[0x2001:0x2001+len(program)-2] = program[2:]
+        ram[0xba] = device
+    cpu = MPU(memory=ram, pc=labels['resume_loader'] if switching else 8448)
     cpu.p &= ~cpu.INTERRUPT
     cpu.stPushWord(0xffe)
     active = opened = bank_set = awaiting_status = False
@@ -240,10 +264,10 @@ def boot(files, labels, fault='', device=8, streams=None):
             # Check every member boundary while the KERNAL channel stays open.
             assert active and opened and not awaiting_status
             index, rem = divmod(ram[labels['ld_index']], STRIDE)
-            assert index == len(members) and rem == 0
+            assert index == skip+len(members) and rem == 0
             member = tuple(SLOTS)[index]
-            assert member in BUNDLES[name]
-            assert pos == sum(len(streams[k]) for k in BUNDLES[name] if k in members)
+            assert member in BUNDLES[group]
+            assert pos == sum(len(streams[k]) for k in BUNDLES[group] if k in members)
             if members:
                 assert ram.emitted == len(files[members[-1]])
             ram.stream, ram.emitted = member, 0
@@ -268,7 +292,8 @@ def boot(files, labels, fault='', device=8, streams=None):
             path = bytes(ram[ptr:ptr+cpu.a]).decode('ascii')
             assert path.endswith(',S,R')
             name = path[:-4]
-            assert name == tuple(BUNDLES)[len(names)]
+            assert name == requested[len(names)]
+            group = 'CORE' if name == 'CORE' else 'LEVEL1'
             names.append(name)
         elif pc == 0xffc0:
             assert not opened
@@ -276,7 +301,7 @@ def boot(files, labels, fault='', device=8, streams=None):
                 cpu.p |= cpu.CARRY
             else:
                 opened = True
-                data = seq_input(name, streams, fault)
+                data = seq_input(group, streams, fault)
                 pos = 0
         elif pc == 0xffc6:
             assert opened and cpu.x == 2
@@ -302,7 +327,7 @@ def boot(files, labels, fault='', device=8, streams=None):
         elif pc == 0xffc3:
             assert not active and opened and cpu.a == 2
             if not fault:
-                assert pos == len(data) and members[-1] == BUNDLES[name][-1], name
+                assert pos == len(data) and members[-1] == BUNDLES[group][-1], name
             opened = False
         else:
             raise AssertionError(hex(pc))
@@ -315,19 +340,19 @@ def boot(files, labels, fault='', device=8, streams=None):
     text = output.decode('ascii')
     assert not any(ram[0x40000:0x5a800])
     assert not any(ram[0x5a800+len(files['L1BACK']):0x60000])
-    if fault != 'no attic':
-        assert 'CATWALK65 3J - ATTIC OK' in text
+    if not switching and fault != 'no attic':
+        assert 'CATWALK65 4A - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, fault
         return text
-    assert pc == labels['game_start'] and names == list(BUNDLES) and 'CHECKSUMS OK' in text
-    assert members == list(SLOTS) and ram.emitted == len(files[members[-1]])
+    assert pc == labels['game_start'] and names == requested and 'CHECKSUMS OK' in text
+    assert members == list(SLOTS)[skip:] and ram.emitted == len(files[members[-1]])
     assert [line for line in text.splitlines() if line.startswith('LOADING ')] == [
-        'LOADING CORE', 'LOADING LEVEL1']
-    assert ram.chrin == sum(map(len, streams.values()))
-    reads = [(0x8000000, 1)] * 2  # Attic presence probes
+        f'LOADING {key}' for key in requested]
+    assert ram.chrin == sum(len(streams[k]) for k in members)
+    reads = [] if switching else [(0x8000000, 1)] * 2  # Attic presence probes
     for name, (attic, chip, _) in SLOTS.items():
         data = files[name]
         source = attic if chip is None else chip
@@ -412,6 +437,15 @@ if __name__ == '__main__':
     print(f'Full disk, {len(BUNDLES)} SEQ files, {len(SLOTS)} members, '
           f'{ram.chrin} CHRIN reads, {size} bytes expanded and verified')
 
+    second = assets(2)
+    ram = boot(second, labels, resident=ram, level=2)
+    print(f'LEVEL2 only: {ram.chrin} bytes')
+    ram = boot(files, labels, resident=ram)
+    print(f'LEVEL1 only: {ram.chrin} bytes, all resident slots restored')
+    for fault, msg in [('missing_LEVEL2', 'DISK ERROR'), ('badheader_L1GFX', 'WRONG SIZE')]:
+        result = boot(second, labels, fault=fault, resident=ram, level=2)
+        assert f'{msg}: LEVEL2' in result.splitlines(), result
+
     # Short literal-only inputs keep EOI and data-corruption tests distinct
     # from format errors. Keep the final partial pages of the actual files.
     for name in SLOTS:
@@ -421,7 +455,8 @@ if __name__ == '__main__':
     files = fixture(files, labels, streams)
     for device in (0, 9):
         boot(files, labels, device=device, streams=streams)
-    faults = [('no attic', 'CATWALK65 REQUIRES ATTIC RAM'),
+    faults = [('swap_indices', 'INVALID LEVEL: LEVEL1'),
+              ('no attic', 'CATWALK65 REQUIRES ATTIC RAM'),
               ('bank5', 'CHECKSUM ERROR: LEVEL1')]
     for name, group in BUNDLES.items():
         for fault in ('missing', 'chkin', 'read', 'read_last'):
@@ -439,4 +474,4 @@ if __name__ == '__main__':
         assert error in result.splitlines(), (fault, result)
         print(f'{fault}: {error}')
     count = test_wz(files, labels, streams)
-    print(f'Stage 3j loader OK, {len(faults)+count} simulated errors rejected with short fixtures')
+    print(f'Stage 4a loader OK, {len(faults)+count+2} simulated errors rejected')

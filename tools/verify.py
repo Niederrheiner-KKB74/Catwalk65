@@ -43,7 +43,7 @@ assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
-for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
+for start, stop in ((160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
 prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
 assert files['FOES'][:31*512] == decode_wz(d81.read_file(approved, 'FOES'))
@@ -377,7 +377,7 @@ def expected_hud():
     """Derive every displayed word without using the game's HUD templates."""
     state = get('state')
     if state == 0:
-        return tuple(0x1600+code for code in prior_actors[:40])
+        return tuple(hud_words[c] for c in ' AMI HEIMWEG   *1  2    FEUER ZUM START ')
     points = value16('points')
     if state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'

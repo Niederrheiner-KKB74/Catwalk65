@@ -23,6 +23,8 @@
 .const ACTOR_BASE = $7d00
 // Stage 3h1. Keep all four enemy buffers at $7000. The clean page
 // now fits above the indexed collision map, below the BASIC snapshot.
+.const LEVEL_DATA = $5800
+.label levelNumber = LEVEL_DATA+5
 .const SCREEN = $5a00
 .const PAGE = $9f00
 .const PITCH = 96*2
@@ -196,6 +198,7 @@ game_start:
  sta timer
  sta sound
  sta resumeDisplay
+ sta pendingLevel
  sta peakLines
  sta peakLines+1
  sta maskData+1
@@ -211,9 +214,20 @@ loop:
  cmp #248
  beq !-
  jsr poll_exit
- bcc !+
+ bcs !exit+
+ lda pendingLevel
+ beq !play+
+ // The WZ ring overlaps the display. Restore KERNAL and CIA first.
+ jsr restore_basic
+resume_loader:
+ jsr ld_switch
+ bcs !failed+
+ jmp game_start
+!failed:
+ rts
+!exit:
  jmp exit_to_basic
-!:
+!play:
  lda $dc00
  eor #255
  and #31
@@ -507,7 +521,17 @@ readMsg:
  dex
  bpl readMsg
  lda state
- beq !wrapStart+
+ bne !round+
+ ldx #30
+ lda levelNumber
+ cmp #1
+ beq !mark+
+ ldx #36
+!mark:
+ lda #28                  // Star beside the selected title digit.
+ sta HUD,x
+ jmp !wrapStart+
+!round:
  cmp #1
  beq !playing+
  cmp #RETRY
@@ -516,6 +540,9 @@ readMsg:
  jsr drawPoints
  jmp !wrapStart+
 !playing:
+ ldx levelNumber
+ lda msg4,x
+ sta HUD+38
  inc HUD+33                  // v and l in Lvl. use the icon bank
  inc HUD+35
  ldx hp

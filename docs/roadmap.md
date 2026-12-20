@@ -30,7 +30,7 @@ the two data files and the revised game rules.
 
 | Stage | Goal |
 |---|---|
-| 4a | Versioned level metadata, validated per-level records and loading levels on demand with shared CORE |
+| [4a](stage4a.md) | Versioned level metadata, validated per-level records and loading levels on demand with shared CORE |
 | 4b | Level transitions and carrying progress forward |
 | 4c | Shared graphics and enemy libraries |
 | 4d | Redesign the route, integrate platforms with buildings and test [flowerpots](stage3j-pots.md) |

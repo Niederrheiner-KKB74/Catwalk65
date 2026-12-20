@@ -36,12 +36,13 @@ LAUNCHES = (
 )
 
 
-def verify():
-    files, s = assets(), symbols()
+def verify(level):
+    files, s = assets(level), symbols()
     cpu = MPU()
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    ram[0x5800:0x5800+len(files['META'])] = files['META']
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
@@ -75,7 +76,8 @@ def verify():
 
     def check(taken):
         assert get('lives') == 3
-        assert {i for i in range(24) if get('got', i)} == taken
+        actual = {i for i in range(24) if get('got', i)}
+        assert actual == taken, (actual, taken)
         for kind, name in enumerate(COUNTERS):
             assert get(name) == sum(KINDS[i] == kind for i in taken), (name, taken)
         assert word('points') == sum(VALUES[KINDS[i]] for i in taken)+50*stuns
@@ -131,12 +133,18 @@ def verify():
             assert word('points') == total
     print('Four score templates, 00000 through 65535, carry, saturation and registers OK')
 
-    positions = [(room*SECTION+x, y) for room, x, y in SLOTS]
+    slots = SLOTS if level == 1 else [(n, 208, 632) for n in range(8)] + [
+        (0, 88, 688), (4, 88, 688),
+        (0, 128, 456), (2, 128, 456), (4, 128, 344), (6, 128, 232), (7, 216, 176),
+        (0, 304, 568), (1, 408, 512), (2, 120, 568), (3, 208, 512),
+        (4, 304, 568), (5, 408, 512), (6, 120, 568), (7, 208, 512),
+    ]
+    positions = [(room*SECTION+x, y) for room, x, y in slots]
     for i, (x, y) in enumerate(positions):
         assert (coord('fishX', i), coord('fishY', i)) == (x, y), i
     for room in range(8):
         i = get('pickupFirst', room)
-        for slot, (sector, _, _) in enumerate(SLOTS):
+        for slot, (sector, _, _) in enumerate(slots):
             if sector == room:
                 assert i == slot
                 i = get('pickupNext', i)
@@ -241,10 +249,10 @@ def verify():
                 if get('grounded'):
                     break
             assert get('grounded') and word('feet') == 696-56*n, (room, n)
-            for sector, x, y in SLOTS:
-                if sector == room and y+16 == word('feet'):
+            for i, (sector, x, y) in enumerate(slots):
+                if sector == room and y+(8 if i < 10 else 16) == word('feet'):
                     walk_to(base+x)
-        check({i for i, (sector, _, _) in enumerate(SLOTS) if sector <= room})
+        check({i for i, (sector, _, _) in enumerate(slots) if sector <= room})
         finish_sector(room)
         collection.append(ticks-begin)
     assert get('state') == 2
@@ -267,4 +275,6 @@ def verify():
 
 
 if __name__ == '__main__':
-    verify()
+    for level in (1, 2):
+        print(f"LEVEL{level}")
+        verify(level)

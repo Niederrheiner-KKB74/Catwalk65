@@ -14,6 +14,11 @@ from street_layout import (BALCONIES, BED_X, OBSTACLES, STAND, GROUND,
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 OUT = Path(sys.argv[1])
+LEVEL = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+if LEVEL == 2:
+    # Cool brickwork against the original warm shop lighting.
+    facades.BRICK = ((1, 16, 17, 18), (2, 30, 31, 4),
+                     (13, 27, 28, 29), (2, 3, 4, 5))
 world = Image.new('L', (WIDTH, HEIGHT))
 pen = ImageDraw.Draw(world)
 
@@ -285,7 +290,7 @@ def tables():
     # The cat, multiplication sign, v, l and colon use the icon bank.
     # Digits and hearts are patched by render only on a HUD change.
     rows = {
-        'msg0':     '    AMI  HEIMWEG    FEUER ZUM START     ',
+        'msg0':     ' AMI HEIMWEG    1  2    FEUER ZUM START ',
         'msg1':     ' ax3           Lvl.1  *00000     5:00   ',
         'msg2':     ' ZU HAUSE!  *00000 FEUER FUER NEUSTART  ',
         'msg3':     ' OH NEIN!   *00000 FEUER FUER NEUSTART  ',
@@ -305,25 +310,43 @@ def tables():
     text.extend(i//8*64 + i%8 for i in range(32))
     assert len(text) <= 256
     (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
-    # Split absolute pixel coordinates for indexed 6502 loads.
+    # CWLV v1. Keep all slot counts and split coordinate arrays fixed for
+    # indexed loads. Export offsets only, never level positions in the PRG.
+    record = bytearray(struct.pack('<4s6B3H', b'CWLV', 1, LEVEL, len(STREET),
+                                   16, 23, len(TRELLISES), WIDTH, HEIGHT, BED_X))
+
+    def field(name, values):
+        lines.append(f'.label {name} = LEVEL_DATA+{len(record)}')
+        record.extend(values)
+
     def positions(name, values):
         assert all(0 <= v < 65536 for v in values)
         for suffix, shift in (('', 0), ('Hi', 8)):
-            lines.append(name + suffix + ': .byte ' +
-                         ','.join(str((v >> shift) & 255) for v in values))
+            field(name+suffix, ((v >> shift) & 255 for v in values))
 
     lines.append(f'.label CHECKPOINT_X = {BED_X}')
-    assert len(TRELLISES) == len(STREET)
+    if len(TRELLISES) != len(STREET):
+        raise ValueError('Expected one trellis per section')
     for n, (x, top, bottom) in enumerate(TRELLISES):
-        assert x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0
-        assert top < bottom and all(
+        if not (x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0 and
+                0 <= top < bottom <= GROUND and all(
             h == GROUND or any(l*8 <= x % SECTION and x % SECTION+24 <= r*8
                                and row*8 == h for l, r, row in STREET[n][0])
-            for h in (top, bottom))
+            for h in (top, bottom))):
+            raise ValueError(f'Unsupported trellis in section {n}')
     for label, coords in zip(('vineX', 'vineTop', 'vineBottom'), zip(*TRELLISES)):
         positions(label, coords)
     # Traverse only the local items for both collection and rendering.
-    items = pickups.layout(STREET, SECTION)
+    items = pickups.layout(STREET, SECTION, LEVEL)
+    if len(set(items)) != 23:
+        raise ValueError('Duplicate or missing pickup')
+    for i, (x, y) in enumerate(items):
+        h = 8 if i < pickups.FISH_COUNT else 16
+        if not (0 <= x <= WIDTH-16 and 0 <= y <= HEIGHT-h and
+                x % 8 == y % 8 == 0 and
+                any(l*8 <= x % SECTION <= r*8-16 and row*8 == y+h
+                    for l, r, row in STREET[x//SECTION][0])):
+            raise ValueError(f'Unsupported pickup {i} at {x},{y}')
     first, following = [255]*len(STREET), [255]*len(items)
     for slot in reversed(range(len(items))):
         n = items[slot][0]//SECTION
@@ -331,8 +354,8 @@ def tables():
     lines.append(f'.label FISH_COUNT = {pickups.FISH_COUNT}')
     lines.append(f'.label BISCUIT_COUNT = {pickups.BISCUIT_COUNT}')
     lines.append(f'.label ITEM_COUNT = {len(items)}')
-    lines.append('pickupFirst: .byte ' + ','.join(map(str, first)))
-    lines.append('pickupNext: .byte ' + ','.join(map(str, following)))
+    field('pickupFirst', first)
+    field('pickupNext', following)
     lines.extend((
         '.if (ITEM_COUNT > PICKUPS || ITEM_COUNT > 127) { .error "Invalid pickup table" }',
         '.if ((2*FISH_COUNT+4*(ITEM_COUNT-FISH_COUNT))*64 > LOOT_BYTES) { .error "Pickup glyph overflow" }',
@@ -345,18 +368,35 @@ def tables():
     # Use the same coordinates for collision and the masked FCM pictures.
     fish = (SRC/'tiles.bin').read_bytes()[31*64:33*64]
     (OUT/'loot.bin').write_bytes(pickups.build(items, world, fish))
-    start, lo, hi, floor = zip(*patrols())
-    # A charge or dive never crosses a page. See enemies.asm.
-    for i in (2, 6, 10, 14):
-        assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
-    for i in (1, 9):
-        assert (start[i], floor[i]) == ((i//2)*SECTION+416, 696)
+    kinds = (0, 2, 1, 0, 0, 0, 1, 0)*2
+    enemies = list(patrols())
+    if LEVEL == 2:
+        # Keep the crows centred on their perches. Shift ground patrols
+        # and sleeping dogs within their original collision-free lanes.
+        for i, (x, lo, hi, y) in enumerate(enemies):
+            if y == GROUND:
+                enemies[i] = (x + (16 if kinds[i] == 1 else -16), lo, hi, y)
+    if len(enemies) != len(kinds):
+        raise ValueError('Expected two enemies per section')
+    for i, (x, lo, hi, y) in enumerate(enemies):
+        base = i//2*SECTION
+        if not (base <= lo <= x <= hi <= base+SECTION-24 and
+                (x | lo | hi) % 2 == 0 and y in (GROUND, 696)):
+            raise ValueError(f'Invalid patrol {i}')
+        if kinds[i] == 1 and not (y == GROUND and 96 <= x-base <= 144):
+            raise ValueError(f'Unsafe dog charge {i}')
+        if kinds[i] == 2 and (x-base, y) != (416, 696):
+            raise ValueError(f'Invalid crow perch {i}')
+    field('foeKind', kinds)
+    start, lo, hi, floor = zip(*enemies)
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)
-
-    positions('ratY', floor)
-    lines.append('homeY: .byte ' + ','.join(str(v & 255) for v in floor))
+    field('homeY', (v & 255 for v in floor))
+    field('ratYHi', (v >> 8 for v in floor))
+    if len(record) != 331:
+        raise ValueError('Unexpected CWLV v1 size')
+    (OUT/'level.bin').write_bytes(record)
     (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 
@@ -437,6 +477,11 @@ def draw_street():
         facades.paint(world, n, x, w, GROUND, floors, style, home=n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
+    if LEVEL == 2:
+        # Recess the bakery's centre shelf so the gold fish reads against
+        # dark wood. Mask and unmasked background use the same pixels.
+        box(74, 687, 52, 10, 13)
+        box(76, 688, 48, 8, 16)
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)

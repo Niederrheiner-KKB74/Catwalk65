@@ -30,6 +30,7 @@ def verify():
     assert prg[:2] == b'\x01\x20' and len(original) == 256*48
     assert expand_collision(collision) == original
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
+    ram[0x5800:0x5800+len(files['META'])] = files['META']
     terrain = slice(COLLISION, COLLISION+len(collision))
     ram[terrain] = collision
 

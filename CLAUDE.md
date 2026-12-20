@@ -1,3 +1,12 @@
+# Stage 4a test build
+
+Keep 3j as the hardware baseline until owner confirmation. See docs/stage4a.md.
+Load CORE once per RUN. Switching title levels reuses Attic RAM, restores
+the KERNAL first and rebuilds the viewport after validating the new record.
+Preserve the Stage 3j rules and single midpoint. Check both directions,
+warm RUN and missing or damaged LEVEL2 in addition to the 3j tests.
+Stage 4b will handle progression.
+
 # Stage 3j stable
 
 Stage 3j (6f31862) is the owner-confirmed hardware baseline.

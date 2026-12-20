@@ -1,3 +1,21 @@
+# Stage 4a - Two selectable levels
+
+The title shows the starting viewport of the selected level. A star beside
+1 or 2 identifies it. A fresh RUN selects 1. Only the title accepts a
+change. Fire starts the selected level with the Stage 3j rules. A retry
+uses that level's checkpoint. Winning or losing restarts the same level.
+
+The engine reads spawn coordinates, enemy types and limits, pickup links
+and coordinates, and trellis geometry in place from the validated CWLV
+record. The generator masks each pickup against that level's own facade.
+The mutable enemy heights stay separate so repeated spawns preserve the
+record. Both variants have the same routes for movement regression tests.
+
+Selection restores the BASIC display and KERNAL before disk access. The
+decoder overwrites the display, actors and collision buffers, so all chip
+copies are restored and verified from Attic RAM before game_start.
+Only the selected LEVEL file is reopened. See [Stage 4a](stage4a.md).
+
 # Stage 3j — One level and one clock
 
 The 4,096-pixel route has one start, one optional save and one goal.

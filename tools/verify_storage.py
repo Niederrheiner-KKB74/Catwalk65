@@ -1,7 +1,7 @@
-"""Run in build/. Check Stage 3j file packing and trial D81 layouts in memory.
+"""Run in build/. Check Stage 4a file packing and trial D81 layouts in memory.
 
 Use the actual Level 1 payloads as stand-ins. This measures file allocation
-only. The game loads one level and the published disk contains one copy.
+only. The game loads one level at a time. Compare the actual two-level disk separately.
 """
 from pathlib import Path
 
@@ -69,7 +69,11 @@ def verify():
         entries.extend((name, data, d81.SEQ) for name, data in files.items())
         trial = d81.build_disk(entries)
         if label == 'Bundled WZ':
-            assert image == trial
+            second = disk_members(image, symbols(), 2)
+            payload = b''.join(second[k] for k in BUNDLES['LEVEL1'])
+            assert image == d81.build_disk(entries+[('LEVEL2', payload, d81.SEQ)])
+            assert payload != bundled['LEVEL1']
+            print(f'Actual 4a disk: {free_blocks(image)} free blocks')
         free = free_blocks(trial)
         assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
         print(f'{label}, {len(entries)} files, {3160-free} blocks used, {free} free')

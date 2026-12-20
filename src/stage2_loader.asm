@@ -1,4 +1,4 @@
-// Startup only. The projection buffer serves as probe and read-back scratch.
+// Cold start and title selection. The projection buffer serves as probe and read-back scratch.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -72,11 +72,19 @@ load_stage2:
     jsr ld_probe
     bne ld_no_attic
     LdPrint(ld_msg_ready)
+    lda #1                     // A warm RUN always starts with LEVEL1.
+    jsr ld_select
 
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
-    // The WZ ring overlaps ACTORS and L1COL until the final stream ends.
+    // The WZ ring overlaps ACTORS and the collision data until the final stream ends.
     lda #0
+    beq ld_begin
+ld_switch:
+    lda pendingLevel
+    jsr ld_select
+    lda #(ld_level_table-ld_table)   // CORE remains in Attic RAM.
+ld_begin:
     sta ld_index
 ld_files:
     jsr ld_prepare
@@ -99,6 +107,11 @@ ld_copies:
     bcs ld_wrong_sum
     jsr ld_next
     bcc ld_copies
+    jsr ld_validate
+    bcc !ok+
+    LdPrint(ld_msg_record)
+    jmp ld_error_name
+!ok:
     LdPrint(ld_msg_ok)
     clc
     rts
@@ -118,6 +131,92 @@ ld_error:
 ld_error_name:
     jsr ld_print_name
     sec
+    rts
+
+// Only the two assembled tables can supply DMA bounds. Swap them when
+// the requested ID changes. A failed load also leaves the tables paired.
+ld_selected: .byte 1
+ld_select:
+    cmp ld_selected
+    beq !done+
+    sta ld_selected
+    ora #$30
+    sta ld_level+5
+    ldx #(ld_table_end-ld_level_table-1)
+!swap:
+    lda ld_level_table,x
+    ldy ld_alternate,x
+    sta ld_alternate,x
+    tya
+    sta ld_level_table,x
+    dex
+    cpx #$ff
+    bne !swap-
+!done:
+    rts
+
+// The ordinary sum cannot detect a permutation of object indices.
+// Check ID, schema and the entire record against the compiled CRC-16
+// (CCITT-FALSE) before the game follows any pickup links.
+ld_header:
+    .byte $43,$57,$4c,$56,1,0,CW_ROOMS,16,ITEM_COUNT,CW_ROOMS
+    .word CW_COLS*8,CW_ROWS*8,CHECKPOINT_X
+ld_crc_lo: .byte <CW_CRC_META, <L2_CRC_META
+ld_crc_hi: .byte >CW_CRC_META, >L2_CRC_META
+ld_validate:
+    lda ld_selected
+    sta ld_header+5
+    ldx #15
+!header:
+    lda LEVEL_DATA,x
+    cmp ld_header,x
+    bne !bad+
+    dex
+    bpl !header-
+    lda #$ff
+    sta ld_sum
+    sta ld_sum+1
+    ldx #0
+!page:
+    lda LEVEL_DATA,x
+    jsr ld_crc_byte
+    inx
+    bne !page-
+!tail:
+    lda LEVEL_DATA+256,x
+    jsr ld_crc_byte
+    inx
+    cpx #(CW_LEN_META-256)
+    bne !tail-
+    ldx ld_selected
+    lda ld_sum
+    cmp ld_crc_lo-1,x
+    bne !bad+
+    lda ld_sum+1
+    cmp ld_crc_hi-1,x
+    bne !bad+
+    clc
+    rts
+!bad:
+    sec
+    rts
+ld_crc_byte:
+    eor ld_sum+1
+    sta ld_sum+1
+    ldy #8
+!bit:
+    asl ld_sum
+    rol ld_sum+1
+    bcc !skip+
+    lda ld_sum
+    eor #$21
+    sta ld_sum
+    lda ld_sum+1
+    eor #$10
+    sta ld_sum+1
+!skip:
+    dey
+    bne !bit-
     rts
 
 // Probe the first byte of L1GFX, which will be replaced by the file.
@@ -198,8 +297,8 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Stage 3j. One channel for each group of independently bounded WZ
-// streams. LEVEL1 can exceed 64 KiB because counts reset per member.
+// Stage 4a. One channel for each group of independently bounded WZ
+// streams. Each LEVEL file can exceed 64 KiB because counts reset per member.
 ld_seq:
     lda #0
     sta ld_used
@@ -351,7 +450,7 @@ ld_sum:       .word 0
     .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
-    .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
+    .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP && chip != LEVEL_DATA) { .error "Invalid chip slot" }
     .word fileName
     .byte nameEnd-fileName
     .word chip >> 8             // Page, then bank
@@ -380,13 +479,30 @@ ld_level_table:
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
     LdFile(ld_level, ld_names_end, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
     LdFile(ld_level, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
+    LdFile(ld_level, ld_names_end, LEVEL_DATA, $8240000, CW_LEN_META, CW_SUM_META, CW_PACK_META)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, CW_LEN_LOOT, CW_SUM_LOOT, CW_PACK_LOOT)
 ld_table_end:
+ld_alternate:
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8000000, L2_LEN_GFX, L2_SUM_GFX, L2_PACK_GFX)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8010000, L2_LEN_GFX2, L2_SUM_GFX2, L2_PACK_GFX2)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8020000, L2_LEN_GFX3, L2_SUM_GFX3, L2_PACK_GFX3)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, L2_LEN_MAP, L2_SUM_MAP, L2_PACK_MAP)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, L2_LEN_LOW, L2_SUM_LOW, L2_PACK_LOW)
+    LdFile(ld_level, ld_names_end, COLLISION, $8230000, L2_LEN_COL, L2_SUM_COL, L2_PACK_COL)
+    LdFile(ld_level, ld_names_end, BACKDROP, $8220000, L2_LEN_BACK, L2_SUM_BACK, L2_PACK_BACK)
+    LdFile(ld_level, ld_names_end, LEVEL_DATA, $8240000, L2_LEN_META, L2_SUM_META, L2_PACK_META)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, L2_LEN_LOOT, L2_SUM_LOOT, L2_PACK_LOOT)
+ld_alt_end:
+.if (ld_alt_end-ld_alternate != ld_table_end-ld_level_table) { .error "Mismatched level tables" }
+.if (CW_LEN_META != 331 || L2_LEN_META != CW_LEN_META || ratYHi+16 != LEVEL_DATA+CW_LEN_META || LEVEL_DATA+CW_LEN_META > SCREEN) { .error "Invalid CWLV record" }
+.if (L2_LEN_COL != CW_LEN_COL || L2_LEN_MAP != CW_LEN_MAP || L2_LEN_LOW != CW_LEN_LOW || L2_LEN_LOOT != CW_LEN_LOOT || BACKDROP+L2_LEN_BACK > ICONS) { .error "Incompatible level buffers" }
 .encoding "petscii_upper"
+ld_msg_record: .text "INVALID LEVEL: "
+                .byte 0
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-.if (ld_level_table-ld_table != 5*LD_STRIDE || ld_table_end-ld_table != 13*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > SCREEN) { .error "Loader overlaps screen" }
+.if (ld_level_table-ld_table != 5*LD_STRIDE || ld_table_end-ld_table != 14*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (* > LEVEL_DATA) { .error "Loader overlaps level data" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448. Keep live code and descriptors below SCREEN.
@@ -395,7 +511,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3J - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4A - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

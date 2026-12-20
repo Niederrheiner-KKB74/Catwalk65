@@ -72,7 +72,7 @@ def tile(rows, x=0, y=0):
 FISH_COUNT, BISCUIT_COUNT, YARN_COUNT = 10, 5, 8
 
 
-def layout(street, section):
+def layout(street, section, level=1):
     """Type-major slots. Sectors are only a search index within the level."""
     def on_ledge(n, shelf, offset, height):
         left, right, row = street[n][0][shelf]
@@ -87,6 +87,12 @@ def layout(street, section):
     biscuits = [on_ledge(n, shelf, 2, 16)
                 for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
     yarn = [on_ledge(n, 2+n%2, 5 if n == 0 else 2, 16) for n in range(len(street))]
+    if level == 2:
+        fish = [on_ledge(n, 1, 4, 8) for n in range(len(street))]
+        fish.extend(on_ledge(n, 0, 3, 8) for n in (0, 4))
+        biscuits = [on_ledge(n, shelf, 4, 16)
+                    for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
+        yarn = [on_ledge(n, 2+n%2, 3, 16) for n in range(len(street))]
     assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
     return fish + biscuits + yarn
 

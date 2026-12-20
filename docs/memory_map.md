@@ -1,3 +1,34 @@
+# Stage 4a memory map
+
+[Stage 4a](stage4a.md) adds one 331-byte record at the same address for
+both levels. All 13 Stage 3j destinations remain reserved. Screen, WZ
+history, actor and collision buffers, clean page, snapshot and game
+flags retain the [3j layout](#stage-3j-memory-map). Ranges are inclusive.
+
+| Address | Purpose |
+|---|---|
+| $2010-$2091 | CORE and mutable LEVEL name, loader messages |
+| $2100-$4035 | Engine. Spawn $22DD, material $263C, render $3141 |
+| $38EE-$38FD | Live low bytes of the sixteen enemy heights |
+| $3EC2, $3F0A | Pending title choice and BASIC restoration entry |
+| $3FC6, $3FCD-$3FCE, $3FCF-$3FD0 | State, points and seconds left |
+| $4036-$4724 | Loader. Switch $406A, selected ID $40F7, validation $412E |
+| $45AB-$45F5 | Five shared CORE descriptors |
+| $45F6-$467C and $467D-$4703 | Active and alternate nine-member tables |
+| $4725-$57FF | 4,315 free program bytes before the record |
+| $5800-$580F | CWLV header including level ID at $5805 |
+| $5810-$583F | Eight trellis X, top and bottom positions |
+| $5840-$585E | Eight search heads and 23 next indices |
+| $585F-$58BA | 23 pickup X and Y coordinates, low and high planes |
+| $58BB-$58CA | Enemy types |
+| $58CB-$594A | 16 enemy X origins, limits and home heights |
+| $594B-$59FF | Gap before the live screen |
+| $8240000-$824014A | Active CWLV in Attic RAM |
+
+The 10,022-byte PRG includes its two-byte load address. Both collision
+directories remain at $9500. Level 1 uses 2,965 FCM tiles and Level 2
+uses 2,972. The alternative banks reuse the existing Attic slots.
+
 # Stage 3j memory map
 
 [Stage 3j](stage3j.md) keeps the [3h1 display and collision areas](#stage-3h1-memory-map).
