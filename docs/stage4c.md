@@ -2,8 +2,9 @@
 
 [CATWALK65.D81](../releases/stage4c/CATWALK65.D81) | [Checksums](../releases/stage4c/SHA256SUMS) | [Memory map](memory_map.md)
 
-**Test build.** [Stage 4b1](stage4b1.md) remains the confirmed hardware
-baseline. Use the complete new disk. The executable, CORE and both
+**Stable.** The owner confirmed [6266963](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/62669636a18533ab5d0c0b7a5d706bed90127629) on a physical MEGA65 on 2026-12-20.
+
+Use the complete Stage 4c disk. The executable, CORE and both
 CWLV v2 files form one set. The file names have stayed the same.
 
 ## What changes during play
