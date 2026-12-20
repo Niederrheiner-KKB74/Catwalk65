@@ -1,4 +1,4 @@
-"""Run Stage 3j from build/ with py65 and an independent pixel reference.
+"""Run Stage 4a from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -18,7 +18,8 @@ from verify_wall_timing import check_map
 import verify_perf
 
 s = symbols()
-files = assets()
+level = 1
+files = assets(level)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
@@ -43,7 +44,7 @@ assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
 prior_actors = decode_wz(d81.read_file(approved, 'ACTORS'))
-for start, stop in ((0, 40), (160, 170), (256, len(prior_actors))):
+for start, stop in ((160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
 prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
 assert files['FOES'][:31*512] == decode_wz(d81.read_file(approved, 'FOES'))
@@ -100,9 +101,6 @@ attacks = {}
 for side in range(2):
     attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
     attacks.update({side*23+i: 68+side*8+i-1 for i in range(1, 9)})
-tiles = files['L1GFX']
-banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3')]
-world = files['L1MAP'] + files['L1LOW']
 CACHE_COLS = 45
 ROW_BYTES = CACHE_COLS*4
 cache = range(0x1000, 0x15a0)
@@ -123,16 +121,31 @@ HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
 AMI = SCREEN + 89*2
 FG = 45*2
-map_words = unpack('<49152H', world)
-pixels = {0x1000+i*1024+j//64: data[j:j+64]
-          for i, data in enumerate(banks) for j in range(0, len(data), 64)}
-assert set(map_words) <= pixels.keys()
 projection = [pack(f'<{2*CACHE_COLS}H', *(0x1000 + (x % CACHE_COLS)*32 + y for x in range(2*CACHE_COLS)))
               for y in range(32)]
 
 
+def street_reference(data, folder):
+    """Reconstruct each complete map from its own three banks and two halves."""
+    words = unpack('<49152H', data['L1MAP'] + data['L1LOW'])
+    banks = [data[name] for name in streets[:3]]
+    atlas = {0x1000+i*1024+j//64: bank[j:j+64]
+             for i, bank in enumerate(banks) for j in range(0, len(bank), 64)}
+    assert set(words) <= atlas.keys()
+    raw = Image.frombytes('L', (WIDTH, HEIGHT), (folder/'street.bin').read_bytes())
+    decoded = Image.new('L', raw.size)
+    glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in atlas.items()}
+    for k, word in enumerate(words):
+        decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
+    assert ImageChops.difference(raw, decoded).getbbox() is None
+    return banks[0], words, atlas, raw
+
+
+tiles, map_words, pixels, street = street_reference(files, Path('gen'))
+
+
 class Ram(list):
-    def __init__(self, startup):
+    def __init__(self, startup, cold=True):
         super().__init__(startup)
         self.attic = startup.attic
         self.map_rows = 0
@@ -146,7 +159,8 @@ class Ram(list):
         self.tile_count = 0
         self.wall_loads = []
         # The cache must initialise even if chip RAM contains stale data.
-        self[0x40000:0x5a800] = [0x5a]*0x1a800
+        if cold:
+            self[0x40000:0x5a800] = [0x5a]*0x1a800
 
     def attic_dma(self, j):
         b = self[j:j+17]
@@ -263,7 +277,8 @@ class Ram(list):
         self[dst:dst+n] = self[src:src+n]
 
 
-m = Ram(boot(files, s))
+startup = boot(files, s)
+m = Ram(startup)
 cpu = MPU(memory=m)
 
 
@@ -363,7 +378,7 @@ def tick(keys):
     top = value16('cameraY')
     limit = 10 if 14 <= get('vy') < 128 and value16('feet')-before >= 176 else 6
     limit = max(limit, value16('feet')-before-188)
-    if old_state in (2, 3, 4) and get('state') == 1:
+    if old_state in (2, 3, 4) and get('state') in (0, 1):
         assert top == BOTTOM and camera() == max(0, value16('worldX')-128)
     else:
         assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
@@ -375,13 +390,17 @@ def tick(keys):
 
 def expected_hud():
     """Derive every displayed word without using the game's HUD templates."""
+    assert get('currentLevel') == level
     state = get('state')
     if state == 0:
-        return tuple(0x1600+code for code in prior_actors[:40])
+        choice = '*1   2' if level == 1 else ' 1  *2'
+        title = f' AMI HEIMWEG  Lvl. {choice}  FEUER START  '
+        assert len(title) == 40
+        return tuple(hud_words[c] for c in title)
     points = value16('points')
     if state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
-        line = f' {result:10} *{points:05d} FEUER FUER NEUSTART  '
+        line = f' {result:10} *{points:05d} FEUER ZUM TITEL      '
     else:
         assert state in (1, 4)
         assert 0 <= get('hp') <= 9 and 1 <= get('lives') <= 3
@@ -391,7 +410,7 @@ def expected_hud():
         moon = 'm' if get('rested') else ' '
         if state == 1:
             hearts = 'h'*get('hp')
-            row = f' ax{lives} {hearts:9} Lvl.1  *{points:05d}  '
+            row = f' ax{lives} {hearts:9} Lvl.{level}  *{points:05d}  '
         else:
             row = f' ax{lives}   WEITER MIT FEUER *{points:05d}'
         line = f'{row} {moon} {minutes}:{seconds:02d}   '
@@ -459,13 +478,6 @@ def no_rats():
 pal = Path('gen/palette.bin').read_bytes()
 assert len(pal) == 3*48
 rgb = bytes(x % 16*16 + x//16 for i in range(48) for x in pal[i::48])
-street = Image.frombytes('L', (WIDTH, HEIGHT), Path('gen/street.bin').read_bytes())
-# Reconstruct the entire two-file map independently of the cache.
-decoded = Image.new('L', street.size)
-glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in pixels.items()}
-for k, word in enumerate(map_words):
-    decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
-assert ImageChops.difference(street, decoded).getbbox() is None
 
 
 def grounded_yarn(original):
@@ -567,7 +579,7 @@ def check_cutouts():
 
 check_cutouts()
 for i in range(32):
-    if i != 15:  # Lvl. uses a period in the former slash slot.
+    if i not in (15, 30):  # Period and symmetric heart.
         assert tiles[128*i:128*i+64] == prior_tiles[128*i:128*i+64]
     assert tiles[128*i+64:128*i+128] == bytes([1])*64
 assert tiles[30*64:31*64] != prior_tiles[30*64:31*64]
@@ -712,7 +724,7 @@ def game_start():
     cpu.pc = s['game_start']
     run_until(s['loop'])
     assert get('state') == get('room') == value16('worldX') == camera() == 0
-    assert get('timer') == get('sound') == get('last') == 0
+    assert get('timer') == get('sound') == 0 and get('last') == 28
     assert value16('timeLeft') == 300 and value16('points') == get('rested') == 0
     check_cache()
     assert m.tile_count == 41*24
@@ -729,6 +741,9 @@ def game_start():
     assert m.colour == attributes, 'Wrong GOTOX colours'
     assert get('strideTick') == get('jumping') == get('phase') == get('edge') == 0
     assert rrb() == 0
+    frame(239, 255)  # Fire already down while the disk was loading.
+    assert get('state') == 0
+    frame(255, 255)
 
 
 def check_pal_rasters(fy):
@@ -862,7 +877,10 @@ def test_fire2():
         m[s['state']] = 3
         cpu.pc = s['loop']
         frame(239, pressed)
-        assert get('state') == 1 and get('keys') == 48
+        assert get('state') == 0 and get('keys') == 48
+        frame(255, idle)
+        frame(239, idle)
+        assert get('state') == 1
         frame(255, idle)
         assert get('grounded') and not get('keys')
         frame(255, pressed)
@@ -919,7 +937,7 @@ def nap_trip(preview):
         step()
     assert not get('hurt') and rrb() == 0
     if preview:
-        frames[0].save('stage3j-nap.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4a-nap.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'{step.number} PAL frames through midpoint, four sleeping poses, timeout and checkpoint OK')
 
@@ -965,7 +983,7 @@ def life_trip(preview):
         capture(f)
     assert not get('hurt') and get('hp') == 9
     if preview:
-        frames[0].save('stage3j-retry.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4a-retry.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'PAL damage at frames {hits}, frozen retry, two lives and nine fresh hearts OK')
 
@@ -997,7 +1015,7 @@ def pickup_trip(preview):
     assert value16('points') == 400
     assert get('grounded') and value16('feet') == 584
     if preview:
-        frames[0].save('stage3j.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4a.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('235 PAL frames through two fish and yarn with all hearts and 00100, 00200, 00400 points OK')
 
@@ -1284,6 +1302,11 @@ def restart():
     assert m.tile_count == prior + 41*24
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     assert get('room') == camera() == 0 and value16('cameraY') == BOTTOM
+    assert get('state') == 0
+    frame(239, 255)  # Holding fire must not skip the selection.
+    assert get('state') == 0
+    frame(255, 255)
+    frame(239, 255)
     assert get('state') == 1 and get('hp') == 9 and get('lives') == 3 and get('score') == 0
     assert not get('treats') and not get('yarn') and not value16('points')
     assert value16('timeLeft') == 300 and not get('rested')
@@ -1882,3 +1905,33 @@ def preview_ami():
 
 if '--preview-2f1' in sys.argv:
     preview_ami()
+
+
+# Switch from a populated title screen. Preserve the active cache and all
+# patched operands across the KERNAL model, just as on a warm level load.
+m[0xd613], m[0xd012] = 0xff, 248
+call('exit_to_basic')
+first_view = street.crop((0, BOTTOM+8, 320, HEIGHT))
+level = 2
+files = assets(level)
+tiles, map_words, pixels, street = street_reference(files, Path('gen/level2'))
+assert ImageChops.difference(first_view, street.crop((0, BOTTOM+8, 320, HEIGHT))).getbbox()
+startup[:] = m
+m = Ram(boot(files, s, warm=startup, level=level), cold=False)
+cpu = MPU(memory=m)
+game_start()
+assert coord('fishX', 0) == 88 and coord('fishY', 0) == 688
+assert rat_x(0) == 132 and get('foeKind', 4) == 1
+frame(239, 255)
+assert get('state') == 1 and m.tile_count == 41*24
+compare()
+if '--preview' in sys.argv:
+    colour(snap(render=False)).resize((960, 600), Image.Resampling.NEAREST).save('Heimweg2.png')
+for slot in ITEMS:
+    x, y = coord('fishX', slot), coord('fishY', slot)
+    left = min(RIGHT, max(0, x-144))
+    top = min(BOTTOM, max(0, y-80))
+    setup(left+148, left, top)
+    set_word('feet', top+144)
+    compare()
+print('Level 2 warm load, 49,152 cells, title and play HUD, actors and all 23 cutouts OK')

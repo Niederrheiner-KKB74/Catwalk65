@@ -15,7 +15,6 @@ ShooterMega65 Stage 19.
 import argparse
 import hashlib
 import os
-import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -24,42 +23,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import d81            # noqa: E402
 import lzpack         # noqa: E402
+import level_format as lv  # noqa: E402
 
 KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# The 512 x 96 map is two consecutive 48 KiB halves in Attic RAM.
-# Logical IDs reserve 1024 positions per bank, but each WZ member
-# has 16-bit length fields. No bank uses the final position.
-ROOMS = 8
-MAP_COLS = 512
-MAP_ROWS = 96
-HALF_MAP_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
-FCM_BASE = 0x40000 // 64
-DATA_FILES = (
-    ('L1GFX', 'tiles.bin', 'GFX', None),
-    ('L1GFX2', 'tiles2.bin', 'GFX2', None),
-    ('L1GFX3', 'tiles3.bin', 'GFX3', None),
-    ('L1MAP', 'maps.bin', 'MAP', HALF_MAP_BYTES),
-    ('L1LOW', 'lower.bin', 'LOW', HALF_MAP_BYTES),
+# Only the CORE member descriptors and fixed CWLV v1 layout belong in
+# the executable. Every variable level length and checksum is on disk.
+CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
-    ('L1COL', 'collision.bin', 'COL', None),
-    ('L1BACK', 'backdrop.bin', 'BACK', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64),
     ('FOES', 'foes.bin', 'FOES', 47*512),
-    ('LOOT', 'loot.bin', 'LOOT', 92*64),
 )
-
-# Keep WZ members independent. The PRG stores each member's byte limits
-# and checksum. The order here matches the assembly loader descriptors.
-BUNDLES = {
-    'CORE': ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES'),
-    'LEVEL1': ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW', 'L1COL', 'L1BACK', 'LOOT'),
-}
 
 
 def blocks(size):
@@ -68,18 +47,14 @@ def blocks(size):
 
 
 def stage2_files(gen):
-    members = {}
-    banks = []
     raw_sizes = []
-    constants = [f'.const CW_ROOMS = {ROOMS}', f'.const CW_ROWS = {MAP_ROWS}',
-                 f'.const CW_COLS = {MAP_COLS}']
-    for name, source, suffix, size in DATA_FILES:
+    constants = [f'.const CW_ROOMS = {lv.ROOMS}', f'.const CW_ROWS = {lv.MAP_ROWS}',
+                 f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.HALF_MAP_BYTES}',
+                 f'.const CW_LEN_LOW = {lv.HALF_MAP_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
+                 f'.const CW_LEN_LOOT = {lv.LOOT_BYTES}']
+    core = {}
+    for name, source, suffix, size in CORE_FILES:
         data = (gen / source).read_bytes()
-        if name.startswith('L1GFX'):
-            size = len(data)
-            if not 64 <= size < 0x10000 or size % 64:
-                sys.exit(f'{source}: expected 1..1023 complete FCM glyphs')
-            banks.append(size // 64)
         if name == 'AMIRRB':
             columns = (gen / 'ami_columns.bin').read_bytes()
             strips, tail = divmod(len(data), 256)
@@ -87,18 +62,6 @@ def stage2_files(gen):
                     or len(data) > 0xd800 or tail != 64):
                 sys.exit('Invalid Ami column directory or bank overflow')
             size = strips*256 + 64
-        if name == 'L1COL':
-            size = len(data)
-            rows = MAP_ROWS // 2
-            pages, remainder = divmod(size-rows, 256)
-            if (not 1 <= pages <= 25 or remainder or
-                    set(data[-rows:]) != set(range(0x85, 0x85+pages))):
-                sys.exit('Invalid L1COL page directory or collision buffer overflow')
-        if name == 'L1BACK':
-            # The 27 row-directory pages precede the FCM glyphs in bank 5.
-            size = len(data)
-            if not 0x1b00+128 <= size <= 0x5800 or size % 64:
-                sys.exit('Invalid backdrop length or bank 5 overflow')
         if len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
         if name == 'ACTORS':
@@ -111,30 +74,30 @@ def stage2_files(gen):
             constants.append('.const CW_RAT_ROWS = 16')
         constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
         constants.append(f'.const CW_LEN_{suffix} = {size}')
-        if name in ('L1MAP', 'L1LOW'):
-            for i, (word,) in enumerate(struct.iter_unpack('<H', data)):
-                bank, glyph = divmod(word - FCM_BASE, 1024)
-                if not 0 <= bank < len(banks) or glyph >= banks[bank]:
-                    row, col = divmod(i, MAP_COLS)
-                    sys.exit(f'{source}: invalid FCM word ${word:04x} at ({col}, {row})')
-        # Stage 2j. Preserve the decoded size and checksum for the DMA pass.
-        # The KERNAL input loop uses a separate packed length per member.
         try:
             packed = lzpack.pack_checked(data)
         except ValueError as exc:
             sys.exit(f'{source}: {exc}')
         constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
         raw_sizes.append(size)
-        members[name] = packed
+        core[name] = packed
+    if tuple(core) != lv.CORE_MEMBERS:
+        sys.exit('Invalid CORE member order')
+    entries = [('CORE', b''.join(core.values()), d81.SEQ)]
+    for level_id in lv.LEVEL_IDS:
+        folder = gen if level_id == 1 else gen / f'level{level_id}'
+        raw = {name: (folder / source).read_bytes() for name, source in lv.LEVEL_SOURCES.items()}
+        records = (folder / 'records.bin').read_bytes()
+        try:
+            payload = lv.encode_level(level_id, raw, records)
+        except ValueError as exc:
+            sys.exit(f'LEVEL{level_id}: {exc}')
+        entries.append((f'LEVEL{level_id}', payload, d81.SEQ))
+        raw_sizes.extend(map(len, raw.values()))
     (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
-    order = [member for group in BUNDLES.values() for member in group]
-    if len(order) != len(members) or set(order) != set(members):
-        sys.exit('Every WZ member must occur exactly once')
-    entries = [(name, b''.join(members[key] for key in group), d81.SEQ)
-               for name, group in BUNDLES.items()]
     packed_sizes = [len(payload) for _, payload, _ in entries]
-    print(f'WZ SEQs: {sum(raw_sizes):,} -> {sum(packed_sizes):,} bytes, '
-          f'{sum(map(blocks, raw_sizes))} -> {sum(map(blocks, packed_sizes))} blocks')
+    print(f'Raw WZ inputs {sum(raw_sizes):,} bytes, SEQs including headers '
+          f'{sum(packed_sizes):,} bytes ({sum(map(blocks, packed_sizes))} blocks)')
     return entries
 
 

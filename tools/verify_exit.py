@@ -1,4 +1,4 @@
-"""Run from build/. Test Stage 3f's assembled SYS return with py65.
+"""Run from build/. Test level selection and the assembled SYS return with py65.
 
 Model the keyboard queue, matrix and raster only. Xemu and hardware tests
 are needed for the real VIC-IV, KERNAL, keyboard timing and BASIC prompt.
@@ -69,7 +69,7 @@ def verify():
 
     # Reuse the same program and snapshot area, as with RUN after X.
     for mode in range(5):  # Title, playing, home, game over, retry
-        for key in b'xX':
+        for key in (b'xX12' if mode in (0, 2, 3) else b'xX'):
             expected = {a: (a*23 + mode*31 + key + (a >> 8)) & 255 for a in SAVED}
             expected[0xd011] = 0x1b
             expected[0xd070] = 0xc3
@@ -91,21 +91,73 @@ def verify():
             m[0xd070] = m[0xd05d] = 0
             m[0xd404], m[0xd418] = 0x11, 0xf
             m[s['state']] = mode
-            for other in (b'', b'aYy9'):
+            for level in (1, 2):
+                other = 3-level
+                change = str(other).encode()
+                for queue in (b'', b'aYy039', change, change+str(level).encode()):
+                    m[s['currentLevel']] = m[s['requestedLevel']] = level
+                    cpu.pc = s['poll_exit']
+                    m.keys = list(queue)
+                    cpu.stPushWord(0xffd)
+                    until(0xffe)
+                    assert not m.keys and not (cpu.p & cpu.CARRY)
+                    assert m[s['currentLevel']] == level
+                    selected = other if mode in (0, 2, 3) and queue == change else level
+                    assert m[s['requestedLevel']] == selected, (mode, level, queue)
+            for menu_key in b'Mm':
+                m[s['menuRequest']] = 0
+                m.keys = [menu_key]
                 cpu.pc = s['poll_exit']
-                m.keys = list(other)
                 cpu.stPushWord(0xffd)
                 until(0xffe)
                 assert not m.keys and not (cpu.p & cpu.CARRY)
-            m.keys = [ord('a'), key, ord('z')]
-            m.held = mode
+                assert bool(m[s['menuRequest']]) == bool(mode)
+            m[s['menuRequest']] = 0
             cpu.pc = s['loop']
-            until(0xfff)
-            assert cpu.sp == initial_sp and not (cpu.p & cpu.INTERRUPT)
+            target = key-ord('0') if key in b'12' else 0
+            if target:
+                m[s['currentLevel']] = m[s['requestedLevel']] = 3-target
+                m.keys = [key]
+                until(s['load_level'])
+                assert cpu.sp == initial_sp-4  # SYS plus one JSR
+                assert m[s['requestedLevel']] == target
+            else:
+                # X wins over a level request in the same keyboard queue.
+                m.keys = [ord('1'), key, ord('z')]
+                m.held = mode
+                until(0xfff)
+                assert cpu.sp == initial_sp
+            assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held
             assert m[0xd404] == m[0xd418] == 0
             for a, value in expected.items():
                 assert list.__getitem__(m, a) == value, hex(a)
+            if target:
+                # verify_loader exercises the actual I/O. Model its two
+                # returns here to check that the SYS frame stays balanced.
+                cpu.pc = cpu.stPopWord()+1
+                if target == 1:
+                    cpu.p |= cpu.CARRY
+                    until(0xfff)
+                    assert cpu.sp == initial_sp
+                else:
+                    cpu.p &= ~cpu.CARRY
+                    until(s['game_start'])
+                    assert cpu.sp == initial_sp-2
+    # Run the same stick edge detector on both title screens, including
+    # a direction held through a load, a diagonal and a fire+right start.
+    for level in (1, 2):
+        for keys in (0, 4, 8, 9, 12, 16, 24):
+            for last in (0, 4, 8, 28):
+                m[s['currentLevel']] = m[s['requestedLevel']] = level
+                m[s['keys']], m[s['last']] = keys, last
+                cpu.pc = s['selectWithStick']
+                cpu.stPushWord(0xffd)
+                until(0xffe)
+                chosen = {4: 1, 8: 2}.get(keys, level) if not keys & last else level
+                assert m[s['requestedLevel']] == chosen
+                assert bool(cpu.p & cpu.CARRY) == (chosen != level)
+    print('Level selection guards, resume and disk error returns OK')
     print('SYS return passed for X and x in all five states, including held keys.')
 
 

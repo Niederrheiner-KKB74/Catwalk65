@@ -1,4 +1,4 @@
-"""Stage 3h1. Draw a 4096 x 768 native FCM world, then bank its unique tiles."""
+"""Draw both Stage 4a streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import struct
 import sys
@@ -9,13 +9,10 @@ import backdrop
 import facades
 import pickups
 from street_layout import (BALCONIES, BED_X, OBSTACLES, STAND, GROUND,
-                           HEIGHT, HOUSES, SECTION, LANDINGS, STREET, TRELLISES,
+                           HEIGHT, HOUSES, SECTION, LANDINGS, SHOPS, STREET, TRELLISES,
                            WALLS, WIDTH, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
-OUT = Path(sys.argv[1])
-world = Image.new('L', (WIDTH, HEIGHT))
-pen = ImageDraw.Draw(world)
 
 
 def box(x, y, w, h, color):
@@ -274,7 +271,7 @@ def wheelie_bin(x):
     box(x+11, y+11, 3, 2, 25)
 
 
-def tables():
+def tables(out, level):
     # A vertical GOTOX offset can read into the previous glyph. For
     # spaces use the second of the two solid sky cells at $1600/$1601.
     # All other text uses an even glyph between two sky guards.
@@ -285,10 +282,10 @@ def tables():
     # The cat, multiplication sign, v, l and colon use the icon bank.
     # Digits and hearts are patched by render only on a HUD change.
     rows = {
-        'msg0':     '    AMI  HEIMWEG    FEUER ZUM START     ',
+        'msg0':     ' AMI HEIMWEG  Lvl.  1   2  FEUER START  ',
         'msg1':     ' ax3           Lvl.1  *00000     5:00   ',
-        'msg2':     ' ZU HAUSE!  *00000 FEUER FUER NEUSTART  ',
-        'msg3':     ' OH NEIN!   *00000 FEUER FUER NEUSTART  ',
+        'msg2':     ' ZU HAUSE!  *00000 FEUER ZUM TITEL      ',
+        'msg3':     ' OH NEIN!   *00000 FEUER ZUM TITEL      ',
         'msg4':     '0123456789',
         'retryMsg': ' ax2   WEITER MIT FEUER *00000   0:00   ',
     }
@@ -304,13 +301,21 @@ def tables():
     lines.append(f'.label column = ACTOR_BASE+{len(text)}')
     text.extend(i//8*64 + i%8 for i in range(32))
     assert len(text) <= 256
-    (OUT/'hud.bin').write_bytes(text.ljust(256, b'\0'))
+    (out/'hud.bin').write_bytes(text.ljust(256, b'\0'))
+    # Keep one indexed layout for both levels' records. Only offsets
+    # are assembled into the PRG. The loader replaces every byte, including
+    # the current vertical positions of any diving crows.
+    records = bytearray()
+
+    def field(name, values):
+        lines.append(f'.label {name} = levelRecords+{len(records)}')
+        records.extend(values)
+
     # Split absolute pixel coordinates for indexed 6502 loads.
     def positions(name, values):
         assert all(0 <= v < 65536 for v in values)
         for suffix, shift in (('', 0), ('Hi', 8)):
-            lines.append(name + suffix + ': .byte ' +
-                         ','.join(str((v >> shift) & 255) for v in values))
+            field(name + suffix, ((v >> shift) & 255 for v in values))
 
     lines.append(f'.label CHECKPOINT_X = {BED_X}')
     assert len(TRELLISES) == len(STREET)
@@ -323,7 +328,7 @@ def tables():
     for label, coords in zip(('vineX', 'vineTop', 'vineBottom'), zip(*TRELLISES)):
         positions(label, coords)
     # Traverse only the local items for both collection and rendering.
-    items = pickups.layout(STREET, SECTION)
+    items = pickups.layout(STREET, SECTION, level)
     first, following = [255]*len(STREET), [255]*len(items)
     for slot in reversed(range(len(items))):
         n = items[slot][0]//SECTION
@@ -331,8 +336,8 @@ def tables():
     lines.append(f'.label FISH_COUNT = {pickups.FISH_COUNT}')
     lines.append(f'.label BISCUIT_COUNT = {pickups.BISCUIT_COUNT}')
     lines.append(f'.label ITEM_COUNT = {len(items)}')
-    lines.append('pickupFirst: .byte ' + ','.join(map(str, first)))
-    lines.append('pickupNext: .byte ' + ','.join(map(str, following)))
+    field('pickupFirst', first)
+    field('pickupNext', following)
     lines.extend((
         '.if (ITEM_COUNT > PICKUPS || ITEM_COUNT > 127) { .error "Invalid pickup table" }',
         '.if ((2*FISH_COUNT+4*(ITEM_COUNT-FISH_COUNT))*64 > LOOT_BYTES) { .error "Pickup glyph overflow" }',
@@ -344,20 +349,24 @@ def tables():
     positions('fishY', [y for _, y in items])
     # Use the same coordinates for collision and the masked FCM pictures.
     fish = (SRC/'tiles.bin').read_bytes()[31*64:33*64]
-    (OUT/'loot.bin').write_bytes(pickups.build(items, world, fish))
-    start, lo, hi, floor = zip(*patrols())
+    (out/'loot.bin').write_bytes(pickups.build(items, world, fish))
+    start, lo, hi, floor, kinds = zip(*patrols(level))
     # A charge or dive never crosses a page. See enemies.asm.
-    for i in (2, 6, 10, 14):
-        assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
-    for i in (1, 9):
-        assert (start[i], floor[i]) == ((i//2)*SECTION+416, 696)
+    for i, kind in enumerate(kinds):
+        if kind == 1:
+            assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
+        if kind == 2:
+            assert (start[i], floor[i]) == ((i//2)*SECTION+416, 696)
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)
 
     positions('ratY', floor)
-    lines.append('homeY: .byte ' + ','.join(str(v & 255) for v in floor))
-    (OUT/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
+    field('homeY', (v & 255 for v in floor))
+    field('foeKind', kinds)
+    assert len(records) == 331
+    (out/'records.bin').write_bytes(records)
+    (out/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 
 def support(x, y, w):
@@ -432,9 +441,12 @@ def basket(x):
                 world.putpixel((edge+sign*(inset+u), y+dy), colour)
 
 
-def draw_street():
+def draw_street(level):
     for n, (x, w, floors, style) in enumerate(HOUSES):
-        facades.paint(world, n, x, w, GROUND, floors, style, home=n == len(HOUSES)-1)
+        if level == 2:
+            style = (style+2) % len(facades.BRICK)
+        facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
+                      home=n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
     for n, (ledges, water) in enumerate(STREET):
@@ -450,7 +462,7 @@ def draw_street():
             if (i == len(ledges)-1 and n in BALCONIES) or (i >= 3 and i % 3 == 0):
                 balcony(x, y, w)
             else:
-                shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][n % 3]
+                shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
 
     for wall in WALLS:
@@ -476,7 +488,7 @@ STAR = (
 )
 
 
-def compile_map():
+def compile_map(out):
     source = (SRC/'tiles.bin').read_bytes()
     # The first glyph also guards the space against the last street tile.
     if source[:64] != bytes([1])*64:
@@ -485,6 +497,11 @@ def compile_map():
     tiles = []
     for i in range(31):
         tiles.extend((source[i*64:(i+1)*64], bytes([1])*64))
+    # Symmetric 6-pixel heart. Leave a sky pixel on each edge even
+    # at the widest point, plus the usual vertical guards.
+    tiles[60] = bytes(21 if mask & (128 >> x) else 1
+                      for mask in (0x00, 0x24, 0x7e, 0x7e, 0x7e, 0x3c, 0x18, 0x00)
+                      for x in range(8))
     tiles[STAR_TILE] = bytes(MOON_INK[p] for row in STAR for p in row)
     tiles[30] = bytes(9 if x in (2, 3) and y in (4, 5) else 1
                       for y in range(8) for x in range(8))
@@ -504,20 +521,26 @@ def compile_map():
     if not 64 <= per_bank < 1024:
         raise ValueError(f'{len(tiles)} tiles do not fit in three graphics banks')
     for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin')):
-        (OUT/name).write_bytes(b''.join(tiles[i*per_bank:(i+1)*per_bank]))
+        (out/name).write_bytes(b''.join(tiles[i*per_bank:(i+1)*per_bank]))
     words = bytearray()
     for cell in cells:
         bank, index = divmod(cell, per_bank)
         words.extend(struct.pack('<H', 0x1000+bank*1024+index))
     half = len(words)//2
-    (OUT/'maps.bin').write_bytes(words[:half])
-    (OUT/'lower.bin').write_bytes(words[half:])
-    (OUT/'collision.bin').write_bytes(compact_collision(collision_map()))
-    (OUT/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
+    (out/'maps.bin').write_bytes(words[:half])
+    (out/'lower.bin').write_bytes(words[half:])
+    (out/'collision.bin').write_bytes(compact_collision(collision_map()))
+    (out/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
     print(f'{WIDTH} x {HEIGHT} street, {len(tiles)} FCM tiles, {len(words)} map bytes')
 
 
-draw_street()
-compile_map()
-tables()
-backdrop.pack(OUT)
+if __name__ == '__main__':
+    base = Path(sys.argv[1])
+    for level, out in ((1, base), (2, base/'level2')):
+        out.mkdir(parents=True, exist_ok=True)
+        world = Image.new('L', (WIDTH, HEIGHT))
+        pen = ImageDraw.Draw(world)
+        draw_street(level)
+        compile_map(out)
+        tables(out, level)
+        backdrop.pack(out)

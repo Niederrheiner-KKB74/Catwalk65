@@ -1,4 +1,4 @@
-"""Single source for Stage 3c play surfaces, objects and street furniture."""
+"""Play surfaces, objects and street furniture for both Stage 4a test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -28,6 +28,14 @@ HOUSES = [
     (2048, 288, 4, 2), (2432, 224, 3, 3), (2752, 256, 4, 0),
     (3072, 288, 3, 1), (3456, 224, 4, 3), (3840, 256, 4, 2),
 ]
+
+# Keep the comparison route, but open at the florist in Level 2.
+SHOPS = {
+    1: ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
+        'EIS', 'GARTEN', 'KUCHEN', '', 'TEE', ''),
+    2: ('BLUMEN', 'BÜCHER', 'KUCHEN', 'BACKSTUBE', '', 'PAPIER',
+        'EIS', 'GARTEN', 'CAFE', '', 'TEE', ''),
+}
 
 # The first two shelves and the last balcony lead back to the pavement.
 # Above them the routes weave past windows to different roof heights.
@@ -59,17 +67,21 @@ STREET = [(route(n), 320) for n in range(WIDTH//SECTION)]
 BED_X = WIDTH//2
 
 
-def patrols():
-    """World X at spawn, left/right turns and foot Y for the 16 rats."""
+def patrols(level):
+    """World X at spawn, left/right turns, foot Y and enemy type."""
+    rat, dog, crow = 0, 1, 2
+    kennels = {1: (1, 3, 5, 7), 2: (2, 3, 5, 6)}[level]
     for n, (platforms, _) in enumerate(STREET):
         x = n*SECTION
-        yield x+120, x+50, x+144, GROUND
+        kind = dog if n in kennels else rat
+        start = 132 if level == 2 and kind == rat else 120
+        yield x+start, x+50, x+144, GROUND, kind
         left, right, row = platforms[-1]
         lo, hi = x+left*8, x+right*8-24
         if n in BALCONIES:
-            yield (lo+hi)//2, lo, hi, row*8
+            yield (lo+hi)//2, lo, hi, row*8, crow if n in (0, 4) else rat
         else:
-            yield lo+32, lo, hi+16, GROUND
+            yield lo+32, lo, hi+16, GROUND, rat
 
 
 def compact_collision(data):

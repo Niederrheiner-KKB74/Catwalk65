@@ -72,21 +72,30 @@ def tile(rows, x=0, y=0):
 FISH_COUNT, BISCUIT_COUNT, YARN_COUNT = 10, 5, 8
 
 
-def layout(street, section):
+def layout(street, section, level=1):
     """Type-major slots. Sectors are only a search index within the level."""
     def on_ledge(n, shelf, offset, height):
         left, right, row = street[n][0][shelf]
         assert left+offset+2 <= right
         return n*section+(left+offset)*8, row*8-height
 
-    # Eight familiar fish on ledge two and two near the start of each half.
-    fish = [on_ledge(n, 1, 2, 8) for n in range(len(street))]
-    fish.extend(on_ledge(n, 0, 6, 8) for n in (0, 4))
+    if level == 1:
+        # Eight familiar fish on ledge two and two near the start of each half.
+        fish = [on_ledge(n, 1, 2, 8) for n in range(len(street))]
+        fish.extend(on_ledge(n, 0, 6, 8) for n in (0, 4))
+        yarn_offsets = (5, 2, 2, 2, 2, 2, 2, 2)
+    elif level == 2:
+        # Bring the first fish into view and change the local item lists.
+        fish = [on_ledge(n, 0, 3, 8) for n in range(len(street))]
+        fish.extend(on_ledge(n, 1, 3, 8) for n in (1, 5))
+        yarn_offsets = (6, 5, 3, 3, 3, 5, 3, 3)
+    else:
+        raise ValueError(f'No pickup layout for level {level}')
     # Climb five to ten ledges to earn a biscuit. Yarn is always on the
     # third or fourth ledge. Keep the first ball just beyond the opening HUD.
-    biscuits = [on_ledge(n, shelf, 2, 16)
+    biscuits = [on_ledge(n, shelf, 2 if level == 1 else 3, 16)
                 for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
-    yarn = [on_ledge(n, 2+n%2, 5 if n == 0 else 2, 16) for n in range(len(street))]
+    yarn = [on_ledge(n, 2+n%2, offset, 16) for n, offset in enumerate(yarn_offsets)]
     assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
     return fish + biscuits + yarn
 

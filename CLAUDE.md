@@ -1,3 +1,21 @@
+# Stage 4a1 test build
+
+Stage 3j remains the owner-confirmed hardware baseline. Keep Stage 4a
+and older releases intact. Follow docs/stage4a1.md for menu controls
+and tests, including --stick-back, --menu2, --loss-title and --reselect.
+Both endings return to the title on a fresh fire press. Preserve the
+ordinary retry and the two sky columns between adjacent hearts.
+
+# Stage 4a test build
+
+Stage 3j remains the owner-confirmed hardware baseline. Keep the two
+CWLV v1 files interchangeable within their slots. Load CORE once per
+RUN and only the selected level on a switch. Check both versions of
+the street with verify_storage.py, verify_loader.py, verify_pickups.py,
+verify_enemies.py, verify_exit.py and verify.py --preview. Include the
+3j regressions below and the Xemu selection tests in docs/stage4a.md.
+Keep release directories intact. Stage 4b covers progress between levels.
+
 # Stage 3j stable
 
 Stage 3j (6f31862) is the owner-confirmed hardware baseline.

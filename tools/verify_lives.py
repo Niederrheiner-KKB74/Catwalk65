@@ -1,7 +1,7 @@
 """Replay Stage 3j damage, recovery, three lives and five-minute timer from the D81. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+from verify_loader import assets, install_level, symbols
 
 
 LEFT, RIGHT, FIRE1, FIRE2 = 4, 8, 16, 32
@@ -15,6 +15,7 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    install_level(ram, files, s)
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
@@ -182,6 +183,9 @@ def verify():
             tick(count=96)
             assert get('surface') == 2 and get('grounded') and not get('hurt')
             assert word('worldX') == 0 and get('hp') == 9
+    assert status() == (TITLE, 3, 9)
+    tick()
+    tick(FIRE1)
     check_spawn(3)
     assert not any(block('got', 23)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
     assert not word('points') and clock() == (300, 0)
@@ -207,6 +211,11 @@ def verify():
         frame()
         assert status() == expected
         frame(FIRE1)
+    for _ in range(25):
+        frame(FIRE1)
+        assert status() == (TITLE, 3, 9) and clock() == (300, 0)
+    frame()
+    frame(FIRE1)
     check_spawn(3)
     print('PAL joystick replay, two retries, held fire, game over and restart OK')
 
@@ -244,6 +253,10 @@ def verify():
         tick(count=60)
         assert clock() == (0, 0) and get('lives') == remaining
         tick(FIRE1)
+        if not remaining:
+            assert status() == (TITLE, 3, 9)
+            tick()
+            tick(FIRE1)
         check_spawn(remaining or 3)
         assert clock() == (300, 0)
     assert bytes(ram[terrain]) == files['L1COL']

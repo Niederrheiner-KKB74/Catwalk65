@@ -1,8 +1,8 @@
-"""Exercise Stage 3j's continuous level and all 23 pickups from the D81."""
+"""Exercise all 23 pickups and both routes in each level from the D81."""
 
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+from verify_loader import assets, install_level, symbols
 
 
 LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
@@ -14,11 +14,17 @@ KINDS = (0,)*10 + (1,)*5 + (2,)*8
 
 # Expected floor offsets, independent of the art generator. X is local
 # to a search sector. Y is absolute at the top of the visible item.
-SLOTS = [(n, 192, 632) for n in range(8)] + [
+LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 112, 688), (4, 112, 688),
     (0, 112, 456), (2, 112, 456), (4, 112, 344), (6, 112, 232), (7, 200, 176),
     (0, 320, 568), (1, 400, 512), (2, 112, 568), (3, 200, 512),
     (4, 296, 568), (5, 400, 512), (6, 112, 568), (7, 200, 512),
+]
+LEVEL2 = [(n, 88, 688) for n in range(8)] + [
+    (1, 200, 632), (5, 200, 632),
+    (0, 120, 456), (2, 120, 456), (4, 120, 344), (6, 120, 232), (7, 208, 176),
+    (0, 328, 568), (1, 424, 512), (2, 120, 568), (3, 208, 512),
+    (4, 304, 568), (5, 424, 512), (6, 120, 568), (7, 208, 512),
 ]
 
 # Launch points from ledge two upwards. Negative numbers mean jump
@@ -36,12 +42,14 @@ LAUNCHES = (
 )
 
 
-def verify():
-    files, s = assets(), symbols()
+def verify(level, slots):
+    print(f'LEVEL{level}')
+    files, s = assets(level), symbols()
     cpu = MPU()
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    install_level(ram, files, s, level)
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
@@ -131,12 +139,12 @@ def verify():
             assert word('points') == total
     print('Four score templates, 00000 through 65535, carry, saturation and registers OK')
 
-    positions = [(room*SECTION+x, y) for room, x, y in SLOTS]
+    positions = [(room*SECTION+x, y) for room, x, y in slots]
     for i, (x, y) in enumerate(positions):
         assert (coord('fishX', i), coord('fishY', i)) == (x, y), i
     for room in range(8):
         i = get('pickupFirst', room)
-        for slot, (sector, _, _) in enumerate(SLOTS):
+        for slot, (sector, _, _) in enumerate(slots):
             if sector == room:
                 assert i == slot
                 i = get('pickupNext', i)
@@ -199,6 +207,9 @@ def verify():
     assert get('state') == 2 and get('hp') == 9 and word('points') == 4100
     check(set(range(23)))
     tick(SWAT)
+    assert get('state') == 0 and word('worldX') == 0
+    tick()
+    tick(SWAT)
     assert get('state') == 1 and word('worldX') == 0
     check(set())
     print('Independent counters, no repeats, 4100 pickup points and restart OK')
@@ -241,13 +252,14 @@ def verify():
                 if get('grounded'):
                     break
             assert get('grounded') and word('feet') == 696-56*n, (room, n)
-            for sector, x, y in SLOTS:
+            # The opening jumps already collect the fish in both layouts.
+            for sector, x, y in slots[10:]:
                 if sector == room and y+16 == word('feet'):
                     walk_to(base+x)
-        check({i for i, (sector, _, _) in enumerate(SLOTS) if sector <= room})
+        check({i for i, (sector, _, _) in enumerate(slots) if sector <= room})
         finish_sector(room)
         collection.append(ticks-begin)
-    assert get('state') == 2
+    assert get('state') == 2 and get('hp') == 9 and word('points') == 4200
     check(set(range(23)))
     print('Home with all 23 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
@@ -267,4 +279,5 @@ def verify():
 
 
 if __name__ == '__main__':
-    verify()
+    verify(1, LEVEL1)
+    verify(2, LEVEL2)

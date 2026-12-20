@@ -4,7 +4,7 @@ import sys
 
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
@@ -20,6 +20,7 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    install_level(ram, files, s)
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 

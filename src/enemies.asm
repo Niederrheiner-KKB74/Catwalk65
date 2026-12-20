@@ -4,7 +4,6 @@
 .const FOE_SOURCE = $8330000
 .const FOE_BASE = $bc00
 .if (CW_LEN_FOES != 47*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
-foeKind:  .byte 0,2, 1,0, 0,0, 1,0, 0,2, 1,0, 0,0, 1,0
 
 // Stage 3j. Preserve the usual rat removal. A dog or crow keeps
 // its position and direction. The encounter loop skips all contacts

@@ -1,7 +1,7 @@
 """Exercise Stage 3j sleep and the single midpoint checkpoint from the D81. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+from verify_loader import assets, install_level, symbols
 
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
@@ -15,6 +15,7 @@ def verify():
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    install_level(ram, files, s)
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
@@ -251,6 +252,9 @@ def verify():
             tick()
         assert get('state') == ending
         tick(FIRE1)
+        assert get('state') == 0 and not get('rested')
+        tick()
+        tick(FIRE1)
         check_spawn(0, 3)
     print('All death locations return to origin or midpoint, both full resets OK')
 
@@ -270,6 +274,9 @@ def verify():
         tick(run_keys(x))
     assert get('state') == HOME and get('hp') == 9 and get('lives') == 3
     assert get('rested') == 1
+    tick()
+    tick(FIRE1)
+    assert get('state') == 0 and not get('rested')
     tick()
     tick(FIRE1)
     check_spawn(0, 3)

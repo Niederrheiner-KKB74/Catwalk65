@@ -1,14 +1,14 @@
-"""Replay Stage 3j encounters on the assembled PRG and L1COL. Run in build/."""
+"""Replay encounters from both disk levels against the same PRG. Run in build/."""
 from math import pi, sin
 
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
+from verify_loader import assets, install_level, symbols
 
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
 GROUND, PERCH = 744, 696
-DOGS, CROWS = (2, 6, 10, 14), (1, 9)
+CROWS = (1, 9)
 
 
 def check_flight(path):
@@ -38,12 +38,14 @@ def check_flight(path):
     assert path[-1] == (0, 0)
 
 
-def verify():
-    files, s = assets(), symbols()
+def verify(level, dogs, rat_x):
+    print(f'LEVEL{level}')
+    files, s = assets(level), symbols()
     cpu = MPU()
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    install_level(ram, files, s, level)
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
@@ -94,18 +96,20 @@ def verify():
     home = [pos(i) for i in range(16)]
     tick(count=2)
     for i, (x, y) in enumerate(home):
-        kind = 1 if i in DOGS else 2 if i in CROWS else 0
+        kind = 1 if i in dogs else 2 if i in CROWS else 0
         assert get('foeKind', i) == kind and not get('foePhase', i)
         if kind:
-            assert pos(i) == (x, y) == (512*(i//2)+(120 if i in DOGS else 416),
-                                        GROUND if i in DOGS else PERCH)
+            assert pos(i) == (x, y) == (512*(i//2)+(120 if i in dogs else 416),
+                                        GROUND if i in dogs else PERCH)
         else:
+            if i % 2 == 0:
+                assert (x, y) == (512*(i//2)+rat_x, GROUND)
             assert pos(i) == (x+(2 if i % 2 else -2), y)
     print('Ten patrolling rats, four sleeping dogs and two perched crows OK')
 
     # Stop at pose selection, before any sprite DMA. Isolate the chosen
     # slot so a neighbouring patrol cannot hide a clipping error.
-    for i in DOGS+CROWS:
+    for i in dogs+CROWS:
         x, y = home[i]
         setup(x)
         ram[s['section']] = i//2
@@ -121,9 +125,9 @@ def verify():
         assert not call('drawSection', s['actorPose'])
     print('Horizontal and vertical clipping and removal before pose DMA OK')
 
-    for i in DOGS+CROWS:
+    for i in dogs+CROWS:
         x, y = home[i]
-        dog = i in DOGS
+        dog = i in dogs
         reach, cooldown = (56, 61) if dog else (64, 84)
         for side, key in ((-1, RIGHT), (1, LEFT)):
             # Walk into range, then leave the street. Every phase must
@@ -191,9 +195,9 @@ def verify():
     # Each dog and crow can be stunned again after returning. Repeated
     # swings inside the first stun cannot earn points or restart the clock.
     seen = set()
-    for i in DOGS+CROWS:
+    for i in dogs+CROWS:
         x, y = home[i]
-        dog = i in DOGS
+        dog = i in dogs
         for side, key in ((-1, RIGHT), (1, LEFT)):
             setup(x+side*(58 if dog else 66))
             tick(key, 12)
@@ -244,14 +248,14 @@ def verify():
     print('Three-second stuns, sixteen star poses, one 50-point award per hit and smooth recovery OK')
 
     # Rats still disappear on the spot and give no stun bonus.
-    setup(108)
+    setup(rat_x-12)
     tick(SWAT)
     assert pos(0)[0] == 65535 and word('points') == 0
     tick(count=200)
     assert pos(0)[0] == 65535 and get('hp') == 9 and word('points') == 0
     print('Rat removal without points OK')
 
-    for i in DOGS:
+    for i in dogs:
         x, _ = home[i]
         setup(x)
         tick(count=20)
@@ -325,4 +329,5 @@ def verify():
 
 
 if __name__ == '__main__':
-    verify()
+    verify(1, (2, 6, 10, 14), 120)
+    verify(2, (4, 6, 10, 12), 132)

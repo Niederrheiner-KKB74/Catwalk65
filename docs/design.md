@@ -1,3 +1,40 @@
+# Stage 4a1 - Return to level selection
+
+The title shows both levels. The gold score star marks currentLevel.
+Number keys use the keyboard queue. On the title a fresh horizontal
+joystick edge can also select a file. Both routes switch at the top
+of the frame loop so disk errors can still return to BASIC.
+
+Fire on an ending, or M during a round or retry, rebuilds the starting
+view with the current level in RAM. The first frame treats left, right
+and fire as already down to prevent an immediate start or another load.
+The retry with lives remaining still resumes on fire. See the
+[hardware checklist](stage4a1.md).
+
+# Stage 4a — Loading a level on demand
+
+The D81 has one executable, one shared CORE and two numbered level
+files. [CWLV v1](stage4a.md#cwlv-v1) separates the per-level lengths,
+checksums, trellises, pickup lists and enemy data from the engine.
+The program owns the DMA addresses. The disk supplies only values
+for the known slots. Both the packer and the loader check the records
+before play. The build also tests where actors and items stand against
+the collision map and verifies map and backdrop tile references.
+
+A cold RUN opens CORE and LEVEL1. The title and both endings accept 1
+or 2. A change runs at the top of the frame loop with the SYS stack
+intact. Restore the original BASIC display, CIA and interrupts before
+calling the KERNAL. Read just the new level over the previous Attic
+slots. The 16 KiB decompression ring temporarily overlaps the chip copy
+of ACTORS and the collision data, so restore those from Attic and check
+all thirteen members before switching the active number. Any error
+returns to BASIC with the file name. A subsequent RUN starts at Level 1.
+
+Re-enter the normal display setup to rebuild the tile cache, parallax,
+masked pickups and HUD. Render the selected digit from currentLevel on
+the title and during play. Each level starts a fresh game under the 3j
+rules. Progress between levels belongs to Stage 4b.
+
 # Stage 3j — One level and one clock
 
 The 4,096-pixel route has one start, one optional save and one goal.

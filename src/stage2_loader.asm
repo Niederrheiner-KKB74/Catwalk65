@@ -1,4 +1,4 @@
-// Startup only. The projection buffer serves as probe and read-back scratch.
+// Between games only. The projection buffer serves as probe and read-back scratch.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -53,6 +53,23 @@
     jsr ld_print
 }
 
+// Warm selection. BASIC I/O is restored and CORE is still in Attic.
+// Keep the original device even if KERNAL calls have changed $ba.
+load_level:
+    cld
+    lda requestedLevel
+    cmp #1
+    bcc !bad+
+    cmp #3
+    bcs !bad+
+    ora #$30
+    sta ld_level+5
+    lda #(ld_level_table-ld_table)
+    jmp ld_first
+!bad:
+    sec
+    rts
+
 // Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
 load_stage2:
     cld
@@ -76,7 +93,12 @@ load_stage2:
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
     // The WZ ring overlaps ACTORS and L1COL until the final stream ends.
+    lda #1
+    sta requestedLevel
+    lda #$31
+    sta ld_level+5
     lda #0
+ld_first:
     sta ld_index
 ld_files:
     jsr ld_prepare
@@ -97,8 +119,16 @@ ld_copies:
 !verify:
     jsr ld_verify
     bcs ld_wrong_sum
+    ldx ld_index
+    cpx #(ld_level_table-ld_table+5*LD_STRIDE)
+    bne !+
+    jsr checkCollisionRows
+    bcs ld_invalid
+!:
     jsr ld_next
     bcc ld_copies
+    lda requestedLevel
+    sta currentLevel
     LdPrint(ld_msg_ok)
     clc
     rts
@@ -112,9 +142,14 @@ ld_wrong_sum:
 ld_error:
     lda ld_bad_size
     beq !+
+    cmp #2
+    beq ld_invalid
     LdPrint(ld_msg_size)
     jmp ld_error_name
 !:  LdPrint(ld_msg_io)
+    jmp ld_error_name
+ld_invalid:
+    LdPrint(ld_msg_invalid)
 ld_error_name:
     jsr ld_print_name
     sec
@@ -141,7 +176,8 @@ ld_next:
     cmp #(ld_table_end-ld_table)
     rts
 
-// Set up transfer descriptors from the immutable, build-time file table.
+// Addresses always come from the program. Lengths and checksums for
+// the last eight members are replaced after checking the level header.
 ld_prepare:
     ldx ld_index
     lda ld_table,x
@@ -198,8 +234,8 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Stage 3j. One channel for each group of independently bounded WZ
-// streams. LEVEL1 can exceed 64 KiB because counts reset per member.
+// Each LEVEL file has a 405-byte header followed by eight WZ members.
+// Counts restart for each member so the file may exceed 64 KiB.
 ld_seq:
     lda #0
     sta ld_used
@@ -240,7 +276,13 @@ ld_seq:
     rts
 !:  ldx #2
     jsr LD_CHKIN
-    bcc wz_begin
+    bcs !error+
+    lda ld_index
+    beq wz_begin
+    jsr readLevelHeader
+    jsr ld_prepare              // Refresh first member's new counts.
+    jmp wz_begin
+!error:
     jmp wz_error
 #import "unpack.asm"
 
@@ -346,9 +388,15 @@ ld_used:      .byte 0
 ld_bad_size:  .byte 0
 ld_sum:       .word 0
 
+#import "level.asm"
+
 .macro LdFile(fileName, nameEnd, chip, attic, bytes, sum16, packed) {
-    .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
-    .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
+    .if (bytes != 0) {
+        .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
+        .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
+    } else {
+        .if (bytes != 0 || sum16 != 0 || packed != 0 || (attic & $ffff) != 0 && attic != $8204000) { .error "Invalid dynamic level slot" }
+    }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
     .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
@@ -361,11 +409,10 @@ ld_sum:       .word 0
 }
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (ACTOR_BASE+CW_LEN_ACTORS > COLLISION || COLLISION+CW_LEN_COL > PAGE) { .error "Collision map overlaps actors or clean page" }
-.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || BACKDROP+CW_LEN_BACK > $60000) { .error "Backdrop outside free bank 5 area" }
-.if (CW_LEN_BACK < $1b00+128 || (CW_LEN_BACK & 63) != 0) { .error "Expected backdrop row pages and complete glyphs" }
+.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || ICONS-BACKDROP != $5500) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
 .if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
-.if (BACKDROP+CW_LEN_BACK > ICONS || ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
+.if (ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
 ld_table:
     LdFile(ld_core, ld_level, ACTOR_BASE, $8300000, CW_LEN_ACTORS, CW_SUM_ACTORS, CW_PACK_ACTORS)
     LdFile(ld_core, ld_level, $12000, $8302000, CW_LEN_RRB, CW_SUM_RRB, CW_PACK_RRB)
@@ -373,14 +420,14 @@ ld_table:
     LdFile(ld_core, ld_level, LD_ATTIC_ONLY, SNEAK_SOURCE, CW_LEN_SNEAK, CW_SUM_SNEAK, CW_PACK_SNEAK)
     LdFile(ld_core, ld_level, LD_ATTIC_ONLY, FOE_SOURCE, CW_LEN_FOES, CW_SUM_FOES, CW_PACK_FOES)
 ld_level_table:
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8000000, CW_LEN_GFX, CW_SUM_GFX, CW_PACK_GFX)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8010000, CW_LEN_GFX2, CW_SUM_GFX2, CW_PACK_GFX2)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8020000, CW_LEN_GFX3, CW_SUM_GFX3, CW_PACK_GFX3)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, CW_LEN_MAP, CW_SUM_MAP, CW_PACK_MAP)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, CW_LEN_LOW, CW_SUM_LOW, CW_PACK_LOW)
-    LdFile(ld_level, ld_names_end, COLLISION, $8230000, CW_LEN_COL, CW_SUM_COL, CW_PACK_COL)
-    LdFile(ld_level, ld_names_end, BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, CW_LEN_LOOT, CW_SUM_LOOT, CW_PACK_LOOT)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8000000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8010000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8020000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, COLLISION, $8230000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, BACKDROP, $8220000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
@@ -395,7 +442,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 3J - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4A1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -404,6 +451,8 @@ ld_msg_ok:    .text "DMA AND CHECKSUMS OK"
 ld_msg_attic: .text "CATWALK65 REQUIRES ATTIC RAM"
               .byte 13,0
 ld_msg_io:    .text "DISK ERROR: "
+              .byte 0
+ld_msg_invalid: .text "INVALID LEVEL: "
               .byte 0
 ld_msg_size:  .text "WRONG SIZE: "
               .byte 0

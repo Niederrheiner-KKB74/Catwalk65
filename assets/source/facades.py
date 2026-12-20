@@ -424,6 +424,10 @@ def shop_window(draw, x, y, width, title):
     # Food counters are warm. Plants and paper have a cooler backing.
     light, glass, shade = ((8, 7, 25) if title in ('BACKSTUBE', 'CAFE', 'KUCHEN', 'TEE')
                            else (19, 18, 17))
+    # Cool the opening flower shop display in Level 2 so
+    # the gold fish on the first awning stands out against the glass.
+    if title == 'BLUMEN' and width == 192:
+        light, glass, shade = 18, 17, 16
     menu = MENUS[title]
     for j in range(count):
         u = x+8+j*pane
@@ -542,7 +546,7 @@ def frontage(draw, x, ground, w, home, title):
     doorstep(draw, x+w-80, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
 
 
-def paint(world, n, x, w, ground, floors, style, home=False):
+def paint(world, n, x, w, ground, floors, style, title, home=False):
     """Paint one entire house. Ground is the top edge of the pavement."""
     d = Painter(world)
     y = ground-136*floors
@@ -561,6 +565,4 @@ def paint(world, n, x, w, ground, floors, style, home=False):
             lamp = lit and not cat and not garden
             sash(d, x+dx-32, v+32, lit, garden, cat, story == 0 or n % 3 == 1, lamp)
     cornice(d, x, ground-136, w)
-    shops = ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
-             'EIS', 'GARTEN', 'KUCHEN', '', 'TEE', '')
-    frontage(d, x, ground, w, home, shops[n])
+    frontage(d, x, ground, w, home, title)

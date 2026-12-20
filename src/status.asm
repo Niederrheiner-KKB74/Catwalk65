@@ -55,6 +55,20 @@ awardFish:    Award(100)
 awardYarn:    Award(200)
 awardBiscuit: Award(300)
 
+// Both choices stay visible. A gold star marks the loaded level.
+drawTitle:
+ inc HUD+31                   // v and l in the icon bank
+ inc HUD+33
+ ldx #38                      // Column 19 before 1, column 23 before 2
+ lda currentLevel
+ cmp #2
+ bne !+
+ ldx #46
+!:
+ lda msg1+22
+ sta HUD,x
+ rts
+
 // Only called when the HUD changes. The five digits have one sky
 // guard each. Use binary subtraction, independent of digit glyph order.
 drawPoints:

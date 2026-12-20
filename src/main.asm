@@ -46,7 +46,6 @@
 .const CAMERA_MAX = CW_COLS*8-320
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
-.if (CW_LEN_GFX < 64*64 || ((CW_LEN_GFX | CW_LEN_GFX2 | CW_LEN_GFX3) & 63) != 0) { .error "Invalid tile banks" }
 .if (SCREEN+PAGE_BYTES > $7000 || COLLISION+CW_LEN_COL > PAGE || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
 .if (PITCH != 192 || PAGE-SCREEN != $4500 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
@@ -61,6 +60,14 @@ start:
  // KERNAL disk access must finish before the game takes over IRQs and the CIA.
  cld
  jsr load_stage2
+ bcc game_start
+ rts
+// A title or ending can request another file. Leave the game before
+// touching KERNAL channels or reusing the display as a WZ ring. On a
+// disk error the SYS return address is still on top of the stack.
+switch_level:
+ jsr exit_to_basic
+ jsr load_level
  bcc game_start
  rts
 game_start:
@@ -188,10 +195,12 @@ game_start:
  jsr initCache
  jsr initDepth
  jsr reset
+ lda #28                      // Require fresh left/right/fire after disk I/O
+ sta last
  lda #0
  sta state
  sta keys
- sta last
+ sta menuRequest
  sta edge
  sta timer
  sta sound
@@ -214,10 +223,25 @@ loop:
  bcc !+
  jmp exit_to_basic
 !:
+ lda menuRequest
+ beq !+
+ jsr returnTitle
+!:
+ lda requestedLevel
+ cmp currentLevel
+ beq !+
+ jmp switch_level
+!:
  lda $dc00
  eor #255
  and #31
  sta keys
+ lda state
+ bne !+
+ jsr selectWithStick
+ bcc !+
+ jmp switch_level
+!:
  lda $d419
  jsr potMask
  eor potIdle
@@ -234,6 +258,46 @@ loop:
  lda #0
  sta resumeDisplay
  jmp loop
+// Only a fresh horizontal direction on the title selects a file.
+// Ignore diagonals and let fire start the displayed level.
+selectWithStick:
+ lda keys
+ and last
+ bne !idle+
+ lda keys
+ ldx #1
+ cmp #4
+ beq !choose+
+ inx
+ cmp #8
+ bne !idle+
+!choose:
+ cpx currentLevel
+ beq !idle+
+ stx requestedLevel
+ sec
+ rts
+!idle:
+ clc
+ rts
+
+// M during play or a retry, or fire after an ending. Reuse the
+// resident level and blank the screen while the viewport is rebuilt.
+returnTitle:
+ lda #0
+ sta $d011
+ lda #$1b
+ sta resumeDisplay
+ jsr reset
+ lda #28
+ sta last
+ lda #0
+ sta state
+ sta menuRequest
+ sta edge
+ rts
+menuRequest: .byte 0
+
 // Only a new game clears the collection. Lives include the one in play.
 reset:
  jsr startClock
@@ -364,15 +428,12 @@ update:
  inc state
  rts
 !restart:
+ cmp #RETRY
+ bne returnFromEnding
  lda #0
  sta $d011
  lda #$1b
  sta resumeDisplay
- lda state
- cmp #RETRY
- beq !continue+
- jmp reset
-!continue:
  lda timeLeft
  ora timeLeft+1
  bne !resume+
@@ -400,6 +461,8 @@ update:
  sta hurt
 !:
  rts
+returnFromEnding:
+ jmp returnTitle
 play:
  jsr stepClock
  bcc !move+
@@ -507,7 +570,10 @@ readMsg:
  dex
  bpl readMsg
  lda state
- beq !wrapStart+
+ bne !round+
+ jsr drawTitle
+ jmp !wrapStart+
+!round:
  cmp #1
  beq !playing+
  cmp #RETRY
@@ -518,6 +584,9 @@ readMsg:
 !playing:
  inc HUD+33                  // v and l in Lvl. use the icon bank
  inc HUD+35
+ ldx currentLevel
+ lda msg4,x
+ sta HUD+38
  ldx hp
  beq !score+
  lda #HEART
@@ -781,6 +850,15 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
+// CWLV v1 holds the active level's mutable and read-only tables.
+.const LEVEL_SLOTS = 8
+.const LEVEL_ENTRY = 7
+.const LEVEL_DATA = 331
+.const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + LEVEL_DATA + 2
+levelHeader:    .fill 16,0
+levelDirectory: .fill LEVEL_SLOTS*LEVEL_ENTRY,0
+levelRecords:   .fill LEVEL_DATA,0
+levelSum:       .word 0
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
 #import "enemies.asm"

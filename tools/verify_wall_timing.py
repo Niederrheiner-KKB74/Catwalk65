@@ -5,7 +5,7 @@ from pathlib import Path
 
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import expand_collision
+from verify_loader import assets, expand_collision, install_level
 
 
 UP, LEFT, RIGHT, SWAT, FIRE2 = 1, 4, 8, 16, 32
@@ -26,11 +26,13 @@ def load(directory):
     return labels, prg, collision
 
 
-def replay(build, x, inputs):
+def replay(build, x, inputs, files=None):
     s, prg, collision = build
     cpu = MPU()
     ram = cpu.memory
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
+    if files is not None:
+        install_level(ram, files, s)
     ram[0x8500:0x8500+len(collision)] = collision
 
     def call(name):
@@ -77,6 +79,8 @@ def check_map(previous, current):
 
 def verify(reference):
     old, new = load(reference), load(Path.cwd())
+    files = assets()
+    assert new[1:] == (files['CATWALK'], files['L1COL'])
     release = Path(__file__).resolve().parents[1]/'releases/stage3a/CATWALK.PRG'
     assert old[1] == release.read_bytes(), 'Reference PRG must match Stage 3a'
     # Each engine reads the bytes in its own native layout. Only the
@@ -101,7 +105,7 @@ def verify(reference):
                     if f == 16 or (f == press and press % 2):
                         keys |= SWAT
                     inputs.append(keys)
-                frames = zip(replay(old, x, inputs), replay(new, x, inputs), strict=True)
+                frames = zip(replay(old, x, inputs), replay(new, x, inputs, files), strict=True)
                 kicked = False
                 for f, (a, b) in enumerate(frames, 1):
                     if a != b:

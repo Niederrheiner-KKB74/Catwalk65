@@ -1,3 +1,66 @@
+# Stage 4a1 memory map
+
+[Stage 4a1](stage4a1.md) keeps the 4a CWLV format and all chip and
+Attic buffers. The PRG includes its load address and measures 10,942
+bytes. It ends at $4ABC with 3,907 bytes free before $5A00.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20A2 | File names and loader messages |
+| $2100, $2107, $2110 | SYS, switch level, initialise graphics |
+| $22D3, $22F5, $2313 | Stick selection, return to title, menu request byte |
+| $2338, $3199, $3342 | Spawn, render, draw title marker |
+| $36B0-$36BF, $36C0-$36F7 | CWLV prefix and member descriptors |
+| $36F8-$3727, $3728-$3746 | Climbing lanes and pickup chains |
+| $3747-$37A2 | Pickup coordinates |
+| $37A3-$3832, $3833-$3842 | Enemy coordinates, limits and kinds. Mutable ratY at $3803 |
+| $3843-$3844, $3845-$385B | Header checksum and pickup tile offsets |
+| $40AA, $40E3 | Keyboard poll and restore BASIC |
+| $422C, $4244 | Warm selection and cold load |
+| $4730-$4731, $4732-$4741 | Requested and active levels, expected prefix |
+| $4742-$49E8 | Header reader and validation, collision check at $4892 |
+| $49E9-$4A33, $4A34-$4AAB | Five CORE and eight level descriptors |
+| $4AAC-$4ABC | Checksum error message |
+
+Font cell 60 ($58F00-$58F3F) holds the heart. Cells 59 and 61 remain
+solid sky. The title reuses cell 28 for the star and the existing icon
+bank for the two lower-case letters.
+
+# Stage 4a memory map
+
+[Stage 4a](stage4a.md) uses the same fixed chip and Attic slots as
+[3j](#stage-3j-memory-map). Only one level occupies them at a time.
+The 10,873-byte PRG includes its two-byte load address and ends at
+$4A77. There are 3,976 bytes free before the history ring at $5A00.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20A1 | CORE and mutable LEVELn file names, 4A loader messages |
+| $2100, $2107, $2110 | SYS, switch level, initialise graphics |
+| $22DD, $3141, $32EA | Spawn, render, draw title with active level |
+| $3679-$3688 | CWLV v1 prefix |
+| $3689-$36C0 | Eight seven-byte member descriptors |
+| $36C1-$36F0 | Eight climbing lanes |
+| $36F1-$370F | Eight pickup heads and 23 next indices |
+| $3710-$376B | Four 23-byte arrays of pickup coordinates |
+| $376C-$37FB | Nine enemy arrays with 16 entries each, including mutable ratY at $37CC |
+| $37FC-$380B | 16 enemy types |
+| $380C-$380D | Header checksum at load time |
+| $380E-$3824 | Pickup tile offsets in type order |
+| $4073, $409E | Keyboard poll and restore BASIC |
+| $41E7, $41FF | Warm selection and cold load |
+| $46EB-$46EC | Requested and active level numbers |
+| $46ED-$46FC | Expected prefix with requested ID |
+| $46FD-$49A3 | CWLV reader and checks, including the collision directory check at $484D |
+| $49A4-$49EE | Five fixed CORE descriptors |
+| $49EF-$4A66 | Eight level descriptors, 15 bytes each. Only the last six bytes change |
+| $4A67-$4A77 | Checksum error message |
+
+The loader reads directly into the 405-byte area at $3679. Its checksum
+covers the first 403 bytes on disk. A moving crow can change ratY during
+play. Each new load replaces the entire area. No second resident map,
+additional DMA buffer or zero-page allocation is needed.
+
 # Stage 3j memory map
 
 [Stage 3j](stage3j.md) keeps the [3h1 display and collision areas](#stage-3h1-memory-map).

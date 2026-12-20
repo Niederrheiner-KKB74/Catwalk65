@@ -10,7 +10,7 @@ from py65.devices.mpu6502 import MPU
 
 import d81
 from lzpack import unpack
-from verify_loader import assets, expand_collision, symbols
+from verify_loader import assets, expand_collision, install_level, symbols
 from verify_pace import view
 
 
@@ -30,6 +30,7 @@ def verify():
     assert prg[:2] == b'\x01\x20' and len(original) == 256*48
     assert expand_collision(collision) == original
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
+    install_level(ram, files, s)
     terrain = slice(COLLISION, COLLISION+len(collision))
     ram[terrain] = collision
 
