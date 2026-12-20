@@ -1,8 +1,4 @@
-"""Run in build/. Check both Stage 4d files and trial D81 layouts in memory.
-
-Repeat each level independently to estimate capacity with a shared CORE.
-This measures allocation only. The test game supports level IDs 1 and 2.
-"""
+"""Check the combined street, Attic allocation and D81 capacity from build/."""
 from pathlib import Path
 import struct
 
@@ -68,11 +64,13 @@ def compare_4b1(previous, name, raw, records):
         old.append(data)
         pos += packed
     assert pos == len(payload)
-    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
     assert old[0][:4096] == banks[0][:4096]
     assert old[6] == raw['L1BACK'] and old[7][-768:] == raw['LOOT'][-768:]
     before = list(street_tiles(old[:3], old[3]+old[4]))
-    after = list(street_tiles(banks, raw['L1MAP']+raw['L1LOW']))
+    joined = b''.join(raw[k] for k in ('L1MAP','L1LOW','L1E','L1SE'))
+    start = 1024 if name == 'LEVEL2' else 0
+    after = list(street_tiles(banks,b''.join(joined[i:i+1024] for i in range(start,len(joined),2048))))
     assert len(after) == 49152 and before != after
     street = (Path('gen' if name == 'LEVEL1' else 'gen/level2')/'street.bin').read_bytes()
     for i, tile in enumerate(after):
@@ -100,42 +98,38 @@ def verify():
 
     old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
-    # Keep Ami, HUD and the original 47 enemy poses.
-    core = d81.read_file(old, 'CORE')
-    prefix = b''.join(members[k] for k in CORE[:4])
-    assert core.startswith(prefix)
-    assert unpack(core[len(prefix):]) == unpack(members['FOES'])[:47*512]
-    streets = []
-    locals_by_level = []
-    for level in (1, 2):
-        name = f'LEVEL{level}'
-        source = Path('gen') if level == 1 else Path('gen/level2')
-        packed = disk_members(image, symbols(), level)
-        raw = {k: ((Path('gen') if k in CORE else source)/slot[2]).read_bytes()
-               for k, slot in SLOTS.items()}
-        for key in SLOTS:
-            assert unpack(packed[key]) == raw[key], key
-        streets.append(compare_4b1(old, name, raw, (source/'records.bin').read_bytes()))
-        locals_by_level.append(raw['LOCAL'])
-        heart = raw['L1GFX'][60*64:61*64]
-        rows = [heart[i:i+8] for i in range(0, 64, 8)]
-        assert set(heart) == {1, 21}
-        assert all(r == r[::-1] and r[0] == 1 for r in rows)
-        assert [r.count(21) for r in rows] == [0, 2, 6, 6, 6, 4, 2, 0]
-        assert bundled['CORE'] == b''.join(packed[k] for k in CORE)
-        assert bundled[name][HEADER:] == b''.join(packed[k] for k in LEVEL)
-        print(f'{name}: {sum(len(raw[k]) for k in LEVEL)} raw bytes, '
-              f'{len(bundled[name])-HEADER} packed bytes plus {HEADER} metadata')
+    raw = {name: unpack(data) for name,data in members.items()}
+    spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
+    cursor, used = 0x8000000, 0
+    for start,end in spans:
+        assert cursor <= start < end <= 0x8800000
+        used += end-start
+        cursor = end
+    print(f'Attic {used:,} bytes used, {8388608-used:,} free, {0x8800000-cursor:,} contiguous at end')
+    streets = [compare_4b1(old, name, raw, (source/'records.bin').read_bytes())
+               for name,source in (('LEVEL1',Path('gen')),('LEVEL2',Path('gen/level2')))]
+    locals_by_level = [raw['LOCAL'],raw['EAST']]
+    packed = members
+    name = 'LEVEL1'
+    heart = raw['L1GFX'][60*64:61*64]
+    rows = [heart[i:i+8] for i in range(0, 64, 8)]
+    assert set(heart) == {1, 21}
+    assert all(r == r[::-1] and r[0] == 1 for r in rows)
+    assert [r.count(21) for r in rows] == [0, 2, 6, 6, 6, 4, 2, 0]
+    assert bundled['CORE'] == b''.join(packed[k] for k in CORE)
+    assert bundled[name][HEADER:] == b''.join(packed[k] for k in LEVEL)
+    print(f'{name}: {sum(len(raw[k]) for k in LEVEL)} raw bytes, '
+          f'{len(bundled[name])-HEADER} packed bytes plus {HEADER} metadata')
 
-        # Include all metadata in both unbundled layouts as a separate
-        # directory entry, so comparisons charge the same per-level data.
-        header = {'CWLV': bundled[name][:HEADER]}
-        for label, files, shared in (('Raw', {**raw, **header}, CORE),
-                                     ('Separate WZ', {**packed, **header}, CORE),
-                                     ('Bundled WZ', {'CORE': bundled['CORE'],
-                                                     name: bundled[name]}, ('CORE',))):
-            copies, unused = capacity({'CATWALK': prg, **files}, shared)
-            print(f'  {label}: {copies} copies, {unused} blocks left')
+    # Include all metadata in both unbundled layouts as a separate
+    # directory entry, so comparisons charge the same per-level data.
+    header = {'CWLV': bundled[name][:HEADER]}
+    for label, files, shared in (('Raw', {**raw, **header}, CORE),
+                                 ('Separate WZ', {**packed, **header}, CORE),
+                                 ('Bundled WZ', {'CORE': bundled['CORE'],
+                                                 name: bundled[name]}, ('CORE',))):
+        copies, unused = capacity({'CATWALK': prg, **files}, shared)
+        print(f'  {label}: {copies} copies, {unused} blocks left')
 
     common = streets[0] & streets[1]
     art = raw['L1GFX'][4096:] + raw['L1GFX2'] + raw['L1GFX3']

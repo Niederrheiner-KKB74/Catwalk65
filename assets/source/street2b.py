@@ -1,4 +1,4 @@
-"""Draw both Stage 4d7 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d9 districts, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -255,7 +255,7 @@ def tables(out, level):
     # The cat, multiplication sign, v, l and colon use the icon bank.
     # Digits and hearts are patched by render only on a HUD change.
     rows = {
-        'msg0':     ' AMI HEIMWEG  Lvl.  1   2  FEUER START  ',
+        'msg0':     '   AMI HEIMWEG    *    FEUER START      ',
         'msg1':     ' ax3           Lvl.1  *00000     5:00   ',
         'msg2':     ' ZU HAUSE!  *00000 FEUER ZUM TITEL      ',
         'msg3':     ' OH NEIN!   *00000 FEUER ZUM TITEL      ',
@@ -263,17 +263,7 @@ def tables(out, level):
         'retryMsg': ' ax2   WEITER MIT FEUER *00000   0:00   ',
     }
     text = bytearray()
-    # Store the intermission row in the PRG.
-    advance = ' Lvl.1 ZIEL *00000   WEITER ZU Lvl.2    '
-    assert len(advance) == 40
-    lines = ['.label HEART = 60', 'nextMsg: .byte ' + ','.join(str(glyph[c]) for c in advance)]
-    # Three centred rows of FCM words for the independent loading screen.
-    # The destination digit comes from the requested level at runtime.
-    for name, row in [('loadTitle', 'h  AMI HEIMWEG  h'),
-                      ('loadDest', '*  Lvl.1  *'), ('loadWait', 'EINEN MOMENT ...')]:
-        cells = [0x163c if c == 'h' else (0x1700 if c in 'vl' else 0x1600) + glyph[c]
-                 for c in row.center(18)]
-        lines.append(name + ': .word ' + ','.join(map(str, cells)))
+    lines = ['.label HEART = 60']
     for label, row in rows.items():
         assert len(row) == (10 if label == 'msg4' else 40)
         lines.append(f'.label {label} = ACTOR_BASE+{len(text)}')
@@ -293,7 +283,7 @@ def tables(out, level):
     def field(name, values):
         origin = 'levelRecords' if len(records) < 171 else 'patrolData'
         offset = len(records) if origin == 'levelRecords' else len(records)-171
-        lines.append(f'.label {name} = {origin}+{offset}')
+        lines.append(f'.label {name} = {origin}+{2*offset}')
         records.extend(values)
 
     # Split absolute pixel coordinates for indexed 6502 loads.
@@ -302,7 +292,7 @@ def tables(out, level):
         for suffix, shift in (('', 0), ('Hi', 8)):
             field(name + suffix, ((v >> shift) & 255 for v in values))
 
-    lines.append(f'.label CHECKPOINT_X = {BED_X}')
+    lines.append(f'.label CHECKPOINT_X = {BED_X+12}')
     assert len(TRELLISES) == len(STREET)
     for n, (x, top, bottom) in enumerate(TRELLISES):
         assert x//SECTION == n and x % 8 == top % 8 == bottom % 8 == 0
@@ -318,9 +308,9 @@ def tables(out, level):
     for slot in reversed(range(len(items))):
         n = items[slot][0]//SECTION
         following[slot], first[n] = first[n], slot
-    lines.append(f'.label FISH_COUNT = {pickups.FISH_COUNT}')
-    lines.append(f'.label BISCUIT_COUNT = {pickups.BISCUIT_COUNT}')
-    lines.append(f'.label ITEM_COUNT = {len(items)}')
+    lines.append(f'.label FISH_COUNT = {2*pickups.FISH_COUNT}')
+    lines.append(f'.label BISCUIT_COUNT = {2*pickups.BISCUIT_COUNT}')
+    lines.append(f'.label ITEM_COUNT = {2*len(items)}')
     field('pickupFirst', first)
     field('pickupNext', following)
     lines.extend((
@@ -349,7 +339,7 @@ def tables(out, level):
         if kind == 1:
             assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
         if kind == 2:
-            assert (start[i], floor[i]) == ((i//2)*SECTION+416, 696)
+            assert (start[i] % 2048, floor[i]) in ((416,696),(912,472),(912,336),(1416,584))
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)
@@ -543,7 +533,7 @@ def draw_street(level):
         if level == 2:
             style = (style+2) % len(facades.BRICK)
         facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
-                      home=n == len(HOUSES)-1)
+                      home=level == 2 and n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
     neighbourhood.houses(world)
@@ -620,7 +610,8 @@ def draw_street(level):
                 pen.line((x+4, y-4, x+4+sign*5, y+1), 9, 2)
     # Draw once after paving both sides of the old section boundary.
     neighbourhood.street(world, level)
-    basket(BED_X-12)
+    if level == 2:
+        basket(0)
 
 
 # A seven-pixel gold star with a white glint and an amber lower edge.
@@ -710,5 +701,8 @@ if __name__ == '__main__':
         draw_street(level)
         streets.append((out, compile_map(out, level)))
         tables(out, level)
+        for origin in (0,2048):
+            for x, y, ink in ((1056,584,9), (1352,464,1), (1544,584,10)):
+                assert all(world.getpixel((origin+x+u, y)) == ink for u in (6,7,9,10))
     pack_streets(base, streets)
     backdrop.pack(base)

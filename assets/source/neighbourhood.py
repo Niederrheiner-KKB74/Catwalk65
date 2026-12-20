@@ -110,7 +110,9 @@ def houses(world):
             b(origin+a, 461, 5, 8, 1)
             b(origin+a+1, 462, 3, 3, 10)
         for j in range(80):
-            b(origin+1288+j, 464+j*(80-j)//480, 1, 1, 1)
+            # Keep the ends taut at the anchors, including the pigeon perch.
+            sag = max(0, (j-6)*(74-j))//360
+            b(origin+1288+j, 464+sag, 1, 1, 1)
 
 
 def bench(d, x):

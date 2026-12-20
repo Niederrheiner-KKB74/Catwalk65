@@ -1,14 +1,14 @@
-// Stage 4c. CWLV v2, mirrored by tools/level_format.py. No pointer or
+// Stage 4d9. CWLV v3, mirrored by tools/level_format.py. No pointer or
 // DMA address comes from disk. Use the same WZ byte reader and channel
 // cleanup as the members, including on premature EOI during the header.
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 levelPrefix:
-    .byte $43,$57,$4c,$56, 2,0, LEVEL_SLOTS,2   // CWLV, version, id, slots, CORE ABI
+    .byte $43,$57,$4c,$56, 3,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
     .word CW_COLS*8,CW_ROWS*8
     .byte CW_ROOMS,2*CW_ROOMS,ITEM_COUNT,1
-.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 244) { .error "CWLV header layout" }
-.if (vineX != levelRecords || pickupFirst != levelRecords+48 || fishX != levelRecords+79 || ratStart != patrolData || foeKind+16 != profilePage) { .error "CWLV gameplay layout" }
+.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 452) { .error "CWLV header layout" }
+.if (vineX != levelRecords || pickupFirst != levelRecords+96 || fishX != levelRecords+158 || ratStart != patrolData || foeKind+32 != patrolData+320) { .error "CWLV gameplay layout" }
 
 readLevelHeader:
     lda requestedLevel
@@ -74,7 +74,7 @@ lvBad:
     jsr checkItems
     jsr checkPatrols
 
-    // Five entries in engine order. Copy only raw size, checksum and
+    // Eight entries in engine order. Copy only raw size, checksum and
     // packed size into the last six bytes of each trusted descriptor.
     ldx #0
     ldy #9
@@ -118,10 +118,17 @@ checkLevelSizes:
     lda lvSize
     ora lvSize+1
     beq lvSizeBad
-    CheckFixed(1, CW_LEN_MAP)
-    CheckFixed(2, CW_LEN_LOW)
-    CheckFixed(3, CW_LEN_COL)
-    CheckFixed(4, CW_LEN_LOOT)
+    lda lvSize+LEVEL_ENTRY
+    and #63
+    bne lvSizeBad
+    lda lvSize+LEVEL_ENTRY
+    ora lvSize+LEVEL_ENTRY+1
+    beq lvSizeBad
+    .for (var i=2; i<=5; i++) {
+        CheckFixed(i, CW_LEN_MAP)
+    }
+    CheckFixed(6, CW_LEN_COL)
+    CheckFixed(7, CW_LEN_LOOT)
     rts
 lvSizeBad:
     jmp lvBad
@@ -187,7 +194,7 @@ checkVines:
     jmp lvBad
 
 // A strictly ascending chain cannot loop. Each entry must belong to
-// its section, so counting all 23 visits also proves full coverage.
+// its section, so counting all 46 visits also proves full coverage.
 checkItems:
     lda #0
     sta lvVisits
@@ -243,7 +250,7 @@ checkItems:
     jmp lvBad
 lvVisits: .byte 0
 
-// Expand each trusted, page-relative profile once per switch. The
+// Expand each trusted, page-relative profile once at startup. The
 // runtime AI still indexes the original ten arrays with no extra fetch.
 checkPatrols:
     ldx #(2*CW_ROOMS-1)
@@ -265,7 +272,7 @@ checkPatrols:
     sta minX,x
     lda profileRight,y
     sta maxX,x
-    lda #2
+    lda profileYHi,y
     sta ratYHi,x
     lda profileY,y
     sta ratY,x

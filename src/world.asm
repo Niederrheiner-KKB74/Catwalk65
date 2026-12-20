@@ -38,16 +38,7 @@
  lda feet+1
  cmp #>GROUND
  bne !air+
- lda currentLevel
- cmp #1
- bne !home+
- lda #NEXT_FRAMES
- sta nextDelay
- lda #NEXT_LEVEL
- bne !finished+
-!home:
  lda #2
-!finished:
  sta state
  lda #60
  jmp beep
@@ -84,8 +75,8 @@ vertical:
 
 #import "collision.asm"
 
-// Type-major slots. Traverse only the local entries. The extra flag
-// after the final item is reserved so the other RAM arrays stay put.
+// Type-major slots. Traverse only the local entries. Two spare flags
+// separate the collectible list from the checkpoint.
 collect:
  jsr streetActions
  clc

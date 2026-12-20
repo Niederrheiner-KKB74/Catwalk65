@@ -19,7 +19,7 @@ updateNap:
  cmp #>GROUND
  bne !cancel+
  // Only the central 25 positions of this one cushion count. The window
- // straddles a page boundary. Compare the full unsigned difference.
+ // starts on the district boundary. Compare the full unsigned difference.
  sec
  lda worldX
  sbc #<(CHECKPOINT_X-12)

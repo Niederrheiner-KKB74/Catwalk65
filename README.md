@@ -1,6 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d8 hardware test](releases/stage4d8)** | [CATWALK65.D81](releases/stage4d8/CATWALK65.D81) | [Window hazards and hidden biscuits](docs/stage4d8.md)
+**[Stage 4d9 hardware test](releases/stage4d9)** | [CATWALK65.D81](releases/stage4d9/CATWALK65.D81) | [One continuous street](docs/stage4d9.md)
+
+**[Stage 4d8 earlier test](releases/stage4d8)** | [CATWALK65.D81](releases/stage4d8/CATWALK65.D81) | [Window hazards and hidden biscuits](docs/stage4d8.md)
 
 **[Stage 4d7 stable](releases/stage4d7)** | [CATWALK65.D81](releases/stage4d7/CATWALK65.D81) | [Street life and animations](docs/stage4d7.md)
 

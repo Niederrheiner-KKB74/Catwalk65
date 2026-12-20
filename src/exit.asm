@@ -62,28 +62,13 @@ exit_drain:
  bne exit_drain
 !: rts
 
-// Carry set only for ASCII X or x. Allow the top-row digits 1 and 2
-// on the title and endings. Do not interrupt a game or a retry.
+// Carry set only for ASCII X or x. M returns to the single title.
 poll_exit:
  lda EXIT_QUEUE
  beq !done+
  sta EXIT_QUEUE
- cmp #$31
- beq !select+
- cmp #$32
- bne !checkX+
-!select:
- ldx state
- cpx #1
- beq poll_exit
- cpx #RETRY
- bcs poll_exit
- and #$0f
- sta requestedLevel
- bne poll_exit
-!checkX:
  and #$df
- cmp #$4d                     // M returns to selection without a disk read
+ cmp #$4d                     // M returns to the title without a disk read
  bne !+
  ldx state
  beq poll_exit

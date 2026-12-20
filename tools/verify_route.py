@@ -1,4 +1,4 @@
-"""Stage 4d8. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d9. Run from build. Drive the continuous street from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
@@ -79,10 +79,10 @@ class Street:
         # Compare the landing with the last displayed view BEFORE the
         # feet leave the platform. Include the whole 8px landing strip.
         last_left, last_top = 0, 568
-        for f in range(3000):
+        for f in range(6000):
             before = get('grounded')
             old_y = word('feet')
-            self.set('keys', route_keys(t, level))
+            self.set('keys', route_keys(t % (HALF+SECOND), 1+t//(HALF+SECOND)))
             self.call('palFrame')
             self.call('projectFrame')
             left, top, feet, _ = view(get, word)
@@ -98,17 +98,21 @@ class Street:
                     assert 0 <= x and x+24 <= 320, (level, t, x)
                     drops.append(height)
                 kicks += get('kickTicks') == 13
+                if t == HALF+SECOND:
+                    assert word('worldX') == 4096 and get('state') == 1
+                    assert get('room') == 8 and word('timeLeft') == 246
                 if t == HALF:
                     assert word('worldX') == 2048 and word('feet') == 744
             last_left, last_top = left, top
             if get('state') != 1:
                 break
-        assert get('state') == (5 if level == 1 else 2), (t, word('worldX'), word('feet'))
-        assert word('worldX') == 4048 and get('lives') == 3 and kicks == 6
-        assert self.word('escapeStep') == 0x0a0a and len(drops) >= 24
+        assert get('state') == 2, (t, word('worldX'), word('feet'))
+        assert word('worldX') == 8144 and get('lives') == 3 and kicks == 12
+        assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
         assert bytes(self.ram[0x8500:0x8500+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
-        assert sum(get('spent', i) for i in range(8)) == (6 if level == 1 else 8)
+        assert word('timeLeft') == 191 and word('points') == 3360
+        assert sum(bool(get('spent', i)) for i in range(16)) == 14
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
@@ -164,7 +168,7 @@ class Street:
             assert get('rewardPhase') and get('covered', half)
             self.call('spawn')
             assert not get('covered', half) and get('covered', 1-half)
-            assert not get('got', 10+2*half) and not get('rewardPhase')
+            assert not get('got', 20+2*half) and not get('rewardPhase')
             for direction in (LEFT, RIGHT):
                 self.reset()
                 x = origin+(156 if direction == LEFT else 108)
@@ -187,10 +191,10 @@ class Street:
                 self.place(origin+132, 496)
                 self.set('hp', 7)
                 tick()
-                assert get('treats') == 1 and get('hp') == 8 and word('points') == 300
-                assert not get('rewardPhase') and get('got', 10+2*half)
+                assert get('treats') == 1 and get('hp') == 8 and word('points') == 310
+                assert not get('rewardPhase') and get('got', 20+2*half)
                 self.call('spawn')
-                assert not get('covered', half) and get('got', 10+2*half)
+                assert not get('covered', half) and get('got', 20+2*half)
             self.reset()
             self.place(origin+1256, 640)
             self.put('probeX', origin+1300)
@@ -219,7 +223,6 @@ class Street:
 
 
 if __name__ == '__main__':
-    for number in (1, 2):
-        game = Street(number)
-        game.journey(number)
-        game.actions(number)
+    game = Street(1)
+    game.journey(1)
+    game.actions(1)

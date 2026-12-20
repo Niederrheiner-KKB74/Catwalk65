@@ -205,7 +205,8 @@ fillRow:
  sbc #RING_BYTES
 !slot:
  sta slotByte
- // The two 48 KiB files meet at the bank boundary after row 47.
+ // Each 48 KiB stream holds 24 complete 2048-byte rows.
+ // Row starts are bank-aligned. Skip the backdrop and collision banks.
  txa
  clc
  adc byteX
@@ -214,18 +215,21 @@ fillRow:
  adc #0
  sta indexSrc+1
  lda worldRow
- cmp #48
- lda #0
- rol
- sta indexSrc+2
- lda worldRow
+ ldx #0
+!bank:
+ cmp #24
+ bcc !inside+
+ sbc #24
+ inx
+ bne !bank-
+!inside:
  asl
  asl
- clc
- adc #$40
- clc
- adc indexSrc+1
+ asl
+ ora indexSrc+1
  sta indexSrc+1
+ lda mapBanks,x
+ sta indexSrc+2
  CacheRun(indexJob)
 
  // Split the 11-bit cache slot into the bank, page and byte for DMA.
@@ -251,7 +255,7 @@ fillRow:
  lda #4
  adc #0
  sta fetchDst+2
- // The 12 low bits of the logical word identify a tile in Attic RAM.
+ // The 13-bit offset from $1000 in the low bits of the logical word identify a tile in Attic RAM.
  lda SCRATCH,y
  ror
  ror
@@ -259,7 +263,8 @@ fillRow:
  and #$c0
  sta fetchSrc
  lda SCRATCH+1,y
- and #15
+ sec
+ sbc #16
  sta fetchSrc+2
  lda SCRATCH,y
  lsr fetchSrc+2
@@ -305,7 +310,8 @@ projectDst: .word WORLD & $ffff
 fontJob: FromAttic($8000000,FONT,64*64)
 lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
 iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,ICON_BYTES)
-indexJob: FromAttic($8204000,SCRATCH,2)
+mapBanks: .byte 0,1,4,5
+indexJob: FromAttic($8200000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9
 .label fetchSrc = fetchJob+9

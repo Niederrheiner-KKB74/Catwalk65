@@ -53,29 +53,11 @@
     jsr ld_print
 }
 
-// Warm selection. KERNAL I/O is restored and CORE is still in Attic.
-// Keep the original device even if KERNAL calls have changed $ba.
-load_level:
-    cld
-    lda requestedLevel
-    cmp #1
-    bcc !bad+
-    cmp #3
-    bcs !bad+
-    ora #$30
-    sta ld_level+5
-    lda #(ld_level_table-ld_table)
-    jmp ld_first
-!bad:
-    jsr ld_show_basic
-    sec
-    rts
-
 // Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
 load_stage2:
     cld
     lda #0
-    sta currentLevel             // Only cold loads print progress through CHROUT.
+    sta currentLevel
     lda $ba
     cmp #8
     bcs !+
@@ -123,17 +105,15 @@ ld_copies:
     jsr ld_verify
     bcs ld_wrong_sum
     ldx ld_index
-    cpx #(ld_level_table-ld_table+3*LD_STRIDE)
+    cpx #(ld_level_table-ld_table+6*LD_STRIDE)
     bne !+
     jsr checkCollisionRows
     bcs ld_invalid
 !:
     jsr ld_next
     bcc ld_copies
-    lda currentLevel
-    bne !+
     LdPrint(ld_msg_ok)
-!:  lda requestedLevel
+    lda #1
     sta currentLevel
     clc
     rts
@@ -141,20 +121,10 @@ ld_no_attic:
     LdPrint(ld_msg_attic)
     sec
     rts
-// CHROUT targets the active screen. On a warm failure restore BASIC
-// before printing the diagnostic, after the file channel is closed.
-ld_show_basic:
-    lda currentLevel
-    beq !+
-    sei
-    jmp exit_to_basic
-!:  rts
 ld_wrong_sum:
-    jsr ld_show_basic
     LdPrint(ld_msg_sum)
     jmp ld_error_name
 ld_error:
-    jsr ld_show_basic
     lda ld_bad_size
     beq !+
     cmp #2
@@ -164,7 +134,6 @@ ld_error:
 !:  LdPrint(ld_msg_io)
     jmp ld_error_name
 ld_invalid:
-    jsr ld_show_basic
 ld_bad_file:
     LdPrint(ld_msg_invalid)
 ld_error_name:
@@ -251,7 +220,7 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Each LEVEL file has a 244-byte header followed by five WZ members.
+// Each LEVEL file has a 452-byte header followed by eight WZ members.
 // Counts restart for each member so the file may exceed 64 KiB.
 ld_seq:
     lda #0
@@ -273,11 +242,9 @@ ld_seq:
     cpx #(ld_level_table-ld_table)
     bne wz_begin                // Continue reading from the current channel.
 !open:
-    lda currentLevel
-    bne !+
     LdPrint(ld_msg_load)
     jsr ld_print_name
-!:  lda #2
+    lda #2
     ldx ld_device
     ldy #2
     jsr LD_SETLFS
@@ -414,7 +381,7 @@ ld_sum:       .word 0
         .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
         .if (bytes < 1 || bytes > $ffff) { .error "Invalid WZ output length" }
     } else {
-        .if (bytes != 0 || sum16 != 0 || packed != 0 || (attic & $ffff) != 0 && attic != $8204000) { .error "Invalid dynamic level slot" }
+        .if (bytes != 0 || sum16 != 0 || packed != 0 || (attic & $ffff) != 0) { .error "Invalid dynamic level slot" }
     }
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
@@ -445,11 +412,15 @@ ld_table:
     .if (CW_LEN_BACK > ICONS-BACKDROP || CW_LEN_L1GFX < 4096) { .error "Shared graphics exceed slots" }
 ld_level_table:
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8030000, 0, 0, 0)
-    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8204000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8040000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8200000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8210000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8240000, 0, 0, 0)
+    LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, $8250000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, COLLISION, $8230000, 0, 0, 0)
     LdFile(ld_level, ld_names_end, LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
+.if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
@@ -463,7 +434,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 4D8 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4D9 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
@@ -477,4 +448,4 @@ ld_msg_invalid: .text "INVALID LEVEL: "
               .byte 0
 ld_msg_size:  .text "WRONG SIZE: "
               .byte 0
-.if (* > start) { .error "Loader messages overlap SYS entry" }
+.if (* > $20a4) { .error "Loader messages overlap profiles" }

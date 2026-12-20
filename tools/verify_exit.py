@@ -70,8 +70,8 @@ def verify():
         raise AssertionError(f'No return to {pc:04x}, stopped at {cpu.pc:04x}')
 
     # Reuse the same program and snapshot area, as with RUN after X.
-    for mode in range(6):  # Title, play, home, game over, retry, level clear
-        for key in (b'xX12' if mode in (0, 2, 3) else b'xX'):
+    for mode in range(5):  # Title, play, home, game over, retry
+        for key in b'xX':
             expected = {a: (a*23 + mode*31 + key + (a >> 8)) & 255 for a in SAVED}
             expected[0xd011] = 0x1b
             expected[0xd070] = 0xc3
@@ -104,7 +104,7 @@ def verify():
                     until(0xffe)
                     assert not m.keys and not (cpu.p & cpu.CARRY)
                     assert m[s['currentLevel']] == level
-                    selected = other if mode in (0, 2, 3) and queue == change else level
+                    selected = level
                     assert m[s['requestedLevel']] == selected, (mode, level, queue)
             for menu_key in b'Mm':
                 m[s['menuRequest']] = 0
@@ -116,65 +116,16 @@ def verify():
                 assert bool(m[s['menuRequest']]) == bool(mode)
             m[s['menuRequest']] = 0
             cpu.pc = s['loop']
-            target = key-ord('0') if key in b'12' else 0
-            if target:
-                m[s['currentLevel']] = m[s['requestedLevel']] = 3-target
-                m.keys = [key]
-                until(s['load_level'])
-                assert cpu.sp == initial_sp-4  # SYS plus one JSR
-                assert m[s['requestedLevel']] == target
-            else:
-                # X wins over a level request in the same keyboard queue.
-                m.keys = [ord('1'), key, ord('z')]
-                m.held = mode
-                until(0xfff)
-                assert cpu.sp == initial_sp
+            m.keys = [ord('1'), key, ord('z')]
+            m.held = mode
+            until(0xfff)
+            assert cpu.sp == initial_sp
             assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held
             assert m[0xd404] == m[0xd418] == 0
-            if target:
-                # The KERNAL gets its ports and scratch bytes back while
-                # the game keeps its own palette, screen and colour RAM.
-                for a in (0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614):
-                    assert m[a] == expected[a], hex(a)
-                assert m[0xd011] == 0x1b and m[0xd070] == 0
-                assert m[0xd060:0xd062] == [0, 0x9f]
-                assert m[0xd058] == 80 and m[0xd05e] == 40
-                assert m[0x9f00+12*80+42] == m[s['msg4']+target]
-                # verify_loader exercises the actual I/O. Model its two
-                # returns here to check that the SYS frame stays balanced.
-                if target == 1:
-                    cpu.pc = s['ld_show_basic']
-                    until(m[0x101+cpu.sp] + (m[0x102+cpu.sp] << 8) + 1)
-                    cpu.p |= cpu.CARRY
-                    until(0xfff)
-                    assert cpu.sp == initial_sp
-                else:
-                    cpu.pc = cpu.stPopWord()+1
-                    cpu.p &= ~cpu.CARRY
-                    until(s['setupDisplay'])
-                    assert cpu.sp == initial_sp-2 and cpu.p & cpu.INTERRUPT
-                    # A later X still restores the original BASIC snapshot.
-                    cpu.pc = s['exit_to_basic']
-                    until(0xfff)
-                    assert cpu.sp == initial_sp
             for a, value in expected.items():
                 assert list.__getitem__(m, a) == value, hex(a)
-    # Run the same stick edge detector on both title screens, including
-    # a direction held through a load, a diagonal and a fire+right start.
-    for level in (1, 2):
-        for keys in (0, 4, 8, 9, 12, 16, 24):
-            for last in (0, 4, 8, 28):
-                m[s['currentLevel']] = m[s['requestedLevel']] = level
-                m[s['keys']], m[s['last']] = keys, last
-                cpu.pc = s['selectWithStick']
-                cpu.stPushWord(0xffd)
-                until(0xffe)
-                chosen = {4: 1, 8: 2}.get(keys, level) if not keys & last else level
-                assert m[s['requestedLevel']] == chosen
-                assert bool(cpu.p & cpu.CARRY) == (chosen != level)
-    print('Level selection guards, resume and disk error returns OK')
-    print('SYS return passed for X and x in all six states, including held keys.')
+    print('SYS return passed for X and x in all five states, including held keys.')
 
 
 if __name__ == '__main__':

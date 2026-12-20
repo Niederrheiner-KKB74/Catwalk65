@@ -1,3 +1,13 @@
+# Stage 4d9 - One street
+
+[The continuous route](stage4d9.md) keeps a single clock and a single
+basket. The ending belongs at the far east door. The first two alleys
+teach two and four kicks. The eastern district repeats both climbs
+with different item placements and two additional roadworks barriers.
+The eight new crows guard the route above street level. Pigeons
+provide movement without causing damage. Every intentional pot release
+earns ten points. An automatic fall is still a hazard.
+
 # Stage 4d8 - Hidden biscuits
 
 [Window and rooftop pots](stage4d8.md). Keep a full warning visible

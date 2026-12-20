@@ -1,3 +1,32 @@
+# Stage 4d9 memory map
+
+[Stage 4d9](stage4d9.md) loads 17 streams into non-overlapping Attic
+slots. The 452-byte CWLV v3 header stays in chip RAM. The combined
+payload uses 768,496 of 8,388,608 bytes. Of the 7,620,112 free bytes,
+4,970,240 are contiguous above the last occupied byte. The rest are
+gaps between allocations. Run verify_storage.py from build/ to remeasure.
+
+| Address | Purpose |
+|---|---|
+| $20A4-$20DF | Eight trusted patrol profiles and library ID before SYS |
+| $2100-$59DE | Game and loader, 33 bytes remaining before $5A00 |
+| $8500-$9A2F | 21 shared collision pages and row index |
+| $9A30-$9BF3 | CWLV header including pickup chains and patrol IDs |
+| $9C00-$9DFF | Two RRB pot strips |
+| $9E00-$9EBF | Temporary scene list and glyphs |
+| $BE00-$BE30 | Collectible flags, two spare slots and saved basket |
+| $BE40-$BF3F | Eight mutable arrays for 32 foes |
+| $40000-$547FF | 41 columns of 32 FCM glyphs |
+| $54800-$559FF | 72 transparent composites |
+| $55A00-$57FFF | 144 masked pickup glyphs and eight escape glyphs |
+| $8000000, $8010000, $8020000 | Three shared art banks |
+| $8030000, $8040000 | West and east local glyph banks |
+| $8200000, $8210000, $8240000, $8250000 | Four 48 KiB bands of 24 complete map rows |
+| $8220000, $8230000 | Backdrop and collision data |
+| $8330000 | 63,744 bytes of FOES and street animations |
+| $8340000-$83428FF | Combined LOOT and icons |
+| $8342900-$87FFFFF | Contiguous free Attic tail |
+
 # Stage 4d8 memory map
 
 [Stage 4d8](stage4d8.md) ends at $5979. The 14,715-byte PRG includes

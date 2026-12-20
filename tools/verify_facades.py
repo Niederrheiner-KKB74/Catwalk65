@@ -10,16 +10,19 @@ from street_layout import COLUMNS, GROUND, HOUSES, LEDGE, SOLID, STOREFRONTS, TO
 
 
 def check(level):
-    files = assets(level)
-    tiles = list(street_tiles([files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')],
-                              files['L1MAP']+files['L1LOW']))
+    files = assets()
+    tiles = list(street_tiles([files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')],
+                              files['L1MAP']+files['L1LOW']+files['L1E']+files['L1SE']))
     terrain = expand_collision(files['L1COL'])
 
     def colour(x, y, expected):
-        value = tiles[y//8*512+x//8][y%8*8+x%8]
+        value = tiles[y//8*1024+512*(level-1)+x//8][y%8*8+x%8]
         assert value == expected, (level, x, y, value, expected)
 
     def support(x, y, expected=LEDGE):
+        if level == 2 and 1824 <= x%2048 < 1856 and 592 <= y < GROUND:
+            assert expected == SOLID
+            return
         packed = terrain[y//16*256+x//16]
         offset = 4*((y//8)%2)+2*((x//8)%2)
         assert (packed >> offset) & 3 == expected, (level, x, y, packed)

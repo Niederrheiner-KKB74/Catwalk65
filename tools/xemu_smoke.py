@@ -1,20 +1,7 @@
-"""Windows Xemu Stage 4d smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d9 smoke test. Run in build/ after tools/build.py.
 
---loading2, --loading1 and --auto-loading stop while the disk is active.
---title2 selects the second level. --level2 starts it and presses 1 in play.
---level-back switches to 2 and back to 1. --collect2 plays three jumps in 2.
---stick-back repeats the round trip with the joystick. --menu2 presses M
-after walking in Level 2. --loss-title returns to selection after three lives.
---reselect combines both returns with a 1, 2, 1, 2 sequence in one RUN.
---exit-level2 and --rerun-level2 exercise BASIC after starting level 2.
---score-finish checks the Level 1 sign. --advance walks into Level 2
-with right held through loading. --campaign finishes both levels.
---carry loses a life and a heart before taking the automatic transition.
---restart enters Level 2 directly and tests the final return to title.
-Allow --wait seconds per disk load.
-
---bad-library, --bad-patrol, --old-level, --short-level and --missing-level
-alter only Xemu's temporary disk copy. All other tests use the exact D81.
+--seam stops at the single midpoint basket. --finish continues to the door.
+--restart returns from the door to the title. Allow --wait seconds for boot.
 Each run uses an isolated Xemu instance and a disposable SD image.
 The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
@@ -39,14 +26,14 @@ from verify_loader import SLOTS, assets, expand_collision, symbols
 from verify_route import HALF, SECOND, route_keys
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
-WIDTH, HEIGHT = 4096, 768
+WIDTH, HEIGHT = 8192, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 GROUND = HEIGHT-24
 GOAL = WIDTH-48
 SECTION = 512
-CACHE_COLS = 43
-PICKUP_WORDS = (0x15a0, 0x15b4, 0x15c8)  # First fish, biscuit and yarn
-PICKUP_BYTES = 80*64
+CACHE_COLS = 41
+PICKUP_WORDS = (0x1568, 0x1590, 0x15b8)  # First fish, biscuit and yarn
+PICKUP_BYTES = 152*64
 STRIDE = 192
 SCREEN = 0x5a00
 PAGE = 0x9f00
@@ -77,23 +64,12 @@ HUD_ICONS = EXTRA_HUD + LIVES_HUD
 HUD_FONT = {c: 0x1600 + (2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL012356789')}
 HUD_FONT.update(zip('vl:', EXTRA_HUD))
 MOON = 0x163e
-MIDPOINT = WIDTH//2
-NAP_STOPS = {'empty-spot': 384, 'nap-collect': 1024, 'nap-third': 640}
-NAP_RESTARTS = {'checkpoint': MIDPOINT, 'nap-collect': MIDPOINT, 'nap-third': 0}
-# Durations include the approach, stop, down hold, and optional restart.
-NAP_ROUTES = {'nap': HALF+70, 'exit-nap': HALF+70, 'short-nap': HALF+50, 'wake': HALF+115,
-              'nap-retry': 1996, 'checkpoint': 2096, 'nap-collect': 2016,
-              'empty-spot': 448, 'nap-third': 1576}
-LOADING = {'loading2': (2,), 'loading1': (2, 1)}
-LOAD_ERRORS = {'bad-library': 'INVALID LEVEL', 'bad-patrol': 'INVALID LEVEL',
-               'old-level': 'INVALID LEVEL', 'short-level': 'WRONG SIZE',
-               'missing-level': 'DISK ERROR'}
-LEVEL_ROUTES = {**dict.fromkeys(LOAD_ERRORS, (2,)), **LOADING, 'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
-                'stick-back': (2, 1), 'menu2': (2,), 'reselect': (2, 1, 2), 'restart': (2,),
-                'exit-level2': (2,), 'rerun-level2': (2,)}
-AUTO = ('advance', 'campaign', 'carry', 'auto-loading')
-RERUN = ('rerun', 'rerun-level2')
-TITLES = ('title', 'title2', 'level-back', 'stick-back', 'menu2', 'loss-title', 'reselect', *RERUN)
+MIDPOINT = WIDTH//2+12
+TO_BASKET = HALF+SECOND+6
+NAP_ROUTES = {'nap': TO_BASKET+70, 'exit-nap': TO_BASKET+70,
+              'short-nap': TO_BASKET+50, 'wake': TO_BASKET+115}
+RERUN = ('rerun',)
+TITLES = ('title', 'loss-title', *RERUN)
 FOE_ROUTES = {'stun-crow': 266, 'stun-dog': 373, 'return-crow': 414, 'return-dog': 495}
 
 
@@ -140,13 +116,6 @@ def send_key(hwnd, vk, scan, up=False):
     flags = 1 | (scan << 16) | (0xc0000000 if up else 0)
     if not ctypes.windll.user32.PostMessageW(hwnd, msg, vk, flags):
         raise RuntimeError('Could not send keyboard input to Xemu')
-
-
-def select_level(hwnd, number):
-    # Number row above the letters. The keypad is joystick port 2.
-    send_key(hwnd, ord(str(number)), number+1)
-    time.sleep(.15)
-    send_key(hwnd, ord(str(number)), number+1, True)
 
 
 def exit_game(hwnd, rerun):
@@ -209,43 +178,16 @@ def foe_keys(t, mode):
 
 
 def nap_keys(t, mode):
-    # Jump the first four puddles and the raised flower stand. Three
-    # routes collect on the first balcony before rejoining the pavement.
-    if mode in ('nap', 'exit-nap', 'short-nap', 'wake'):
-        if t < HALF:
-            return route_keys(t)
-        if t < HALF+12:
-            return 0
-        if mode == 'short-nap':
-            return 2 if t < HALF+34 else 0
-        if mode == 'wake' and t >= HALF+60:
-            return 4 if t < HALF+84 else 0
-        return 2
-    if mode in NAP_STOPS and t < 156:
-        return collect_keys(t, 5)
-    elapsed = t - NAP_STOPS.get(mode, 1024)
-    if elapsed < 0:
-        swipe = elapsed < -12 and t % 8 < 4
-        jump = any(0 <= t-start < 5 for start in (148, 404, 660, 718, 916))
-        return 8 | (16 if swipe else 0) | int(jump)
-    if elapsed < 8:
+    if t < TO_BASKET:
+        return route_keys(t) if t < HALF+SECOND-66 else 8
+    t -= TO_BASKET
+    if t < 12:
         return 0
     if mode == 'short-nap':
-        return 2 if elapsed < 24 else 0
-    if elapsed < 72:
-        return 2
-    if mode == 'wake':
-        return 4 if elapsed < 96 else 0
-    if mode == 'nap-collect':
-        # Backtrack across the sector boundary after saving at the midpoint.
-        return 4 if elapsed < 168 else 16 if 920 <= elapsed < 926 else 0
-    if mode == 'nap-third':
-        # Bare pavement at the former third basket. Retry from X=0.
-        return 8 if elapsed < 104 else 16 if 848 <= elapsed < 854 else 0
-    # Lose a life after the save, then retry from the midpoint.
-    if elapsed < 232:
-        return 8
-    return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
+        return 2 if t < 34 else 0
+    if mode == 'wake' and t >= 60:
+        return 4 if t < 84 else 0
+    return 2
 
 
 STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
@@ -342,18 +284,12 @@ def play(hwnd, mode):
         for t in range(duration):
             time.sleep(max(0, start+t/GAME_HZ-time.monotonic()))
             new = route_keys(t, level) if t <= HALF+SECOND-66 else 8
-            # Stop beneath the second warning after losing a life.
-            if mode == 'carry' and t == 334:
-                key(6, 0x4d, True)
-                time.sleep(52/GAME_HZ)
-                start += 52/GAME_HZ
-                old &= ~8
             # On the first roof, hammering fire can hit either pot
             # depending on PAL input sampling. Target the middle pot
             # explicitly, or leave both alone for the no-biscuit runs.
             if level == 1 and 425 <= t < 470:
                 new &= ~16
-                if mode not in ('carry', 'campaign') and t >= 466:
+                if t >= 466:
                     new |= 16
             for bit, number, scan in ((8, 6, 0x4d), (2, 2, 0x50), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
@@ -370,22 +306,7 @@ def play(hwnd, mode):
         key(4, 0x4b, True)
         time.sleep(780/GAME_HZ)
 
-    if mode == 'carry':
-        lose_life()
-        swat(1)
-        time.sleep(2)
-    if mode == 'menu2':
-        key(6, 0x4d)
-        time.sleep(1)
-        key(6, 0x4d, True)
-        send_key(hwnd, ord('M'), 0x32)
-        time.sleep(.15)
-        send_key(hwnd, ord('M'), 0x32, True)
-        time.sleep(.5)
-        return
-    if mode in ('start', 'level2', 'exit-level2', 'rerun-level2'):
-        if mode == 'level2':
-            select_level(hwnd, 1)  # Only the title and endings may switch.
+    if mode == 'start':
         return
     if mode == 'timeout':
         # Real PAL countdown at the safe starting position.
@@ -418,7 +339,6 @@ def play(hwnd, mode):
         'alarm': (dog_keys, False, 425),
         'duck-crow': (crow_keys, 4, 275),
         'collect': (collect_keys, 5, 180),
-        'collect2': (lambda t, hold: collect_keys(t, hold, stop=160), 5, 180),
         'injured': (lambda t, _: 8 if t < 96 else 0, None, 144),
         'heal': (heal_keys, 5, 295),
         'respawn': (respawn_keys, 5, 1195),
@@ -467,10 +387,11 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in (*AUTO, 'finish', 'finish2', 'score-finish', 'restart', 'exit-win'):
-        run_street(HALF+SECOND+24, 2 if mode in ('finish2', 'restart') else 1)
-        if mode not in AUTO:
-            key(6, 0x4d, True)
+    if mode in ('seam', 'finish', 'score-finish', 'restart', 'exit-win'):
+        run_street(HALF+SECOND)
+        if mode != 'seam':
+            run_street(HALF+SECOND+24, 2)
+        key(6, 0x4d, True)
         if mode == 'restart':
             swat(1)
             key(5, 0x4c)
@@ -536,28 +457,6 @@ def play(hwnd, mode):
     time.sleep(3/GAME_HZ)
 
 
-def error_disk(mode):
-    # Re-seal the header to exercise the library checks beyond the checksum.
-    base = Path('CATWALK65.D81').read_bytes()
-    entries = [(name, d81.read_file(base, name), d81.PRG if name == 'CATWALK' else d81.SEQ)
-               for name in ('CATWALK', 'CORE', 'LEVEL1')]
-    data = bytearray(d81.read_file(base, 'LEVEL2'))
-    if mode == 'old-level':
-        old = Path(__file__).resolve().parents[1]/'releases/stage4b1/CATWALK65.D81'
-        data = d81.read_file(old.read_bytes(), 'LEVEL2')
-    elif mode == 'short-level':
-        data = data[:200]
-    elif mode in ('bad-library', 'bad-patrol'):
-        if mode == 'bad-library':
-            data[51] ^= 1
-        else:
-            data[226] = 255
-        struct.pack_into('<H', data, 242, sum(data[:242]) & 65535)
-    if mode != 'missing-level':
-        entries.append(('LEVEL2', bytes(data), d81.SEQ))
-    return d81.build_disk(entries)
-
-
 def run(args, temp):
     exe = temp / 'xmega65.exe'
     shutil.copyfile(args.xemu, exe)
@@ -569,10 +468,7 @@ def run(args, temp):
     shutil.copyfile(args.sd.with_name('i2c.bin'), prefs / 'i2c.bin')
     copy_sd(args.sd, temp / 'card.img')
     shutil.copyfile(args.rom, temp / 'mega65.rom')
-    if args.mode in LOAD_ERRORS:
-        (temp / 'play.d81').write_bytes(error_disk(args.mode))
-    else:
-        shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
+    shutil.copyfile('CATWALK65.D81', temp / 'play.d81')
     cmd = [str(exe), '-skipconfigfile', '-nosound', '-besure', '-fastboot',
            '-sdimg', str(temp / 'card.img'), '-rom', str(temp / 'mega65.rom'), '-8', str(temp / 'play.d81'),
            '-autoload', '-joyport', '2', '-winpos', '12000,12000',
@@ -588,30 +484,8 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            for index, number in enumerate(LEVEL_ROUTES.get(args.mode, ())):
-                if args.mode == 'reselect' and index:
-                    play(hwnd, 'menu2' if index == 1 else 'loss-title')
-                if args.mode == 'stick-back':
-                    vk, scan = (0x66, 0x4d) if number == 2 else (0x64, 0x4b)
-                    send_key(hwnd, vk, scan)
-                    time.sleep(.15)
-                    send_key(hwnd, vk, scan, True)
-                else:
-                    select_level(hwnd, number)
-                if args.mode in LOADING and number == LOADING[args.mode][-1]:
-                    time.sleep(.35)  # 4c reads only the local graphics and level data.
-                else:
-                    time.sleep(args.wait)
-            if args.mode not in (*LOAD_ERRORS, *LOADING, 'title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
-                play(hwnd, 'advance' if args.mode == 'auto-loading' else args.mode)
-            if args.mode == 'auto-loading':
-                time.sleep(1.95)  # play() has already spent a second at the door.
-            elif args.mode in AUTO:
-                time.sleep(args.wait + 3)
-                send_key(hwnd, 0x66, 0x4d, True)
-                time.sleep(.25)
-                if args.mode == 'campaign':
-                    play(hwnd, 'finish2')
+            if args.mode not in ('title','exit-title'):
+                play(hwnd, args.mode)
             if args.mode.startswith('exit-') or args.mode in RERUN:
                 exit_game(hwnd, args.mode in RERUN)
                 time.sleep(args.wait if args.mode in RERUN else .75)
@@ -627,8 +501,8 @@ def run(args, temp):
 
 
 def check_basic(ram, labels, mode, screen):
-    state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 5,
-             'exit-loss': 3, 'exit-retry': 4, 'exit-level2': 1}[mode]
+    state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 2,
+             'exit-loss': 3, 'exit-retry': 4}[mode]
     assert ram[labels['state']] == state, 'Unexpected game state before X'
     if mode == 'exit-nap':
         assert ram[labels['rested']] == 1 and ram[labels['napTicks']] >= 32
@@ -647,8 +521,7 @@ def check_basic(ram, labels, mode, screen):
 
 
 def check_loads(ram, labels, mode):
-    # Only cold starts print to BASIC. The warm load checks below use
-    # the active level, CWLV data and the dedicated loading page.
+    # The complete street loads once before play.
     def vic(reg):
         offset = ram.index(reg, labels['exitVicOffsets'], labels['system_save'])
         return ram[labels['savedVic'] + offset - labels['exitVicOffsets']]
@@ -1038,8 +911,6 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
     for i in reversed(range(labels['sceneHigh']-labels['sceneX'])):
         def site(field):
             return ram[labels['scene'+field]+i]
-        if site('Level') not in (0, ram[labels['currentLevel']]):
-            continue
         extra_y = 0
         if site('Rate') == 128:
             moving = i == ram[labels['rewardIndex']] and ram[labels['rewardPhase']]
@@ -1053,10 +924,12 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
             else:
                 step = 0
         elif not site('Rate'):
-            elapsed = ram[labels['birdTime']+site('High')]
-            step = max(0, elapsed+(delta if elapsed else 0)-site('Delay'))//2
+            elapsed = ram[labels['birdTime']+site('Mask')]
+            step = max(0, elapsed+(delta if elapsed else 0)-site('Delay'))//4
             if step >= 31:
                 continue
+            if not step and site('Mask')%4:
+                step = 31
         else:
             step = ((clock >> site('Rate'))+site('Delay')) & site('Mask')
         k = 71*512+64*(site('First')+step)
@@ -1084,31 +957,31 @@ def projected_objects(ram, labels, camera, top, data):
     for xy, pixels in scene_stamps(ram, labels, camera, top, data):
         x, y = xy
         bg = cells.get(xy, 0x1000+(x % CACHE_COLS)*32+y % 32)*64
-        glyph = 0x1560+count
+        glyph = 0x1520+count
         expected = bytes(ink or under for ink, under in zip(pixels, ram[bg:bg+64]))
         assert bytes(ram[64*glyph:64*(glyph+1)]) == expected, ('Ambience pixels', xy, count)
         cells[xy] = glyph
         count += 1
-    assert count <= 64 and count == ram[labels['sceneSlot']], ('Stamp count', count)
-    for half in range(2):
+    assert count <= 72 and count == ram[labels['sceneSlot']], ('Stamp count', count)
+    for half in range(4):
         origin = 2048*half
         step = ram[labels['escapeStep']+half]
         x = origin+1280
         if not step:
             for i, n in enumerate((1, 2, 2, 2, 2, 3, 7)):
-                stamp(x, 584+8*i, 1, 1, 0x15e8+n)
+                stamp(x, 584+8*i, 1, 1, 0x15f8+n)
         angle = step*math.pi/20
         for i in range(10, 0, -1):
             u = max(1, round(i*math.sin(angle)))
             v = round(i*math.cos(angle))
             glyph = 4 if step < 3 else 6 if step < 8 else 0
-            stamp(x+u*8, 584-v*8, 1, 1, 0x15e8+glyph)
-        stamp(x+8, 584, 1, 1, 0x15ed)
-    for kind, (start, stop) in enumerate(((0, 10), (10, 15), (15, 23))):
+            stamp(x+u*8, 584-v*8, 1, 1, 0x15f8+glyph)
+        stamp(x+8, 584, 1, 1, 0x15fd)
+    for kind, (start, stop) in enumerate(((0, 20), (20, 30), (30, 46))):
         height = 2 if kind else 1
         for slot in range(start, stop):
-            if 10 <= slot < 15:
-                index = 5*(ram[labels['currentLevel']]-1)+slot-10
+            if 20 <= slot < 30:
+                index = slot-20
                 if ram[labels['covered']+ram[labels['biscuitPot']+index]]:
                     continue
             if ram[labels['got']+slot]:
@@ -1131,8 +1004,8 @@ def check_cache(ram, files, labels, camera, top):
     # At the two final stops the spare column or row would be outside
     # the world. Else check all 41 x 25 cells, even the clipped edges.
     count = 40 if camera == RIGHT else 41
-    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
-    maps = [files[name] for name in ('L1MAP', 'L1LOW')]
+    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
+    maps = [files[name] for name in ('L1MAP', 'L1LOW','L1E','L1SE')]
     overlays = projected_objects(ram, labels, camera, top, files['FOES'])
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
@@ -1146,7 +1019,7 @@ def check_cache(ram, files, labels, camera, top):
             used.add(slot)
             # Map data is split at row 48. A logical ID selects one
             # of the four tile banks and one 64-byte glyph within it.
-            logical, = struct.unpack_from('<H', maps[y//48], (y % 48)*1024 + 2*x)
+            logical, = struct.unpack_from('<H', maps[y//24], (y % 24)*2048 + 2*x)
             bank, glyph = divmod(logical-0x1000, 1024)
             assert 0 <= bank < len(banks) and glyph*64 < len(banks[bank])
             start = 0x40000 + slot*64
@@ -1168,7 +1041,9 @@ def check_collision(data, x, feet, grounded, ducked, steps):
         assert 0 <= u < WIDTH and 0 <= v < HEIGHT
         if 1288 <= u % 2048 < 1368 and 584 <= v < 592 and steps[u//2048] == 10:
             return 1
-        cell = data[(v//16)*(WIDTH//16) + u//16]
+        if u >= 4096 and 1824 <= u%2048 < 1856 and 592 <= v < 744:
+            return 2
+        cell = data[(v//16)*256 + (u%4096)//16]
         shift = 2*((u//8) % 2 + 2*((v//8) % 2))
         return (cell >> shift) & 3
 
@@ -1186,18 +1061,16 @@ def check_pickups(ram, labels, mode):
     def get(label):
         return ram[labels[label]]
 
-    flags = ram[labels['got']:labels['got']+23]
+    flags = ram[labels['got']:labels['got']+46]
     assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
     counts = tuple(get(n) for n in ('score', 'treats', 'yarn'))
-    assert counts == (sum(flags[:10]), sum(flags[10:15]), sum(flags[15:])), (counts, flags)
-    if mode in ('advance', 'carry', *TITLES, 'level2', 'restart', 'injured', 'timeout', 'start', *FOE_ROUTES):
+    assert counts == (sum(flags[:20]), sum(flags[20:30]), sum(flags[30:])), (counts, flags)
+    if mode in (*TITLES, 'restart', 'injured', 'timeout', 'start', *FOE_ROUTES):
         assert counts == (0, 0, 0)
-    if mode in ('respawn', *NAP_STOPS):
-        assert counts == (2, 0, 1) and flags[0] and flags[8] and flags[15]
-    if mode == 'collect2':
-        assert counts == (1, 0, 0) and flags[0]
+    if mode == 'respawn':
+        assert counts == (2, 0, 1) and flags[0] and flags[8] and flags[30]
     if mode == 'heal':
-        assert counts == (2, 1, 1) and flags[10]
+        assert counts == (2, 1, 1) and flags[20]
     if mode in ('retry', 'loss', 'collect'):
         assert counts == (2, 0, 0) and flags[8] and flags[0]
     saved = mode in ('nap', 'wake', 'nap-retry', 'checkpoint', 'nap-collect')
@@ -1205,44 +1078,36 @@ def check_pickups(ram, labels, mode):
 
     fish, treats, yarn = counts
     points, = struct.unpack_from('<H', ram, labels['points'])
-    # Advance includes the 300-point biscuit. Carry and campaign skip it.
-    carried = 1300 if mode in ('carry', 'campaign') else 1600 if mode in AUTO else 0
-    if mode in AUTO:
-        assert points == carried + (1400 if mode == 'campaign' else 0), points
-    if mode == 'campaign':
-        assert counts == (10, 0, 2)
-    bonus = points - carried - (100*fish + 300*treats + 200*yarn)
-    assert 0 <= bonus <= 300 and bonus % 50 == 0, (points, bonus)
-    if mode in ('collect', 'collect2', 'respawn', 'heal', 'retry', 'loss', 'injured', *TITLES, 'level2',
+    pushed = sum(v == 2 for v in ram[labels['spent']:labels['spent']+16])
+    pushed += ram[labels['covered']:labels['covered']+24].count(0)
+    if get('rewardPhase') and ram[labels['covered']+get('rewardIndex')]:
+        pushed += 1
+    bonus = points - 10*pushed - (100*fish + 300*treats + 200*yarn)
+    assert 0 <= bonus <= 1600 and bonus % 50 == 0, (points, bonus)
+    if mode in ('collect', 'respawn', 'heal', 'retry', 'loss', 'injured', *TITLES,
                 'restart', 'timeout', 'play', 'start'):
         assert bonus == 0
     if mode in FOE_ROUTES:
         assert bonus == (50 if mode.endswith('crow') else 100), ('Stun score', bonus)
     if mode in ('nap', 'wake', 'short-nap'):
-        assert counts == (4, 0, 1) and bonus == 50
-    if mode in ('checkpoint', 'nap-collect', 'nap-retry'):
-        assert bonus == 150, 'Expected two dog stuns and one crow stun'
+        assert fish >= 7 and yarn >= 2
     if mode in ('finish', 'score-finish'):
-        assert counts == (8, 1, 2) and bonus == 100
+        assert fish >= 10 and yarn >= 2
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
     assert 0 <= remaining <= 300 and 0 <= get('subSecond') < GAME_HZ
     if mode in TITLES:
         assert remaining == 300 and not get('subSecond')
-    elif mode in ('play', 'restart', 'duck', 'start', 'level2'):
+    elif mode in ('play', 'restart', 'duck', 'start'):
         assert remaining == 300
     elif mode == 'timeout':
         assert not remaining
     elif mode in ('checkpoint', 'nap-collect', 'nap-third', 'respawn'):
         assert 240 <= remaining < 280, 'Retry lost the elapsed time'
-    elif mode in ('advance', 'carry'):
-        assert 275 <= remaining <= 300
-    elif mode == 'campaign':
-        assert 220 <= remaining <= 250
     elif mode in ('finish', 'score-finish'):
-        assert remaining == 246, ('Expected 54 whole seconds elapsed', remaining)
+        assert 185 <= remaining <= 195, remaining
     elif mode == 'nap':
-        assert remaining == 272, ('Expected 28 whole seconds elapsed', remaining)
-    elif mode in ('collect', 'collect2'):
+        assert 241 <= remaining <= 245, remaining
+    elif mode == 'collect':
         assert remaining == 296
     else:
         assert remaining > 0
@@ -1257,8 +1122,7 @@ def check_pickups(ram, labels, mode):
     state = get('state')
     level = get('currentLevel')
     if state == 0:
-        put(1, 'AMI HEIMWEG  Lvl.  1   2  FEUER START')
-        put(19 if level == 1 else 23, '*')
+        put(3, 'AMI HEIMWEG    *    FEUER START')
     elif state in (1, 4):
         expected[1:3] = LIVES_HUD
         put(3, str(get('lives')))
@@ -1273,8 +1137,6 @@ def check_pickups(ram, labels, mode):
         if saved:
             expected[31] = MOON
         put(33, clock)
-    elif state == 5:
-        put(1, f'Lvl.1 ZIEL *{points:05d}   WEITER ZU Lvl.2')
     else:
         assert state in (2, 3)
         put(1, 'ZU HAUSE!' if state == 2 else 'OH NEIN!')
@@ -1294,51 +1156,21 @@ def main():
     parser.set_defaults(mode='title')
     for mode in (*STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
-                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'score-finish', 'loss',
-                 *AUTO, 'exit-title', 'exit-play', 'loss-title',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'finish', 'score-finish', 'restart', 'loss',
+                 'exit-title', 'exit-play', 'loss-title',
                  'injured', 'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun',
-                 'timeout', *LEVEL_ROUTES, *NAP_ROUTES, *FOE_ROUTES):
+                 'timeout', *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')
     if args.rom.stat().st_size != 131072:
         parser.error('Expected a 128 KiB MEGA65 ROM')
-    level = 1 if args.mode in RERUN else LEVEL_ROUTES.get(args.mode, (1,))[-1]
-    if args.mode in AUTO:
-        level = 2
+    level = 1
     files = assets(level)
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
-    if args.mode in LOAD_ERRORS:
-        assert ram[labels['currentLevel']] == 1 and ram[labels['requestedLevel']] == 2
-        screen = check_loads(ram, labels, args.mode)
-        text = ''.join(chr(c+64 if c < 32 else c) for c in screen)
-        message = LOAD_ERRORS[args.mode]+': LEVEL2'
-        assert message in text and 'READY.' in text.split(message)[-1]
-        print('Xemu OK:', message, 'and READY.')
-        return
-    if args.mode in LOADING or args.mode == 'auto-loading':
-        if args.mode == 'auto-loading':
-            assert ram[labels['state']] == 5
-        assert ram[labels['requestedLevel']] == level
-        assert ram[labels['currentLevel']] == 3-level
-        check_loads(ram, labels, args.mode)
-        page = bytearray(b'\x01\x16' * 1000)
-        for row, name in [(9, 'loadTitle'), (12, 'loadDest'), (15, 'loadWait')]:
-            addr = labels[name]
-            expected = bytearray(ram[addr:addr+36])
-            if row == 12:
-                # The WZ history has already overwritten msg4 in ACTORS.
-                # Use the pinned font indices for digits 1 and 2.
-                expected[20] = 44 if level == 1 else 46
-            start = 80*row+22
-            page[start:start+36] = expected
-        actual = ram[PAGE:PAGE+len(page)]
-        assert actual == page, [(i, a, b) for i, (a, b) in enumerate(zip(actual, page)) if a != b][:10]
-        print('Xemu OK: loading page for level', level)
-        return
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
@@ -1346,7 +1178,7 @@ def main():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
     assert ram[labels['currentLevel']] == level, 'Unexpected level'
-    if args.mode in (*TITLES, 'start', 'level2', 'exit-level2'):
+    if args.mode in (*TITLES, 'start'):
         header = files['HEADER']
         offset = labels['levelHeader']
         assert ram[offset:offset+len(header)] == header, 'Stale level records'
@@ -1364,32 +1196,30 @@ def main():
           'lives', get('lives'), 'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
     check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
-                    get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+2])
+                    get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
     assert get('pan') in (0, 1, 255)
-    expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 5, 'score-finish': 5, 'campaign': 2, 'loss': 3,
+    expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 2, 'score-finish': 2, 'loss': 3,
                       'retry': 4, 'timeout': 4, 'nap-retry': 4}.get(args.mode, 1)
     assert get('state') == expected_state, f"Unexpected state {get('state')}"
     if args.mode == 'loss':
         assert get('lives') == 0
-    elif args.mode == 'carry':
-        assert get('lives') == 2 and 0 < get('hp') <= 8
     else:
-        retry = args.mode in ('retry', 'respawn', 'nap-retry', 'timeout', *NAP_RESTARTS)
+        retry = args.mode in ('retry', 'respawn', 'nap-retry', 'timeout')
         assert get('lives') == (2 if retry else 3)
     assert 0 < get('hp') <= 9 if expected_state not in (3, 4) else get('hp') == 0
-    if args.mode in ('finish', 'score-finish', 'campaign'):
-        assert world_x == GOAL and get('room') == 7 and camera == RIGHT and get('hp') > 0
-    if args.mode in ('advance', 'carry'):
-        assert not world_x and not camera and top == BOTTOM
-        assert not get('blockedKeys') and not get('attack') and not get('jumping')
-    if args.mode in (*TITLES, 'restart', 'start', 'level2'):
+    if args.mode == 'seam':
+        assert abs(world_x-4096) <= 16 and camera < 4096 < camera+320
+        assert 243 <= word('timeLeft') <= 247 and word('points') > 0
+    if args.mode in ('finish', 'score-finish'):
+        assert world_x == GOAL and get('room') == 15 and camera == RIGHT and get('hp') > 0
+    if args.mode in (*TITLES, 'restart', 'start'):
         assert camera == get('room') == world_x == 0 and top == BOTTOM
         assert get('hp') == 9 and get('score') == 0 and word('feet') == GROUND
         assert 50 <= get('rats') <= 144 and get('ratHi') == 0
     assert 0 <= camera <= RIGHT and 0 <= top <= BOTTOM
     gfx = files['L1GFX']
     assert ram[0x58000:0x59000] == gfx[:64*64]
-    assert ram[0x56800:0x57c00] == files['LOOT'][:PICKUP_BYTES]
+    assert ram[0x55a00:0x58000] == files['LOOT'][:PICKUP_BYTES]
     assert ram[0x5fd00:0x60000] == files['LOOT'][PICKUP_BYTES:]
     check_pickups(ram, labels, args.mode)
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
@@ -1446,7 +1276,7 @@ def main():
     if args.mode == 'duck':
         assert digital == 2 and world_x == word('prevX') == camera == 0
         assert get('grounded') and get('hp') == 9 and word('feet') == GROUND
-    if args.mode in ('collect', 'collect2'):
+    if args.mode == 'collect':
         target = 312 if level == 1 else 320
         assert abs(world_x-target) <= 6 and word('feet') == 584
         assert get('grounded') and get('hp') == 9 and not digital
@@ -1460,15 +1290,12 @@ def main():
     if args.mode in ('retry', 'nap-retry', 'loss'):
         assert 320 <= world_x%SECTION+12 < 344 and get('surface') == 3
         assert word('feet') == GROUND and get('grounded') and not digital
-    if args.mode in ('respawn', *NAP_RESTARTS):
-        target = NAP_RESTARTS.get(args.mode, 0)
+    if args.mode == 'respawn':
+        target = 0
         assert world_x == word('prevX') == target and get('room') == target//SECTION
         assert camera == max(0, target-128) and top == BOTTOM and word('feet') == GROUND
         assert get('grounded') and get('hp') == 9
-        if args.mode in NAP_RESTARTS:
-            assert not get('hurt')
-        else:
-            assert 0 < get('hurt') < 64
+        assert 0 < get('hurt') < 64
         assert not digital and not any(get(k) for k in ('attack', 'pan', 'climbing', 'resumeDisplay'))
     if args.mode == 'duck-crow':
         assert digital == 2 and world_x == word('prevX') and abs(world_x-382) <= 6

@@ -1,4 +1,4 @@
-"""Stage 4c CWLV v2. The loader owns all DMA destinations.
+"""Stage 4d9 CWLV v3. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -10,26 +10,84 @@ import lzpack
 
 SHARED_ART = {'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bin'}
 CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', *SHARED_ART, 'L1BACK')
-LEVEL_IDS = (1, 2)
+LEVEL_IDS = (1,)
 LEVEL_SOURCES = {
-    'LOCAL': 'local.bin', 'L1MAP': 'maps.bin', 'L1LOW': 'lower.bin',
-    'L1COL': 'collision.bin', 'LOOT': 'loot.bin',
+    'LOCAL': 'local.bin', 'EAST': 'level2/local.bin',
+    'L1MAP': 'map0.bin', 'L1LOW': 'map1.bin', 'L1E': 'map2.bin', 'L1SE': 'map3.bin',
+    'L1COL': 'collision.bin', 'LOOT': 'street_loot.bin',
 }
 LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
-WIDTH, HEIGHT, SECTION = 4096, 768, 512
+WIDTH, HEIGHT, SECTION = 8192, 768, 512
 ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
-HALF_MAP_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
+BAND_BYTES = MAP_COLS * (MAP_ROWS // 4) * 2
 COLLISION_BYTES = 21*256 + MAP_ROWS//2
-LOOT_BYTES = 92*64
+LOOT_BYTES = 164*64
 PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
 # Low and high bytes occupy separate arrays, as indexed by the CPU.
-RECORDS = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
+RECORDS = struct.Struct('<' + '16s'*7 + '46s'*5 + '32s'*10)
 LIBRARY_OFFSET = PREFIX.size + len(LEVEL_MEMBERS)*ENTRY.size
 RECORD_OFFSET = LIBRARY_OFFSET + 4
-PATROL_OFFSET = RECORDS.size - 10*16
-RECORD_BYTES = PATROL_OFFSET + 16
+PATROL_OFFSET = RECORDS.size - 10*32
+RECORD_BYTES = PATROL_OFFSET + 32
 HEADER_BYTES = RECORD_OFFSET + RECORD_BYTES + 2
+
+
+def join_street(gen):
+    """Compile the two source districts into one continuous map and object index."""
+    folders = gen, gen/'level2'
+    maps = [(d/'maps.bin').read_bytes() + (d/'lower.bin').read_bytes() for d in folders]
+    data = bytearray()
+    for row in range(MAP_ROWS):
+        for side, source in enumerate(maps):
+            for (word,) in struct.iter_unpack('<H', source[row*1024:(row+1)*1024]):
+                # Local tiles have separate banks, including in a single DMA row.
+                data.extend(struct.pack('<H', word + (1024 if side and word >= 0x1c00 else 0)))
+    assert len(data) == 4*BAND_BYTES
+    for i in range(4):
+        (gen/f'map{i}.bin').write_bytes(data[i*BAND_BYTES:(i+1)*BAND_BYTES])
+
+    # The eastern works barriers are the only collision differences.
+    # Check every metatile against the overlay in collision.asm.
+    west, east = [(d/'collision.bin').read_bytes() for d in folders]
+    def cell(m, row, x):
+        return m[(m[-48+row]-0x85)*256+x]
+
+    for row in range(48):
+        for x in range(256):
+            mask = 0xff if row < 46 else 0x0f
+            extra = mask if 37 <= row <= 46 and x%128 in (114,115) else 0
+            expected = (cell(west, row, x) & ~extra) | (extra & 0xaa)
+            if cell(east, row, x) != expected:
+                raise ValueError(f'Unsupported east collision change at metatile {x},{row}')
+    layout = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
+    districts = [layout.unpack((d/'records.bin').read_bytes()) for d in folders]
+    # Keep type-major pickup order in the chains, flags and masked glyphs.
+    order = [(side,i) for a,b in ((0,10),(10,15),(15,23))
+             for side in range(2) for i in range(a,b)]
+    loot = [(d/'loot.bin').read_bytes() for d in folders]
+    assert loot[0][72*64:] == loot[1][72*64:]
+    cells = bytearray()
+    for side,i in order:
+        offset, size = (2*i,2) if i < 10 else (20+4*(i-10),4)
+        cells.extend(loot[side][offset*64:(offset+size)*64])
+    (gen/'street_loot.bin').write_bytes(cells + loot[0][72*64:])
+    fields = []
+    for field,(a,b) in enumerate(zip(*districts)):
+        # X high bytes for vines, pickups, spawn, left and right limits.
+        if field in (1, 9, 13, 15, 17):
+            b = bytes(v+(WIDTH//2)//256 for v in b)
+        if 7 <= field <= 11:
+            values = bytes((a,b)[side][i] for side,i in order)
+        else:
+            values = a+b
+        fields.append(values)
+    heads, links = [255]*ROOMS, [255]*len(order)
+    for i in reversed(range(len(order))):
+        section = fields[9][i]//2
+        links[i], heads[section] = heads[section], i
+    fields[6:8] = bytes(heads), bytes(links)
+    (gen/'street_records.bin').write_bytes(RECORDS.pack(*fields))
 
 
 def _prefix(level_id):
@@ -37,8 +95,8 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 2, level_id, len(LEVEL_MEMBERS), 2, WIDTH, HEIGHT,
-                       ROOMS, 16, 23, 1)
+    return PREFIX.pack(b'CWLV', 3, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
+                       ROOMS, 32, 46, 1)
 
 
 def validate_records(records, collision=None):
@@ -54,7 +112,7 @@ def validate_records(records, collision=None):
         if collision is None:
             return True
         page = collision[-48 + y//16] - 0x85
-        cell = collision[256*page + x//16]
+        cell = collision[256*page + (x//16)%256]
         shift = 4*((y//8) % 2) + 2*((x//8) % 2)
         return ((cell >> shift) & 3) in (1, 2)
 
@@ -75,7 +133,7 @@ def validate_records(records, collision=None):
                 raise ValueError(f'Invalid pickup chain in section {section}')
             visited += 1
             x, y = xs[slot], ys[slot]
-            floor = y + (8 if slot < 10 else 16)
+            floor = y + (8 if slot < 20 else 16)
             if not (section*SECTION <= x <= (section+1)*SECTION-16 and floor < HEIGHT
                     and (x | y) % 8 == 0 and supported(x, floor) and supported(x+8, floor)):
                 raise ValueError(f'Invalid pickup {slot} in section {section}')
@@ -91,18 +149,18 @@ def validate_records(records, collision=None):
         # and crow flights use single-page coordinates in enemies.asm.
         if not (i*256 <= lo < x < hi < (i+1)*256 and hi <= base+SECTION-24
                 and (x | lo | hi) % 2 == 0
-                and 512 <= y <= 744 and y % 8 == 0 and y % 256 == home
+                and 336 <= y <= 744 and y % 8 == 0 and y % 256 == home
                 and kind <= 2 and supported(x+12, y)
                 and (kind != 1 or (x-base, y) == (120, 744))
-                and (kind != 2 or (x-base, y) == (416, 696))):
+                and (kind != 2 or (x-base, y) in ((416,696),(400,472),(400,336),(392,584)))):
             raise ValueError(f'Invalid enemy {i}')
 
 
 def patrols(records):
-    # High X bytes are the slot number. Foot Y is always on page 2.
+    # High X bytes are the slot number. Perches span two Y pages.
     for slot, data in enumerate(zip(*RECORDS.unpack(records)[-10:])):
-        start, _, left, _, right, _, y, _, _, kind = data
-        yield bytes((slot & 1, start, left, right, y, kind))
+        start, _, left, _, right, _, y, page, _, kind = data
+        yield bytes((slot & 1, start, left, right, y, page, kind))
 
 
 class Library:
@@ -112,7 +170,7 @@ class Library:
         profiles = {}
         for level in LEVEL_IDS:
             folder = gen if level == 1 else gen/f'level{level}'
-            records = (folder/'records.bin').read_bytes()
+            records = (folder/'street_records.bin').read_bytes()
             validate_records(records, (folder/'collision.bin').read_bytes())
             for profile in patrols(records):
                 profiles.setdefault(profile, len(profiles))
@@ -134,14 +192,14 @@ class Library:
         for slot, index in enumerate(records[PATROL_OFFSET:]):
             if index >= len(self.profiles) or self.profiles[index][0] != slot & 1:
                 raise ValueError(f'Invalid patrol ID in slot {slot}')
-            _, start, left, right, y, kind = self.profiles[index]
-            enemies.append((start, slot, left, slot, right, slot, y, 2, y, kind))
+            _, start, left, right, y, page, kind = self.profiles[index]
+            enemies.append((start, slot, left, slot, right, slot, y, page, y, kind))
         for values in zip(*enemies):
             fields.extend(values)
         return bytes(fields)
 
     def assembly(self):
-        names = ('Page', 'Start', 'Left', 'Right', 'Y', 'Kind')
+        names = ('Page', 'Start', 'Left', 'Right', 'Y', 'YHi', 'Kind')
         lines = [f'.const PROFILE_COUNT = {len(self.profiles)}']
         for name, values in zip(names, zip(*self.profiles)):
             lines.append('profile'+name+': .byte '+','.join(map(str, values)))
@@ -151,13 +209,13 @@ class Library:
 
 def _validate_members(raw):
     banks = []
-    for name in (*SHARED_ART, 'LOCAL'):
+    for name in (*SHARED_ART, 'LOCAL', 'EAST'):
         glyphs, tail = divmod(len(raw[name]), 64)
         if tail or not (64 if not banks else 1) <= glyphs < 1024:
             raise ValueError(f'{name}: invalid FCM bank size')
         banks.append(glyphs)
-    for name in ('L1MAP', 'L1LOW'):
-        if len(raw[name]) != HALF_MAP_BYTES:
+    for name in ('L1MAP', 'L1LOW', 'L1E', 'L1SE'):
+        if len(raw[name]) != BAND_BYTES:
             raise ValueError(f'{name}: invalid map length')
         for i, (word,) in enumerate(struct.iter_unpack('<H', raw[name])):
             bank, glyph = divmod(word - 0x40000//64, 1024)

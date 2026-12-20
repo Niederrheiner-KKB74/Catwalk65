@@ -1,8 +1,8 @@
-// Stage 4d8. One swatted pot and one automatic hazard may be in
+// Stage 4d9. One regular pot and one window hazard may be in
 // motion together. All other sites keep their own persistent state.
 .if (COLLISION+CW_LEN_COL > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
 #import "../build/gen/ambience.asm"
-escapeStep: .byte 0,0
+escapeStep: .fill 4,0
 scatter: .byte 0
 potPhase: .byte 0
 dangerIndex: .byte 0
@@ -22,6 +22,8 @@ resetStreet:
  lda #0
  sta escapeStep
  sta escapeStep+1
+ sta escapeStep+2
+ sta escapeStep+3
  sta rewardPhase
  ldx #N_DANGER-1
 !danger:
@@ -51,18 +53,13 @@ resetFalls:
 pickupHidden:
  lda got,x
  bne !done+
- cpx #10
+ cpx #FISH_COUNT
  bcc !visible+
- cpx #15
+ cpx #(FISH_COUNT+BISCUIT_COUNT)
  bcs !visible+
  txa
- ldy currentLevel
- cpy #2
- bcc !first+
- adc #4
-!first:
  tay
- lda biscuitPot-10,y
+ lda biscuitPot-FISH_COUNT,y
  tay
  lda covered,y
 !done:
@@ -202,6 +199,7 @@ rewardPot:
 !take:
  stx rewardIndex
  inc rewardPhase
+ jsr awardPot
  lda #0
  ldy face
  beq !right+
@@ -260,7 +258,58 @@ dangerDistance:
  sbc hazardHi,x
  rts
 
+// An intentional strike wins over the warning, up to the release tick.
+// spent=1 means gravity, spent=2 means a safe, scored paw strike.
+swatHazard:
+ lda feet+1
+ cmp #2
+ bne !miss+
+ lda feet
+ sec
+ sbc #60
+ cmp #26
+ bcs !miss+
+ ldx #N_DANGER-1
+!site:
+ lda spent,x
+ bne !next+
+ jsr dangerDistance
+ bne !next+
+ lda face
+ beq !right+
+ cpy #56
+ bcc !next+
+ cpy #83
+ bcc !hit+
+ bcs !next+
+!right:
+ cpy #30
+ bcc !next+
+ cpy #57
+ bcc !hit+
+!next:
+ dex
+ bpl !site-
+!miss:
+ rts
+!hit:
+ stx dangerIndex
+ lda #2
+ sta spent,x
+ lda #36
+ sta potPhase
+ jsr awardPot
+ lda #54
+ jmp beep
+
 fallingPot:
+ lda attack
+ beq !step+
+ lda potPhase
+ cmp #37
+ bcs !step+
+ jsr swatHazard
+!step:
  lda potPhase
  beq !arm+
  cmp #48
@@ -323,8 +372,13 @@ fallingPot:
  cmp #37
  bcc !done-
  bne !fall+
+ lda spent,x
+ bne !done-
  inc spent,x
 !fall:
+ lda spent,x
+ cmp #2
+ beq !clear+
  lda hurt
  bne !clear+
  jsr dangerDistance
@@ -380,7 +434,7 @@ drawStreetActions:
  rts
 !escape:
  lda viewX+1
- and #8
+ and #24
  ora #5
  sta actionPage
  lsr
@@ -475,7 +529,7 @@ drawPiece:
  jsr address
  lda actionPose
  clc
- adc #<((LOOT>>6)+72)
+ adc #<((LOOT>>6)+144)
  ldy #0
  sta ($fa),y
  iny

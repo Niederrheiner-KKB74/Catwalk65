@@ -1,4 +1,4 @@
-"""Replay encounters from both disk levels against the same PRG. Run in build/."""
+"""Replay encounters from both districts against the same PRG. Run in build/."""
 from math import pi, sin
 
 from py65.devices.mpu6502 import MPU
@@ -8,7 +8,8 @@ from verify_loader import assets, install_level, symbols
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
 GROUND, PERCH = 744, 696
-CROWS = (1, 9)
+CROWS = (1, 9, 17, 25)
+HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
 
 
 def check_flight(path):
@@ -84,7 +85,7 @@ def verify(level, dogs, rat_x):
             ram[s[name]] = 0
         place(x, y)
         # Exclude points and healing from items, even at the perch.
-        ram[s['got']:s['got']+23] = [1]*23
+        ram[s['got']:s['got']+46] = [1]*46
 
     def tick(keys=0, count=1):
         for _ in range(count):
@@ -93,9 +94,14 @@ def verify(level, dogs, rat_x):
             call('tick')
 
     setup(0)
-    home = [pos(i) for i in range(16)]
+    home = [pos(i) for i in range(32)]
     tick(count=2)
     for i, (x, y) in enumerate(home):
+        if i in HIGH:
+            assert get('foeKind', i) == 2 and pos(i) == (x,y)
+            assert (x%4096, y) == {3:(912,472), 5:(1416,584),
+                                   11:(2960,336), 13:(3464,584)}[i%16]
+            continue
         kind = 1 if i in dogs else 2 if i in CROWS else 0
         assert get('foeKind', i) == kind and not get('foePhase', i)
         if kind:
@@ -103,9 +109,34 @@ def verify(level, dogs, rat_x):
                                         GROUND if i in dogs else PERCH)
         else:
             if i % 2 == 0:
-                assert (x, y) == (512*(i//2)+rat_x, GROUND)
+                assert (x, y) == (512*(i//2)+(rat_x if i < 16 else 132), GROUND)
             assert pos(i) == (x+(2 if i % 2 else -2), y)
-    print('Ten patrolling rats, four sleeping dogs and two perched crows OK')
+    print('Twelve rats, eight dogs, four low crows and eight high crows OK')
+    for i in HIGH:
+        x,y = home[i]
+        for sign in (-1,1):
+            setup(x+sign*40,744)
+            cpu.x = i
+            call('noticeFoe')
+            assert not get('foePhase', i)
+            place(x+sign*40,y)
+            cpu.x = i
+            call('noticeFoe')
+            assert get('foePhase', i) == 1
+            flight = []
+            for _ in range(83):
+                call('updateFoes')
+                flight.append(pos(i))
+            assert all(y-38 <= v <= y and 0 <= sign*(u-x) <= 68 for u,v in flight)
+            assert (x+sign*60,y-35) in flight and pos(i) == home[i]
+            setup(x,y)
+            cpu.x = i
+            call('swatFoe')
+            assert word('points') == 50
+            for _ in range(160):
+                call('updateFoes')
+            assert pos(i) == home[i] and not get('foePhase', i)
+    print('High perches, two directions, swoop, stun and return OK')
 
     # Stop at pose selection, before any sprite DMA. Isolate the chosen
     # slot so a neighbouring patrol cannot hide a clipping error.
@@ -329,5 +360,4 @@ def verify(level, dogs, rat_x):
 
 
 if __name__ == '__main__':
-    verify(1, (2, 6, 10, 14), 120)
-    verify(2, (4, 6, 10, 12), 132)
+    verify(1, (2, 6, 10, 14, 20, 22, 26, 28), 120)

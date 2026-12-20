@@ -1,4 +1,4 @@
-"""Exercise all 23 pickups and the collection route in both levels from the D81."""
+"""Exercise all 46 pickups and the collection route in the merged street from the D81."""
 
 from py65.devices.mpu6502 import MPU
 
@@ -6,11 +6,11 @@ from verify_loader import assets, install_level, symbols
 
 
 LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
-SECTION, GROUND, GOAL = 512, 744, 4048
+SECTION, GROUND, GOAL = 512, 744, 8144
 COUNTERS = ('score', 'treats', 'yarn')
 PITCHES = (48, 60, 72)
 VALUES = (100, 300, 200)
-KINDS = (0,)*10 + (1,)*5 + (2,)*8
+KINDS = (0,)*20 + (1,)*10 + (2,)*16
 
 # Expected floor offsets, independent of the art generator. X is local
 # to a search sector. Y is absolute at the top of the visible item.
@@ -30,7 +30,7 @@ LEVEL2 = [(n, 88, 688) for n in range(8)] + [
 
 def verify(level, slots):
     print(f'LEVEL{level}')
-    ending = 5 if level == 1 else 2
+    ending = 2
     files, s = assets(level), symbols()
     cpu = MPU()
     ram = cpu.memory
@@ -40,13 +40,15 @@ def verify(level, slots):
     terrain = slice(0x8500, 0x8500+len(files['L1COL']))
     ram[terrain] = files['L1COL']
 
-    stuns = 0
+    stuns = pushes = 0
 
     def call(name):
-        nonlocal stuns
+        nonlocal stuns, pushes
         cpu.pc = s[name]
         cpu.stPushWord(0xffe)
         for _ in range(5000):
+            if cpu.pc == s['awardPot']:
+                pushes += 1
             if cpu.pc == s['awardFoe']:
                 stuns += 1
             cpu.step()
@@ -70,21 +72,21 @@ def verify(level, slots):
 
     def check(taken):
         assert get('lives') == 3
-        actual = {i for i in range(24) if get('got', i)}
+        actual = {i for i in range(48) if get('got', i)}
         assert actual == taken, (taken, word('worldX'), word('feet'), actual)
         for kind, name in enumerate(COUNTERS):
             assert get(name) == sum(KINDS[i] == kind for i in taken), (name, taken)
-        assert word('points') == sum(VALUES[KINDS[i]] for i in taken)+50*stuns
+        assert word('points') == sum(VALUES[KINDS[i]] for i in taken)+50*stuns+10*pushes
 
     def start():
-        nonlocal stuns
-        stuns = 0
+        nonlocal stuns, pushes
+        stuns = pushes = 0
         call('reset')
         for label in ('timer', 'keys', 'last', 'edge', 'surface'):
             ram[s[label]] = 0
         check(set())
         # Isolate the original collection bounds from the covering pots.
-        ram[s['covered']:s['covered']+12] = [0]*12
+        ram[s['covered']:s['covered']+24] = [0]*24
 
     ticks = 0
 
@@ -98,7 +100,7 @@ def verify(level, slots):
     # Addition preserves caller registers, carries through the low byte and
     # saturates at the largest five-digit score that fits in a word.
     points = s['points']
-    for award, extra in (('awardFish', 100), ('awardBiscuit', 300),
+    for award, extra in (('awardPot', 10), ('awardFish', 100), ('awardBiscuit', 300),
                          ('awardYarn', 200), ('awardFoe', 50)):
         for total in (0, 255, 9999, 65534-extra, 65535-extra, 65536-extra, 65535):
             ram[points:points+2] = total.to_bytes(2, 'little')
@@ -107,14 +109,14 @@ def verify(level, slots):
             assert word('points') == min(total+extra, 65535)
             assert (cpu.a, cpu.x, cpu.y) == (63, 12, 57)
 
-    # Check every score up to the pickup total in 50-point increments and
+    # Check every score up to the pickup total in 10-point increments and
     # every decimal carry. High-byte sentinels detect stray glyph writes.
     ram[0x7d00:0x7d00+len(files['ACTORS'])] = files['ACTORS']
     digits = bytes(ram[s['msg4']:s['msg4']+10])
     hud = 0x9f02
-    totals = [*range(0, 4101, 50), 9, 10, 99, 100, 255, 256, 999, 1000,
+    totals = [*range(0, 8601, 10), 9, 10, 99, 100, 255, 256, 999, 1000,
               9999, 10000, 32767, 32768, 65534, 65535]
-    for template, offset in (('msg1', 46), ('retryMsg', 50), ('msg2', 26), ('msg3', 26), ('nextMsg', 26)):
+    for template, offset in (('msg1', 46), ('retryMsg', 50), ('msg2', 26), ('msg3', 26)):
         row = bytearray([0xa5]*80)
         row[::2] = bytes(ram[s[template]:s[template]+40])
         assert row[offset-2] == 28 and row[offset:offset+10:2] == digits[:1]*5
@@ -132,7 +134,7 @@ def verify(level, slots):
     positions = [(room*SECTION+x, y) for room, x, y in slots]
     for i, (x, y) in enumerate(positions):
         assert (coord('fishX', i), coord('fishY', i)) == (x, y), i
-    for room in range(8):
+    for room in range(16):
         i = get('pickupFirst', room)
         for slot, (sector, _, _) in enumerate(slots):
             if sector == room:
@@ -146,7 +148,7 @@ def verify(level, slots):
         for dx in (-19, -18, 0, 11, 12, 256 if x % SECTION < 256 else -256):
             for dy in (-1, 0, 16, 29, 30, 256 if y < 256 else -256):
                 start()
-                ram[s['ratHi']:s['ratHi']+16] = [255]*16
+                ram[s['ratHi']:s['ratHi']+32] = [255]*32
                 ram[s['hp']] = 2
                 place(x+dx, y+dy)
                 ram[0xd401] = 0
@@ -160,14 +162,14 @@ def verify(level, slots):
                 kind = KINDS[next(iter(hits))] if hits else None
                 assert get('hp') == 2 + (kind == 1), (i, dx, dy)
                 assert ram[0xd401] == (PITCHES[kind] if hits else 0), (i, dx, dy)
-    print('23 positions, pickup limits, 16-bit rejection and three SID pitches OK')
+    print('46 positions, pickup limits, 16-bit rejection and three SID pitches OK')
 
     # A biscuit can heal during protection. Picking one up with nine
     # hearts still consumes it, even if Ami later returns with one heart.
     for i, (x, y) in enumerate(positions):
         for hp in (1, 5, 8, 9):
             start()
-            ram[s['ratHi']:s['ratHi']+16] = [255]*16
+            ram[s['ratHi']:s['ratHi']+32] = [255]*32
             place(x, y)
             ram[s['hp']], ram[s['hurt']] = hp, 45
             call('collect')
@@ -182,9 +184,9 @@ def verify(level, slots):
 
     # Visit each type out of order, including mid-air collections.
     start()
-    ram[s['ratHi']:s['ratHi']+16] = [255]*16
+    ram[s['ratHi']:s['ratHi']+32] = [255]*32
     taken = set()
-    for i in (*range(10, 15), *range(22, 14, -1), *range(10)):
+    for i in (*range(20, 30), *range(45, 29, -1), *range(20)):
         x, y = positions[i]
         kind = KINDS[i]
         place(x, y+(8 if kind == 0 else 16))
@@ -199,20 +201,17 @@ def verify(level, slots):
         assert not ram[0xd401]
     place(GOAL-2, GROUND)
     tick(RIGHT)
-    assert get('state') == ending and get('hp') == 9 and word('points') == 4100
-    check(set(range(23)))
+    assert get('state') == ending and get('hp') == 9 and word('points') == 8200
+    check(set(range(46)))
     tick(SWAT)
-    if level == 1:
-        assert get('state') == 5
-        call('returnTitle')
     assert get('state') == 0 and word('worldX') == 0
     tick()
     tick(SWAT)
     assert get('state') == 1 and word('worldX') == 0
     check(set())
-    print('Independent counters, no repeats, 4100 pickup points and restart OK')
+    print('Independent counters, no repeats, 8200 pickup points and restart OK')
 
-    # All items on a single life. The five hidden biscuits need actual
+    # All items on a single life. The ten hidden biscuits need actual
     # swats here. No position, item, health or enemy edits after reset.
     start()
     call('reset')
@@ -245,7 +244,8 @@ def verify(level, slots):
             tick(2)
         assert word('feet') == 584
 
-    for room in range(8):
+    for room in range(16):
+        level = 1+room//8
         base = room*SECTION
         if room % 4 == 1:
             leap(0, 744)
@@ -272,16 +272,16 @@ def verify(level, slots):
             walk(146)
         elif kind == 1:
             walk(248)
-            for i in range(56 if room == 1 else 90):
-                tick(RIGHT | FIRE2*(i in ((0, 10, 27) if room == 1 else (0, 10, 27, 44, 61))))
-            assert word('feet') == (472 if room == 1 else 336)
+            for i in range(56 if room%8 == 1 else 90):
+                tick(RIGHT | FIRE2*(i in ((0, 10, 27) if room%8 == 1 else (0, 10, 27, 44, 61))))
+            assert word('feet') == (472 if room%8 == 1 else 336)
             # Clear the line of pots before returning to the grating.
             walk(462)
             walk(330)
             tick(2)
             tick(2 | SWAT)
             assert not get('grounded') and not get('attack')
-            if room == 5:
+            if room%8 == 5:
                 for _ in range(22):
                     tick()
                 walk(386)
@@ -295,7 +295,7 @@ def verify(level, slots):
             tick(SWAT)
             for _ in range(12):
                 tick()
-            if room == 2 and level == 2:
+            if room%8 == 2 and level == 2:
                 # Jump to the sill above the launch canopy, then drop.
                 walk(196)
                 tick(FIRE2)
@@ -315,7 +315,7 @@ def verify(level, slots):
         else:
             leap(232, 584)
             walk(216)
-            if room == 7:
+            if room%8 == 7:
                 garden(176, 160)
                 if level == 1:
                     # Backtrack to the sill and its supporting awning.
@@ -336,9 +336,9 @@ def verify(level, slots):
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
     assert get('state') == ending
     assert bytes(ram[terrain]) == files['L1COL']
-    print('Home with all 23 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
+    print('Home with all 46 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
 
 if __name__ == '__main__':
-    verify(1, LEVEL1)
-    verify(2, LEVEL2)
+    verify(1, [(n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
+               for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b]])

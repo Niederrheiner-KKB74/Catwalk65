@@ -5,7 +5,7 @@
 .const ONE_WAY = 1
 .const SOLID = 2
 .const WATER = 3
-.const META_WIDTH = CW_COLS/2
+.const META_WIDTH = CW_COLS/4
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
 .if (META_WIDTH != 256 || COLLISION != $8500) { .error "L1COL pages must start at $8500" }
@@ -49,7 +49,7 @@ material:
  cmp #88
  bcs !map+
  lda probeX+1
- and #$f7
+ and #7
  cmp #5
  bne !map+
  lda probeX+1
@@ -63,6 +63,30 @@ material:
  lda #ONE_WAY
  rts
 !map:
+ // Both districts share the indexed map except for the two extra
+ // eastern works barriers. The build compares all 24,576 bytes.
+ lda probeX+1
+ cmp #16
+ bcc !base+
+ and #7
+ cmp #7
+ bne !base+
+ lda probeX
+ sec
+ sbc #32
+ cmp #32
+ bcs !base+
+ lda probeY+1
+ cmp #2
+ bne !base+
+ lda probeY
+ sec
+ sbc #80
+ cmp #152
+ bcs !base+
+ lda #SOLID
+ rts
+!base:
  MetaIndex(probeY)
  php
  // The final 48 bytes hold page numbers. Keep X and the saved Y quadrant.

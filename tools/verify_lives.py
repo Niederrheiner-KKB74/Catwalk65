@@ -61,7 +61,7 @@ def verify():
         return get('state'), get('lives'), get('hp')
 
     def foes():
-        return tuple(block(name, 16) for name in
+        return tuple(block(name, 32) for name in
                      ('rats', 'ratHi', 'ratY', 'dir', 'foePhase', 'foeFrame'))
 
     def clock():
@@ -154,31 +154,33 @@ def verify():
     tick(FIRE1)
     assert block('ratHi', 16)[0] == 255 and word('points') == 0
     ram[s['hp']] = 1
-    for i in range(23):
-        x = block('fishX', 23)[i] + 256*block('fishXHi', 23)[i]
-        y = block('fishY', 23)[i] + 256*block('fishYHi', 23)[i]
-        if 10 <= i < 15:
-            pot = block('biscuitPot', 5)[i-10]
-            height = block('pawY', 12)[pot]+256*block('pawYHi', 12)[pot]+12
+    # Isolate healing from rooftop crow contact during these direct placements.
+    ram[s['ratHi']:s['ratHi']+32] = [255]*32
+    for i in range(46):
+        x = block('fishX', 46)[i] + 256*block('fishXHi', 46)[i]
+        y = block('fishY', 46)[i] + 256*block('fishYHi', 46)[i]
+        if 20 <= i < 30:
+            pot = block('biscuitPot', 10)[i-20]
+            height = block('pawY', 24)[pot]+256*block('pawYHi', 24)[pot]+12
             place(x-16, height)
             ram[s['face']] = 0
             ram[s['attack']] = 1
-            call('collect')
+            call('streetActions')
             ram[s['attack']] = 0
             assert get('rewardPhase') == 1
             for _ in range(24):
-                if not block('covered', 12)[pot]:
+                if not block('covered', 24)[pot]:
                     break
                 call('streetActions')
-            assert not block('covered', 12)[pot]
+            assert not block('covered', 24)[pot]
             for _ in range(6):
                 call('streetActions')
-        place(x, y+(8 if 10 <= i < 15 else 16))
+        place(x, y+(8 if 20 <= i < 30 else 16))
         call('collect')
-        assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i), i
-        assert get('hp') == 1+max(0, min(i-9, 5))
-    assert word('points') == 4100
-    assert (get('score'), get('treats'), get('yarn')) == (10, 5, 8)
+        assert block('got', 46) == bytes([1])*(i+1) + bytes(45-i), i
+        assert get('hp') == 1+max(0, min(i-19, 8)), (i,get("hp"),get("hurt"))
+    assert word('points') == 8300
+    assert (get('score'), get('treats'), get('yarn')) == (20, 10, 16)
     for remaining in (2, 1, 0):
         ram[s['hp']] = 1
         place(136, 448)  # First biscuit already eaten.
@@ -190,12 +192,12 @@ def verify():
         stopped = clock()
         tick(count=100)
         assert clock() == stopped
-        assert block('got', 23) == bytes([1])*23 and word('points') == 4100
+        assert block('got', 46) == bytes([1])*46 and word('points') == 8300
         tick(FIRE1)
         if remaining:
             check_spawn(remaining)
             assert clock() == stopped
-            assert block('got', 23) == bytes([1])*23 and word('points') == 4100
+            assert block('got', 46) == bytes([1])*46 and word('points') == 8300
             tick(count=96)
             assert get('surface') == 2 and get('grounded') and not get('hurt')
             assert word('worldX') == 0 and get('hp') == 9
@@ -203,9 +205,9 @@ def verify():
     tick()
     tick(FIRE1)
     check_spawn(3)
-    assert not any(block('got', 23)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
+    assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
     assert not word('points') and clock() == (300, 0)
-    print('All 23 pickups, five heals, 4100 points, ordinary retries and full reset OK')
+    print('All 46 pickups, ten biscuits, 8300 points, ordinary retries and full reset OK')
 
     from verify_route import route_keys
     # One continuous PAL game from here on. No position or health edits.

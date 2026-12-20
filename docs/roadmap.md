@@ -44,6 +44,7 @@ the two data files and the revised game rules.
 | [4d6](stage4d6.md) | Rat foot contact tied to patrol distance. Previous test |
 | [4d7](stage4d7.md) | Animated street life, shop details and residential facades. Confirmed on hardware |
 | [4d8](stage4d8.md) | Eight falling hazards and twelve swattable pots hiding five biscuits per level. Hardware test |
+| [4d9](stage4d9.md) | One 8192-pixel street, more birds and ten points per pot. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

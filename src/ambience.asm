@@ -1,11 +1,11 @@
 // Stage 4d7. Composite one transparent 8x8 stamp at a time onto
 // a COPY of the visible glyph. The page and cache stay immutable.
 .const SCENE_START = FOE_SOURCE+71*512
-.const SCENE_BUFFER = $55800
+.const SCENE_BUFFER = $54800
 .const LIST = $9e00
-.if (ATLAS+CACHE_COLS*2048 > SCENE_BUFFER || SCENE_BUFFER+64*64 > LOOT) { .error "Ambience buffer overlap" }
+.if (ATLAS+CACHE_COLS*2048 > SCENE_BUFFER || SCENE_BUFFER+72*64 > LOOT) { .error "Ambience buffer overlap" }
 .if (LIST < $9e00 || LIST+192 > PAGE) { .error "Ambience scratch overlap" }
-birdTime: .byte 0,0
+birdTime: .fill 16,0
 sceneSlot: .byte 0
 sceneSite: .byte 0
 scenePart: .byte 0
@@ -30,49 +30,40 @@ sceneDest: .word SCENE_BUFFER & $ffff
  .byte SCENE_BUFFER>>16
  .word 0
 
-// Each bench has its own pair. Trigger from either side on the
-// pavement or the first canopy, never from a high window.
+// Four independent flocks per 2048 pixels. The two birds on
+// each bench share a clock, but take off twelve ticks apart.
 startleBirds:
- ldx #1
+ ldx #15
 !clock:
  lda birdTime,x
- beq !next+
- cmp #68
+ beq !near+
+ cmp #144
  bcs !next+
+ bcc !run+
+!near:
+ sec
+ lda worldX
+ sbc flockX,x
+ tay
+ lda worldX+1
+ sbc flockXHi,x
+ bne !next+
+ cpy #144
+ bcs !next+
+ sec
+ lda feet
+ sbc flockY,x
+ tay
+ lda feet+1
+ sbc flockYHi,x
+ bne !next+
+ cpy #208
+ bcs !next+
+!run:
  inc birdTime,x
 !next:
  dex
  bpl !clock-
- lda feet+1
- cmp #2
- bne !done+
- lda feet
- cmp #88
- bcc !done+
- lda worldX+1
- and #7
- cmp #1
- bne !east+
- lda worldX
- cmp #152
- bcc !done+
- bcs !start+
-!east:
- cmp #2
- bne !done+
- lda worldX
- cmp #40
- bcs !done+
-!start:
- lda worldX+1
- lsr
- lsr
- lsr
- tax
- lda birdTime,x
- bne !done+
- inc birdTime,x
-!done:
  rts
 
 drawScene:
@@ -86,11 +77,6 @@ drawScene:
  sta sceneSlot
  ldx #SCENE_COUNT-1
 !site:
- lda sceneLevel,x
- beq !all+
- cmp currentLevel
- bne !next+
-!all:
  lda sceneX,x
  sec
  sbc sceneLeft
@@ -143,7 +129,7 @@ sceneFrame:
  and sceneMask,x
  jmp !frame+
 !birds:
- ldy sceneHigh,x
+ ldy sceneMask,x
  lda birdTime,y
  sec
  sbc sceneDelay,x
@@ -151,8 +137,15 @@ sceneFrame:
  lda #0
 !fly:
  lsr
+ lsr
  cmp #31
  bcs !done+
+ cmp #0
+ bne !frame+
+ tya
+ and #3
+ beq !frame+
+ lda #31
 !frame:
  clc
  adc sceneFirst,x
@@ -222,7 +215,7 @@ sceneCell:
  and #$c0
  sta underSrc
  lda sceneSlot
- cmp #64
+ cmp #72
  bcs !done+
  clc
  adc #<(SCENE_BUFFER>>6)

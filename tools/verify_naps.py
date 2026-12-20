@@ -5,8 +5,8 @@ from verify_loader import assets, install_level, symbols
 
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
-PLAY, NEXT, LOST, RETRY = 1, 5, 3, 4
-SECTION, GROUND, BASKET, GOAL = 512, 744, 2048, 4048
+PLAY, HOME, LOST, RETRY = 1, 2, 3, 4
+SECTION, GROUND, BASKET, GOAL = 512, 744, 4108, 8144
 
 
 def verify():
@@ -68,7 +68,7 @@ def verify():
     start()
     check_spawn(0, 3)
 
-    # The cushion straddles the boundary between the two middle sections.
+    # The cushion begins at the boundary between the two middle sections.
     # Check every position, including both one-pixel misses and Y aliases.
     for x in range(BASKET-13, BASKET+14):
         start()
@@ -93,14 +93,14 @@ def verify():
     # The bookshop puddle crosses a former basket probe. Isolate
     # nap input and sound from contact damage at those positions.
     for base in range(0, 4096, 256):
-        if base == BASKET:
+        if base == BASKET-12:
             continue
         for x in (base-12, base, base+12):
             if x < 0:
                 continue
             start()
             place(x)
-            if x % BASKET == 524:
+            if x % 2048 == 524:
                 ram[s['hurt']] = 64
             ram[0xd401] = 0
             for _ in range(40):
@@ -208,7 +208,7 @@ def verify():
 
     # Retry after losing a life anywhere in the level, including after
     # backtracking past the activated basket. Only that one save matters.
-    for room in range(8):
+    for room in range(16):
         for saved in (False, True):
             start()
             if saved:
@@ -240,12 +240,12 @@ def verify():
     check_spawn(BASKET, 2)
     assert word('timeLeft') == 300 and not get('subSecond')
 
-    # M during the intermission or fire after loss clears the basket.
-    for ending in (NEXT, LOST):
+    # Fire after either ending clears the basket.
+    for ending in (HOME, LOST):
         start()
         place(BASKET)
         tick(DOWN, 32)
-        if ending == NEXT:
+        if ending == HOME:
             place(GOAL-2)
             tick(RIGHT)
         else:
@@ -254,9 +254,6 @@ def verify():
             tick()
         assert get('state') == ending
         tick(FIRE1)
-        if ending == NEXT:
-            assert get('state') == NEXT
-            call('returnTitle')
         assert get('state') == 0 and not get('rested')
         tick()
         tick(FIRE1)
@@ -267,21 +264,20 @@ def verify():
 
     # Cross the three gates, save and reach the door on a single life.
     start()
-    for t in range(HALF+SECOND):
-        if t == HALF:
+    length = HALF+SECOND
+    for t in range(2*length):
+        if t == length+6:
             assert word('worldX') == BASKET
             tick(count=12)
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
-        tick(route_keys(t))
-        if get('state') == NEXT:
+        tick(route_keys(t%length,1+t//length))
+        if get('state') == HOME:
             break
-    assert get('state') == NEXT and get('hp') and get('lives') == 3
+    assert get('state') == HOME and get('hp') and get('lives') == 3
     assert get('rested') == 1
     tick()
     tick(FIRE1)
-    assert get('state') == NEXT and get('rested')
-    call('returnTitle')
     assert get('state') == 0 and not get('rested')
     tick()
     tick(FIRE1)
@@ -292,7 +288,8 @@ def verify():
     # Collect a fish, retry at the start, then save, retry and finish.
     def travel(ticks, start=0):
         for f in range(5*ticks//4):
-            frame(route_keys(start+4*(f//5)+min(3, f % 5)))
+            t = start+4*(f//5)+min(3, f % 5)
+            frame(route_keys(t%length,1+t//length))
 
     def puddle():
         travel(248)
@@ -314,8 +311,8 @@ def verify():
     start()
     puddle()
     retry_at(0, 2)
-    travel(HALF)
-    assert word('worldX') == BASKET
+    travel(length)
+    assert word('worldX') == BASKET-12
     for _ in range(15):
         frame()
     while get('phase'):
@@ -325,10 +322,10 @@ def verify():
         assert get('napTicks') == (4*f+4)//5
         assert get('rested') == int(f >= 39)
     puddle()
-    assert word('worldX') == BASKET+320 and not get('napTicks')
+    assert word('worldX') == 4096+320 and not get('napTicks')
     retry_at(BASKET, 1)
-    travel(SECOND-24, HALF)
-    assert get('state') == NEXT and get('lives') == 1 and get('score') == 8
+    travel(length-30, length+6)
+    assert get('state') == HOME and get('lives') == 1 and get('score') == 18
     assert bytes(ram[terrain]) == files['L1COL']
     print('PAL route through a fish, both retry points and the heart door OK')
 

@@ -37,6 +37,12 @@ stunnedFoe:
  lda foeKind,x
  cmp #CROW
  bne !done+
+ jsr lowPerch
+ beq !street+
+ lda homeY,x
+ sta gap
+ jmp !drop+
+!street:
  lda #<GROUND
  sta gap
  lda ratY,x
@@ -140,17 +146,29 @@ crowRise:
 
 // Only the two local slots may start an encounter. Each trigger zone
 // lies entirely in the home X page. Face the approach, even from behind.
+lowPerch:
+ lda ratYHi,x
+ cmp #2
+ bne !out+
+ lda homeY,x
+ cmp #<696
+!out:
+ rts
+
 noticeFoe:
  lda foeKind,x
- beq !out+
+ beq !skip+
  lda foePhase,x
- bne !out+
+ bne !skip+
  lda feet+1
- cmp #>GROUND
- bne !out+
+ cmp ratYHi,x
+ bne !skip+
  lda worldX+1
  cmp ratHi,x
- bne !out+
+ beq !check+
+!skip:
+ rts
+!check:
  ldy #1
  sec
  lda worldX
@@ -187,6 +205,17 @@ noticeFoe:
  lda gap
  cmp #65
  bcs !out+
+ jsr lowPerch
+ beq !low+
+ sec
+ lda feet
+ sbc homeY,x
+ clc
+ adc #24
+ cmp #49
+ bcs !out+
+ bcc !start+
+!low:
  lda feet
  cmp #<(GROUND-24)
  bcc !out+
@@ -260,7 +289,20 @@ moveCrow:
  cmp #(CROW_LAND+1)
  bcs !done+
  tay
+ jsr lowPerch
+ beq !normal+
+ // Skim the roof instead of diving into the masonry.
  lda crowY-13,y
+ bmi !height+
+ lsr
+ lsr
+ eor #255
+ clc
+ adc #1
+ jmp !height+
+!normal:
+ lda crowY-13,y
+!height:
  clc
  adc homeY,x
  sta ratY,x

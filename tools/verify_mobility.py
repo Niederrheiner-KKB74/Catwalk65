@@ -1,4 +1,4 @@
-"""Stage 4d8. Exercise the assembled movement code on both disk levels."""
+"""Stage 4d9. Exercise the assembled movement code on the merged street."""
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP, PAW, route_keys
 
 
@@ -149,7 +149,7 @@ def check(level):
 
     # Both directions on every lane. A fresh UP catches during ascent
     # or descent. Fire 2 launches directly, even with UP still held.
-    for room in range(8):
+    for room in range(16):
         def coord(label):
             return get(label, room) + 256*get(label+'Hi', room)
         x, y = coord('vineX'), coord('vineTop')+38
@@ -172,4 +172,3 @@ def check(level):
 
 if __name__ == '__main__':
     check(1)
-    check(2)

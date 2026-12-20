@@ -1,132 +1,63 @@
-"""Stage 4c. Exercise both doors and the real WZ loader on one RAM image."""
-from py65.devices.mpu6502 import MPU
-from verify_loader import assets, boot, symbols
-
-PLAY, HOME, LOST, RETRY, NEXT = range(1, 6)
-RIGHT, FIRE, JUMP = 8, 16, 32
+"""Stage 4d9. Bidirectional district boundary, single basket and independent flocks."""
+from verify_route import Street, LEFT, RIGHT, DOWN, PAW
 
 
 def verify():
-    s = symbols()
-    first, second = assets(1), assets(2)
-    ram = boot(first, s)
-    cpu = MPU(memory=ram)
+    g = Street(1)
+    get, word = g.get, g.word
+    g.place(4000,744)
+    g.put('camera',3872)
+    g.put('points',1230)
+    g.set('hp',6)
+    g.put('timeLeft',215)
+    for index in (0,10,20,25,30,38):
+        g.ram[g.s['got']+index] = 1
+    for side in (0,1):
+        g.ram[g.s['covered']+12*side] = 0
+        g.ram[g.s['spent']+8*side] = 2
+        g.ram[g.s['escapeStep']+2*side] = 10
 
-    def get(label):
-        return ram[s[label]]
+    def retained():
+        assert word('points') == 1230 and get('currentLevel') == 1
+        assert all(get('got',i) for i in (0,10,20,25,30,38))
+        for side in (0,1):
+            assert not get('covered',12*side) and get('spent',8*side) == 2
+            assert get('escapeStep',2*side) == 10
 
-    def word(label):
-        return cpu.WordAt(s[label])
+    for direction, target in ((RIGHT,4140),(LEFT,4000),(RIGHT,4108)):
+        for _ in range(70):
+            old = word('camera')
+            g.tick(direction)
+            assert get('state') == 1 and get('hp') == 6 and get('lives') == 3
+            assert abs(word('camera')-old) <= 4 and get('room') == word('worldX')//512
+            retained()
+            if word('worldX') == target:
+                break
+        assert word('worldX') == target
+    assert word('timeLeft') == 211
+    g.tick(DOWN,31)
+    assert not get('rested')
+    g.tick(DOWN)
+    assert get('rested')
+    g.call('loseLife')
+    g.tick(PAW)
+    assert get('lives') == 2 and word('worldX') == 4108 and get('room') == 8
+    retained()
+    g.call('returnTitle')
+    assert get('state') == 0 and not word('points') and not get('rested')
+    assert not any(get('got',i) for i in range(46))
+    print('Crossing both ways, HUD continuity, basket, retry and fresh title OK')
 
-    def set_word(label, value):
-        ram[s[label]:s[label]+2] = value.to_bytes(2, 'little')
-
-    def until(pc):
-        for _ in range(15000):
-            cpu.step()
-            if cpu.pc == pc:
-                return
-        raise AssertionError(hex(cpu.pc))
-
-    def call(name):
-        cpu.pc = s[name]
-        cpu.stPushWord(0xffe)
-        until(0xfff)
-
-    def frame(keys=0):
-        ram[s['keys']] = keys
-        call('palFrame')
-
-    def place(x):
-        ram[s['room']] = x//512
-        set_word('worldX', x)
-        set_word('prevX', x)
-        set_word('feet', 744)
-
-    def reach_door():
-        place(4046)
-        ram[s['last']] = ram[s['phase']] = 0
-        frame(RIGHT)
-        assert word('worldX') == 4048
-
-    def player():
-        return get('lives'), get('hp'), word('points')
-
-    def clock():
-        return word('timeLeft'), get('subSecond')
-
-    # Seed a non-default run and approach the first door on the ground.
-    call('reset')
-    ram[s['potIdle']] = JUMP
-    ram[s['hp']], ram[s['lives']] = 4, 2
-    set_word('points', 4150)
-    set_word('timeLeft', 17)
-    ram[s['subSecond']] = 11
-    ram[s['score']], ram[s['treats']], ram[s['yarn']] = 10, 5, 8
-    ram[s['got']:s['got']+23] = [1]*23
-    ram[s['rested']] = 1
-    reach_door()
-    assert get('state') == NEXT and clock() == (17, 12)
-    stopped = ram[s['rats']:s['foeFrame']+16]
-    for elapsed in range(125):
-        assert get('nextDelay') == 125-elapsed and get('requestedLevel') == 1
-        frame(RIGHT | (FIRE if elapsed % 2 else JUMP))
-        assert get('state') == NEXT and not get('edge')
-        assert clock() == (17, 12) and player() == (2, 4, 4150)
-        assert ram[s['rats']:s['foeFrame']+16] == stopped
-    assert get('requestedLevel') == 2 and get('currentLevel') == 1
-    assert not get('nextDelay')
-    print('125 frozen PAL frames and exactly one Level 2 request OK')
-
-    # Boot the actual LEVEL2 on top of Level 1, including its chip copies.
-    # A missing second file must not commit an active level.
-    error = boot(second, s, warm=ram, level=2, fault='missing_LEVEL2')
-    assert 'DISK ERROR: LEVEL2' in error and get('currentLevel') == 1
-    assert player() == (2, 4, 4150)
-    boot(second, s, warm=ram, level=2)
-    call('beginRound')
-    assert get('state') == PLAY and get('currentLevel') == 2
-    assert player() == (2, 4, 4150) and clock() == (300, 0)
-    assert not any(ram[s['got']:s['rested']+1])
-    assert not any(get(n) for n in ('room', 'score', 'treats', 'yarn', 'hurt', 'attack', 'phase'))
-    assert word('worldX') == word('camera') == 0 and word('feet') == 744
-    assert get('rats') == 132 and get('potIdle') == JUMP
-    print('Missing LEVEL2, real warm load, saved hearts/lives/points and fresh level state OK')
-
-    def poll(held):
-        ram[0xdc00] = 255 ^ (held & 31)
-        ram[0xd419] = 0 if held & JUMP else 255
-        ram[0xd012] = 248
-        cpu.pc = s['loop']
-        cpu.step()
-        ram[0xd012] = 249
-        until(s['palFrame'])
-        cpu.stPopWord()  # Discard the JSR frame at this input-only probe.
-        return get('keys')
-
-    assert poll(RIGHT | FIRE | JUMP) == 0
-    assert poll(RIGHT) == 0 and poll(RIGHT | FIRE) == FIRE
-    assert poll(0) == 0 and poll(RIGHT | JUMP) == RIGHT | JUMP
-    assert not get('blockedKeys')
-    call('awardYarn')
-    assert player() == (2, 4, 4350)
-    # Force the timer to expire before the next collision.
-    set_word('timeLeft', 1)
-    ram[s['subSecond']] = 39
-    frame()
-    assert get('state') == RETRY and player() == (1, 0, 4350)
-    frame(FIRE)
-    assert get('state') == PLAY and player() == (1, 9, 4350)
-    assert word('worldX') == 0 and clock() == (300, 0)
-    reach_door()
-    for _ in range(150):
-        frame()
-        assert get('state') == HOME and get('requestedLevel') == 2
-    assert player() == (1, 9, 4350)
-    frame(FIRE)
-    assert get('state') == 0 and player() == (3, 9, 0)
-    assert clock() == (300, 0) and get('currentLevel') == 2
-    print('Held controls, new score, Level 2 retry, final door and clean replay OK')
+    for quarter in range(4):
+        for flock,(x,y) in enumerate(((480,744),(1056,584),(1352,464),(1544,584))):
+            g.reset()
+            index = 4*quarter+flock
+            g.place(2048*quarter+x,y)
+            for t in range(1,151):
+                g.call('startleBirds')
+                assert get('birdTime',index) == min(t,144)
+            assert sum(get('birdTime',j) for j in range(16)) == 144
+    print('Sixteen flocks, twenty pigeons, independent triggers and timer saturation OK')
 
 
 if __name__ == '__main__':

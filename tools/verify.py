@@ -1,7 +1,7 @@
-"""Run Stage 4d8 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d9 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
-crops the 4096 x 768 raw artwork, without using the game's page or
+crops the 8192 x 768 raw artwork, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
@@ -14,7 +14,7 @@ import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
 from verify_pace import awning_keys, view
-from verify_pickups import LEVEL1
+from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
 
 s = symbols()
@@ -24,9 +24,11 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
+WIDTH *= 2
+STREET = STREET*2
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
-BASKET = WIDTH//2
-FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
+BASKET = WIDTH//2+12
+FISH, BISCUITS, YARN = range(20), range(20, 30), range(30, 46)
 ITEMS = (*FISH, *BISCUITS, *YARN)
 FOE_POSES = 71
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
@@ -101,18 +103,18 @@ attacks = {}
 for side in range(2):
     attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
     attacks.update({side*23+i: 68+side*8+i-1 for i in range(1, 9)})
-CACHE_COLS = 43
+CACHE_COLS = 41
 ROW_BYTES = CACHE_COLS*4
-cache = range(0x1000, 0x1560)
+cache = range(0x1000, 0x1520)
 font = range(0x1600, 0x1640)
-pickups = range(0x15a0, 0x15f0)
+pickups = range(0x1568, 0x1600)
 # Independent 40-cell reference. The second bank holds the two
 # lowercase letters of Lvl., the timer separator and two life icons.
 hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL')}
 hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
 hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
-dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x1560, 0x15a0))
+dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
 COLLISION = slice(0x8500, 0x8500+len(files['L1COL']))
@@ -126,17 +128,19 @@ projection = [pack(f'<{2*CACHE_COLS}H', *(0x1000 + (x % CACHE_COLS)*32 + y for x
 
 
 def street_reference(data, folder):
-    """Reconstruct each complete map from three shared banks, one local bank and two halves."""
-    words = unpack('<49152H', data['L1MAP'] + data['L1LOW'])
-    banks = [data[name] for name in (*streets[:3], 'LOCAL')]
+    """Reconstruct each complete map from three shared banks, two local banks and four bands."""
+    words = unpack('<98304H', data['L1MAP'] + data['L1LOW'] + data['L1E'] + data['L1SE'])
+    banks = [data[name] for name in (*streets[:3], 'LOCAL', 'EAST')]
     atlas = {0x1000+i*1024+j//64: bank[j:j+64]
              for i, bank in enumerate(banks) for j in range(0, len(bank), 64)}
     assert set(words) <= atlas.keys()
-    raw = Image.frombytes('L', (WIDTH, HEIGHT), (folder/'street.bin').read_bytes())
+    raw = Image.new('L', (WIDTH, HEIGHT))
+    for side,path in enumerate((folder,folder/'level2')):
+        raw.paste(Image.frombytes('L', (4096,HEIGHT), (path/'street.bin').read_bytes()),(4096*side,0))
     decoded = Image.new('L', raw.size)
     glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in atlas.items()}
     for k, word in enumerate(words):
-        decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
+        decoded.paste(glyphs[word], (8*(k % 1024), 8*(k//1024)))
     assert ImageChops.difference(raw, decoded).getbbox() is None
     return banks[0], words, atlas, raw
 
@@ -170,9 +174,12 @@ class Ram(list):
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
         dst = self.word(j+12) + (b[14] << 16)
         if j == s['indexJob']:
-            row, col = divmod(src-0x8204000, 1024)
+            bank, offset = divmod(src-0x8200000,65536)
+            row, col = divmod(offset, 2048)
+            assert row < 24
+            row += (0,1,4,5).index(bank)*24
             assert n in (2, 80, 82) and dst == 0x7c00
-            assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
+            assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 2048
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j in (s['listJob'], s['stampJob']):
             assert 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64 and src % 64 == 0
@@ -197,14 +204,14 @@ class Ram(list):
             assert dst == 0xb700 and n == 1088
             self.wall_loads.append(pose)
         elif j == s['fetchJob']:
-            assert n == 64 and 0x40000 <= dst < 0x55800 and src % 64 == dst % 64 == 0
+            assert n == 64 and 0x40000 <= dst < 0x54800 and src % 64 == dst % 64 == 0
             logical = 0x1000 + (src-0x8000000)//64
             assert logical in pixels
             self.loaded.append(((dst-0x40000)//64, logical))
         elif j in (s['lootJob'], s['iconJob']):
             hud = j == s['iconJob']
-            assert n == (768 if hud else 80*64) and src == 0x8340000+80*64*hud
-            assert dst == (0x5fd00 if hud else 0x56800)
+            assert n == (768 if hud else 152*64) and src == 0x8340000+152*64*hud
+            assert dst == (0x5fd00 if hud else 0x55a00)
             self.pinned.append(j)
         elif j == s['fontJob']:
             assert (src, dst, n) == (0x8000000, 0x58000, 64*64)
@@ -280,18 +287,31 @@ class Ram(list):
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['underJob']:
-            assert n == 64 and dst == 0x9e80 and 0x40000 <= src < 0x56800 and src % 64 == 0
+            assert n == 64 and dst == 0x9e80 and 0x40000 <= src < 0x55a00 and src % 64 == 0
         if j == s['sceneJob']:
-            assert n == 64 and src == 0x9e80 and dst == 0x55800+64*self[s['sceneSlot']]
-            assert dst < 0x56800
+            assert n == 64 and src == 0x9e80 and dst == 0x54800+64*self[s['sceneSlot']]
+            assert dst < 0x55a00
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
             assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, pickups, dynamic)), hex(src)
-            self.high_copy |= 0x50000 <= src < 0x56800
+            self.high_copy |= 0x50000 <= src < 0x55a00
         self[dst:dst+n] = self[src:src+n]
 
 
-startup = boot(files, s)
+def quick_start():
+    from verify_loader import StartupRam, SLOTS, install_level
+    ram = StartupRam()
+    prg = files['CATWALK'][2:]
+    ram[0x2001:0x2001+len(prg)] = prg
+    for name,(attic,chip,_) in SLOTS.items():
+        raw = files[name]
+        ram.attic.update(enumerate(raw,attic))
+        if chip:
+            ram[chip:chip+len(raw)] = raw
+    install_level(ram,files,s)
+    return ram
+
+startup = quick_start() if '--quick' in sys.argv else boot(files, s)
 m = Ram(startup)
 cpu = MPU(memory=m)
 
@@ -344,7 +364,7 @@ def check_cache():
     """Only newly exposed cells may trigger DMA during normal scrolling."""
     x, y, _, _ = displayed()
     left, top = x//8, y//8
-    width, height = min(41, 512-left), min(25, 95-top)
+    width, height = min(41, 1024-left), min(25, 95-top)
     previous = m.last_rect
     if previous != (left, top) or m.indexed:
         visible = {(u, v) for u in range(left, left+width)
@@ -359,7 +379,7 @@ def check_cache():
         # before retiring each incoming cell.
         assert len(m.loaded) == len(m.indexed)
         for (u, v), (slot, word) in zip(m.indexed, m.loaded):
-            assert (slot, word) == (32*(u % CACHE_COLS)+v % 32, map_words[v*512+u]), (
+            assert (slot, word) == (32*(u % CACHE_COLS)+v % 32, map_words[v*1024+u]), (
                 u, v, slot, hex(word))
             addr = 0x40000+64*slot
             assert bytes(m[addr:addr+64]) == pixels[word]
@@ -376,7 +396,7 @@ def check_cache():
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
-    assert bytes(m[0x56800:0x57c00]+m[0x5fd00:0x60000]) == files['LOOT']
+    assert bytes(m[0x55a00:0x58000]+m[0x5fd00:0x60000]) == files['LOOT']
     assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
 
 
@@ -407,14 +427,11 @@ def expected_hud():
     assert get('currentLevel') == level
     state = get('state')
     if state == 0:
-        choice = '*1   2' if level == 1 else ' 1  *2'
-        title = f' AMI HEIMWEG  Lvl. {choice}  FEUER START  '
+        title = '   AMI HEIMWEG    *    FEUER START      '
         assert len(title) == 40
         return tuple(hud_words[c] for c in title)
     points = value16('points')
-    if state == 5:
-        line = f' Lvl.1 ZIEL *{points:05d}   WEITER ZU Lvl.2    '
-    elif state in (2, 3):
+    if state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
         line = f' {result:10} *{points:05d} FEUER ZUM TITEL      '
     else:
@@ -456,7 +473,7 @@ def check_hud():
         # then cover the old line buffer with solid sky below the text.
         second = tail*64 - 8*fy
         actual = bytes(m[text*64:start+64] + m[second:second+64])
-        source = files['LOOT'][80*64:] if icon else tiles
+        source = files['LOOT'][152*64:] if icon else tiles
         index = 0 if text == 0x1601 else text-lo//64
         expected = source[index*64:(index+1)*64] + bytes([1])*(64-8*fy)
         assert actual == expected, ('HUD seam', col, fy)
@@ -569,7 +586,8 @@ def check_cutouts():
     # dark eye inside the fish and actual holes through to the skyline.
     offset = masked = sky_pixels = 0
     # Check the three reward tiers against a fixed world reference.
-    placed = LEVEL1
+    placed = [ (n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
+               for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b] ]
     for slots, art, key in ITEM_SHAPES:
         for slot in slots:
             x, y = coord('fishX', slot), coord('fishY', slot)
@@ -581,7 +599,7 @@ def check_cutouts():
                 contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
-                    assert art[index] != key and street.getpixel((x+col, floor)) in ((9,) if slot in (16, 20) else (8, 9)), slot
+                    assert art[index] != key and street.getpixel((x+col, floor)) in ((9,) if slot in (31, 35, 39, 43) else (8, 9)), slot
             for i, pixel in enumerate(art):
                 tile, p = divmod(i, 64)
                 bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
@@ -590,9 +608,9 @@ def check_cutouts():
                 offset += 1
                 masked += pixel == key
                 sky_pixels += pixel == key and bg == 0
-    assert offset == 72*64 and 0 < sky_pixels < masked
-    assert all(any(files['LOOT'][i:i+64]) for i in range(offset, 80*64, 64))
-    print(f'18 grounded fish and yarn, 23 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+    assert offset == 144*64 and 0 < sky_pixels < masked
+    assert all(any(files['LOOT'][i:i+64]) for i in range(offset, 152*64, 64))
+    print(f'36 grounded fish and yarn, 46 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
 check_cutouts()
@@ -640,13 +658,14 @@ def backdrop_rows(left, top):
     return image
 
 
-print('49,152 world cells decoded, 2h1 art for Ami, rats, sky and town preserved')
+print('98,304 world cells decoded, 2h1 art for Ami, rats, sky and town preserved')
 
 
 def pot_rrb(image=None):
     """Check all three words, including clipped rows and the wrapped HUD."""
     left, top, _, _ = displayed()
     centres = [x+o for x in (240, 680, 1448, 1912) for o in (0, 2048)]
+    centres += [x+4096 for x in centres]
     site = min(range(len(centres)), key=lambda i: abs(centres[i]-left-160))
     phase = get('potPhase') if get('dangerIndex') == site else 0
     broken = phase == 48 or (not phase and get('spent', site))
@@ -821,14 +840,13 @@ def check_pal_rasters(fy):
 
 def test_hud_edge():
     # The taller neighbour puts a window in cache cell (132,31).
-    # Also seed the old cell before the font to guard against seam leaks.
+    # The last ladder cell now directly precedes the guarded font.
     slot = 0x40000 + ((132 % CACHE_COLS)*32 + 31)*64
     pane = street.crop((1056, 248, 1064, 256)).tobytes()
     assert pane[-8:] == bytes([18])*7 + bytes([1])
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
-    m[0x57fc0:0x58000] = pane
-    for state in range(6):
+    for state in range(5):
         setup(1168, 1024, 56)
         set_word('feet', 192)
         m[s['state']] = state
@@ -840,7 +858,7 @@ def test_hud_edge():
         for fy in range(8):
             set_word('cameraY', 56+fy)
             call('render')
-            assert bytes(m[slot:slot+64]) == bytes(m[0x57fc0:0x58000]) == pane
+            assert bytes(m[slot:slot+64]) == pane
             assert get('fineY') == fy
             check_pal_rasters(fy)
             check_hud()
@@ -876,7 +894,7 @@ def test_hud_edge():
     game_start()
     frame(239, 255)
     assert m.tile_count == 41*24, 'Title-to-play reloaded the viewport'
-    print('Six HUDs, scores through 65535, eight offsets and warm starts OK')
+    print('Five HUDs, scores through 65535, eight offsets and warm starts OK')
 
 
 def test_fire2():
@@ -1227,7 +1245,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d8-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d9-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1258,7 +1276,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d8-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d9-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1306,9 +1324,10 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d8-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d9-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
-    for i, cx in enumerate(x+o for x in (240, 680, 1448, 1912) for o in (0, 2048)):
+    from verify_pots import DANGER
+    for i, cx in enumerate(DANGER):
         for spent in (0, 1):
             m[s['spent']+i] = spent
             call('resetFalls')
@@ -1327,7 +1346,7 @@ def test_animation(preview):
                 call('streetTokens')
                 call('drawDangerRRB')
                 pot_rrb()
-    print('Sixteen rat poses, actual FCM pixels, all eight hazard sites and clipped guards OK')
+    print('Sixteen rat poses, actual FCM pixels, all sixteen hazard sites and clipped guards OK')
 
 
 def street_trip(preview):
@@ -1391,18 +1410,18 @@ def street_trip(preview):
             assert set(range(38)) <= phases and 48 in phases and get('hp') == 8, phases
         elif mode == 'biscuit':
             assert phases == set(range(12)) and dust == set(range(7)), (phases, dust)
-            assert not get('covered') and not get('got', 10)
+            assert not get('covered') and not get('got', 20)
             assert not get('looking') and value16('feet') == 448
         else:
             assert phases == set(range(11)) and value16('worldX') > 1400
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d8-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d9-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d8-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d9-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d8.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d9.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1449,14 +1468,14 @@ def pot_trip():
                 v = y-16+j//24
                 off = (v//8-y0//8)*STRIDE+FG+2*(x//8-x0//8)
                 word = m.word(SCREEN+off)
-                if 0x15a0 <= word < 0x15e8:
+                if 0x1568 <= word < 0x15f8:
                     assert not airborne
                     continue
                 assert m[word*64+v%8*8+x%8] == ink, (i, t, x, v, word)
             if t and not phase:
                 break
         assert not get('covered', i) and not phase
-    print('All twelve pots, falling pixels, landing heights, shards and screen words OK')
+    print('All 24 pots, falling pixels, landing heights, shards and screen words OK')
 
 
 if '--pots' in sys.argv:
@@ -1477,15 +1496,15 @@ def ambience_trip():
     game_start()
     frame(239, 255)
     clocks, flight = set(), []
-    for f in range(360):
+    for f in range(454):
         t = 4*(f//5)+min(3, f % 5)
         frame(255-route_keys(t), 255)
         clocks.add(get('birdTime'))
         assert not get('birdTime', 1)
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
-    assert clocks == set(range(69)) and get('hp') == 9
-    flight[0].save('stage4d8-pigeons.gif', save_all=True, append_images=flight[1:],
+    assert clocks == set(range(145)) and get('hp') == 9
+    flight[0].save('stage4d9-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1495,9 +1514,9 @@ def ambience_trip():
         call('startleBirds')
         assert not value16('birdTime')
         set_word('feet', GROUND)
-        for i in range(80):
+        for i in range(160):
             call('startleBirds')
-        assert get('birdTime', half) == 68 and not get('birdTime', 1-half)
+        assert get('birdTime', 4*half) == 144 and not get('birdTime', 1-half)
     panels = []
     for x, left, top, feet in ((48, 0, 568, 744), (1042, 816, 568, 744),
                                (1168, 1064, 568, 696), (1384, 1184, 432, 528)):
@@ -1518,7 +1537,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d8-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d9-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 
@@ -2215,31 +2234,4 @@ if '--preview-2f1' in sys.argv:
     preview_ami()
 
 
-# Switch from a populated title screen. Preserve the active cache and all
-# patched operands across the KERNAL model, just as on a warm level load.
-m[0xd613], m[0xd012] = 0xff, 248
-call('exit_to_basic')
-first_view = street.crop((0, BOTTOM+8, 320, HEIGHT))
-level = 2
-files = assets(level)
-tiles, map_words, pixels, street = street_reference(files, Path('gen/level2'))
-assert ImageChops.difference(first_view, street.crop((0, BOTTOM+8, 320, HEIGHT))).getbbox()
-startup[:] = m
-m = Ram(boot(files, s, warm=startup, level=level), cold=False)
-cpu = MPU(memory=m)
-game_start()
-assert coord('fishX', 0) == 88 and coord('fishY', 0) == 688
-assert rat_x(0) == 132 and get('foeKind', 4) == 1
-frame(239, 255)
-assert get('state') == 1 and m.tile_count == 41*24
-compare()
-if '--preview' in sys.argv:
-    colour(snap(render=False)).resize((960, 600), Image.Resampling.NEAREST).save('Heimweg2.png')
-for slot in ITEMS:
-    x, y = coord('fishX', slot), coord('fishY', slot)
-    left = min(RIGHT, max(0, x-144))
-    top = min(BOTTOM, max(0, y-80))
-    setup(left+148, left, top)
-    set_word('feet', top+144)
-    compare()
-print('Level 2 warm load, 49,152 cells, title and play HUD, actors and all 23 cutouts OK')
+print('Continuous street verified')

@@ -2,21 +2,19 @@
 // Ami - Heimweg. Native MEGA65 PAL
 #import "../build/gen/stage2.inc"
 .const ATLAS = $40000
-.const CACHE_COLS = 43
+.const CACHE_COLS = 41
 .const FONT = $58000
-// The 43-column cache ends at $557ff. The next 64 cells hold
+// The 41-column cache ends at $547ff. The next 72 cells hold
 // transient ambience composites, then come the pickup cells.
 .const LOOT_SOURCE = $8340000
-.const LOOT = $56800
-.const LOOT_BYTES = 80*64        // 72 pickup cells and eight fire-escape glyphs
+.const LOOT = $55a00
+.const LOOT_BYTES = 152*64       // 144 pickup cells and eight fire-escape glyphs
 .const ICONS = $5fd00
 .const ICON_BYTES = 12*64   // Two sky cells, then five icon/guard pairs.
 .const START_LIVES = 3
 .const ENERGY = 9
 .const RETRY = 4
-.const NEXT_LEVEL = 5
-.const NEXT_FRAMES = 125        // 2.5 seconds on PAL
-.const PICKUPS = 24             // 23 items and one reserved flag
+.const PICKUPS = 48             // 46 items and two reserved flags
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
@@ -52,7 +50,7 @@
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
 .const CAMERA_MAX = CW_COLS*8-320
 .const FONT_HI = FONT >> 14
-.if (CW_ROOMS != 8 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
+.if (CW_ROOMS != 16 || CW_COLS != 1024 || CW_ROWS != 96 || CW_LEN_MAP != 24*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (SCREEN+PAGE_BYTES > $7000 || COLLISION+CW_LEN_COL > PAGE || SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
 .if (PITCH != 192 || PAGE-SCREEN != $4500 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
@@ -66,24 +64,11 @@ end: .word 0
 start:
  // KERNAL disk access must finish before the game takes over IRQs and the CIA.
  cld
- lda #0                      // RUN after X or a failed switch always starts fresh
+ lda #0                      // RUN after X or a failed load always starts fresh
  sta state
  jsr load_stage2
  bcc game_start
  rts
-// The WZ ring overwrites SCREEN. Keep the VIC on a separate page
-// and return only the CIA and zero page to the KERNAL during I/O.
-switch_level:
- jsr showLoading
- jsr restoreIO
- jsr load_level
- bcc !loaded+
- rts                           // Failure already restored BASIC for the error.
-!loaded:
- sei
- cld
- jsr exit_drain
- jmp setupDisplay              // Keep the original BASIC snapshot for X.
 game_start:
  sei
  cld
@@ -239,35 +224,15 @@ loop:
  beq !+
  jsr returnTitle
 !:
- lda requestedLevel
- cmp currentLevel
- beq !+
- jmp switch_level
-!:
  lda $dc00
  eor #255
  and #31
  sta keys
- lda state
- bne !+
- jsr selectWithStick
- bcc !+
- jmp switch_level
-!:
  lda $d419
  jsr potMask
  eor potIdle
  ora keys
  sta keys
- // A control held through the automatic load must be released once.
- // Other buttons are immediately available, even if right stays down.
- lda blockedKeys
- beq !+
- and keys
- sta blockedKeys
- eor keys
- sta keys
-!:
  jsr palFrame
  jsr render
  lda resumeDisplay
@@ -279,34 +244,7 @@ loop:
  lda #0
  sta resumeDisplay
  jmp loop
-// Only a fresh horizontal direction on the title selects a file.
-// Ignore diagonals and let fire start the displayed level.
-selectWithStick:
- lda keys
- and last
- bne !idle+
- lda keys
- ldx #1
- cmp #4
- beq !choose+
- inx
- cmp #8
- bne !idle+
-!choose:
- cpx currentLevel
- beq !idle+
- stx requestedLevel
- sec
- rts
-!idle:
- clc
- rts
-
-// M during play or a retry, or fire after an ending. Reuse the
-// resident level and blank the screen while the viewport is rebuilt.
 returnTitle:
- lda currentLevel             // M can also cancel the pending switch
- sta requestedLevel
  lda #0
  sta $d011
  lda #$1b
@@ -316,33 +254,13 @@ returnTitle:
  sta menuRequest
  sta edge
 beginRound:
- // The PRG survives the KERNAL calls. Only the automatic switch leaves
- // state at NEXT_LEVEL. Direct selection and returnTitle start a new run.
- lda state
- cmp #NEXT_LEVEL
- beq !carry+
  jsr reset
  lda #28
  sta last
  lda #0
- sta blockedKeys
  sta state
  rts
-!carry:
- lda hp
- pha
- jsr resetLevel
- pla
- sta hp
- lda #63
- sta blockedKeys
- lda #0
- sta last
- rts
 menuRequest: .byte 0
-blockedKeys: .byte 0
-nextDelay: .byte 0
-
 // Lives and points belong to the run. The clock, items and basket
 // belong to a level. A retry enters spawn below and keeps both sets.
 reset:
@@ -354,7 +272,6 @@ reset:
 resetLevel:
  jsr startClock
  lda #0
- sta nextDelay
  sta room
  sta score
  sta treats
@@ -373,8 +290,11 @@ spawn:
  lda #0
  sta hurt
  sta napTicks
- sta birdTime
- sta birdTime+1
+ ldx #15
+!birds:
+ sta birdTime,x
+ dex
+ bpl !birds-
  sta face
  sta vy
  sta landing
@@ -437,19 +357,6 @@ spawn:
 
 tick:
  lda state
- cmp #NEXT_LEVEL
- bne !normal+
- // Menu ticks run every PAL frame. Leave disk I/O to the top-level
- // loop so a failed load can still return on the original SYS stack.
- lda #0
- sta edge
- dec nextDelay
- bne !wait+
- lda #2
- sta requestedLevel
-!wait:
- rts
-!normal:
  // A retry only responds to a fresh press. Consume other input without
  // advancing the patrols, animation or camera while the prompt is up.
  cmp #RETRY
@@ -668,27 +575,19 @@ readMsg:
  bpl readMsg
  lda state
  bne !round+
- jsr drawTitle
  jmp !wrapStart+
 !round:
  cmp #1
  beq !playing+
  cmp #RETRY
  beq !retry+
- cmp #NEXT_LEVEL
- bne !result+
- inc HUD+5                   // v and l in both level labels
- inc HUD+7
- inc HUD+65
- inc HUD+67
-!result:
- ldy #26                     // Level complete, win or loss
+ ldy #26                     // Win or loss
  jsr drawPoints
  jmp !wrapStart+
 !playing:
  inc HUD+33                  // v and l in Lvl. use the icon bank
  inc HUD+35
- ldx currentLevel
+ ldx #1
  lda msg4,x
  sta HUD+38
  ldx hp
@@ -957,27 +856,33 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v2 binds maps and patrol IDs to the shared library.
-.const LEVEL_SLOTS = 5
+// CWLV v3 binds maps and patrol IDs to the shared library.
+.const LEVEL_SLOTS = 8
 .const LEVEL_ENTRY = 7
-.const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 171 + 16 + 2
-levelHeader:    .fill 16,0
-levelDirectory: .fill LEVEL_SLOTS*LEVEL_ENTRY,0
-levelLibrary:   .fill 4,0
-levelRecords:   .fill 171,0
-patrolIDs:      .fill 16,0
-levelSum:       .word 0
-patrolData:     .fill 160,0
+.const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 342 + 32 + 2
+// The WZ ring ends at $99ff. The directory begins immediately
+// after the chip collision rows and stays intact across retries.
+.label levelHeader = $9a30
+.label levelDirectory = levelHeader+16
+.label levelLibrary = levelDirectory+LEVEL_SLOTS*LEVEL_ENTRY
+.label levelRecords = levelLibrary+4
+.label patrolIDs = levelRecords+342
+.label levelSum = patrolIDs+32
+.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > $9c00) { .error "Header buffer overlap" }
+patrolData: .fill 320,0
+.label afterProfiles = *
+*=$20a4 "Trusted profiles"
 #import "../build/gen/library.asm"
+.if (* > $2100) { .error "Profiles overlap SYS" }
+*=afterProfiles "Game data and loader"
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
 #import "ambience.asm"
 #import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
-#import "loading.asm"
-msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg,<nextMsg
-msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg,>nextMsg
+msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg
+msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg
 // Both poses stay resident after loading. Read the non-empty band directly.
 .const RAT_PIXELS = $8000+24*CW_RAT_TOP
 .if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
@@ -1006,7 +911,7 @@ subSecond: .byte 0
 // populate them before the first rendered frame, including a warm RUN.
 .label got = $be00
 .label rested = got + PICKUPS
-.label rats = $be20           // Keep the existing arrays after the single save byte.
+.label rats = $be40           // Keep the existing arrays after the single save byte.
 .label ratHi = rats + 2*CW_ROOMS
 .label dir = ratHi + 2*CW_ROOMS
 .label foePhase = dir + 2*CW_ROOMS

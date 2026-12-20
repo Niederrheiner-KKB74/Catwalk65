@@ -15,10 +15,11 @@ def stamp(d, x, y, *rows):
 
 def pigeon(d, t):
     # Perch at y=724. A short push-off gives way to a climbing flight.
-    if t == 31:
-        return
+    sill = t == 31
+    if sill:
+        t = 0
     x = 4*t
-    y = 320-4*t-8*max(0, t-6)
+    y = 320+4*sill-4*t-8*max(0, t-6)
     if not t:
         stamp(d, x, y, '.........####', '........#vllp#', '........#gw#lyy',
               '........#ggdp#', '....#####dgdp#', '...#llwlvlvvp#',
@@ -165,21 +166,31 @@ def generate(out, prefix):
     print(f'Ambience: {len(frames)} frames, {len(tiles)} glyphs, {len(data)} bytes including FOES')
     assert len(data) < 65536
     (out/'foes.bin').write_bytes(data)
-    sites = []
+    sites, flocks = [], []
+    pots = [(cx+offset,y,landing) for offset in (0,4096) for cx,y,landing in POTS]
+    dangers = [x+offset for offset in (0,4096) for x in DANGER]
 
     def site(kind, x, y, delay=0, rate=2, level=0):
+        if level and level != 1+origin//4096:
+            return
         first, mask = directory[kind]
+        if kind == pigeon:
+            mask = len(flocks)-1
         u = (origin+x)//8
         assert not (x | y) & 7
-        sites.append((u & 255, u >> 8, y//8, first, mask, delay, rate, level))
+        sites.append((u & 255, u >> 8, y//8, first, mask, delay, rate))
 
     origin = 0
-    for cx, y, landing in POTS:
+    for cx, y, landing in pots:
         site(clay, cx-16, y-16, (landing-y)//4, 128)
-    for half in (0, 1):
+    for half in range(4):
         origin = 2048*half
-        for x, delay in ((472, 0), (496, 6)):
+        flocks.append((origin+408,600))
+        for x, delay in ((472, 8), (496, 20)):
             site(pigeon, x, 392, delay, 0)
+        for x, feet in ((1056,584), (1352,464), (1544,584)):
+            flocks.append((origin+x-76,feet-112))
+            site(pigeon, x, feet-336, 6, 0)
         for x, w in ((288, 32), (736, 48), (1824, 32)):
             for u in (x, x+w-16):
                 site(signal, u, 680, x//32, 3, 2 if x == 1824 else 0)
@@ -191,42 +202,55 @@ def generate(out, prefix):
             site(resident, cx-24, y, delay+half, 4)
         for level in (1, 2):
             for cx, idx in ((104, 0), (1136, 3)):
-                if SHOPS[level][6*half+idx] in ('BACKSTUBE', 'CAFE'):
+                if SHOPS[level][6*(half%2)+idx] in ('BACKSTUBE', 'CAFE'):
                     site(steam, cx-8, 664, 2*idx, 2, level)
             for x, idx in ((80, 0), (896, 2), (1104, 3)):
-                if SHOPS[level][6*half+idx] in ('BLUMEN', 'GARTEN'):
+                if SHOPS[level][6*(half%2)+idx] in ('BLUMEN', 'GARTEN'):
                     site(butterfly, x, 656, half*6, 2, level)
-    # Bound the number of transient cells even if all effects reach
-    # their largest frame together. Ignore vertical clipping for safety.
+    # Bound every 41-column viewport, including the district boundary.
+    # Only one pot can be moving, so add its extra cost once.
     assert 0 < len(sites) <= 128 and len(frames) <= 256
-    for level in (1, 2):
-        peak = [0]*472
-        for lo, hi, y, first, mask, delay, rate, target in sites:
-            if target not in (0, level):
-                continue
-            group = frames[first:first+mask+1]
-            width = max(max(row[1:row[0]:4], default=0) for row in group)
-            height = max(max(row[2:row[0]:4], default=0) for row in group)
-            assert width <= 32 and height <= 41 and (rate <= 7 or rate == 128)
-            x = hi*256+lo
-            for left in range(max(0, x-40), min(len(peak), x+width+1)):
-                peak[left] += max(row[0]//4 for row in group)
-        print(f'Level {level} ambience upper bound: {max(peak)} of 64 cells')
-        assert max(peak) <= 64
-    names = ('X', 'High', 'Y', 'First', 'Mask', 'Delay', 'Rate', 'Level')
+    peak = [[0]*985 for _ in range(72)]
+    extra = 0
+    for lo, hi, y, first, mask, delay, rate in sites:
+        group = frames[first:first+(mask+1 if rate else 32)]
+        width = max(max(row[1:row[0]:4], default=0) for row in group)
+        height = max(max(row[2:row[0]:4], default=0) for row in group)
+        assert width <= 32 and height <= 41 and (rate <= 7 or rate == 128)
+        x = hi*256+lo
+        cost = max(row[0]//4 for row in group)
+        if rate == 128:
+            idle = max(row[0]//4 for row in group[:3])
+            extra = max(extra,cost-idle)
+            cost = idle
+        costs = {}
+        for left in range(max(0,x-40), min(len(peak[0]),x+width+1)):
+            costs[left] = cost if rate else max(
+                sum(0 <= x+dx-left <= 40 for dx in row[1:row[0]:4]) for row in group)
+        for top in range(max(0,y-25), min(len(peak),y+height+1+(delay//2 if rate == 128 else 0))):
+            for left in range(max(0,x-40), min(len(peak[top]),x+width+1)):
+                # Every stamp must fit the actual 41 by 25 view. Clay
+                # can land lower, account for it separately below.
+                peak[top][left] += costs[left]
+    peak = list(map(max, peak))
+    print(f'Street ambience upper bound: {max(peak)+extra} of 72 cells')
+    assert max(peak)+extra <= 72
+    names = ('X', 'High', 'Y', 'First', 'Mask', 'Delay', 'Rate')
     lines = [f'.const SCENE_COUNT = {len(sites)}']
     for name, values in zip(names, zip(*sites)):
         lines.append('scene'+name+': .byte '+','.join(map(str, values)))
-    lines.append(f'.const N_POTS = {len(POTS)}')
-    lines.append(f'.const N_DANGER = {len(DANGER)}')
+    lines.append(f'.const N_POTS = {len(pots)}')
+    lines.append(f'.const N_DANGER = {len(dangers)}')
 
     def table(name, values):
         lines.append(name+': .byte '+','.join(map(str, values)))
 
-    table('biscuitPot', TREATS[1]+TREATS[2])
-    for name, coords in (('pawX', [cx-12 for cx, _, _ in POTS]),
-                         ('pawY', [y-12 for _, y, _ in POTS]),
-                         ('hazard', [cx-68 for cx in DANGER])):
+    table('biscuitPot', TREATS[1]+tuple(i+len(POTS) for i in TREATS[2]))
+    for name, coords in (('pawX', [cx-12 for cx, _, _ in pots]),
+                         ('pawY', [y-12 for _, y, _ in pots]),
+                         ('hazard', [cx-68 for cx in dangers]),
+                         ('flockX', [x for x,y in flocks]),
+                         ('flockY', [y for x,y in flocks])):
         table(name, [v & 255 for v in coords])
         table(name+'Hi', [v >> 8 for v in coords])
     (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

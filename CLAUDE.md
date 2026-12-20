@@ -1,3 +1,12 @@
+# Stage 4d9 hardware test
+
+Stage 4d7 remains the hardware baseline. See docs/stage4d9.md and
+releases/stage4d9/README.md. The two districts are now a single CWLV v3
+street loaded at startup. Keep the 41-column cache and 72 temporary
+cells in sync. The first 24 scene entries are swattable pots. Before
+adding another mechanic, allow for the 33 bytes left below the screen
+and the 255-byte loader table. Preserve both directions at the basket.
+
 # Stage 4d8 hardware test
 
 Stage 4d7 is the hardware baseline. See docs/stage4d8.md.

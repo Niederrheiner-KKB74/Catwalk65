@@ -17,7 +17,7 @@ from verify_pace import view
 
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
-SECTION, GROUND, GOAL = 512, 744, 4048
+SECTION, GROUND, GOAL = 512, 744, 8144
 COLLISION = 0x8500
 
 
@@ -231,9 +231,8 @@ def verify():
     def rat_y(i):
         return get('ratY', i) + 256*get('ratYHi', i)
 
-    # Leave Ami at the start. The two balcony rats must still turn at
-    # both ends of their ledge. The crows stay on their perches.
-    elevated = (1, 5, 9, 13)
+    # Leave Ami at the start. All six western crows stay on their perches.
+    elevated = (1, 3, 5, 9, 11, 13)
     setup(0, patrols=True)
     assert tuple(i for i in range(16) if rat_y(i) < GROUND) == elevated
     visited = {i: set() for i in elevated}
@@ -242,16 +241,13 @@ def verify():
         for i in elevated:
             x, y = rat_x(i), rat_y(i)
             assert x//SECTION == i//2 and y % 8 == 0
-            assert all(rows[y//8][u//8] == LEDGE for u in range(x, x+24))
+            assert all(rows[y//8][u//8] in (LEDGE,SOLID) for u in range(x, x+24))
             visited[i].add(x)
     for i, seen in visited.items():
-        # The smaller ice cream table now ends before the planter.
-        base = (i//2)*SECTION
-        left, right = (base+392, base+464) if i in (1, 9) else (base+376, base+448)
-        expected = {(left+right-24)//2} if i in (1, 9) else set(range(left, right-23, 2))
+        expected = {rat_x(i)}
         assert seen == expected, (i, seen)
 
-    for i in elevated:
+    for i in (1,9):
         setup(0, patrols=True)
         x, y = rat_x(i), rat_y(i)
         for feet in (y-512, y-256, y-13, y-12, y, y+12, y+13, GROUND):
@@ -296,7 +292,7 @@ def verify():
         setup(GOAL-2, feet)
         tick(RIGHT)
         assert word('worldX') == (GOAL if feet == GROUND else GOAL-2)
-        assert get('state') == (5 if feet == GROUND else 1)
+        assert get('state') == (2 if feet == GROUND else 1)
     assert bytes(ram[terrain]) == collision
     print('Fish and heart door check full world heights, L1COL intact')
 

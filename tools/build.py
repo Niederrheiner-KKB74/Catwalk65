@@ -30,7 +30,7 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Only the CORE member descriptors and fixed CWLV v2 layout belong in
+# Only the CORE member descriptors and fixed CWLV v3 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
@@ -51,8 +51,8 @@ def blocks(size):
 def stage2_files(gen):
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {lv.ROOMS}', f'.const CW_ROWS = {lv.MAP_ROWS}',
-                 f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.HALF_MAP_BYTES}',
-                 f'.const CW_LEN_LOW = {lv.HALF_MAP_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
+                 f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.BAND_BYTES}',
+                 f'.const CW_LEN_LOW = {lv.BAND_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
                  f'.const CW_LEN_LOOT = {lv.LOOT_BYTES}']
     core = {}
     for name, source, suffix, size in CORE_FILES:
@@ -86,13 +86,14 @@ def stage2_files(gen):
     if tuple(core) != lv.CORE_MEMBERS:
         sys.exit('Invalid CORE member order')
     entries = [('CORE', b''.join(core.values()), d81.SEQ)]
+    lv.join_street(gen)
     library = lv.Library(gen)
     (gen/'library.asm').write_text(library.assembly(), encoding='ascii')
     print(f'{len(library.profiles)} shared patrol profiles, library ID {library.signature.hex()}')
     for level_id in lv.LEVEL_IDS:
         folder = gen if level_id == 1 else gen / f'level{level_id}'
         raw = {name: (folder / source).read_bytes() for name, source in lv.LEVEL_SOURCES.items()}
-        records = (folder / 'records.bin').read_bytes()
+        records = (folder / 'street_records.bin').read_bytes()
         try:
             payload = lv.encode_level(level_id, raw, records, library)
         except ValueError as exc:

@@ -86,7 +86,7 @@ def openings():
 # Keep the comparison route, but open at the florist in Level 2.
 SHOPS = {
     1: ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
-        'EIS', 'GARTEN', 'KUCHEN', 'BLUMEN', 'TEE', ''),
+        'EIS', 'GARTEN', 'KUCHEN', 'BLUMEN', 'TEE', 'PAPIER'),
     2: ('BLUMEN', 'BÜCHER', 'KUCHEN', 'BACKSTUBE', '', 'PAPIER',
         'EIS', 'GARTEN', 'CAFE', 'PAPIER', 'TEE', ''),
 }
@@ -167,7 +167,7 @@ for bays in STOREFRONTS:
             assert all(b <= l or a >= r for a, b, _, k in STRUCTURES if k == 'furniture')
 
 # The midpoint is Ami's saved X. The 48-pixel basket extends beyond her box.
-BED_X = WIDTH//2
+BED_X = WIDTH
 
 
 def patrols(level):
@@ -179,6 +179,10 @@ def patrols(level):
         kind = dog if n in kennels else rat
         start = 132 if level == 2 and kind == rat else 120
         yield x+start, x+50, x+144, GROUND, kind
+        if n in (1, 2, 5, 6):
+            perch = x + (400 if n in (1, 5) else 392)
+            yield perch, perch-16, perch+16, {1:472, 5:336, 2:584, 6:584}[n], crow
+            continue
         left, right = PERCHES[n % 4]
         assert (left, right, 696, 'furniture') in FEATURES[n]
         lo, hi = x+left, x+right-24
