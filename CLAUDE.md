@@ -1,13 +1,13 @@
-# Stage 4b test build
+# Stage 4b stable
 
-Stage 4a1 remains the confirmed baseline. Preserve both manual starts.
+Stage 4b (8d7475a) is the owner-confirmed hardware baseline. Preserve both manual starts.
 Only the first heart door carries points, hearts and lives into Level 2.
 Run verify_progression.py from build and the CPU and Xemu checks in
 docs/stage4b.md. Keep the disk mounted during both levels.
 
-# Stage 4a1 stable
+# Stage 4a1 stable (historical)
 
-Stage 4a1 (68b9a18) is the owner-confirmed hardware baseline.
+Stage 4a1 (68b9a18) was confirmed on a physical MEGA65.
 Keep all released files intact. Follow docs/stage4a1.md for menu controls
 and tests, including --stick-back, --menu2, --loss-title and --reselect.
 Both endings return to the title on a fresh fire press. Preserve the

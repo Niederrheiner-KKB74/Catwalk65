@@ -2,9 +2,10 @@
 
 [CATWALK65.D81](../releases/stage4b/CATWALK65.D81) | [Checksums](../releases/stage4b/SHA256SUMS) | [Memory map](memory_map.md)
 
-**Test build.** [Stage 4a1](stage4a1.md) remains the confirmed hardware
-baseline. These are the same two routes and shopfronts. This stage
-joins them into one run.
+**Stable.** The owner confirmed [8d7475a](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/8d7475ae26da2fdb541b6f9713716ba0cff5b5c6) on a physical MEGA65 on 2026-12-20.
+
+This stage joins the two [Stage 4a1](stage4a1.md) routes into one run.
+The owner observed the BASIC screen while LEVEL2 was loading.
 
 ## Playing both levels
 

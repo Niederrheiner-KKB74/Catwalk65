@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4b test build](releases/stage4b)** | [CATWALK65.D81](releases/stage4b/CATWALK65.D81) | [Level transition and hardware checklist](docs/stage4b.md)
+**[Stage 4b stable](releases/stage4b)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4b-stable/releases/stage4b/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/8d7475ae26da2fdb541b6f9713716ba0cff5b5c6) | [Level transition and hardware checklist](docs/stage4b.md)
 
 **[Stage 4a1 stable](releases/stage4a1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a1-stable/releases/stage4a1/CATWALK65.D81) | [Controls and hardware checklist](docs/stage4a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/68b9a18201ff5787b50f7f256b9118905cb0385e)
 
