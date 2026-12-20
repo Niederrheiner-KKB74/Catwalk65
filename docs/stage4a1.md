@@ -2,7 +2,8 @@
 
 [CATWALK65.D81](../releases/stage4a1/CATWALK65.D81) · [Checksums](../releases/stage4a1/SHA256SUMS) · [Memory map](memory_map.md)
 
-**Test build.** Stage 3j remains the owner-confirmed hardware baseline.
+**Stable.** The owner confirmed [68b9a18](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/68b9a18201ff5787b50f7f256b9118905cb0385e) on a physical MEGA65 on 2026-12-20.
+
 This revision keeps the two [Stage 4a](stage4a.md) test layouts and
 their shared platform geometry. It changes the opening storefront of
 Level 2 and the way players return to the title.
@@ -81,7 +82,7 @@ In addition to the Stage 4a checks, run each of these separately.
 | `--reselect` | Select 2, play, use M, select 1, lose three lives, return with fire, select 2 |
 | `--restart` | Reach home, return to title, then start with a second press |
 
-## Results for this test build
+## Test results
 
 A second build from a clean source copy reproduced the PRG and D81
 byte for byte. All 19 Xemu runs used that D81. The combined run read
@@ -92,4 +93,4 @@ in RAM. The keyboard and joystick round trips also passed independently.
 The other runs covered the title, starts in both levels, three jumps in
 Level 2, the M shortcut, game over and return, finishing and restarting,
 timeout, the midpoint save, dog and crow stuns and recovery, BASIC exit
-and a fresh RUN. Physical MEGA65 verification is still pending.
+and a fresh RUN.

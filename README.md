@@ -1,8 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4a1 test build](releases/stage4a1)** | [CATWALK65.D81](releases/stage4a1/CATWALK65.D81) | [Controls and hardware checklist](docs/stage4a1.md)
+**[Stage 4a1 stable](releases/stage4a1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a1-stable/releases/stage4a1/CATWALK65.D81) | [Controls and hardware checklist](docs/stage4a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/68b9a18201ff5787b50f7f256b9118905cb0385e)
 
-**[Stage 4a test build](releases/stage4a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a/releases/stage4a/CATWALK65.D81) | [Level selection and hardware checklist](docs/stage4a.md) | [Roadmap](docs/roadmap.md)
+**[Stage 4a test build](releases/stage4a)** | [Download CATWALK65.D81](releases/stage4a/CATWALK65.D81) | [Level selection and hardware checklist](docs/stage4a.md) | [Roadmap](docs/roadmap.md)
 
 **[Stage 3j stable](releases/stage3j)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3j/CATWALK65.D81) | [Game rules and hardware checklist](docs/stage3j.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3j-stable) | [Roadmap](docs/roadmap.md)
 
@@ -41,6 +41,8 @@ pavement or climb the awnings to the rooftops. The heart door at the
 far end opens with any number of collectibles.
 
 ## Stage 4a1 - Choose a level
+
+The owner confirmed Stage 4a1 on a physical MEGA65 on 2026-12-20.
 
 The gold star marks the active level. Press **1** or move left for
 **BACKSTUBE**, **2** or right for **BLUMEN**. Fire 1 starts the game.

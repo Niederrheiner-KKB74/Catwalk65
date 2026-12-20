@@ -1,9 +1,8 @@
 # Stage 4a — Two levels, one shared CORE
 
-[Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a/releases/stage4a/CATWALK65.D81) · [Checksums](../releases/stage4a/SHA256SUMS) · [Memory map](memory_map.md) · [Roadmap](roadmap.md)
+[Download CATWALK65.D81](../releases/stage4a/CATWALK65.D81) · [Checksums](../releases/stage4a/SHA256SUMS) · [Memory map](memory_map.md) · [Roadmap](roadmap.md)
 
-**Test build.** Physical MEGA65 confirmation is pending. [Stage 3j](stage3j.md)
-remains the hardware-confirmed baseline.
+**Historical test build.** The owner confirmed [Stage 4a1](stage4a1.md) on hardware.
 
 ## Try the switch
 

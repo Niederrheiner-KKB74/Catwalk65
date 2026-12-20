@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 3j](stage3j.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4a1](stage4a1.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -31,7 +31,7 @@ the two data files and the revised game rules.
 | Stage | Goal |
 |---|---|
 | [4a](stage4a.md) | Test build with two selectable CWLV v1 levels, validated gameplay records and one shared CORE |
-| [4a1](stage4a1.md) | Visible level selection, return to title and distinct hearts |
+| [4a1](stage4a1.md) | Visible level selection, return to title and distinct hearts. Confirmed on hardware |
 | 4b | Level transitions and carrying progress forward |
 | 4c | Shared graphics and enemy libraries |
 | 4d | Redesign the route, integrate platforms with buildings and test [flowerpots](stage3j-pots.md) |
