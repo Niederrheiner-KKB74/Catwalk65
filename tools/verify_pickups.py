@@ -16,15 +16,15 @@ KINDS = (0,)*10 + (1,)*5 + (2,)*8
 # to a search sector. Y is absolute at the top of the visible item.
 LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 112, 688), (4, 112, 688),
-    (0, 136, 432), (2, 112, 456), (4, 136, 432), (6, 112, 232), (7, 200, 176),
-    (0, 232, 512), (1, 328, 512), (2, 112, 568), (3, 200, 512),
-    (4, 208, 512), (5, 328, 512), (6, 112, 568), (7, 200, 512),
+    (0, 136, 480), (2, 112, 456), (4, 136, 480), (6, 208, 400), (7, 192, 400),
+    (0, 232, 512), (1, 304, 320), (2, 112, 568), (3, 192, 512),
+    (4, 208, 512), (5, 304, 320), (6, 112, 568), (7, 192, 512),
 ]
 LEVEL2 = [(n, 88, 688) for n in range(8)] + [
     (1, 200, 632), (5, 200, 632),
-    (0, 136, 432), (2, 120, 456), (4, 136, 432), (6, 120, 232), (7, 208, 176),
-    (0, 240, 512), (1, 328, 512), (2, 120, 568), (3, 208, 512),
-    (4, 216, 512), (5, 328, 512), (6, 120, 568), (7, 208, 512),
+    (0, 136, 480), (2, 120, 456), (4, 136, 480), (6, 216, 400), (7, 200, 400),
+    (0, 240, 512), (1, 304, 320), (2, 120, 568), (3, 200, 512),
+    (4, 216, 512), (5, 304, 320), (6, 120, 568), (7, 200, 512),
 ]
 
 def verify(level, slots):
@@ -224,10 +224,10 @@ def verify(level, slots):
             tick((RIGHT if goal > word('worldX') else LEFT) | SWAT*(t % 9 == 0))
         raise AssertionError((room, goal, word('worldX'), word('feet')))
 
-    def leap(x, y, kick=False):
+    def leap(x, y):
         walk(abs(x))
         for t in range(36):
-            tick((RIGHT if x > 0 else LEFT) | FIRE2*(t == 0 or kick and t == 10))
+            tick((RIGHT if x > 0 else LEFT) | FIRE2*(t == 0))
             if get('grounded'):
                 break
         assert get('grounded') and word('feet') == y, (room, x, y, word('worldX'), word('feet'))
@@ -251,19 +251,27 @@ def verify(level, slots):
             for _ in range(21):
                 tick()
             assert word('feet') == 448
-            walk(148)
+            walk(132)
+            walk(94)
+            for _ in range(16):
+                tick()
+            assert word('feet') == 496
+            walk(146)
         elif kind == 1:
-            leap(248, 528, kick=True)
-            leap(248, 480)
+            walk(248)
+            for i in range(90):
+                tick(RIGHT | FIRE2*(i in (0, 10, 27, 44, 61)))
+            assert word('feet') == 336
         elif kind == 2:
             walk(198)
-            for i, x in enumerate((-164, -84, 66, 162, 258, -276, -180)):
+            for i, x in enumerate((-164, -84, 66, 162)):
                 leap(x, 584-56*i)
                 if i == 2 and room == 2:
                     walk(120)
                     break
-            walk(114)
-            walk(72)  # Gap between the two upper stacks.
+            if room == 6:
+                walk(220)
+            walk(80)
             for _ in range(45):
                 tick()
             assert word('feet') == 696
@@ -276,7 +284,7 @@ def verify(level, slots):
             leap(240, 584)
             leap(312, 528)
         else:
-            for i, x in enumerate((248, -268, -172, 154, 250, 346, -364, -268)):
+            for i, x in enumerate((232, -248, -164, 154)):
                 leap(x, 584-56*i)
             walk(208)
         walk(min(512, GOAL-base))

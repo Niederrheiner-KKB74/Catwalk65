@@ -1,4 +1,4 @@
-"""Replay Stage 3a wall jumps on the assembled PRG and L1COL. Run in build/."""
+"""Replay Stage 4d1 wall jumps on the assembled PRG and L1COL. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, install_level, symbols
@@ -55,11 +55,30 @@ def verify():
         tick(LEFT, 11)
         assert word('worldX') == 56 and word('feet') == 630 and get('wallTime')
 
-    # Reach both new canopies with the stick still pointing into the
-    # wall during the kick. At tick 15 the stick regains control.
+    # Keep the original open-wall tests as a small synthetic fixture.
+    # This wall and its landing no longer stand in front of the bakery.
+    # Unshare the edited rows inside this isolated test CPU.
+    for row in range(29, 41):
+        entry = 0x8500+len(files['L1COL'])-48+row
+        src = 256*ram[entry]
+        ram[entry] = 0xa0+row-29
+        dst = ram[entry]*256
+        ram[dst:dst+256] = ram[src:src+256]
+
+    def patch(x, y, kind):
+        page = ram[0x8500+len(files['L1COL'])-48+y//16]
+        index = 256*page+x//16
+        shift = 4*((y//8) % 2)+2*((x//8) % 2)
+        ram[index] = (ram[index] & ~(3 << shift)) | (kind << shift)
+
+    for y in range(512, 648, 8):
+        for x in range(32, 56, 8):
+            patch(x, y, 2)
+    for x in range(88, 160, 8):
+        patch(x, 584, 1)
     for stop, step, into, away, jump, left, right in (
-            (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (760, -2, RIGHT, LEFT, UP, 688, 776)):
-        height = 696 if into == LEFT else 640
+            (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (56, 2, LEFT, RIGHT, UP, 88, 160)):
+        height = 696
         setup(stop+10*step, height)
         tick(into | jump)
         tick(into, 11)
@@ -133,23 +152,15 @@ def verify():
     tick(UP)
     tick(count=10)
     assert word('feet') == 678 and not get('wallTime')
-    assert bytes(ram[terrain]) == files['L1COL']
     print('Same-wall lock, non-wall surfaces and ordinary pavement jump OK')
 
-    from verify_route import route_keys
-    setup(0, 744)
-    for t in range(425):
-        tick(route_keys(t))
-        if t == 400:
-            assert get('lastWall') == LEFT
-    assert word('feet') == 528 and get('hp') == 9
-    assert get('grounded') and get('room') == 1
-    print('Second wall from spawn and all hearts OK')
-
+    # Clear the new reward balcony for this synthetic mid-air test.
+    for x in range(96, 192, 8):
+        patch(x, 496, 0)
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.
     for row in range(29, 35):
-        page = files['L1COL'][-48+row]
+        page = ram[0x8500+len(files['L1COL'])-48+row]
         ram[256*page+7] = 0x88
     setup(56, 548, airborne=True)
     tick(LEFT)
@@ -161,6 +172,26 @@ def verify():
     tick()
     assert word('worldX') == 94 and not get('grounded')
     print('Alternating between opposing walls without landing OK')
+
+    ram[terrain] = files['L1COL']
+    from verify_route import route_keys
+    for wait in (0, 10, 18):
+        setup(0, 744)
+        launches = []
+        for t in range(490+4*wait):
+            if t < 400:
+                tick(route_keys(t))
+            else:
+                jump = t in [400+wait+i*(17+wait) for i in range(4)]
+                tick(RIGHT | FIRE2*jump)
+                if jump:
+                    assert get('kickTicks') == 13
+                    launches.append(get('lastWall'))
+        assert launches == [LEFT, RIGHT, LEFT, RIGHT]
+        assert word('feet') == 336 and get('hp') == 9
+        assert get('grounded') and get('room') == 1 and not get('grip')
+    assert bytes(ram[terrain]) == files['L1COL']
+    print('Real alley from spawn, four alternating kicks to the terrace at three tempos OK')
 
 
 if __name__ == '__main__':

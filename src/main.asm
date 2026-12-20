@@ -568,6 +568,22 @@ play:
  jmp collect
 !:
  jsr tryJump
+ lda grip
+ beq !normal+
+ dec grip
+ lda keys
+ and #2
+ bne !release+
+ lda keys
+ and #$f3
+ eor #12
+ eor wallDir
+ sta keys
+ jmp !normal+
+!release:
+ lda #0
+ sta grip
+!normal:
  lda wallTime
  beq !+
  dec wallTime

@@ -4,7 +4,7 @@ All pieces are in world pixels. Keeping the furniture, shutters and
 roof courses aligned to 8-pixel cells lets different houses share tiles.
 """
 from PIL import ImageDraw
-from street_layout import SILLS
+from street_layout import SURFACES
 
 
 # Deep joints, shaded brick, face, sunlit edge.
@@ -552,20 +552,62 @@ def paint(world, n, x, w, ground, floors, style, title, home=False):
     d = Painter(world)
     y = ground-136*floors
     brickwork(d, x, y, w, ground-y, style)
-    roof(d, x, y, w, style, n % 3)
-    centres = [56, w-56] if w == 224 else [48, w//2, w-48]
+    if x % 2048 != 784:
+        roof(d, x, y, w, style, n % 3)
+    # Reserve the actual bays before placing any decorative windows.
+    bays = [(l, r, h, kind) for l, r, h, kind in SURFACES
+            if x <= l < r <= x+w and kind in ('sill', 'balcony', 'stairs')]
+    centres = list(range(48, w-39, 96))
     for story in range(floors-1):
         v = y+136*story
         cornice(d, x, v, w)
-        if w == 224 and story == 0:
-            ivy(d, x+w//2-16, v+13)
         for j, dx in enumerate(centres):
+            if any(l < x+dx+40 and r > x+dx-40 and v+24 < h+12 and
+                   v+120 > h-(80 if kind == 'sill' else 40)
+                   for l, r, h, kind in bays):
+                continue
             lit = (n+story+2*j) % 4 < 2
             garden = (n+story+j) % 3 == 0
             cat = lit and not garden and (n+story+j) % 5 == 2
             lamp = lit and not cat and not garden
-            if (x+dx, v+112) in SILLS:
-                garden = cat = lamp = False
             sash(d, x+dx-32, v+32, lit, garden, cat, story == 0 or n % 3 == 1, lamp)
     cornice(d, x, ground-136, w)
-    frontage(d, x, ground, w, home, title)
+    if w == 456:
+        frontage(d, x, ground, 240, False, 'CAFE')
+        frontage(d, x+240, ground, 216, False, 'TEE')
+    else:
+        frontage(d, x, ground, w, home, title)
+    for l, r, h, kind in bays:
+        if kind == 'sill':
+            if h == 584:
+                # The landing above has a door, leaving a short casement.
+                d.box(l, h-40, 64, 40, 1)
+                for u in (l+4, l+34):
+                    d.box(u, h-37, 26, 34, 25)
+                    d.box(u+2, h-35, 22, 30, 8)
+                    d.box(u+2, h-35, 22, 14, 9)
+                    d.box(u+12, h-35, 2, 30, 13)
+            else:
+                sash(d, l, h-80, True, False)
+        elif kind == 'balcony':
+            french_door(d, (l+r)//2-16, h)
+        else:
+            french_door(d, r-40, h)
+
+
+def french_door(draw, x, base):
+    """A recessed double door opening directly onto the ironwork."""
+    b = draw.box
+    y = base-40
+    b(x-4, y, 40, 4, 12)
+    b(x-4, y, 40, 2, 10)
+    b(x, y+4, 32, 36, 1)
+    for u in (x+2, x+17):
+        b(u, y+5, 13, 35, 25)
+        b(u+1, y+6, 11, 33, 13)
+        for v in (y+7, y+17):
+            b(u+2, v, 9, 9, 7)
+            b(u+2, v, 9, 5, 8)
+            b(u+2, v, 2, 9, 9)
+        b(u+2, y+28, 9, 9, 24)
+    b(x+12, y+26, 3, 2, 9)

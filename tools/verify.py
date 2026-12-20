@@ -1,4 +1,4 @@
-"""Run Stage 4d from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -13,7 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
-from verify_pace import awning_keys, trellis_keys, view, wall_keys
+from verify_pace import awning_keys, trellis_keys, view
 from verify_pickups import LEVEL1
 import verify_perf
 
@@ -28,7 +28,7 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2
 FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
 ITEMS = (*FISH, *BISCUITS, *YARN)
-FOE_POSES = 50
+FOE_POSES = 51
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
@@ -533,9 +533,9 @@ def check_cutouts():
     beds = released_street((root/'releases/stage3h/CATWALK65.D81').read_bytes())
     x, y = BASKET-12, GROUND-13
     area = (x, y, x+48, GROUND)
-    for old in range(244, WIDTH, SECTION):
-        rect = (old, y, old+20, GROUND)
-        assert pavement.crop(rect).tobytes() == street.crop(rect).tobytes()
+    # The 4d1 facades differ under the baskets. Compare only the
+    # original opaque pixels and reject copies at each former location.
+    ink = Image.new('L', (48, 13))
     # Recover the ink mask independently of the current level generator.
     # Combine the eight old sites to cover same-colour pavement pixels.
     expected = pavement.crop(area)
@@ -544,7 +544,14 @@ def check_cutouts():
         wicker = beds.crop(rect)
         mask = ImageChops.difference(pavement.crop(rect), wicker).point(alpha)
         expected.paste(wicker, (0, 0), mask)
-    assert expected.tobytes() == street.crop(area).tobytes()
+        ink = ImageChops.lighter(ink, mask)
+
+    def differs(rect):
+        return ImageChops.multiply(ImageChops.difference(
+            expected, street.crop(rect)), ink).getbbox()
+
+    assert ink.getbbox() and not differs(area)
+    assert all(differs((u, y, u+48, GROUND)) for u in range(244, WIDTH, SECTION))
     print('Single centre basket with approved wickerwork and old beds removed OK')
 
     # Read each packed pixel against the original masks, including the
@@ -568,7 +575,7 @@ def check_cutouts():
                     contacts = ()
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
-                    assert art[index] != key and street.getpixel((x+col, floor)) in (8, 9), slot
+                    assert art[index] != key and street.getpixel((x+col, floor)) in ((8, 10) if slot in (16, 20) else (8, 9)), slot
             for i, pixel in enumerate(art):
                 tile, p = divmod(i, 64)
                 bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
@@ -767,10 +774,10 @@ def check_pal_rasters(fy):
 
 
 def test_hud_edge():
-    # The orange awning (143,31) now lives inside the narrower cache.
+    # The orange chimney (132,31) now lives inside the narrower cache.
     # Also seed the old cell before the font to guard against seam leaks.
-    slot = 0x40000 + ((143 % CACHE_COLS)*32 + 31)*64
-    awning = street.crop((1144, 248, 1152, 256)).tobytes()
+    slot = 0x40000 + ((132 % CACHE_COLS)*32 + 31)*64
+    awning = street.crop((1056, 248, 1064, 256)).tobytes()
     assert awning[-8:] == bytes([24])*8
     m[0xd051] = 0xc0  # Inherit both NORRDEL and DBLRR set before RUN.
     game_start()
@@ -1182,43 +1189,31 @@ def wall_trip(preview, delay=0):
     """Use real PAL input samples, including active-low fire 2."""
     game_start()
     frame(239, 255)
-    frames, shown, detail = [], [], []
-    for f in range(1, 166):
-        t = (4*f+4)//5 - 1
-        # The longer route keeps left held through a complete grip cycle.
-        keys = wall_keys(t if t < 69 else max(68, t-delay), hold=4)
-        frame(255-(keys & 12), 0 if keys & 1 else 255)
-        pose_id = rrb()
-        if pose_id >= 84 and (not shown or shown[-1] != pose_id):
-            shown.append(pose_id)
-        if t == 49:
-            assert get('grounded') and value16('feet') == 696
-        if t == 67:
-            assert get('wallTime') and value16('worldX') == 56
-        if t == 69+delay:
-            assert get('lastWall') == 8 and get('vy') == 246
-        if preview:
-            # Keep all 50 PAL frames around contact for the slow replay.
-            if 71 <= f <= 120:
-                image = snap(render=False).crop((16, 48, 128, 132))
-                image = image.resize((560, 420), Image.Resampling.NEAREST)
-                image.putpalette(rgb)
-                detail.append(image)
-            if f % 2:
-                image = snap(render=False).crop((0, 40, 176, 184))
-                image = image.resize((528, 432), Image.Resampling.NEAREST)
-                image.putpalette(rgb)
-                frames.append(image)
-    assert get('grounded') and value16('feet') == 584 and get('hp') == 9
-    assert 88 <= value16('worldX')+12 < 160 and get('score') == get('got', 8)
-    grip = [92, 93, 94, 95, 96] if delay else [92, 93]
-    assert shown == grip + [89, 90, 91], shown
+    setup(760, 628, 560)
+    cpu.pc = s['loop']
+    set_word('feet', 640)
+    set_word('old', 640)
+    frames, shown = [], set()
+    for f in range(150):
+        t = 4*(f//5)+min(3, f % 5)
+        press = any(0 <= t-start < 4 for start in
+                    (0, 10+delay, 27+delay, 44+delay, 61+delay))
+        frame(255-8 if t < 99+delay else 255, 0 if press else 255)
+        shown.add(rrb())
+        if t == 9:
+            assert get('wallTime') and value16('worldX') == 760
+        if t in (10+delay, 27+delay, 44+delay, 61+delay):
+            assert get('lastWall') == (4 if t-delay in (10, 44) else 8)
+            assert get('vy') == 246
+        if preview and f % 2:
+            frames.append(colour(snap(False)))
+    assert get('grounded') and value16('feet') == 336 and get('hp') == 9
+    assert 784 <= value16('worldX') < 844
+    assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage3a1.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d1-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-        detail[0].save('stage3a1-slide.gif', save_all=True, append_images=detail[1:],
-                       duration=60, loop=0, optimize=True)
-    print(f'165 PAL frames through slide and kick to green canopy OK, poses {shown}')
+    print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
@@ -1232,7 +1227,7 @@ def street_trip(preview):
     wall_trip(False)
     wall_trip(False, delay=11)
     frames = []
-    for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 770)):
+    for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 810)):
         game_start()
         frame(239, 255)
         phases = set()
@@ -1269,14 +1264,14 @@ def street_trip(preview):
         elif mode == 'pot':
             assert set(range(38)) <= phases and 48 in phases and get('hp') == 8, phases
         elif mode == 'biscuit':
-            assert phases == set(range(12)) and get('got', 10)
+            assert phases == set(range(17)) and not get('covered') and not get('got', 10)
             assert not get('looking') and value16('feet') == 448
         else:
             assert phases == set(range(11)) and value16('worldX') > 1400
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        frames[0].save('stage4d.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d1.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.

@@ -4,13 +4,13 @@ from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
-HALF = 1079  # Includes the approach, rebound and second launch at the tall gate.
+HALF = 1107  # Includes the four alternating alley jumps.
 
 
 def route_keys(t, level=1):
     """One half of the street, indexed by simulation tick. No position edits."""
-    jumps = (22, 69, 106, 278, 325, 390, 400, 427, 586, 633, 682, 720)
-    jumps += (970,) if level == 1 else (845, 892, 947)
+    jumps = (22, 69, 106, 278, 325, 390, 400, 417, 434, 451, 614, 661, 710, 748)
+    jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
 
@@ -96,7 +96,7 @@ class Street:
             if get('state') != 1:
                 break
         assert get('state') == (5 if level == 1 else 2), (t, word('worldX'), word('feet'))
-        assert word('worldX') == 4048 and get('lives') == 3 and kicks == 2
+        assert word('worldX') == 4048 and get('lives') == 3 and kicks == 8
         assert self.word('escapeStep') == 0x0a0a and len(drops) >= 24
         assert bytes(self.ram[0x8500:0x8500+len(self.terrain)]) == self.terrain
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
@@ -106,13 +106,17 @@ class Street:
         get, word, tick = self.get, self.word, self.tick
         for half in range(2):
             origin = 2048*half
-            for n, stop in enumerate((264, 248, 320, 264)[:2+level]):
+            for n, stop in enumerate((264, 200, 320, 264)[:2+level]):
                 self.reset()
                 self.place(origin+512*n+stop-10, 744)
                 tick(RIGHT | DOWN, 10)
+                assert word('worldX') == origin+512*n+stop
                 tick(RIGHT | JUMP)
                 tick(RIGHT, 24)
-                assert word('worldX') == origin+512*n+stop
+                if n == 1:  # Step onto the works barrier, below the alley deck.
+                    assert word('worldX') <= origin+760 and word('feet') == 696
+                else:
+                    assert word('worldX') == origin+512*n+stop
             self.reset()
             self.place(origin+228, 640)
             tick(0, 36)
@@ -122,12 +126,35 @@ class Street:
             tick(0, 100)
             assert get('hp') == 8
             tick(LEFT, 50)
-            assert get('potPhase') == 0
+            assert get('spent', half) and not get('spent', 1-half)
+            self.call('spawn')
+            self.place(origin+228, 640)
+            tick(0, 68)
+            assert get('potPhase') == 0 and get('hp') == 9 and get('spent', half)
             self.reset()
             self.place(origin+228, 640)
             self.set('hurt', 64)
             tick(0, 55)
-            assert get('hp') == 9
+            assert get('hp') == 9 and get('spent', half)
+            # Walk out of the trigger page and return without dying.
+            self.place(origin+412, 640)
+            tick()
+            self.place(origin+228, 640)
+            tick(0, 72)
+            assert not get('potPhase') and get('hp') == 9
+            self.reset()
+            assert not word('spent')
+            self.place(origin+228, 640)
+            tick(0, 37)
+            assert get('spent', half) and get('potPhase') == 37
+            self.call('spawn')
+            assert get('spent', half) and not get('potPhase')
+            self.place(origin+108, 448)
+            tick(RIGHT | PAW)
+            assert get('rewardPhase') and get('covered', half)
+            self.call('spawn')
+            assert not get('covered', half) and get('covered', 1-half)
+            assert not get('got', 10+2*half) and not get('rewardPhase')
             for direction in (LEFT, RIGHT):
                 self.reset()
                 x = origin+(156 if direction == LEFT else 108)
@@ -138,9 +165,18 @@ class Street:
                 assert get('covered', half) and not get('treats')
                 tick(0, 12)
                 tick(PAW | direction)
-                assert not get('covered', half) and get('rewardPhase')
-                tick(direction, 10)
-                tick(0, 5)
+                assert get('covered', half) and get('rewardPhase') == 1
+                tick(0, 9)
+                assert get('covered', half) and not get('treats')
+                tick()
+                assert not get('covered', half) and get('rewardPhase') == 11
+                tick(0, 55)
+                assert not get('rewardPhase') and not get('treats')
+                self.call('spawn')
+                assert not get('covered', half)
+                self.place(origin+132, 496)
+                self.set('hp', 7)
+                tick()
                 assert get('treats') == 1 and get('hp') == 8 and word('points') == 300
                 assert not get('rewardPhase') and get('got', 10+2*half)
                 self.call('spawn')
@@ -161,13 +197,13 @@ class Street:
             self.reset()
             assert not word('escapeStep') and get('covered', half)
         # One uninterrupted survey from a roof. The clock keeps running.
-        self.place(212, 192)
+        self.place(804, 336)
         tick(DOWN, 100)
         assert word('cameraY') == 568 and get('looking') and word('timeLeft') < 300
         tick(RIGHT, 8)
-        assert word('worldX') == 212 and get('looking')
+        assert word('worldX') == 804 and get('looking')
         tick(0, 24)
-        assert word('worldX') == 212 and word('feet') == 192 and not get('looking')
+        assert word('worldX') == 804 and word('feet') == 336 and not get('looking')
         assert 32 <= word('feet')-word('cameraY') <= 108
         print('Street gates, warning, hit protection, facing, both biscuits, retries, escape and survey OK')
 

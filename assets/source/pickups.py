@@ -91,12 +91,12 @@ def layout(street, section, level=1):
         yarn_offsets = (6, 5, 3, 3, 3, 5, 3, 3)
     else:
         raise ValueError(f'No pickup layout for level {level}')
-    # Climb five to ten ledges to earn a biscuit. Yarn is always on the
+    # Two biscuits wait for impact below the sill. Yarn is on the
     # third or fourth ledge. Keep the first ball just beyond the opening HUD.
     biscuits = [on_ledge(n, shelf, 2 if level == 1 else 3, 16)
-                for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
-    biscuits[0], biscuits[2] = (136, 432), (2184, 432)
-    yarn = [on_ledge(n, 3 if n % 4 == 0 else 2+n%2, 1 if n % 4 == 1 else offset, 16) for n, offset in enumerate(yarn_offsets)]
+                for n, shelf in ((0, 4), (2, 4), (4, 4), (6, 5), (7, 5))]
+    biscuits[0], biscuits[2] = (136, 480), (2184, 480)
+    yarn = [on_ledge(n, 3 if n % 4 != 2 else 2, 1 if n % 4 == 1 else offset, 16) for n, offset in enumerate(yarn_offsets)]
     assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
     return fish + biscuits + yarn
 

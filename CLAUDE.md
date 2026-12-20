@@ -1,3 +1,10 @@
+# Stage 4d1 hardware test
+
+Stage 4d remains the hardware baseline. See docs/stage4d1.md. Update
+FRONTS, FEATURES, EDGES and their checks together. Moving an alley or
+pot also requires updating the assembly probes and both replay routes.
+Keep each release intact. The collision directory now ends at $9A2F.
+
 # Stage 4d stable
 
 Stage 4d (7511023) is the owner-confirmed hardware baseline. Keep the four files of each

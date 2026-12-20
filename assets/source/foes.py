@@ -193,6 +193,16 @@ def pot(warning=0):
     return p.pixels(False)
 
 
+def shards():
+    p = Cel()
+    p.put(2, 8, 'hg', '.g', 'o')
+    p.put(4, 12, '.gggo', 'orrooo', 'rrr')
+    p.put(10, 4, 'aw', 'aa')
+    p.put(16, 11, '..ghg', '.goo', 'ooo', 'rr')
+    p.put(19, 6, 'hh', 'g')
+    return p.pixels(False)
+
+
 if __name__ == '__main__':
     poses = [draw(i, left) for draw, count in ((dog, 8), (crow, 6))
              for left in (False, True) for i in range(count)]
@@ -202,4 +212,5 @@ if __name__ == '__main__':
                  for left in (False, True) for frame in range(4))
     assert len(set(poses)) == 47 and all(len(p) == 512 and not any(p[384:]) for p in poses)
     poses.extend(pot(i) for i in range(3))
+    poses.append(shards())
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

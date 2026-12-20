@@ -4,10 +4,12 @@ wallTime:  .byte 0
 wallDir:   .byte 0
 lastWall:  .byte 0
 kickTicks: .byte 0
+grip: .byte 0
 
 clearWall:
  lda #0
  sta wallTime
+ sta grip
  sta wallDir
  sta lastWall
  sta kickTicks
@@ -27,6 +29,7 @@ tryJump:
  sta lastWall
  lda #0
  sta wallTime
+ sta grip
  lda #14
  sta kickTicks
 !launch:
@@ -68,13 +71,36 @@ touchWall:
  cmp lastWall
  beq !done+
  sta wallDir
+ // Only the two inner edges provide a timed handhold. The automatic
+ // 14-tick kick covers the 24px crossing before the stick takes over.
+ lda wallTime
+ bne !refresh+
+ lda worldX+1
+ and #7
+ cmp #2
+ bne !refresh+
+ lda worldX
+ cmp #224
+ beq !grip+
+ cmp #248
+ bne !refresh+
+!grip:
+ lda #26
+ sta grip
+!refresh:
  lda #4
  sta wallTime
  // Hold into the wall for a controlled slide. Never interrupt ascent.
  lda vy
  bmi !press+
  beq !press+
+ lda grip
+ beq !slide+
+ lda #0
+ beq !save+
+!slide:
  lda #1
+!save:
  sta vy
 !press:
  jmp tryJump

@@ -1,8 +1,9 @@
-// Stage 4d. Two repetitions, 2048 pixels apart. One half is simulated
+// Stage 4d1. Two repetitions, 2048 pixels apart. One half is simulated
 // at a time. Both sites are well clear of the seam and the checkpoint.
 .if (COLLISION+CW_LEN_COL > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
 escapeStep: .byte 0,0
 potPhase: .byte 0              // 0 ready, 1..36 warning, 37..47 drop, 48 broken
+spent: .byte 0,0              // set on release, never cleared by spawn
 covered: .byte 1,1
 rewardPhase: .byte 0
 rewardDir: .byte 0
@@ -14,10 +15,21 @@ resetStreet:
  lda #0
  sta escapeStep
  sta escapeStep+1
+ sta spent
+ sta spent+1
+ sta rewardPhase
  lda #1
  sta covered
  sta covered+1
 resetFalls:
+ // A retry can interrupt the short fall (for example on timeout).
+ // Settle that pot offscreen, preserving the uncollected biscuit.
+ lda rewardPhase
+ beq !clear+
+ ldx halfIndex
+ lda #0
+ sta covered,x
+!clear:
  lda #0
  sta potPhase
  sta rewardPhase
@@ -81,10 +93,13 @@ streetActions:
  and #7
  beq !near+
  cmp #1
- bne resetFalls
+ bne !far+
  lda worldX
  cmp #80
- bcs resetFalls
+ bcc !danger+
+!far:
+ jmp resetFalls
+!danger:
  jmp fallingPot
 !near:
  jsr rewardPot
@@ -118,11 +133,22 @@ rewardPot:
  beq !swat+
  inc rewardPhase
  lda rewardPhase
- cmp #12
+ cmp #11
  bcc !move+
+ beq !impact+
+ cmp #17
+ bcc !done+
  lda #0
  sta rewardPhase
  rts
+!impact:
+ // The front edge of the balcony is 48px below the casement.
+ // Release its own pickup only on impact, then scatter shards.
+ ldx halfIndex
+ lda #0
+ sta covered,x
+ lda #76
+ jmp beep
 !move:
  lda rewardX
  clc
@@ -144,15 +170,13 @@ rewardPot:
  lda #136
  jsr swatObject
  bcc !done+
- lda #0
- sta covered,x
  inc rewardPhase
  lda #132
  sta rewardX
- lda #2
+ lda #1
  ldy face
  beq !right+
- lda #$fe
+ lda #$ff
 !right:
  sta rewardDir
  lda #54
@@ -165,24 +189,12 @@ fallingPot:
  beq !arm+
  cmp #48
  bne !active+
- // Rearm only outside the whole approach lane.
- lda worldX+1
- and #7
- bne !east+
- lda worldX
- cmp #144
- bcs !done+
- jmp !reset+
-!east:
- lda worldX
- cmp #56
- bcc !done+
-!reset:
- lda #0
- sta potPhase
 !done:
  rts
 !arm:
+ ldx halfIndex
+ lda spent,x
+ bne !done-
  // The full warning must be visible below the HUD. Allow approach
  // from the far side of the page, but never start above the window.
  lda cameraY
@@ -218,6 +230,10 @@ fallingPot:
  lda potPhase
  cmp #37
  bcc !done-
+ bne !fall+
+ ldx halfIndex
+ inc spent,x
+!fall:
  sec
  sbc #37
  tax
@@ -399,33 +415,48 @@ drawPots:
  lsr
  lsr
  tax
- lda covered,x
- bne !covered+
  ldy rewardPhase
+ bne !fall+
+ lda covered,x
  beq !danger+
- lda rewardX
- bne !reward+
-!covered:
- ldy #0
  lda #132
-!reward:
  sta actionX
+ jmp !height+
+!fall:
+ lda rewardX
+ sta actionX
+ cpy #11
+ bcc !height+
+ lda #<472
+ sta actionY
+ lda #50
+ bne !pose+
+!height:
  lda potFall,y
  clc
  adc #<424
  sta actionY
- lda #1
- sta actionY+1
- // The nearest actor using slot two is over 380 px away. His
- // 4x3 cell window and this pot can never be projected together.
- lda #$75
- sta base
  lda #47
+!pose:
+ ldy #1
+ sty actionY+1
+ // Reuse the distant actor's 4x3 cell window.
+ ldy #$75
+ sty base
  jsr drawPot
 !danger:
  lda potPhase
  cmp #48
  bcs !done+
+ cmp #37
+ bcs !active+
+ ldx actionPage
+ beq !first+
+ ldx #1
+!first:
+ ldy spent,x
+ bne !done+
+!active:
  ldx #0
  ldy #47
  cmp #37

@@ -1,4 +1,4 @@
-"""Draw both Stage 4d streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d1 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -9,9 +9,9 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 import pickups
-from street_layout import (BALCONIES, BED_X, OBSTACLES, STAND, GROUND,
-                           HEIGHT, HOUSES, SECTION, LANDINGS, SHOPS, STREET, TRELLISES,
-                           WALLS, SILLS, WIDTH, walls, collision_map, compact_collision, patrols)
+from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
+                           HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
+                           WIDTH, walls, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 
@@ -71,7 +71,7 @@ def tree(x):
 
 
 def alley(x, right, n):
-    # Ironwork, warm festoon bulbs and different silhouettes in each gap.
+    # Keep the gap clear for the works deck or folding fire escape.
     for u in range(x, right, 16):
         box(u, GROUND-56, 3, 56, 1)
         box(u+1, GROUND-60, 1, 48, 3)
@@ -79,6 +79,8 @@ def alley(x, right, n):
         box(u, GROUND-48, 16, 5, 1)
         box(u, GROUND-48, 16, 1, 11)
         box(u, GROUND-16, 16, 3, 1)
+    if x == right:
+        return
     if n % 3 != 1:
         for i in range(right-x):
             v = GROUND-264 + 4*i*(right-x-i)*24//((right-x)**2)
@@ -87,23 +89,7 @@ def alley(x, right, n):
                 box(x+i-1, v, 3, 5, 1)
                 box(x+i-2, v+4, 5, 5, [22, 8, 19, 21][i//16 % 4])
                 box(x+i-1, v+5, 2, 2, 9)
-    # A pier takes the place of an alley lamp.
-    for left, top, end, bottom in WALLS:
-        if x <= left and end <= right:
-            for y in (top+3, bottom-5):
-                box(end, y-2, right-end+3, 5, 1)
-                box(end, y-1, right-end+2, 1, 11)
-                box(right-2, y-3, 5, 7, 1)
-                box(right-1, y-1, 3, 3, 26)
-                sign = 1 if y < (top+bottom)//2 else -1
-                pen.line((end, y+sign*16, right-3, y+sign*2), 1, 3)
-                pen.line((end, y+sign*15, right-3, y+sign), 17)
-            return
-    centre = (x+right)//2
-    if n in (1, 3, 5, 7, 9):
-        tree(centre)
-    else:
-        lamp(centre)
+
 
 
 def pavement(x, puddle):
@@ -183,8 +169,6 @@ def jump_wall(x, top, right, bottom):
         box(x+2, y+1, w-6, 1, 9)
         box(x+3, y+4, w-6, 1, 11)
     for y in range(top+20, bottom-20, 40):
-        if top == 480 and y == 580:
-            continue
         box(x+4, y, 16, 16, 1)
         box(x+5, y+1, 14, 14, 23)
         box(x+6, y+2, 12, 12, 16)
@@ -392,33 +376,31 @@ def tables(out, level):
     (out/'hud.asm').write_text('\n'.join(lines)+'\n', encoding='ascii')
 
 
-def support(x, y, w):
-    """Hang alley platforms from wall anchors or brace them above the roof."""
-    if all(world.getpixel((u, y)) for u in (x+8, x+w//2, x+w-9)):
-        return
-    for px, direction in ((x+8, -1), (x+w-9, 1)):
-        if world.getpixel((px, y)):
-            continue
-        # Anchor only in masonry, never in festoon bulbs or foliage.
-        anchor = next(((u, v) for v in (y-40, y+40)
-                       for distance in range(8, 104, 8)
-                       for u in (px+direction*distance,)
-                       if any(a <= u < a+b for a, b, _, _ in HOUSES)
-                       and world.getpixel((u, v))), None)
-        if anchor:
-            u, v = anchor
-            pen.line((u, v, px, y+1), 1, 2)
-            pen.line((u, v, px, y+1), 11)
-            box(u-2, v-2, 5, 5, 1)
-            box(u-1, v-1, 3, 3, 23)
-            continue
-        foot = next((v for v in range(y+1, GROUND) if world.getpixel((px, v))), GROUND)
-        box(px-2, y, 5, foot-y, 1)
-        box(px-1, y, 1, foot-y, 17)
-        if foot-y >= 24:
-            box(px-4, foot-6, 9, 6, 1)
-            box(px-3, foot-6, 7, 1, 11)
-            pen.line((px, y+20, px-direction*18, y+2), 1, 3)
+def deck(x, y, width):
+    box(x, y, width, 8, 1)
+    for u in range(x, x+width, 8):
+        box(u, y, 8, 1, 9)
+        box(u, y+1, 8, 2, 11)
+        box(u+1, y+4, 6, 2, 17)
+        box(u+2, y+4, 1, 1, 10)
+
+
+def works(x, y, w):
+    # Timber shoring, warning chevrons and a cut through the pavement.
+    box(x, y, w, GROUND+24-y, 1)
+    for u in range(x, x+w, 8):
+        box(u+1, y, 7, GROUND-y, 13)
+        box(u+1, y, 2, GROUND-y, 25)
+        for v in range(y+8, GROUND-8, 32):
+            box(u, v, 8, 8, 1)
+            pen.line((u+1, v+6, u+6, v+1), 23, 3)
+        box(u, GROUND, 7, 4, 24)
+        box(u+2, GROUND+6, 5, 2, 13)
+    for u in (x+4, x+w-10):
+        box(u, y-9, 6, 9, 1)
+        box(u+1, y-8, 4, 6, 22)
+        box(u+2, y-7, 2, 3, 8)
+    deck(x, y, w)
 
 
 # The crescent is reserved for the HUD after the first nap in a street.
@@ -479,52 +461,66 @@ def draw_street(level):
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
             paint(base+OBSTACLES[n])
-        for i, (l, r, row) in enumerate(ledges):
-            x, y, w = base+l*8, row*8, (r-l)*8
-            if (x+w//2, y) in SILLS:
-                # The white rim and brass brackets distinguish walkable sills.
+        previous_y = None
+        for l, r, y, kind in FEATURES[n % 4]:
+            x, w = base+l, r-l
+            if kind == 'sill':
                 box(x, y, w, 7, 1)
                 box(x, y, w, 2, 9)
                 box(x+1, y+2, w-2, 3, 10)
                 for u in (x+4, x+w-10):
                     box(u, y+6, 6, 5, 13)
                     box(u+1, y+6, 4, 3, 23)
-                continue
-            if y == 192:
-                # Roof deck, with railings and lights above the walking line.
+            elif kind in ('terrace', 'balcony'):
                 balcony(x, y, w)
-                for u in (x+4, x+w-8):
-                    box(u, y-23, 3, 23, 1)
-                    box(u-2, y-25, 7, 9, 1)
-                    box(u-1, y-24, 5, 6, 23)
-                    box(u, y-24, 2, 5, 9)
-                continue
-            support(x, y, w)
-            if (i == len(ledges)-1 and n in BALCONIES) or (i >= 3 and i % 3 == 0):
-                balcony(x, y, w)
-            else:
+                if kind == 'terrace':
+                    previous_y = y
+                    box(x+w-5, y-24, 3, 24, 1)
+                    box(x+w-7, y-26, 7, 9, 1)
+                    box(x+w-6, y-25, 5, 6, 23)
+            elif kind == 'awning':
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
-
+            elif kind == 'bench':
+                for u in (x+5, x+w-10):
+                    box(u, y, 5, GROUND-y, 1)
+                    box(u+1, y, 2, GROUND-y-4, 25)
+                box(x, y, w, 8, 1)
+                box(x, y, w, 2, 8)
+                box(x+1, y+2, w-2, 3, 25)
+                box(x+8, y+13, w-16, 4, 13)
+            elif kind == 'stairs':
+                # Link each iron landing to the one above, keeping the
+                # stair run beside the entrance and clear of the shop sign.
+                assert previous_y is not None and 0 < y-previous_y <= 56
+                rise = y-previous_y
+                for u in (x+4, x+w-6):
+                    box(u, y-rise, 3, rise, 1)
+                    box(u, y-rise, 1, rise, 11)
+                for i in range(rise//8):
+                    u = x+w-68+i*4
+                    box(u, y-rise+8*i, 12, 3, 1)
+                    box(u, y-rise+8*i, 12, 1, 10)
+                deck(x, y, w)
+                previous_y = y
+            else:
+                for u, step in ((x+1, 1), (x+w-2, -1)):
+                    pen.line((u, y+24, u+step*min(w//2, 18), y+5), 1, 3)
+                    pen.line((u, y+22, u+step*min(w//2, 18), y+5), 11)
+                deck(x, y, w)
         trellis(*TRELLISES[n])
-    for wall in walls(level):
-        jump_wall(*wall)
-        x, y, end, bottom = wall
-        if bottom == GROUND:
-            # Diagonal hazard stripe and a broken-bottle inset at the foot.
-            for u in range(x, end, 8):
-                box(u, bottom-24, 8, 16, 1)
-                pen.line((u, bottom-18, u+5, bottom-23), 23, 2)
-                pen.polygon([(u, bottom-9), (u+2, bottom-17),
-                             (u+4, bottom-12), (u+7, bottom-15), (u+6, bottom-9)], 18)
-                box(u+2, bottom-15, 1, 4, 9)
-            # Direction of the kick at the west wall.
-            if y == 480:
-                for dy in (-1, 1):
-                    pen.line((x+7, 584, x+19, 584+dy*8), 1, 5)
-                    pen.line((x+7, 584, x+19, 584+dy*8), 9, 3)
-    for left, right, top in LANDINGS:
-        canopy(left, top, right-left, (18, 16, 19))
+    for x, y, end, bottom in walls(level):
+        if x % 2048 in (288, 736, 1824):
+            works(x, y, end-x)
+        else:
+            jump_wall(x, y, end, bottom)
+    for base in (0, 2048):
+        for i in range(4):
+            x = base+(720 if i % 2 else 788)
+            y = 566-i*64
+            for sign in (-1, 1):
+                pen.line((x+4, y-4, x+4+sign*5, y+1), 1, 5)
+                pen.line((x+4, y-4, x+4+sign*5, y+1), 9, 2)
     # Draw once after paving both sides of the old section boundary.
     basket(BED_X-12)
 

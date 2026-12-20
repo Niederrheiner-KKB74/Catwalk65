@@ -1,3 +1,20 @@
+# Stage 4d1 - Facade features and wall jumps
+
+The [street layout](../assets/source/street_layout.py) owns the house
+bounds, the fixed edges and the named features. Art and collision use
+the same extents. Awnings start at the shop lintel. Balcony doors and
+casements reserve their own bays before decorative windows are placed.
+Only the eastern house of the narrow alley has an accessible flat roof.
+The 48px passage leaves 24px of lateral travel for Ami. The kick covers
+that distance before its 14 ticks of forced travel expire. The two
+inside faces provide a timed grip, cancelled by a jump or down input.
+
+Danger pots become spent at the end of the warning, even on a miss.
+Only resetStreet clears both flags. The two swattable pots leave
+their pickups hidden until they break on the balcony 48px lower.
+A retry settles a pending fall without collecting the biscuit.
+See [Stage 4d1](stage4d1.md) for the routes and tests.
+
 # Stage 4d - Traversal and sight lines
 
 The [new route](stage4d.md) uses static solids for the piers. The

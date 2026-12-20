@@ -101,9 +101,9 @@ def verify():
             left = right
     assert puddles == [room*SECTION+320 for room in range(8)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    landings = {(88, 160, 584), (688, 776, 528)}
-    assert len(ledges) > 98 and landings.issubset(ledges)
-    assert min(y for _, _, y in ledges) == 104
+    landings = {(96, 192, 496), (112, 176, 448), (808, 856, 336), (688, 784, 640)}
+    assert len(ledges) == 74 and landings.issubset(ledges)
+    assert min(y for _, _, y in ledges) == 336
 
     # One-way support depends on the centre, even when both paws span
     # an edge. A 32-pixel step can cross four different tile rows.
@@ -137,12 +137,10 @@ def verify():
             assert get('hp') == 9-int(left <= centre < left+24), centre
     print(f'{len(ledges)} one-way spans, upward passage, fast falls and 8 puddle edges OK')
 
-    # Jump from the last two pixels of a real roof ledge. The first
-    # alley leads to a low awning and the second to street 3. Check
-    # every PAL frame, including when a fall crosses both Y pages.
-    for edge, hold, target in ((80, 3, 696), (SECTION+456, 36, GROUND)):
+    # Start above the new roofs to retain the terminal-speed stress
+    # test. Real terrace descents are covered by verify_route.py.
+    for edge, hold, target in ((80, 3, 696), (456, 36, GROUND)):
         start = edge-14
-        assert (edge, 104) in {(r, y) for _, r, y in ledges}
         setup(start, 104)
         put('camera', max(0, start-132))
         put('cameraY', 0)
@@ -210,10 +208,9 @@ def verify():
             for t in range(28):
                 tick((JUMP if t == 0 else 0) | (key if word('worldX') != left else 0))
             assert word('worldX') == left and get('grounded')
-            if room == 2:
-                # The wider descent balcony now catches this jump first.
-                assert word('feet') == 696
-                setup(left, GROUND-24)
+            # The wider benches catch these jumps first.
+            assert word('feet') == 696
+            setup(left, GROUND-24)
             assert word('feet') == GROUND-24
             for t in range(1, 13):
                 tick(key)
@@ -248,8 +245,10 @@ def verify():
             assert all(rows[y//8][u//8] == LEDGE for u in range(x, x+24))
             visited[i].add(x)
     for i, seen in visited.items():
-        left, right, _ = next(span for span in ledges if span[0] <= min(seen) < span[1]
-                              and span[2] == rat_y(i))
+        # Adjacent benches share one terrain span, but the patrol
+        # only covers the original section of the bench.
+        base = (i//2)*SECTION
+        left, right = (base+392, base+464) if i in (1, 9) else (base+376, base+472)
         expected = {(left+right-24)//2} if i in (1, 9) else set(range(left, right-23, 2))
         assert seen == expected, (i, seen)
 
