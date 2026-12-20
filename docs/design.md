@@ -1,3 +1,24 @@
+# Stage 4b1 - Loading screen
+
+Stage 4b restored BASIC before each level file because the WZ decoder
+uses the visible screen as its history. [Stage 4b1](stage4b1.md)
+draws three lines with the pinned game font and icons on the idle
+clean page instead. The last game frame stays visible during setup.
+At the border the VIC switches to 40 columns with an 80-byte stride.
+The colour DMA removes all RRB attributes in the game colour area.
+
+restoreIO returns the joystick port, scratch bytes and interrupts to
+the KERNAL. The display stays in game mode. CHROUT writes to the
+active display, so progress messages run only during cold startup.
+currentLevel stays zero until the cold load succeeds. During a warm
+switch the old level stays active until all checks pass.
+
+On success setupDisplay restores the usual game layout and builds
+the next frame without saving the temporary screen as BASIC state.
+On a warm failure ld_show_basic restores the original VIC registers,
+palette and I/O before the first error character. X uses the same
+original snapshot. See the [memory map](memory_map.md).
+
 # Stage 4b - A run across two levels
 
 The first door enters NEXT_LEVEL. Each PAL frame counts down one of

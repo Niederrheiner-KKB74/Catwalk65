@@ -59,6 +59,8 @@ def verify():
     s = symbols()
     m = ExitRam(assets()['CATWALK'])
     cpu = MPU(memory=m)
+    # The standalone PRG does not include the CORE digit lookup.
+    m[s['msg4']+1:s['msg4']+3] = [44, 46]
 
     def until(pc):
         for _ in range(10000):
@@ -130,20 +132,34 @@ def verify():
             assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held
             assert m[0xd404] == m[0xd418] == 0
-            for a, value in expected.items():
-                assert list.__getitem__(m, a) == value, hex(a)
             if target:
+                # The KERNAL gets its ports and scratch bytes back while
+                # the game keeps its own palette, screen and colour RAM.
+                for a in (0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614):
+                    assert m[a] == expected[a], hex(a)
+                assert m[0xd011] == 0x1b and m[0xd070] == 0
+                assert m[0xd060:0xd062] == [0, 0x9f]
+                assert m[0xd058] == 80 and m[0xd05e] == 40
+                assert m[0x9f00+12*80+42] == m[s['msg4']+target]
                 # verify_loader exercises the actual I/O. Model its two
                 # returns here to check that the SYS frame stays balanced.
-                cpu.pc = cpu.stPopWord()+1
                 if target == 1:
+                    cpu.pc = s['ld_show_basic']
+                    until(m[0x101+cpu.sp] + (m[0x102+cpu.sp] << 8) + 1)
                     cpu.p |= cpu.CARRY
                     until(0xfff)
                     assert cpu.sp == initial_sp
                 else:
+                    cpu.pc = cpu.stPopWord()+1
                     cpu.p &= ~cpu.CARRY
-                    until(s['game_start'])
-                    assert cpu.sp == initial_sp-2
+                    until(s['setupDisplay'])
+                    assert cpu.sp == initial_sp-2 and cpu.p & cpu.INTERRUPT
+                    # A later X still restores the original BASIC snapshot.
+                    cpu.pc = s['exit_to_basic']
+                    until(0xfff)
+                    assert cpu.sp == initial_sp
+            for a, value in expected.items():
+                assert list.__getitem__(m, a) == value, hex(a)
     # Run the same stick edge detector on both title screens, including
     # a direction held through a load, a diagonal and a fire+right start.
     for level in (1, 2):

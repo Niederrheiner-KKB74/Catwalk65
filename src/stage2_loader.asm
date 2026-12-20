@@ -53,7 +53,7 @@
     jsr ld_print
 }
 
-// Warm selection. BASIC I/O is restored and CORE is still in Attic.
+// Warm selection. KERNAL I/O is restored and CORE is still in Attic.
 // Keep the original device even if KERNAL calls have changed $ba.
 load_level:
     cld
@@ -67,12 +67,15 @@ load_level:
     lda #(ld_level_table-ld_table)
     jmp ld_first
 !bad:
+    jsr ld_show_basic
     sec
     rts
 
 // Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
 load_stage2:
     cld
+    lda #0
+    sta currentLevel             // Only cold loads print progress through CHROUT.
     lda $ba
     cmp #8
     bcs !+
@@ -127,28 +130,42 @@ ld_copies:
 !:
     jsr ld_next
     bcc ld_copies
-    lda requestedLevel
-    sta currentLevel
+    lda currentLevel
+    bne !+
     LdPrint(ld_msg_ok)
+!:  lda requestedLevel
+    sta currentLevel
     clc
     rts
 ld_no_attic:
     LdPrint(ld_msg_attic)
     sec
     rts
+// CHROUT targets the active screen. On a warm failure restore BASIC
+// before printing the diagnostic, after the file channel is closed.
+ld_show_basic:
+    lda currentLevel
+    beq !+
+    sei
+    jmp exit_to_basic
+!:  rts
 ld_wrong_sum:
+    jsr ld_show_basic
     LdPrint(ld_msg_sum)
     jmp ld_error_name
 ld_error:
+    jsr ld_show_basic
     lda ld_bad_size
     beq !+
     cmp #2
-    beq ld_invalid
+    beq ld_bad_file
     LdPrint(ld_msg_size)
     jmp ld_error_name
 !:  LdPrint(ld_msg_io)
     jmp ld_error_name
 ld_invalid:
+    jsr ld_show_basic
+ld_bad_file:
     LdPrint(ld_msg_invalid)
 ld_error_name:
     jsr ld_print_name
@@ -256,9 +273,11 @@ ld_seq:
     cpx #(ld_level_table-ld_table)
     bne wz_begin                // Continue reading from the current channel.
 !open:
+    lda currentLevel
+    bne !+
     LdPrint(ld_msg_load)
     jsr ld_print_name
-    lda #2
+!:  lda #2
     ldx ld_device
     ldy #2
     jsr LD_SETLFS
@@ -442,7 +461,7 @@ ld_msg_sum:   .text "CHECKSUM ERROR: "
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
-ld_msg_ready: .text "CATWALK65 4B - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4B1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

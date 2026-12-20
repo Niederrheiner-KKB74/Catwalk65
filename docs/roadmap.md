@@ -33,6 +33,7 @@ the two data files and the revised game rules.
 | [4a](stage4a.md) | Test build with two selectable CWLV v1 levels, validated gameplay records and one shared CORE |
 | [4a1](stage4a1.md) | Visible level selection, return to title and distinct hearts. Confirmed on hardware |
 | [4b](stage4b.md) | Automatic progression to Level 2 with score, lives and hearts. Confirmed on hardware |
+| [4b1](stage4b1.md) | Test build with a dedicated loading screen for automatic and manual level changes |
 | 4c | Shared graphics and enemy libraries |
 | 4d | Redesign the route, integrate platforms with buildings and test [flowerpots](stage3j-pots.md) |
 | 4e | Additional worlds |

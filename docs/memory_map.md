@@ -1,3 +1,38 @@
+# Stage 4b1 memory map
+
+[Stage 4b1](stage4b1.md) reuses the clean page and the existing game
+colour RAM during level changes. The 11,416-byte PRG includes its
+load address. It ends at $4C96 with 3,433 bytes free before $5A00.
+
+| Address | Purpose |
+|---|---|
+| $2001-$200C, $2010-$20A2 | BASIC stub, file names and loader messages |
+| $2100, $210C, $2120, $212F | SYS, switch level, cold display entry, shared display setup |
+| $2270, $22EC, $230E | Frame loop, stick selection, return to title |
+| $2329, $2357-$2359 | beginRound, menu request, held control mask and delay |
+| $235A, $2367, $2383 | Reset run, reset level, spawn |
+| $241A, $252D, $2583 | PAL frame, tick, simulation update |
+| $3208, $33C1 | Render, draw title |
+| $372F-$373E, $373F-$3776 | CWLV prefix and member descriptors |
+| $3777-$37A6, $37A7-$37C5 | Climbing lanes and pickup chains |
+| $37C6-$3821 | Pickup coordinates |
+| $3822-$38B1, $38B2-$38C1 | Enemy coordinates, limits and kinds. Mutable ratY at $3882 |
+| $38C2-$38C3, $38C4-$38EB | Header checksum and next level message |
+| $38EC-$390F, $3910-$3933, $3934-$3957 | Title, destination and wait text, each 18 FCM words |
+| $3958-$396E | Pickup tile offsets |
+| $41BD, $41F6, $4255 | Keyboard poll, full BASIC restore, KERNAL I/O restore |
+| $4274-$4313 | Display the loading screen |
+| $4371, $4373, $4377, $4378-$4379 | State, energy, lives and points |
+| $437A-$437B, $437C, $43AD | Remaining seconds, subsecond counter, POTX idle value |
+| $43E1, $43FC, $44A0 | Warm selection, cold load, restore BASIC on error |
+| $490A-$490B, $490C-$491B | Requested and active levels, expected prefix |
+| $491C-$4BC2 | Header reader and validation, collision check at $4A6C |
+| $4BC3-$4C0D, $4C0E-$4C85 | Five CORE and eight level descriptors |
+| $4C86-$4C96 | Checksum error message |
+| $5A00-$99FF | WZ history during loading, including the former visible screen |
+| $9F00-$A6FF | 2,048 bytes of the clean page. The visible 40 by 25 cells end at $A6CF |
+| $FF82000-$FF835BF | Existing game colour area cleared before showing the page |
+
 # Stage 4b memory map
 
 [Stage 4b](stage4b.md) keeps the 4a1 chip and Attic slots, CWLV files

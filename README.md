@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4b1 test build](releases/stage4b1)** | [CATWALK65.D81](releases/stage4b1/CATWALK65.D81) | [Loading screen and hardware checklist](docs/stage4b1.md)
+
 **[Stage 4b stable](releases/stage4b)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4b-stable/releases/stage4b/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/8d7475ae26da2fdb541b6f9713716ba0cff5b5c6) | [Level transition and hardware checklist](docs/stage4b.md)
 
 **[Stage 4a1 stable](releases/stage4a1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4a1-stable/releases/stage4a1/CATWALK65.D81) | [Controls and hardware checklist](docs/stage4a1.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/68b9a18201ff5787b50f7f256b9118905cb0385e)
@@ -41,6 +43,14 @@
 Guide Ami home through two levels at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at the
 far end opens with any number of collectibles.
+
+## Stage 4b1 - Loading screen
+
+The game shows the destination level while reading from disk. Press
+2 on the title to try it, then 1 to return. The same screen appears
+after the first heart door. Startup and disk errors still use BASIC.
+
+![Ami Heimweg loading Level 2](docs/img/stage4b1-loading2.png)
 
 ## Stage 4b - From BACKSTUBE to BLUMEN
 
@@ -367,7 +377,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4b tests from build as described in [the test notes](docs/stage4b.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4b1 tests from build as described in [the test notes](docs/stage4b1.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

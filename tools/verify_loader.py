@@ -281,6 +281,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     cpu.p &= ~cpu.INTERRUPT
     cpu.stPushWord(0xffe)
     active = opened = bank_set = awaiting_status = False
+    basic_visible = warm is None
     output = bytearray()
     names, members = [], []
     # Bound both KERNAL reads and output loops, including malformed streams.
@@ -288,6 +289,14 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         pc = cpu.pc
         if pc in (0xfff, labels['game_start']):
             break
+        if pc == labels['exit_to_basic']:
+            # verify_exit checks the actual restore, including the SYS frame.
+            assert fault and not basic_visible and not opened and not active
+            assert cpu.p & cpu.INTERRUPT
+            basic_visible = True
+            cpu.p &= ~cpu.INTERRUPT
+            cpu.pc = cpu.stPopWord()+1
+            continue
         if pc == labels['wz_begin']:
             # Check every member boundary while the KERNAL channel stays open.
             assert active and opened and not awaiting_status
@@ -307,7 +316,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         assert not cpu.p & cpu.INTERRUPT
         cpu.p &= ~cpu.CARRY
         if pc == 0xffd2:
-            assert not active and not opened
+            assert basic_visible and not active and not opened
             output.append(cpu.a)
         elif pc == 0xffba:
             assert (cpu.a, cpu.x, cpu.y) == (2, max(device, 8), 2)
@@ -368,7 +377,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4B - ATTIC OK' in text
+        assert 'CATWALK65 4B1 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -377,10 +386,11 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
             assert not set(members).intersection(LEVEL), fault
         return text
     assert pc == (0xfff if warm is not None else labels['game_start']) and not cpu.p & cpu.CARRY
-    assert names == bundles and 'CHECKSUMS OK' in text
+    assert names == bundles
+    assert ('CHECKSUMS OK' in text) if warm is None else not text
     assert members == list(expected) and ram.emitted == len(files[members[-1]])
     assert [line for line in text.splitlines() if line.startswith('LOADING ')] == [
-        'LOADING '+file for file in bundles]
+        'LOADING '+file for file in bundles if warm is None]
     assert ram.chrin == HEADER + sum(len(streams[k]) for k in expected)
     assert ram[labels['currentLevel']] == level
     start = labels['levelHeader']

@@ -66,14 +66,19 @@ start:
  jsr load_stage2
  bcc game_start
  rts
-// A title or ending can request another file. Leave the game before
-// touching KERNAL channels or reusing the display as a WZ ring. On a
-// disk error the SYS return address is still on top of the stack.
+// The WZ ring overwrites SCREEN. Keep the VIC on a separate page
+// and return only the CIA and zero page to the KERNAL during I/O.
 switch_level:
- jsr exit_to_basic
+ jsr showLoading
+ jsr restoreIO
  jsr load_level
- bcc game_start
- rts
+ bcc !loaded+
+ rts                           // Failure already restored BASIC for the error.
+!loaded:
+ sei
+ cld
+ jsr exit_drain
+ jmp setupDisplay              // Keep the original BASIC snapshot for X.
 game_start:
  sei
  cld
@@ -82,6 +87,7 @@ game_start:
  lda #$53
  sta $d02f
  jsr system_save
+setupDisplay:
  lda $d05d
  and #$7f
  sta $d05d
@@ -922,6 +928,7 @@ levelSum:       .word 0
 #import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
+#import "loading.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg,<nextMsg
 msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg,>nextMsg
 // Both poses stay resident after loading. Read the non-empty band directly.

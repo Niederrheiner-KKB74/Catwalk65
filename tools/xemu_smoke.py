@@ -1,5 +1,6 @@
-"""Windows Xemu Stage 4b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4b1 smoke test. Run in build/ after tools/build.py.
 
+--loading2, --loading1 and --auto-loading stop while the disk is active.
 --title2 selects the second level. --level2 starts it and presses 1 in play.
 --level-back switches to 2 and back to 1. --collect2 plays three jumps in 2.
 --stick-back repeats the round trip with the joystick. --menu2 presses M
@@ -77,10 +78,11 @@ NAP_RESTARTS = {'checkpoint': MIDPOINT, 'nap-collect': MIDPOINT, 'nap-third': 0}
 NAP_ROUTES = {'nap': 1089, 'exit-nap': 1089, 'short-nap': 1073, 'wake': 1150,
               'nap-retry': 1996, 'checkpoint': 2096, 'nap-collect': 2016,
               'empty-spot': 448, 'nap-third': 1576}
-LEVEL_ROUTES = {'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
+LOADING = {'loading2': (2,), 'loading1': (2, 1)}
+LEVEL_ROUTES = {**LOADING, 'title2': (2,), 'level2': (2,), 'collect2': (2,), 'level-back': (2, 1),
                 'stick-back': (2, 1), 'menu2': (2,), 'reselect': (2, 1, 2), 'restart': (2,),
                 'exit-level2': (2,), 'rerun-level2': (2,)}
-AUTO = ('advance', 'campaign', 'carry')
+AUTO = ('advance', 'campaign', 'carry', 'auto-loading')
 RERUN = ('rerun', 'rerun-level2')
 TITLES = ('title', 'title2', 'level-back', 'stick-back', 'menu2', 'loss-title', 'reselect', *RERUN)
 FOE_ROUTES = {'stun-crow': 266, 'stun-dog': 373, 'return-crow': 414, 'return-dog': 495}
@@ -478,10 +480,15 @@ def run(args, temp):
                     send_key(hwnd, vk, scan, True)
                 else:
                     select_level(hwnd, number)
-                time.sleep(args.wait)
-            if args.mode not in ('title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
-                play(hwnd, args.mode)
-            if args.mode in AUTO:
+                if args.mode in LOADING and number == LOADING[args.mode][-1]:
+                    time.sleep(1.25)
+                else:
+                    time.sleep(args.wait)
+            if args.mode not in (*LOADING, 'title', 'title2', 'level-back', 'stick-back', 'reselect', 'exit-title'):
+                play(hwnd, 'advance' if args.mode == 'auto-loading' else args.mode)
+            if args.mode == 'auto-loading':
+                time.sleep(2.65)  # play() has already spent a second at the door.
+            elif args.mode in AUTO:
                 time.sleep(args.wait + 3)
                 send_key(hwnd, 0x66, 0x4d, True)
                 time.sleep(.25)
@@ -522,8 +529,8 @@ def check_basic(ram, labels, mode, screen):
 
 
 def check_loads(ram, labels, mode):
-    # The game leaves the BASIC screen intact. Read the actual load
-    # messages there so a no-op cannot pass the round-trip test.
+    # Only cold starts print to BASIC. The warm load checks below use
+    # the active level, CWLV data and the dedicated loading page.
     def vic(reg):
         offset = ram.index(reg, labels['exitVicOffsets'], labels['system_save'])
         return ram[labels['savedVic'] + offset - labels['exitVicOffsets']]
@@ -539,14 +546,12 @@ def check_loads(ram, labels, mode):
             loads.append((pos, name))
             pos = screen.find(message, pos+1)
     startup = ['CORE', 'LEVEL1']
-    expected = startup + [f'LEVEL{n}' for n in LEVEL_ROUTES.get(mode, ())]
-    if mode in AUTO:
-        expected.append('LEVEL2')
+    expected = list(startup)
     if mode in RERUN:
         expected += startup
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
-    print('Disk loads', *actual)
+    print('Cold loads', *actual)
     return screen
 
 
@@ -1078,6 +1083,26 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    if args.mode in LOADING or args.mode == 'auto-loading':
+        if args.mode == 'auto-loading':
+            assert ram[labels['state']] == 5
+        assert ram[labels['requestedLevel']] == level
+        assert ram[labels['currentLevel']] == 3-level
+        check_loads(ram, labels, args.mode)
+        page = bytearray(b'\x01\x16' * 1000)
+        for row, name in [(9, 'loadTitle'), (12, 'loadDest'), (15, 'loadWait')]:
+            addr = labels[name]
+            expected = bytearray(ram[addr:addr+36])
+            if row == 12:
+                # The WZ history has already overwritten msg4 in ACTORS.
+                # Use the pinned font indices for digits 1 and 2.
+                expected[20] = 44 if level == 1 else 46
+            start = 80*row+22
+            page[start:start+36] = expected
+        actual = ram[PAGE:PAGE+len(page)]
+        assert actual == page, [(i, a, b) for i, (a, b) in enumerate(zip(actual, page)) if a != b][:10]
+        print('Xemu OK: loading page for level', level)
+        return
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak

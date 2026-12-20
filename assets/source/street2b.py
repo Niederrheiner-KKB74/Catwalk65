@@ -295,6 +295,13 @@ def tables(out, level):
     advance = ' Lvl.1 ZIEL *00000   WEITER ZU Lvl.2    '
     assert len(advance) == 40
     lines = ['.label HEART = 60', 'nextMsg: .byte ' + ','.join(str(glyph[c]) for c in advance)]
+    # Three centred rows of FCM words for the independent loading screen.
+    # The destination digit comes from the requested level at runtime.
+    for name, row in [('loadTitle', 'h  AMI HEIMWEG  h'),
+                      ('loadDest', '*  Lvl.1  *'), ('loadWait', 'EINEN MOMENT ...')]:
+        cells = [0x163c if c == 'h' else (0x1700 if c in 'vl' else 0x1600) + glyph[c]
+                 for c in row.center(18)]
+        lines.append(name + ': .word ' + ','.join(map(str, cells)))
     for label, row in rows.items():
         assert len(row) == (10 if label == 'msg4' else 40)
         lines.append(f'.label {label} = ACTOR_BASE+{len(text)}')

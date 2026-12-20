@@ -140,6 +140,7 @@ exit_to_basic:
  sta $d05d
  lda savedVic
  sta $d05d
+restoreIO:
  lda savedPort
  sta $dc00
  lda savedDir
