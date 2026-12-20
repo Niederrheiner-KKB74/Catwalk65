@@ -1,4 +1,4 @@
-"""Stage 4d6. Native 24x16 actors and a two-column RRB pot.
+"""Stage 4d7. Native 24x16 actors and a two-column RRB pot.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
 starts on a 512-byte boundary in Attic RAM. Fetch 384 bytes for the CPU
@@ -6,6 +6,7 @@ compositor or 512 bytes including guards for the RRB pot.
 """
 from pathlib import Path
 import sys
+import ambience
 
 INK = {'#': 46, 'b': 33, 'r': 24, 'o': 25, 'g': 26, 'h': 7, 'w': 9,
        'y': 23, 'c': 21, 'n': 1, 'p': 2, 'v': 3, 'l': 11, 'a': 14,
@@ -267,4 +268,4 @@ if __name__ == '__main__':
     poses.extend(rat(i, left) for left in (False, True) for i in range(8))
     poses.extend(strips(cel) for cel in (pot(), pot(-1), pot(1), shards(False), shards(True)))
     assert len(set(poses)) == 71 and all(len(p) == 512 for p in poses)
-    (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))
+    ambience.generate(Path(sys.argv[1]), b''.join(poses))

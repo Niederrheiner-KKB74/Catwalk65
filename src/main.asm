@@ -2,10 +2,10 @@
 // Ami - Heimweg. Native MEGA65 PAL
 #import "../build/gen/stage2.inc"
 .const ATLAS = $40000
-.const CACHE_COLS = 45
+.const CACHE_COLS = 43
 .const FONT = $58000
-// The former three cache columns hold 72 masked FCM cells and room
-// for eight more. No per-frame pixel work or new scroll transfers.
+// The 43-column cache ends at $557ff. The next 64 cells hold
+// transient ambience composites, then come the pickup cells.
 .const LOOT_SOURCE = $8340000
 .const LOOT = $56800
 .const LOOT_BYTES = 80*64        // 72 pickup cells and eight fire-escape glyphs
@@ -373,6 +373,8 @@ spawn:
  lda #0
  sta hurt
  sta napTicks
+ sta birdTime
+ sta birdTime+1
  sta face
  sta vy
  sta landing
@@ -532,6 +534,7 @@ update:
 returnFromEnding:
  jmp returnTitle
 play:
+ jsr startleBirds
  jsr stepClock
  bcc !move+
  // Resolve the timeout before collisions so it only costs one life.
@@ -746,6 +749,7 @@ readMsg:
  sta maskData+1
  CacheRun(maskJob)
 !unchanged:
+ jsr drawScene
  jsr drawStreetActions
  lda firstSection
  sta section
@@ -967,6 +971,7 @@ patrolData:     .fill 160,0
 #import "../build/gen/library.asm"
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
+#import "ambience.asm"
 #import "enemies.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"

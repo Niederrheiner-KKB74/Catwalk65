@@ -1,4 +1,4 @@
-"""Run Stage 4d6 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d7 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -48,7 +48,7 @@ for start, stop in ((160, 170), (256, len(prior_actors))):
     assert files['ACTORS'][start:stop] == prior_actors[start:stop]
 prior_tiles = decode_wz(d81.read_file(approved, 'L1GFX'))
 assert files['FOES'][:31*512] == decode_wz(d81.read_file(approved, 'FOES'))
-assert len(files['FOES']) == FOE_POSES*512
+assert FOE_POSES*512 < len(files['FOES']) < 65536
 # Stage 3e has the original unmasked shapes.
 baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
@@ -101,9 +101,9 @@ attacks = {}
 for side in range(2):
     attacks.update({side*23+i: 46+side*11+i-12 for i in range(12, 23)})
     attacks.update({side*23+i: 68+side*8+i-1 for i in range(1, 9)})
-CACHE_COLS = 45
+CACHE_COLS = 43
 ROW_BYTES = CACHE_COLS*4
-cache = range(0x1000, 0x15a0)
+cache = range(0x1000, 0x1560)
 font = range(0x1600, 0x1640)
 pickups = range(0x15a0, 0x15f0)
 # Independent 40-cell reference. The second bank holds the two
@@ -112,7 +112,7 @@ hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL')
 hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
 hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
-dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x270, 0x27c))
+dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x1560, 0x15a0))
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
 COLLISION = slice(0x8500, 0x8500+len(files['L1COL']))
@@ -164,7 +164,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -174,6 +174,9 @@ class Ram(list):
             assert n in (2, 80, 82) and dst == 0x7c00
             assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
+        elif j in (s['listJob'], s['stampJob']):
+            assert 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64 and src % 64 == 0
+            assert n == 64 and dst == (0x9e00 if j == s['listJob'] else 0x9e40)
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
@@ -194,7 +197,7 @@ class Ram(list):
             assert dst == 0xb700 and n == 1088
             self.wall_loads.append(pose)
         elif j == s['fetchJob']:
-            assert n == 64 and 0x40000 <= dst < 0x56800 and src % 64 == dst % 64 == 0
+            assert n == 64 and 0x40000 <= dst < 0x55800 and src % 64 == dst % 64 == 0
             logical = 0x1000 + (src-0x8000000)//64
             assert logical in pixels
             self.loaded.append(((dst-0x40000)//64, logical))
@@ -219,7 +222,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['potJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -243,7 +246,7 @@ class Ram(list):
             assert self.word(j+7) == count and self[j+9] == colour
             self.colour[dst:dst+count] = bytes([colour])*count
             return
-        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob']), hex(j)
+        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob'], s['underJob'], s['sceneJob']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
@@ -276,6 +279,11 @@ class Ram(list):
             assert n == (80 if left == RIGHT//8 else 82)
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
+        if j == s['underJob']:
+            assert n == 64 and dst == 0x9e80 and 0x40000 <= src < 0x56800 and src % 64 == 0
+        if j == s['sceneJob']:
+            assert n == 64 and src == 0x9e80 and dst == 0x55800+64*self[s['sceneSlot']]
+            assert dst < 0x56800
         if j == s['tileJob']:
             assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
             assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, pickups, dynamic)), hex(src)
@@ -1218,7 +1226,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d6-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d7-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1249,7 +1257,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d6-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d7-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1297,7 +1305,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d6-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d7-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force the one-column edge case in both halves, including after
     # a retry. Exercise all eight HUD wraps and a high-byte GOTOX.
     for half in (0, 1):
@@ -1363,7 +1371,7 @@ def street_trip(preview):
                 motion.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
             if t % 8 and not (120 <= t <= 134 or 674 <= t <= 690 or 305 <= t <= 325):
                 continue
-            overlays = projected_objects(m, s, left, top)
+            overlays = projected_objects(m, s, left, top, files['FOES'])
             for row in range(1, 25 if top == BOTTOM else 26):
                 addr = row*STRIDE+FG
                 for col in range(41):
@@ -1384,9 +1392,72 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        motion[0].save('stage4d6-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d7-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d6.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d7.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+
+
+def ambience_trip():
+    """Play the approach, then examine fixed cameras across a full clock cycle."""
+    from verify_route import route_keys
+    from xemu_smoke import projected_objects
+
+    def capture():
+        left, top, _, _ = displayed()
+        projected_objects(m, s, left, top, files['FOES'])
+        return colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST)
+
+    game_start()
+    frame(239, 255)
+    clocks, flight = set(), []
+    for f in range(360):
+        t = 4*(f//5)+min(3, f % 5)
+        frame(255-route_keys(t), 255)
+        clocks.add(get('birdTime'))
+        assert not get('birdTime', 1)
+        if f >= 210 and f % 2 == 0:
+            flight.append(capture())
+    assert clocks == set(range(69)) and get('hp') == 9
+    flight[0].save('stage4d7-pigeons.gif', save_all=True, append_images=flight[1:],
+                   duration=40, loop=0)
+    print('Flight OK')
+    for half in (0, 1):
+        setup(2048*half+520)
+        assert not value16('birdTime')
+        set_word('feet', 528)
+        call('startleBirds')
+        assert not value16('birdTime')
+        set_word('feet', GROUND)
+        for i in range(80):
+            call('startleBirds')
+        assert get('birdTime', half) == 68 and not get('birdTime', 1-half)
+    panels = []
+    for x, left, top, feet in ((48, 0, 568, 744), (1042, 816, 568, 744),
+                               (1168, 1064, 568, 696), (1384, 1184, 432, 528)):
+        game_start()
+        setup(x, left, top)
+        set_word('feet', feet)
+        m[s['phase']] = 0
+        panel = []
+        for t in range(0, 256, 4):
+            m[s['timer']] = t
+            call('render')
+            panel.append(capture())
+        panels.append(panel)
+        print('Camera OK', left, top)
+    views = []
+    for tiles in zip(*panels):
+        page = Image.new('RGB', (1280, 800))
+        for i, tile in enumerate(tiles):
+            page.paste(tile, (640*(i % 2), 400*(i//2)))
+        views.append(page)
+    views[0].save('stage4d7-street.gif', save_all=True, append_images=views[1:],
+                  duration=100, loop=0)
+
+
+if '--ambience' in sys.argv:
+    ambience_trip()
+    sys.exit(0)
 
 
 # The older named diagnostic trips below use the historical street.

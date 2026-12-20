@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4d5 test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d7 test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)

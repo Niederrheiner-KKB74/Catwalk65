@@ -1,0 +1,207 @@
+"""Transparent animated FCM stamps. Native pixels, no change to the maps."""
+from PIL import Image, ImageDraw
+from street_layout import SHOPS
+
+BASE = 71*512
+INK = dict(zip("#pwlyrgtdvihsm", (1, 3, 9, 10, 23, 21, 18, 19, 16, 11, 12, 8, 26, 20)))
+
+
+def stamp(d, x, y, *rows):
+    for j, row in enumerate(rows):
+        for i, key in enumerate(row):
+            if key != '.':
+                d.point((x+i, y+j), INK[key])
+
+
+def pigeon(d, t):
+    # Perch at y=724. A short push-off gives way to a climbing flight.
+    if t == 31:
+        return
+    x = 4*t
+    y = 320-4*t-8*max(0, t-6)
+    if not t:
+        stamp(d, x, y, '.........####', '........#vllp#', '........#gw#lyy',
+              '........#ggdp#', '....#####dgdp#', '...#llwlvlvvp#',
+              '...#lvvvlvlll#', '..#vvppvlvllv#', '.#pppppplvvv#',
+              '#######pppp#', '.......r.r', '......rr.rr')
+        return
+    stamp(d, x, y, '..........####', '.........#vllp#', '.........#gw#lyy',
+          '....######ggd#', '###pvvvvldggp#', '#pplllwlvlvv#',
+          '.##ppppvvvv#', '...###ppp##', '......rr')
+    if t % 4 == 1:
+        stamp(d, x+1, y-7, '##', '#l###', '#wllv#', '.#lvvl#', '.#llppv#',
+              '..#vvllv#', '...#pvlv#', '....#pvv#', '.....#vv#', '......#p#', '.......#')
+    elif t % 4 == 3:
+        stamp(d, x+1, y+5, '.....#vv#', '....#vll#', '...#pvlv#', '..#vvll#',
+              '.#llppv#', '.#lvvl#', '#wllv#', '#l###', '##')
+    else:
+        stamp(d, x, y+2, '.....####', '..###lllv#', '##wwllvvv#', '#ppppppp#', '.#######')
+
+
+def steam(d, t):
+    for j in range(2):
+        k = (t+4*j) % 8
+        u = 6+(-2, -1, 0, 1, 1, 0, -1, -2)[k]+4*j
+        v = 19-2*k-j
+        for n in range(5):
+            if k < 6 or n % 2:
+                x = u+(0, 1, 1, 0, -1)[n]
+                if k < 5:
+                    d.point((x+1, v-n), 11)
+                d.point((x, v-n), 9 if k < 6 else 10)
+
+
+def butterfly(d, t):
+    x = (0, 3, 6, 10, 14, 18, 23, 28, 32, 35, 34, 30, 25, 19, 12, 5)[t]
+    y = (9, 6, 4, 3, 5, 9, 12, 12, 9, 5, 3, 5, 8, 12, 14, 13)[t]
+    if t % 2:
+        stamp(d, x+2, y, '.#.#', '#y#y#', '#r#r#', '.m#m', '..#')
+    else:
+        stamp(d, x, y, 'hh.#.#.hh', 'yhy.#.yhy', 'ryym#myyr', '.mrr#rrm', '..ry#yr', '..m.#.m')
+
+
+def signal(d, t):
+    if t in (0, 1):
+        d.ellipse((4, 5, 10, 11), 20)
+        d.ellipse((5, 6, 7, 7), 22)
+    elif t == 2:
+        d.ellipse((4, 5, 10, 11), 8)
+        d.ellipse((5, 6, 8, 9), 9)
+        for u, v in ((0, 8), (2, 2), (7, 0), (12, 2), (14, 8)):
+            d.point((u, v), 23)
+
+
+def laundry(d, t):
+    wind = (0, 1, 2, 2, 1, 0, -1, -1)[t]
+    for x, y, colour, trim, shirt in ((6, 2, 10, 9, True), (24, 3, 18, 19, False),
+                                       (39, 2, 28, 6, True)):
+        for v in range(13):
+            u = x + (v*wind//8)
+            w = 12 if shirt else 11
+            if shirt and v < 6:
+                d.line((u-3, y+v, u+w+2, y+v), trim if v == 5 else colour)
+            d.line((u, y+v, u+w-1, y+v), trim if v in (1, 11, 15) else colour)
+            d.point((u+2, y+v), trim)
+            d.point((u+w-2, y+v), 11 if shirt else 17)
+        if shirt:
+            d.line((x+4, y, x+7, y), 1)
+        for i in (0, 10):
+            d.line((x+i, y-1, x+i, y+2), 26)
+
+
+def resident(d, t):
+    if not 3 <= t < 13:
+        return
+    # Stay inside one window. Peek out, look to the street, then withdraw.
+    # Leave both wooden mullions exposed. The shirt meets the sill.
+    x = 11
+    y = 2+max(0, abs(t-8)-2)
+    stamp(d, x, y, '...pppp', '..pivvvp', '.pivvvvpp', '.pvvsssssp', '.pvswhwhs',
+          '.pvs#h#hs', '..shhhshss', '..shhhhh', '...smmms', '....sss',
+          '..#######', '.#ggddggg#', '#gggddgggg#', '#gggddgggg#', '#gggddgggg#')
+    d.rectangle((x, y+15, x+10, 25), 16)
+    if 6 <= t <= 9:
+        u = 5 if t % 2 else 6
+        stamp(d, u, 8, 's.s', 'sss', '.ss', '.gg', '.gg', '..g', '..g')
+
+
+def leaf(d, t):
+    if t >= 29:
+        return
+    x = 16+int(1.7*t)+(0, 2, 4, 4, 3, 0, -2, -2)[t % 8]
+    y = min(90, 3*t)
+    if t % 4 < 2:
+        stamp(d, x, y, '..yy', '.yys', 'sgg', 'i')
+    else:
+        stamp(d, x, y, 'i', '.syyy', '..sg')
+
+
+def paper(d, t):
+    if t > 27:
+        return
+    x = t*6
+    y = 16-(0, 1, 4, 7, 8, 6, 3, 1)[t % 8]
+    if t % 4 in (0, 1):
+        stamp(d, x, y, '....llllwww', '..wwwwvwwl', '.wwvvwwwll', 'lwwwwwlll', '.llllll')
+    else:
+        stamp(d, x+2, y, '....ll', '...lww', '..lwww', '.lwwvl', 'lwwvl', 'llwl', '.ll')
+
+
+def generate(out, prefix):
+    """Frame lists followed by a deduplicated library of transparent cells."""
+    assert len(prefix) == BASE
+    groups = ((pigeon, 32), (steam, 8), (butterfly, 16), (signal, 4),
+              (laundry, 8), (resident, 16), (leaf, 32), (paper, 32))
+    frames, tiles, directory = [], {}, {}
+    start = BASE+sum(n for _, n in groups)*64
+    for draw, count in groups:
+        directory[draw] = len(frames), count-1
+        for t in range(count):
+            im = Image.new('L', (192, 336))
+            draw(ImageDraw.Draw(im), t)
+            entry = bytearray([0])
+            if im.getbbox():
+                l, top, r, bottom = im.getbbox()
+                for y in range(top//8*8, bottom, 8):
+                    for x in range(l//8*8, r, 8):
+                        glyph = im.crop((x, y, x+8, y+8)).tobytes()
+                        if any(glyph):
+                            offset = tiles.setdefault(glyph, start+64*len(tiles))
+                            entry.extend((x//8, y//8, offset & 255, offset >> 8))
+            assert len(entry) <= 64, (draw, t, len(entry))
+            entry[0] = len(entry)
+            frames.append(entry.ljust(64, b'\x00'))
+    data = prefix+b''.join(frames)+b''.join(tiles)
+    print(f'Ambience: {len(frames)} frames, {len(tiles)} glyphs, {len(data)} bytes including FOES')
+    assert len(data) < 65536
+    (out/'foes.bin').write_bytes(data)
+    sites = []
+
+    def site(kind, x, y, delay=0, rate=2, level=0):
+        first, mask = directory[kind]
+        u = (origin+x)//8
+        assert not (x | y) & 7
+        sites.append((u & 255, u >> 8, y//8, first, mask, delay, rate, level))
+
+    for half in (0, 1):
+        origin = 2048*half
+        for x, delay in ((472, 0), (496, 6)):
+            site(pigeon, x, 392, delay, 0)
+        for x, w in ((288, 32), (736, 48), (1824, 32)):
+            for u in (x, x+w-16):
+                site(signal, u, 680, x//32, 3, 2 if x == 1824 else 0)
+        site(laundry, 1296, 464, 3*half, 3)
+        site(leaf, 1272, 648, 11*half, 3)
+        site(paper, 352, 720, 5*half, 3)
+        for cx, y, delay in ((496, 552, 11), (592, 552, 1), (1232, 280, 9),
+                             (1232, 552, 13), (1448, 552, 7), (1656, 552, 10)):
+            site(resident, cx-24, y, delay+half, 4)
+        for level in (1, 2):
+            for cx, idx in ((104, 0), (1136, 3)):
+                if SHOPS[level][6*half+idx] in ('BACKSTUBE', 'CAFE'):
+                    site(steam, cx-8, 664, 2*idx, 2, level)
+            for x, idx in ((80, 0), (896, 2), (1104, 3)):
+                if SHOPS[level][6*half+idx] in ('BLUMEN', 'GARTEN'):
+                    site(butterfly, x, 656, half*6, 2, level)
+    # Bound the number of transient cells even if all effects reach
+    # their largest frame together. Ignore vertical clipping for safety.
+    assert 0 < len(sites) <= 128 and len(frames) <= 256
+    for level in (1, 2):
+        peak = [0]*472
+        for lo, hi, y, first, mask, delay, rate, target in sites:
+            if target not in (0, level):
+                continue
+            group = frames[first:first+mask+1]
+            width = max(max(row[1:row[0]:4], default=0) for row in group)
+            height = max(max(row[2:row[0]:4], default=0) for row in group)
+            assert width <= 32 and height <= 41 and rate <= 7
+            x = hi*256+lo
+            for left in range(max(0, x-40), min(len(peak), x+width+1)):
+                peak[left] += max(row[0]//4 for row in group)
+        print(f'Level {level} ambience upper bound: {max(peak)} of 64 cells')
+        assert max(peak) <= 64
+    names = ('X', 'High', 'Y', 'First', 'Mask', 'Delay', 'Rate', 'Level')
+    lines = [f'.const SCENE_COUNT = {len(sites)}']
+    for name, values in zip(names, zip(*sites)):
+        lines.append('scene'+name+': .byte '+','.join(map(str, values)))
+    (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

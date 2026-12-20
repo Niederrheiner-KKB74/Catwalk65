@@ -1,4 +1,4 @@
-"""Draw both Stage 4d5 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d7 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 import backdrop
 import facades
+import neighbourhood
 import pickups
 from street_props import furniture
 from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
@@ -22,54 +23,29 @@ def box(x, y, w, h, color):
     pen.rectangle((x, y, x+w-1, y+h-1), color)
 
 
-def lamp(x):
-    """Tall fluted post with a gilt base, glass panels and finial."""
-    y = GROUND-216
-    box(x-4, y+42, 8, 166, 1)
-    box(x-2, y+44, 3, 160, 17)
-    box(x-2, y+45, 1, 152, 18)
-    for dy, w in [(196, 8), (209, 12), (47, 7), (57, 6), (182, 6)]:
-        box(x-w, y+dy, w*2, 216-dy if dy >= 196 else 6, 1)
-        box(x-w+1, y+dy+1, w*2-2, 2, 17)
-        box(x-w+2, y+dy+1, w-1, 1, 19)
-    box(x-2, y, 4, 9, 1)
-    box(x-2, y, 4, 3, 23)
-    pen.polygon([(x-16, y+16), (x, y+4), (x+15, y+16),
-                 (x+10, y+44), (x-11, y+44)], 1)
-    pen.polygon([(x-11, y+13), (x, y+5), (x-4, y+13)], 17)
-    box(x-17, y+14, 34, 3, 1)
-    for dx in (-10, 0):
-        box(x+dx+1, y+18, 8, 22, 23)
-        box(x+dx+2, y+20, 6, 17, 8)
-        box(x+dx+3, y+23, 4, 11, 9)
-    box(x-12, y+41, 24, 4, 1)
-    box(x-10, y+41, 20, 1, 26)
-
-
 def tree(x):
-    """Clipped linden in a terracotta planter."""
-    y = GROUND-192
-    box(x-7, y+72, 14, 100, 13)
-    box(x-6, y+72, 4, 90, 24)
-    for dx in (-27, 21):
-        pen.line((x, y+120, x+dx, y+78), 13, 6)
-        pen.line((x-2, y+118, x+dx-1, y+78), 25, 2)
-    for dx, dy, size in [(0, 62, 46), (-24, 62, 31), (24, 56, 32),
-                         (-13, 40, 35), (8, 33, 32)]:
-        a, b = x+dx-size, y+dy-size
-        for u, v, r, color in [(0, 0, size, 1), (2, 1, size-2, 16),
-                               (4, 2, size*3//4, 17), (8, 4, size//2, 18)]:
-            pen.ellipse((a+u, b+v, a+u+r*2, b+v+r*2), color)
-        for u, v in ((11, 14), (22, 7), (18, 22), (9, 29), (31, 16)):
-            box(a+u, b+v, 6, 3, 19)
-            box(a+u+4, b+v-2, 4, 3, 19)
-    box(x-20, y+164, 40, 28, 13)
-    box(x-18, y+166, 36, 24, 24)
-    box(x-16, y+169, 23, 19, 25)
-    box(x-14, y+169, 4, 19, 26)
-    box(x-24, y+159, 48, 10, 13)
-    box(x-22, y+160, 44, 6, 25)
-    box(x-21, y+160, 39, 2, 7)
+    """Pruned street tree. Repeat the leaf clusters on cell boundaries."""
+    y = GROUND-144
+    box(x-4, y+48, 8, 85, 13)
+    box(x-3, y+48, 4, 84, 25)
+    box(x-3, y+48, 1, 84, 26)
+    for sign in (-1, 1):
+        pen.line((x, y+88, x+sign*20, y+52), 13, 5)
+        pen.line((x, y+86, x+sign*20, y+52), 25, 2)
+    for u, v in ((-32, 32), (0, 32), (-16, 40), (-24, 16), (-8, 16), (-16, 0)):
+        a, b = x+u, y+v
+        for dx, dy, size, colour in ((0, 0, 31, 1), (2, 2, 27, 16),
+                                      (2, 2, 23, 17), (4, 3, 17, 18)):
+            pen.ellipse((a+dx, b+dy, a+dx+size, b+dy+size), colour)
+        for dx, dy in ((7, 9), (12, 6), (10, 13), (18, 17), (20, 10)):
+            box(a+dx, b+dy, 4, 2, 19)
+            box(a+dx+1, b+dy+2, 2, 1, 19)
+    box(x-16, GROUND-24, 32, 24, 13)
+    box(x-14, GROUND-22, 28, 20, 24)
+    box(x-12, GROUND-19, 17, 17, 25)
+    box(x-10, GROUND-18, 3, 15, 26)
+    box(x-19, GROUND-25, 38, 6, 13)
+    box(x-18, GROUND-24, 36, 3, 26)
 
 
 def alley(x, right, n):
@@ -85,7 +61,7 @@ def alley(x, right, n):
         return
     if n % 3 != 1:
         for i in range(right-x):
-            v = GROUND-264 + 4*i*(right-x-i)*24//((right-x)**2)
+            v = GROUND-(352 if x % 2048 == 1288 else 264) + 4*i*(right-x-i)*24//((right-x)**2)
             pen.point((x+i, v), 2)
             if i % 16 == 8:
                 box(x+i-1, v, 3, 5, 1)
@@ -570,10 +546,13 @@ def draw_street(level):
                       home=n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
+    neighbourhood.houses(world)
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
 
+        if n % 4 == 2:
+            tree(base+288)
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
             paint(base+OBSTACLES[n])
@@ -640,6 +619,7 @@ def draw_street(level):
                 pen.line((x+4, y-4, x+4+sign*5, y+1), 1, 5)
                 pen.line((x+4, y-4, x+4+sign*5, y+1), 9, 2)
     # Draw once after paving both sides of the old section boundary.
+    neighbourhood.street(world, level)
     basket(BED_X-12)
 
 

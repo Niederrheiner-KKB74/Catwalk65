@@ -2,7 +2,7 @@
 // paw reach and the damage timer. Each dog or crow stays within one
 // page on both axes. Check their origins in street2b.py.
 .const FOE_BASE = $bc00
-.if (CW_LEN_FOES != 71*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
+.if (CW_LEN_FOES <= 71*512 || CW_LEN_FOES >= $10000 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 
 // Stage 3j. Preserve the usual rat removal. A dog or crow keeps
 // its position and direction. The encounter loop skips all contacts

@@ -44,7 +44,7 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 GROUND = HEIGHT-24
 GOAL = WIDTH-48
 SECTION = 512
-CACHE_COLS = 45
+CACHE_COLS = 43
 PICKUP_WORDS = (0x15a0, 0x15b4, 0x15c8)  # First fish, biscuit and yarn
 PICKUP_BYTES = 80*64
 STRIDE = 192
@@ -248,7 +248,7 @@ def nap_keys(t, mode):
     return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
 
 
-STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'flowers': 598, 'bakery': 70,
+STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
                 'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
@@ -256,6 +256,8 @@ STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'flowers': 598, 'bakery
 
 
 def street_keys(t, mode):
+    if mode == 'pigeons':
+        return route_keys(t) if t < 206 else 0
     if mode == 'miss':
         return street_keys(t, 'pot') if t < 96 else 0
     if mode == 'shake':
@@ -921,6 +923,17 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     if mode == 'miss':
         assert pot_pixels and all(matches(x, y, ink) for (x, y), ink in pot_pixels.items())
 
+    # A portrait or a wing may have changed between the RAM dump and
+    # the screenshot. Allow only the actual inks of adjacent poses or
+    # the underlying cache pixel at that coordinate.
+    moving = {}
+    for delta in (-2, -1, 0, 1, 2):
+        for (u, v), pixels in scene_stamps(ram, labels, camera, top, files['FOES'], delta):
+            for j, ink in enumerate(pixels):
+                if ink:
+                    back = 0x40000+64*((u % CACHE_COLS)*32+v % 32)+j
+                    moving.setdefault((u*8+j%8, v*8+j//8), {ram[back]}).add(ink)
+
     def sample(left, y0):
         sky_count = city_count = front_count = 0
         # A few representative rows first reject an adjacent wrong pose.
@@ -954,6 +967,8 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     index = skyline[sy*512 + (x+left//2) % 512]
                     city_count += 1
                 if not matches(x, y, index):
+                    if not overlay and any(matches(x, y, c) for c in moving.get((x+left, y+y0), ())):
+                        continue
                     return x, y, colors[index], image.getpixel((80+2*x, 88+2*y))
         # Tall facades can cover either rear span completely.
         assert sky_count + city_count + front_count > 320*130
@@ -1004,7 +1019,30 @@ def check_layers(ram, backdrop, camera, top):
         assert ram[addr+2:addr+84] == backdrop[source:source+82], ('Backdrop words', row)
 
 
-def projected_objects(ram, labels, camera, top):
+def scene_stamps(ram, labels, camera, top, data, delta=0):
+    """Project the independent stamp lists from the disk against the viewport."""
+    clock = (ram[labels['timer']]+delta) % 256
+    for i in reversed(range(labels['sceneHigh']-labels['sceneX'])):
+        def site(field):
+            return ram[labels['scene'+field]+i]
+        if site('Level') not in (0, ram[labels['currentLevel']]):
+            continue
+        if not site('Rate'):
+            elapsed = ram[labels['birdTime']+site('High')]
+            step = max(0, elapsed+(delta if elapsed else 0)-site('Delay'))//2
+            if step >= 31:
+                continue
+        else:
+            step = ((clock >> site('Rate'))+site('Delay')) & site('Mask')
+        k = 71*512+64*(site('First')+step)
+        for pos in range(k+1, k+data[k], 4):
+            dx, dy, start = struct.unpack_from('<BBH', data, pos)
+            x, y = 256*site('High')+site('X')+dx, site('Y')+dy
+            if 0 <= x-camera//8 < 41 and 1 <= y-top//8 <= 25:
+                yield (x, y), data[start:start+64]
+
+
+def projected_objects(ram, labels, camera, top, data):
     # Derive all permitted changes to the clean page from 16-bit object
     # positions. This catches stale pickup or enemy cells after a long fall.
     def coord(lo, hi, i):
@@ -1017,6 +1055,16 @@ def projected_objects(ram, labels, camera, top):
                     cells[x//8+i, y//8+j] = first + (j-skip)*width+i
 
     cells = {}
+    count = 0
+    for xy, pixels in scene_stamps(ram, labels, camera, top, data):
+        x, y = xy
+        bg = cells.get(xy, 0x1000+(x % CACHE_COLS)*32+y % 32)*64
+        glyph = 0x1560+count
+        expected = bytes(ink or under for ink, under in zip(pixels, ram[bg:bg+64]))
+        assert bytes(ram[64*glyph:64*(glyph+1)]) == expected, ('Ambience pixels', xy, count)
+        cells[xy] = glyph
+        count += 1
+    assert count <= 64 and count == ram[labels['sceneSlot']], ('Stamp count', count)
     fall = [0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46, 56]
     for half in range(2):
         origin = 2048*half
@@ -1067,7 +1115,7 @@ def check_cache(ram, files, labels, camera, top):
     count = 40 if camera == RIGHT else 41
     banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
     maps = [files[name] for name in ('L1MAP', 'L1LOW')]
-    overlays = projected_objects(ram, labels, camera, top)
+    overlays = projected_objects(ram, labels, camera, top, files['FOES'])
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
         y = top//8 + row
@@ -1462,7 +1510,9 @@ def main():
         assert not get('last') & 31
         assert digital in ((0, 4) if args.mode == 'grip' else (0,))
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
-        if args.mode == 'shake':
+        if args.mode == 'pigeons':
+            assert 0 < get('birdTime') < 60 and get('hp') == 9
+        elif args.mode == 'shake':
             assert 0 < get('potPhase') < 37 and get('hp') == 9
         elif args.mode == 'miss':
             assert get('potPhase') == 48 and not get('scatter') and get('hp') == 9

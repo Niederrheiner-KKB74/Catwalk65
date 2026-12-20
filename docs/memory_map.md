@@ -1,3 +1,24 @@
+# Stage 4d7 memory map
+
+[Stage 4d7](stage4d7.md) ends at $587F. The 14,465-byte PRG includes
+the load word and leaves 384 bytes before the screen at $5A00.
+
+| Address | Purpose |
+|---|---|
+| $44DC-$461B | Eight placement arrays for 40 sites |
+| $461C-$461D | Pigeon timers, one per half |
+| $4625, $4636, $4654 | Frame list, transparent cell and result DMA jobs |
+| $4661, $46AD, $4711, $4790 | Trigger, projection, frame and cell routines |
+| $4A91, $4B8A, $4BE9 | Actor pose, RRB setup and Ami |
+| $9E00-$9EBF | 64-byte list, source and background scratch cells |
+| $40000-$557FF | 43 columns of 32 cached FCM glyphs |
+| $55800-$567FF | 64 temporary street composites |
+| $56800-$57BFF | Existing pickup and fire escape cells |
+| $59000-$5A57F | 32 rows of 172 bytes for the projection cache |
+| $8330000-$8338DFF | Existing FOES poses 0..70, including RRB pot strips |
+| $8338E00-$833B2FF | 148 frame lists, 64 bytes each |
+| $833B300-$833EFBF | 243 transparent FCM glyphs |
+
 # Stage 4d6 memory map
 
 [Stage 4d6](stage4d6.md) ends at $5536. The PRG includes its load

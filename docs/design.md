@@ -1,3 +1,11 @@
+# Stage 4d7 - Street life
+
+[Street animation and hardware checklist](stage4d7.md). Place effects
+at a visible source. The bench carries the pigeons, the cup emits
+steam and the street tree sheds leaves. Keep the wash line anchored
+to the walls above the folding stair. Leave ledges, hazard warnings
+and landings legible. None of these details changes a collision.
+
 # Stage 4d5 - Street animation and signs
 
 [Animation and playtest notes](stage4d5.md). The movement of the pot

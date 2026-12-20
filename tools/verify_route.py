@@ -1,4 +1,4 @@
-"""Stage 4d5. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d7. Run from build. Drive both complete levels from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view

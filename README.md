@@ -1,6 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d6 hardware test](releases/stage4d6)** | [CATWALK65.D81](releases/stage4d6/CATWALK65.D81) | [Rat patrol and foot contact](docs/stage4d6.md)
+**[Stage 4d7 hardware test](releases/stage4d7)** | [CATWALK65.D81](releases/stage4d7/CATWALK65.D81) | [Street life and animations](docs/stage4d7.md)
+
+[Stage 4d6 earlier test](releases/stage4d6) | [CATWALK65.D81](releases/stage4d6/CATWALK65.D81) | [Rat patrol and foot contact](docs/stage4d6.md)
 
 [Stage 4d5 earlier test](releases/stage4d5) | [CATWALK65.D81](releases/stage4d5/CATWALK65.D81) | [Animated pots, rat patrols and shop signs](docs/stage4d5.md)
 
