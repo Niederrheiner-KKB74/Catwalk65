@@ -1,13 +1,15 @@
-# Stage 4b1 test build
+# Stage 4b1 stable
+
+Stage 4b1 (22e58c7) is the owner-confirmed hardware baseline.
 
 Keep the original BASIC snapshot through all warm switches. Preserve
 the independent loading screen during disk access and restore BASIC
 before any error output. Test both directions, the automatic transition
 and failure paths as described in docs/stage4b1.md.
 
-# Stage 4b stable
+# Stage 4b stable (historical)
 
-Stage 4b (8d7475a) is the owner-confirmed hardware baseline. Preserve both manual starts.
+Stage 4b (8d7475a) was confirmed on a physical MEGA65. Preserve both manual starts.
 Only the first heart door carries points, hearts and lives into Level 2.
 Run verify_progression.py from build and the CPU and Xemu checks in
 docs/stage4b.md. Keep the disk mounted during both levels.

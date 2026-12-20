@@ -2,8 +2,9 @@
 
 [CATWALK65.D81](../releases/stage4b1/CATWALK65.D81) | [Checksums](../releases/stage4b1/SHA256SUMS) | [Memory map](memory_map.md)
 
-**Test build.** [Stage 4b](stage4b.md) remains the confirmed hardware
-baseline. Its level data and game rules are unchanged.
+**Stable.** The owner confirmed [22e58c7](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/22e58c74ee5cbb16d10c6c81d6d3d34090aac003) on a physical MEGA65 on 2026-12-20.
+
+The level data and game rules are unchanged from [Stage 4b](stage4b.md).
 
 The first heart door still shows the score for 2.5 seconds. While the
 disk is active Ami's title, the destination level and `EINEN MOMENT ...`
