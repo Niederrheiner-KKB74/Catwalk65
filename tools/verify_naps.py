@@ -90,8 +90,8 @@ def verify():
         assert not get('napTicks') and not get('rested')
     print('Basket edges, elevated crouch and exact 32-tick hold OK')
 
-    # Every old basket and every other matching low byte must be bare
-    # pavement. Hold past activation and check every tick for a cue.
+    # The bookshop puddle crosses a former basket probe. Isolate
+    # nap input and sound from contact damage at those positions.
     for base in range(0, 4096, 256):
         if base == BASKET:
             continue
@@ -100,6 +100,8 @@ def verify():
                 continue
             start()
             place(x)
+            if x % BASKET == 524:
+                ram[s['hurt']] = 64
             ram[0xd401] = 0
             for _ in range(40):
                 tick(DOWN)
@@ -215,7 +217,7 @@ def verify():
                 assert word('worldX') == BASKET-11
                 tick(RIGHT)  # Wake before moving the fixture to the hazard.
                 assert not get('napTicks')
-            place(room*SECTION+320)
+            place(room*SECTION+(16 if room % 4 == 1 else 320))
             ram[s['hp']] = 1
             tick()
             assert get('state') == RETRY and not get('napTicks')

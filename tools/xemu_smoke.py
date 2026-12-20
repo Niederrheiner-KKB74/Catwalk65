@@ -248,13 +248,24 @@ def nap_keys(t, mode):
     return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
 
 
-STREET_STOPS = {'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
+STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'flowers': 598, 'bakery': 70,
+                'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
                 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
                 'knot': 694, 'escape': 729}
 
 
 def street_keys(t, mode):
+    if mode == 'door':
+        # Backtrack to the previously flooded entrance after the low roof.
+        if t < 576:
+            return route_keys(t)
+        return (4 | 16*(t % 10 < 4)) if t < 679 else 0
+    if mode == 'works':
+        return (8 | 16*(t % 10 < 4)) if t < 142 else 0
+    if mode in ('books', 'flowers', 'bakery'):
+        stop = {'books': 244, 'flowers': 576, 'bakery': 14}[mode]
+        return route_keys(t) if t < stop else 0
     if mode in ('catch', 'launch', 'drop'):
         if t < 56:
             return route_keys(t)
@@ -1424,6 +1435,12 @@ def main():
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
         if args.mode == 'pot':
             assert get('potPhase') == 48 and get('hp') == 8 and feet == 640
+        elif args.mode == 'door':
+            assert feet == GROUND and 832 <= world_x+12 < 856
+            assert get('surface') == 2 and get('hp') == 9
+        elif args.mode in ('works', 'books', 'flowers', 'bakery'):
+            stop = {'works': 264, 'books': 488, 'flowers': 1042, 'bakery': 28}[args.mode]
+            assert feet == GROUND and abs(world_x-stop) <= 8 and get('hp') == 9
         elif args.mode == 'catch':
             assert get('climbing') and world_x == 152 and 586 <= feet <= 614
         elif args.mode in ('launch', 'drop'):

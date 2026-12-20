@@ -1,3 +1,12 @@
+# Stage 4d4 - Pavement and camera
+
+[Street and playtest notes](stage4d4.md). Keep a continuous dry path
+across each door surround. Match the top of furniture to the playable
+surface 48px above the pavement. Use reflective red and white planks
+and warning lamps on construction sites. Down crouches immediately.
+A camera survey requires 20 consecutive simulation ticks of down alone
+on a high ledge.
+
 # Stage 4d3 - Rooftops and climbing
 
 [Controls, examples and test plan](stage4d3.md). Run to the higher

@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d3.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d4.md for Xemu.
 """
 import re
 import struct
@@ -158,7 +158,8 @@ def assets(level=1):
     terrain = expand_collision(files['L1COL'])
     assert len(terrain) == 48*256
     for i in range(8):
-        assert terrain[46*256+i*32:46*256+(i+1)*32][20] & 0xf0 == 0xf0
+        water = 1 if i % 4 == 1 else 20
+        assert terrain[46*256+i*32+water] & 0xf0 == 0xf0
     assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
@@ -384,7 +385,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D3 - ATTIC OK' in text
+        assert 'CATWALK65 4D4 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -623,4 +624,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision page', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d3 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d4 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

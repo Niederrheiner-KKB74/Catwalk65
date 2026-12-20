@@ -1,4 +1,4 @@
-"""Stage 4d3. Exercise the assembled movement code on both disk levels."""
+"""Stage 4d4. Exercise the assembled movement code on both disk levels."""
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP, PAW, route_keys
 
 
@@ -32,6 +32,41 @@ def check(level):
         tick(DOWN | PAW, 8)
         assert word('feet') == landing and not get('attack')
         tick()
+
+    # Down by itself must not reframe a stationary cat while a drop is
+    # being prepared. Check high sills, the roof and the last storey.
+    for x, y in ((112, 448), (842, 472), (1120, 448), (1120, 584), (224, 640)):
+        start(x, y)
+        tick(0, 20)
+        normal = word('cameraY')
+        for _ in range(19):
+            tick(DOWN)
+            assert get('ducked') and not get('looking') and word('cameraY') == normal
+        tick()
+        assert not get('lookDelay') and word('cameraY') == normal
+        tick(DOWN, 19)
+        assert not get('looking') and word('cameraY') == normal
+        tick(DOWN | PAW)
+        assert not get('looking') and not get('lookDelay') and not get('attack')
+        assert word('feet') == y+1 and word('cameraY') <= normal+1
+    # A full hold starts the scan. Verify the start with every initial
+    # PAL phase, including a frame which samples but does not simulate.
+    for phase in range(5):
+        start(112, 448)
+        g.set('phase', phase)
+        normal = word('cameraY')
+        steps = 0
+        for frame in range(25):
+            g.set('keys', DOWN)
+            g.call('palFrame')
+            steps += int(bool(get('phase')))
+            if steps < 20:
+                assert not get('looking') and word('cameraY') == normal
+            else:
+                assert get('looking') and word('cameraY') == normal+8
+        assert steps == 20
+        tick(0, 3)
+        assert not get('looking') and word('cameraY') == normal
 
     # Each support must stop even a held chord. One more edge for the
     # next row, including a Y page crossing and a scan of the pavement.
@@ -88,7 +123,7 @@ def check(level):
     g.call('spawn')
     assert not get('dropRequest') and not get('looking') and not get('vineLock')
 
-    # Unassisted jump from the bench to the first trellis. Keep the
+    # Unassisted jump from the first table or cart to the first trellis. Keep the
     # diagonal held, pause, then climb and jump onto the pot sill.
     g.reset()
     for t in range(56):
@@ -131,7 +166,7 @@ def check(level):
                 assert word('feet') == y-23 and not get('climbing')
                 tick(UP | direction, 4)
                 assert not get('climbing') and word('worldX') == x+10*sign
-    print(f'Level {level} OK - roof walks, blocked edges, one-row drops, scan, PAL tap, '
+    print(f'Level {level} OK - delayed survey at five PAL phases, roof walks, blocked edges, one-row drops, scan, PAL tap, '
           'vine catches, jumps and biscuit')
 
 

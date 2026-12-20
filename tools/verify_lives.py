@@ -158,13 +158,17 @@ def verify():
         x = block('fishX', 23)[i] + 256*block('fishXHi', 23)[i]
         y = block('fishY', 23)[i] + 256*block('fishYHi', 23)[i]
         if i in (10, 12):
-            place(x-16, y+16)
+            # The pot is on the sill 48px above the reward platform.
+            place(x-16, y+16-48)
             ram[s['attack']] = 1
             call('collect')
             ram[s['attack']] = 0
+            assert get('rewardPhase') == 1
+            tick(count=10)
+            assert get('rewardPhase') == 11
         place(x, y+(8 if 10 <= i < 15 else 16))
         call('collect')
-        assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i)
+        assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i), i
         assert get('hp') == 1+max(0, min(i-9, 5))
     assert word('points') == 4100
     assert (get('score'), get('treats'), get('yarn')) == (10, 5, 8)
@@ -196,6 +200,7 @@ def verify():
     assert not word('points') and clock() == (300, 0)
     print('All 23 pickups, five heals, 4100 points, ordinary retries and full reset OK')
 
+    from verify_route import route_keys
     # One continuous PAL game from here on. No position or health edits.
     # Keep fire pressed from before each fatal hit until after the prompt.
     start()
@@ -203,8 +208,7 @@ def verify():
         check_spawn(lives)
         # Cross the first gate, then return to the water on its east side.
         for f in range(310):
-            t = f*4//5
-            frame(RIGHT | FIRE2*(t in (22, 69, 106)) | FIRE1*(t % 9 == 0))
+            frame(route_keys(4*(f//5)+min(3, f % 5)))
         for _ in range(130):
             frame(LEFT)
         assert word('worldX') == 320 and get('surface') == 3

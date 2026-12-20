@@ -6,7 +6,7 @@ from verify_loader import assets, expand_collision
 from verify_storage import street_tiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
-from street_layout import COLUMNS, GROUND, HOUSES, LEDGE, SOLID, STOREFRONTS, TOWERS
+from street_layout import COLUMNS, GROUND, HOUSES, LEDGE, SOLID, STOREFRONTS, TOWERS, WATER, AIR
 
 
 def check(level):
@@ -35,6 +35,10 @@ def check(level):
                 cx = (l+r)//2
                 assert l+8 <= cx-32 and cx+32 <= r-8
                 colour(cx+13, 693, 23)  # brass handle
+                for u in range(l, r, 8):
+                    support(u, GROUND, SOLID)
+                    support(u, 696, AIR)
+                    support(u, 720, AIR)
             if covered:
                 awnings += 1
                 for x in range(l, r, 8):
@@ -68,6 +72,24 @@ def check(level):
             assert neighbour == start+width and height > floors
             for v in range(GROUND-136*height, roof, 8):
                 support(neighbour, v, SOLID)
+    for origin in (0, 2048):
+        for left in (320, 528, 1344, 1856):
+            for u in range(origin+left, origin+left+24):
+                colour(u, GROUND, 14)
+                support(u, GROUND, WATER)
+        for left in (288, 736) + ((1824,) if level == 2 else ()):
+            for top in (696, 715):
+                colour(origin+left+2, top+1, 9)
+                colour(origin+left+9, top+1, 21)
+                support(origin+left+9, top, SOLID)
+            colour(origin+left+6, 686, 9)
+        for left, right in ((64, 152), (392, 464), (576, 648), (888, 960),
+                            (984, 1024), (1088, 1184), (1400, 1472),
+                            (1600, 1696), (1880, 1952)):
+            for x in range(origin+left+4, origin+right, 8):
+                support(x, 696)
+            support(origin+left-1, 696, SOLID if left == 1400 else AIR)
+            support(origin+right, 696, AIR)
     assert (awnings, balconies, exits) == (22, 6, 3)
     print(f'Level {level} OK - {awnings} awnings, {balconies} balconies, {exits} fire exits, 2 roofs')
 

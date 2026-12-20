@@ -1,4 +1,12 @@
-# Stage 4d3 hardware test
+# Stage 4d4 hardware test
+
+Stage 4d remains the hardware baseline. See docs/stage4d4.md.
+Keep entrances free of water and furniture. Update the shared surface
+geometry, patrols, street_props.py and the two replay routes together.
+Check the pre-roof pot warning and the views after the roofs. Preserve
+the half-second hold before a camera survey.
+
+# Stage 4d3 previous test
 
 Stage 4d remains the hardware baseline. Read docs/stage4d3.md.
 Keep the marked grates aligned with the fire escape and the solid

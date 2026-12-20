@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4d3 test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d4 test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -94,14 +94,14 @@ SHOPS = {
 # Independently supported structures. The fire escape has only two
 # exits, both on the same axis. Short intermediate rests carry no door.
 STRUCTURES = [
-    (64, 152, 696, 'bench'), (96, 192, 496, 'cradle'),
-    (272, 288, 584, 'deck'), (320, 368, 584, 'deck'), (392, 464, 696, 'bench'),
-    (576, 672, 696, 'bench'), (736, 784, 640, 'deck'),
-    (872, 952, 696, 'bench'), (952, 1024, 696, 'bench'),
-    (1088, 1184, 696, 'bench'), (1400, 1408, 528, 'deck'),
-    (1400, 1496, 696, 'bench'), (1496, 1528, 696, 'bench'),
-    (1600, 1696, 696, 'bench'), (1824, 1856, 584, 'deck'),
-    (1856, 1904, 584, 'deck'), (1880, 1976, 696, 'bench'),
+    (64, 152, 696, 'furniture'), (96, 192, 496, 'cradle'),
+    (272, 288, 584, 'deck'), (320, 368, 584, 'deck'), (392, 464, 696, 'furniture'),
+    (576, 648, 696, 'furniture'), (736, 784, 640, 'deck'),
+    (888, 960, 696, 'furniture'), (984, 1024, 696, 'furniture'),
+    (1088, 1184, 696, 'furniture'), (1400, 1408, 528, 'deck'),
+    (1400, 1472, 696, 'furniture'),
+    (1600, 1696, 696, 'furniture'), (1824, 1856, 584, 'deck'),
+    (1856, 1904, 584, 'deck'), (1880, 1952, 696, 'furniture'),
 ]
 # First introduce a two-kick alley. After the basket the same
 # movement spans one extra storey, with twice as many contacts.
@@ -126,16 +126,23 @@ assert (112, 176, 448, 'sill') in SURFACES and (208, 272, 584, 'sill') in SURFAC
 assert (96, 192, 496, 'cradle') in SURFACES
 assert (712, 200, 736, 608) in EDGES and (784, 336, 808, GROUND) in EDGES
 
-# Patrol limits are independent of feature order and adjoining benches.
-PERCHES = [(392, 464), (360, 440), (376, 472), (344, 440)]
+# Patrol limits are independent of feature order and street furniture.
+PERCHES = [(392, 464), (376, 448), (376, 448), (344, 416)]
 
 
 def route(n):
     return [(l//8, r//8, y//8) for l, r, y, _ in FEATURES[n]]
 
 
-# Puddle X is local to the block, in pixels.
-STREET = [(route(n), 320) for n in range(WIDTH//SECTION)]
+# Rain collects in the alleys and beside the bookshop drain.
+# All extents use the same half-open pixel intervals as the painter.
+PUDDLES = (320, 528, 1344, 1856)
+STREET = [(route(n), PUDDLES[n % 4] % SECTION) for n in range(WIDTH//SECTION)]
+for bays in STOREFRONTS:
+    for l, r, kind, _ in bays:
+        if kind == 'door':
+            assert all(x+24 <= l or x >= r for x in PUDDLES)
+            assert all(b <= l or a >= r for a, b, _, k in STRUCTURES if k == 'furniture')
 
 # The midpoint is Ami's saved X. The 48-pixel basket extends beyond her box.
 BED_X = WIDTH//2
@@ -151,7 +158,7 @@ def patrols(level):
         start = 132 if level == 2 and kind == rat else 120
         yield x+start, x+50, x+144, GROUND, kind
         left, right = PERCHES[n % 4]
-        assert (left, right, 696, 'bench') in FEATURES[n]
+        assert (left, right, 696, 'furniture') in FEATURES[n]
         lo, hi = x+left, x+right-24
         if n in ELEVATED_PATROLS:
             yield (lo+hi)//2, lo, hi, 696, crow if n in (0, 4) else rat

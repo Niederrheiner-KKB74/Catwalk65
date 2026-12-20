@@ -1,4 +1,4 @@
-"""Stage 4d3. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d4. Run from build. Drive both complete levels from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
@@ -17,7 +17,7 @@ def route_keys(t, level=1):
         return DOWN | PAW*(t >= 506)
     if t >= 510:
         t -= 6
-    jumps = (22, 68, 106, 278, 325, 390, 400, 417, 434, 451, 614, 661, 710, 748)
+    jumps = (22, 68, 106, 253, 278, 313, 390, 400, 417, 434, 451, 614, 661, 710, 748)
     jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 

@@ -99,10 +99,10 @@ def verify():
                 assert y*8 == GROUND and right-left == 24
                 puddles.append(left)
             left = right
-    assert puddles == [room*SECTION+320 for room in range(8)]
+    assert puddles == [base+x for base in (0, 2048) for x in (320, 528, 1344, 1856)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
     landings = {(96, 192, 496), (112, 176, 448), (808, 888, 472), (2856, 2936, 336), (648, 784, 640)}
-    assert len(ledges) == 68 and landings.issubset(ledges)
+    assert len(ledges) == 70 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 336
 
     # One-way support depends on the centre, even when both paws span
@@ -208,8 +208,8 @@ def verify():
             for t in range(28):
                 tick((JUMP if t == 0 else 0) | (key if word('worldX') != left else 0))
             assert word('worldX') == left and get('grounded')
-            # The wider benches catch these jumps first.
-            assert word('feet') == 696
+            # The planter and small bin have their own clear footprint.
+            assert word('feet') == GROUND-24
             setup(left, GROUND-24)
             assert word('feet') == GROUND-24
             for t in range(1, 13):
@@ -245,10 +245,9 @@ def verify():
             assert all(rows[y//8][u//8] == LEDGE for u in range(x, x+24))
             visited[i].add(x)
     for i, seen in visited.items():
-        # Adjacent benches share one terrain span, but the patrol
-        # only covers the original section of the bench.
+        # The smaller ice cream table now ends before the planter.
         base = (i//2)*SECTION
-        left, right = (base+392, base+464) if i in (1, 9) else (base+376, base+472)
+        left, right = (base+392, base+464) if i in (1, 9) else (base+376, base+448)
         expected = {(left+right-24)//2} if i in (1, 9) else set(range(left, right-23, 2))
         assert seen == expected, (i, seen)
 

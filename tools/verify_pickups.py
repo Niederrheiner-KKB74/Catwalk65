@@ -228,7 +228,7 @@ def verify(level, slots):
     def leap(x, y):
         walk(abs(x))
         for t in range(36):
-            tick((RIGHT if x > 0 else LEFT) | FIRE2*(t == 0))
+            tick((RIGHT if x >= 0 else LEFT) | FIRE2*(t == 0))
             if get('grounded'):
                 break
         assert get('grounded') and word('feet') == y, (room, x, y, word('worldX'), word('feet'))
@@ -247,8 +247,10 @@ def verify(level, slots):
 
     for room in range(8):
         base = room*SECTION
+        if room % 4 == 1:
+            leap(0, 744)
         leap(48, 696)
-        leap(138, 640)
+        leap(112 if room % 4 == 1 else 138, 640)
         kind = room % 4
         if kind == 0:
             walk(192)

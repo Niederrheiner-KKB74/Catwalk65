@@ -1,4 +1,4 @@
-"""Draw both Stage 4d3 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d4 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 import pickups
+from street_props import furniture
 from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
                            GRATE_END, ROOF_END,
@@ -109,6 +110,12 @@ def pavement(x, puddle):
         box(u+15, y+18, 17, 5, 30)
         box(u+16, y+18, 11, 1, 3)
     u = x+puddle
+    # A drain in the gutter next to the reflected sliver of sky.
+    drain = u+24 if puddle == 16 else u+4
+    box(drain, y+10, 16, 8, 1)
+    box(drain+1, y+10, 14, 1, 11)
+    for dx in range(2, 15, 3):
+        box(drain+dx, y+11, 1, 5, 12)
     box(u, y, 24, 10, 16)
     box(u, y+1, 24, 5, 15)
     for dx, dy, w, c in [(0, 0, 24, 14), (4, 1, 6, 9), (15, 3, 8, 14),
@@ -454,21 +461,62 @@ def escape_stairs(base):
 
 
 def works(x, y, w):
-    # Timber shoring, warning chevrons and a cut through the pavement.
-    box(x, y, w, GROUND+24-y, 1)
-    for u in range(x, x+w, 8):
-        box(u+1, y, 7, GROUND-y, 13)
-        box(u+1, y, 2, GROUND-y, 25)
-        for v in range(y+8, GROUND-8, 32):
-            box(u, v, 8, 8, 1)
-            pen.line((u+1, v+6, u+6, v+1), 23, 3)
-        box(u, GROUND, 7, 4, 24)
-        box(u+2, GROUND+6, 5, 2, 13)
-    for u in (x+4, x+w-10):
-        box(u, y-9, 6, 9, 1)
-        box(u+1, y-8, 4, 6, 22)
-        box(u+2, y-7, 2, 3, 8)
-    deck(x, y, w)
+    """Excavation, braced scaffold and two reflective barrier planks."""
+    foot = GROUND
+    # Deep cut in the kerb, broken masonry and a recessed utility pipe.
+    box(x, foot, w, 24, 1)
+    for dx in (0, w-7):
+        box(x+dx, foot, 7, 7, 24)
+        box(x+dx+2, foot+7, 4, 5, 13)
+        box(x+dx, foot+15, 7, 4, 13)
+    for dx in range(8, w-7, 8):
+        box(x+dx, foot+3, 5, 2, 13)
+    box(x, foot+10, w, 5, 16)
+    box(x, foot+10, w, 1, 17)
+    for u in (x+5, x+w-9):
+        box(u, foot+9, 4, 7, 16)
+        box(u, foot+9, 3, 2, 18)
+
+    def stripes(v):
+        box(x, v, w, 12, 1)
+        for i in range(10):
+            for j in range(1, w-1):
+                red = ((j+i//2)//7) % 2
+                ink = (20 if red else 10) if i >= 8 else (21 if red else 9)
+                pen.point((x+j, v+i+1), ink)
+        for u in (x+3, x+w-5):
+            box(u, v+5, 2, 2, 12)
+            box(u, v+5, 1, 1, 1)
+
+    if y < foot-48:
+        # Keep the space between uprights open to the alley behind it.
+        for v in range(y+8, foot-76, 32):
+            for a, end in ((x+4, x+w-5), (x+w-5, x+4)):
+                pen.line((a, v, end, v+31), 1, 4)
+                pen.line((a, v, end, v+31), 11, 2)
+            box(x+w//2-2, v+14, 4, 4, 1)
+            box(x+w//2-1, v+15, 2, 2, 10)
+        for u in (x+1, x+w-6):
+            box(u, y, 5, foot-y, 1)
+            box(u+1, y+5, 3, foot-y-6, 12)
+            box(u+1, y+5, 1, foot-y-6, 10)
+        deck(x, y, w)
+        stripes(y+8)
+
+    # The low alley barrier itself is a step. Keep its top at y=696.
+    v = foot-48
+    for u in (x+5, x+w-10):
+        box(u, v+4, 5, 44, 1)
+        box(u+1, v+5, 3, 40, 11)
+        box(u+1, v+5, 1, 40, 9)
+        box(u-4, foot-6, 13, 6, 1)
+        box(u-3, foot-5, 11, 2, 12)
+        box(u-1, v-4, 7, 5, 1)
+        pen.ellipse((u-3, v-13, u+7, v-3), fill=22, outline=1)
+        pen.ellipse((u-1, v-11, u+5, v-5), fill=23)
+        box(u, v-10, 3, 3, 9)
+    stripes(v)
+    stripes(v+19)
 
 
 # The crescent is reserved for the HUD after the first nap in a street.
@@ -547,14 +595,8 @@ def draw_street(level):
             elif kind == 'awning':
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
-            elif kind == 'bench':
-                for u in (x+5, x+w-10):
-                    box(u, y, 5, GROUND-y, 1)
-                    box(u+1, y, 2, GROUND-y-4, 25)
-                box(x, y, w, 8, 1)
-                box(x, y, w, 2, 8)
-                box(x+1, y+2, w-2, 3, 25)
-                box(x+8, y+13, w-16, 4, 13)
+            elif kind == 'furniture':
+                furniture(world, x, y, w, level)
             elif kind == 'cradle':
                 cradle(x, y, w)
             elif kind in ('rest', 'landing'):

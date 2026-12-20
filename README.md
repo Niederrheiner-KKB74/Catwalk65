@@ -1,6 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d3 hardware test](releases/stage4d3)** | [CATWALK65.D81](releases/stage4d3/CATWALK65.D81) | [Walkable roofs, drops and trellis jumps](docs/stage4d3.md)
+**[Stage 4d4 hardware test](releases/stage4d4)** | [CATWALK65.D81](releases/stage4d4/CATWALK65.D81) | [Camera timing, street furniture and roadworks](docs/stage4d4.md)
+
+[Stage 4d3 earlier test](releases/stage4d3) | [CATWALK65.D81](releases/stage4d3/CATWALK65.D81) | [Walkable roofs, drops and trellis jumps](docs/stage4d3.md)
 
 [Stage 4d2 earlier test](releases/stage4d2) | [CATWALK65.D81](releases/stage4d2/CATWALK65.D81) | [Level design research, screenshots and controls](docs/stage4d2.md)
 

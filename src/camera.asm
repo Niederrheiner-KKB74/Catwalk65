@@ -111,10 +111,21 @@ followY:
  beq !inView+
  jmp !below+
 !inView:
- // Look farther down while crouching. Keep the 24-pixel actor
- // clear of the HUD even on the first frame of the next jump.
- lda ducked
- bne !crouch+
+ // Ducking and preparing a drop use the ordinary framing. Only
+ // lookDown can initiate a deliberate survey after a sustained hold.
+ // On the return to street level after each roof, an awning can
+ // be 104 pixels above a clear entrance. Before the roof keep the
+ // higher view so the pot warning is visible above the first shop.
+ lda room
+ and #2
+ beq !upper+
+ lda feet+1
+ cmp #2
+ bne !upper+
+ lda feet
+ cmp #<584
+ bcs !roof+
+!upper:
  // On either roof the first step is off to the right. Directly
  // under the arrow the actual landing is 112px below the grate.
  lda grounded
@@ -138,12 +149,6 @@ followY:
  clc
  adc #1
  jmp retreatAxis
-!crouch:
- lda relative
- sec
- sbc #58
- bcs !lower+
- rts
 !lower:
  cmp #6
  bcs !below+
@@ -278,6 +283,7 @@ distance: .byte 0
 // pavement. Freeze actors, not the clock. Return before accepting any
 // movement, so a change of direction cannot walk Ami off a hidden edge.
 looking: .byte 0
+.const LOOK_HOLD = 20  // Half a second at 40 simulation ticks per second.
 lookDelay: .byte 0
 lookOrigin: .word 0
 lookDown:
@@ -292,8 +298,6 @@ lookDown:
  lda keys
  cmp #2
  bne !cancel+
- lda ducked
- beq !cancel+
  lda grounded
  beq !cancel+
  lda feet
@@ -303,7 +307,7 @@ lookDown:
  bcs !cancel+
  inc lookDelay
  lda lookDelay
- cmp #16
+ cmp #LOOK_HOLD
  bcc !free+
  lda cameraY
  sta lookOrigin

@@ -1,4 +1,4 @@
-"""Run Stage 4d3 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d4 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -1145,7 +1145,7 @@ def sneak_trip(preview):
 
 
 def trellis_trip(preview):
-    """Use physical port 2 samples for the complete bench-to-sill jump and drop."""
+    """Use physical port 2 samples for the jump from the table to the sill and subsequent drop."""
     from xemu_smoke import street_keys
     game_start()
     frame(239, 255)
@@ -1176,7 +1176,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d3-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d4-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1207,7 +1207,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d3-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d4-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1268,7 +1268,7 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        frames[0].save('stage4d3.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d4.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.

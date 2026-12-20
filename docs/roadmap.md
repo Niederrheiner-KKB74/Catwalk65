@@ -38,13 +38,14 @@ the two data files and the revised game rules.
 | [4d](stage4d.md) | Blocked streets, wall jumps, window sills, pots, folding escapes and landing visibility. Confirmed on hardware |
 | [4d1](stage4d1.md) | Facade-aligned platforms, alley ascent and persistent pots. Previous test |
 | [4d2](stage4d2.md) | Storefronts, regular storeys, two graded climbs and visible landings. Previous test |
-| [4d3](stage4d3.md) | Walkable roofs, one-platform drops, airborne trellis catches and jumps. Hardware test |
+| [4d3](stage4d3.md) | Walkable roofs, one-platform drops, airborne trellis catches and jumps. Previous test |
+| [4d4](stage4d4.md) | Delayed look down, construction barriers, dry entrances and shop-specific furniture. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 
 ### Level design pass
 
-The [4d3 hardware checklist](stage4d3.md) covers the mandatory climbs,
+The [4d4 hardware checklist](stage4d4.md) covers the mandatory climbs,
 optional upper route, pot warnings and both descents. Check whether
 the arrow and red knot communicate the required inputs, particularly
 when approaching a gate for the first time. Verify the downward scan
