@@ -1,58 +1,74 @@
-// Stage 4d1. Two repetitions, 2048 pixels apart. One half is simulated
-// at a time. Both sites are well clear of the seam and the checkpoint.
+// Stage 4d8. One swatted pot and one automatic hazard may be in
+// motion together. All other sites keep their own persistent state.
 .if (COLLISION+CW_LEN_COL > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
+#import "../build/gen/ambience.asm"
 escapeStep: .byte 0,0
 scatter: .byte 0
-potPhase: .byte 0              // 0 ready, 1..36 warning, 37..47 drop, 48 broken
-spent: .byte 0,0              // set on release, never cleared by spawn
-covered: .byte 1,1
+potPhase: .byte 0
+dangerIndex: .byte 0
+spent: .fill N_DANGER,0
+covered: .fill N_POTS,1
 rewardPhase: .byte 0
+rewardIndex: .byte 0
 rewardDir: .byte 0
-rewardX: .byte 0
+rewardDust: .byte 0
 halfIndex: .byte 0
 potFall: .byte 0,1,2,4,7,11,16,22,29,37,46,56
+// Falling distance in units of four pixels. Clamp to the first
+// platform, from 48 pixels under the sill to 248 below the roof.
+clayFall: .byte 0,0,0,1,2,3,4,5,7,9,10,12,14,17,20,24,28,32,36,41,46,51,57,63
 
 resetStreet:
  lda #0
  sta escapeStep
  sta escapeStep+1
- sta spent
- sta spent+1
  sta rewardPhase
+ ldx #N_DANGER-1
+!danger:
+ sta spent,x
+ dex
+ bpl !danger-
  lda #1
- sta covered
- sta covered+1
+ ldx #N_POTS-1
+!pots:
+ sta covered,x
+ dex
+ bpl !pots-
 resetFalls:
- // A retry can interrupt the short fall (for example on timeout).
- // Settle that pot offscreen, preserving the uncollected biscuit.
- lda rewardPhase
- beq !clear+
- ldx halfIndex
+ // A retry settles an interrupted fall. A pot still warning can
+ // warn again, but a released pot stays broken for the whole level.
  lda #0
+ ldx rewardPhase
+ beq !clear+
+ ldx rewardIndex
  sta covered,x
 !clear:
- lda #0
  sta potPhase
  sta scatter
  sta rewardPhase
  rts
 
-// Cover and collection are independent. Retrying preserves both.
 pickupHidden:
  lda got,x
  bne !done+
  cpx #10
- beq !first+
- cpx #12
- bne !visible+
- lda covered+1
- rts
+ bcc !visible+
+ cpx #15
+ bcs !visible+
+ txa
+ ldy currentLevel
+ cpy #2
+ bcc !first+
+ adc #4
 !first:
- lda covered
+ tay
+ lda biscuitPot-10,y
+ tay
+ lda covered,y
+!done:
  rts
 !visible:
  lda #0
-!done:
  rts
 
 streetActions:
@@ -91,19 +107,6 @@ streetActions:
  lda #42
  jsr beep
 !pots:
- lda worldX+1
- and #7
- beq !near+
- cmp #1
- bne !far+
- lda worldX
- cmp #80
- bcc !danger+
-!far:
- jmp resetFalls
-!danger:
- jmp fallingPot
-!near:
  jsr rewardPot
  jmp fallingPot
 
@@ -131,59 +134,130 @@ swatObject:
  rts
 
 rewardPot:
- lda rewardPhase
- beq !swat+
- inc rewardPhase
- lda rewardPhase
- cmp #11
- bcc !move+
- beq !impact+
- cmp #17
- bcc !done+
+ ldy rewardPhase
+ beq !try+
+ ldx rewardIndex
+ lda covered,x
+ bne !move+
+ dec rewardDust
+ bne !done+
  lda #0
  sta rewardPhase
  rts
-!impact:
- // The front edge of the balcony is 48px below the casement.
- // Release its own pickup only on impact, then scatter shards.
- ldx halfIndex
+!move:
+ iny
+ sty rewardPhase
+ lda clayFall,y
+ cmp sceneDelay,x
+ bcc !done+
  lda #0
  sta covered,x
+ lda #6
+ sta rewardDust
  lda #76
  jmp beep
-!move:
- lda rewardX
- clc
- adc rewardDir
- sta rewardX
- rts
-!swat:
- ldx halfIndex
- lda covered,x
+!try:
+ lda attack
  beq !done+
- lda feet+1
- cmp #1
- bne !done+
- lda feet
+ ldx #N_POTS-1
+!tryNext:
+ lda covered,x
+ beq !next+
  sec
- sbc #180
- cmp #26
- bcs !done+
- lda #136
- jsr swatObject
- bcc !done+
+ lda feet
+ sbc pawY,x
+ tay
+ lda feet+1
+ sbc pawYHi,x
+ bne !next+
+ cpy #26
+ bcs !next+
+ // Signed reach, including swats across a page boundary.
+ sec
+ lda pawX,x
+ sbc worldX
+ tay
+ lda pawXHi,x
+ sbc worldX+1
+ bne !negative+
+ cpy #27
+ bcs !next+
+ cpy #0
+ beq !take+
+ lda face
+ beq !take+
+ bne !next+
+!negative:
+ cmp #$ff
+ bne !next+
+ cpy #230
+ bcc !next+
+ lda face
+ bne !take+
+!next:
+ dex
+ bpl !tryNext-
+!done:
+ rts
+!take:
+ stx rewardIndex
  inc rewardPhase
- lda #132
- sta rewardX
- lda #1
+ lda #0
  ldy face
  beq !right+
- lda #$ff
+ lda #2
 !right:
  sta rewardDir
  lda #54
  jmp beep
-!done:
+
+// A is the relative frame number for the transparent stamp.
+// X is the site index. Only the moving pot uses the fall table.
+clayFrame:
+ lda covered,x
+ beq !ground+
+ ldy rewardPhase
+ beq !whole+
+ cpx rewardIndex
+ bne !whole+
+ lda clayFall,y
+ lsr
+ tay
+ lda #3
+ adc rewardDir
+ bne !offset+
+!whole:
+ lda #0
+ rts
+!ground:
+ lda sceneDelay,x
+ lsr
+ tay
+ lda #2
+ cpx rewardIndex
+ bne !offset+
+ ldx rewardPhase
+ beq !offset+
+ lda #1
+!offset:
+ pha
+ tya
+ clc
+ adc sceneDy
+ sta sceneDy
+ pla
+ ldx sceneSite
+ rts
+
+// The hazard table stores the western limit of each trigger.
+// The original 113-pixel warning zone is centred on Ami's paws.
+dangerDistance:
+ sec
+ lda worldX
+ sbc hazard,x
+ tay
+ lda worldX+1
+ sbc hazardHi,x
  rts
 
 fallingPot:
@@ -192,41 +266,47 @@ fallingPot:
  cmp #48
  bne !active+
  lda scatter
- beq !done+
+ beq !check+
  dec scatter
-!done:
  rts
+!check:
+ ldx dangerIndex
+ jsr dangerDistance
+ bne !leave+
+ cpy #113
+ bcc !done+
+!leave:
+ lda #0
+ sta potPhase
 !arm:
- ldx halfIndex
- lda spent,x
- bne !done-
- // The full warning must be visible below the HUD. Allow approach
- // from the far side of the page, but never start above the window.
  lda cameraY
  cmp #<552
  lda cameraY+1
  sbc #>552
- bcs !done-
+ bcs !done+
  lda feet+1
  cmp #2
- bne !done-
+ bne !done+
  lda feet
  sec
  sbc #73
  cmp #72
- bcs !done-
- lda worldX
- clc
- adc #84
- cmp #113
- bcs !done-
- lda worldX+1
- and #7
- bne !east+
- lda worldX
- cmp #128
- bcc !done-
-!east:
+ bcs !done+
+ ldx #N_DANGER-1
+!scan:
+ lda spent,x
+ bne !next+
+ jsr dangerDistance
+ bne !next+
+ cpy #113
+ bcc !start+
+!next:
+ dex
+ bpl !scan-
+!done:
+ rts
+!start:
+ stx dangerIndex
  inc potPhase
  lda #18
  jmp beep
@@ -239,27 +319,25 @@ fallingPot:
  sta scatter
  rts
 !:
+ ldx dangerIndex
  cmp #37
  bcc !done-
  bne !fall+
- ldx halfIndex
  inc spent,x
 !fall:
+ lda hurt
+ bne !clear+
+ jsr dangerDistance
+ bne !clear+
+ tya
+ sec
+ sbc #37
+ cmp #39
+ bcs !clear+
+ lda potPhase
  sec
  sbc #37
  tax
- // The pot advances at most ten pixels per tick through a 16px
- // crouch. Only Ami below the sill can be hit.
- lda hurt
- bne !clear+
- lda worldX+1
- and #7
- bne !clear+
- lda worldX
- sec
- sbc #209
- cmp #39
- bcs !clear+
  lda feet+1
  cmp #2
  bne !clear+
@@ -286,27 +364,13 @@ fallingPot:
 // Overlay only the copied page. Every piece is clipped independently,
 // even when the fold straddles the right or top edge of the viewport.
 actionPage: .byte 0
-actionY: .word 0
 actionPose: .byte 0
-actionX: .byte 0
 piece: .byte 0
 part: .byte 0
 firstPiece: .byte 0
 drawStreetActions:
- lda #$ff
- sta potPage
  lda viewX+1
  and #7
- cmp #2
- bcs !outside+
- lda viewX+1
- and #8
- jmp drawPots
-!outside:
- cmp #7
- bne !gate+
- lda #8
- jmp drawPots
 !gate:
  cmp #3
  bcc !skip+
@@ -420,75 +484,8 @@ drawPiece:
 !done:
  rts
 
-drawPots:
- // Includes the west approach to the next half.
- sta actionPage
- sta potPage
- lsr
- lsr
- lsr
- tax
- ldy rewardPhase
- bne !fall+
- lda covered,x
- bne !whole+
- // Leave the two shards on either side of the collectible.
- lda #132
- sta actionX
- lda #<472
- sta actionY
- lda #49
- bne !pose+
-!whole:
- lda #132
- sta actionX
- jmp !height+
-!fall:
- lda rewardX
- sta actionX
- cpy #11
- bcc !height+
- lda #<472
- sta actionY
- lda #48
- bne !pose+
-!height:
- lda potFall,y
- clc
- adc #<424
- sta actionY
- lda #47
-!pose:
- ldy #1
- sty actionY+1
- // Reuse the distant actor's 4x3 cell window.
- ldy #$75
- sty base
-drawPot:
- sta actionPose
- lda actionX
- ldy actionPage
- jsr project
- bcs !done+
- lda actionY
- sec
- sbc coarseY
- sta yy
- lda actionY+1
- sbc coarseY+1
- bne !done+
- lda yy
- cmp #208
- bcs !done+
- lda actionPose
- jsr fetchPose
- jmp actor
-!done:
- rts
-
 // Stage 4d5. Two independently guarded 8x16 columns before Ami.
 // Poses 66..70 start and end each strip with a zero glyph.
-potPage: .byte 0
 potToken: .word 0
 potPart: .byte 0
 potClip: .byte 0
@@ -496,15 +493,48 @@ potJob: FromAttic(FOE_SOURCE,$9c00,512)
 potShake: .byte 0,1,2,3,2,1,0,-1,-2,-3,-2,-1
 
 drawDangerRRB:
- lda potPage
- bmi !done+
- lsr
- lsr
- lsr
- tax
- ldy #66
- lda #232+BIAS
+ // At most one site can intersect a 320px view, even with wobble.
+ ldx #N_DANGER-1
+!find:
+ sec
+ lda viewX
+ sbc hazard,x
+ tay
+ lda viewX+1
+ sbc hazardHi,x
+ beq !near+
+ cmp #$ff
+ beq !site+
+ cmp #$fe
+ bne !next+
+ cpy #250
+ bcs !site+
+!next:
+ dex
+ bpl !find-
+ rts
+!near:
+ cpy #79
+ bcs !next-
+!site:
+ // Relative GOTOX. Subtract the camera before adding any wobble.
+ sec
+ lda hazard,x
+ sbc viewX
  sta potToken
+ lda hazardHi,x
+ sbc viewX+1
+ sta potToken+1
+ clc
+ lda potToken
+ adc #60+BIAS
+ sta potToken
+ bcc !ready+
+ inc potToken+1
+!ready:
+ ldy #66
+ cpx dangerIndex
+ bne !idle+
  lda potPhase
  beq !idle+
  cmp #48
@@ -524,21 +554,33 @@ drawDangerRRB:
  beq !rest+
  bmi !tilt+
  iny
+ clc
+ adc potToken
+ sta potToken
+ bcc !positive+
+ inc potToken+1
+!positive:
+ iny
+ jmp !rest+
 !tilt:
  iny
  clc
  adc potToken
  sta potToken
- bne !rest+
+ bcs !rest+
+ dec potToken+1
+ jmp !rest+
 !idle:
  lda spent,x
  beq !rest+
+ ldy #70
+ bne !bits+
 !broken:
  ldy #70
  lda scatter
- beq !+
+ beq !bits+
  dey
-!:
+!bits:
  lda #56
  bne !height+
 !drop:
@@ -565,13 +607,7 @@ drawDangerRRB:
 !screen:
  ldx #0
  stx potClip
- sec
- lda potToken
- sbc viewX
- sta potToken
- lda potPage
- sbc viewX+1
- sta potToken+1
+ lda potToken+1
  beq !load+
  cmp #$ff
  bne !right+

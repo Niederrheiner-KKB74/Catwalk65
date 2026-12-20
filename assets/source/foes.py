@@ -1,4 +1,4 @@
-"""Stage 4d7. Native 24x16 actors and a two-column RRB pot.
+"""Stage 4d8. Native 24x16 actors and a two-column RRB pot.
 
 The first 8 lines of the 24x24 actor are always transparent. Each pose
 starts on a 512-byte boundary in Attic RAM. Fetch 384 bytes for the CPU

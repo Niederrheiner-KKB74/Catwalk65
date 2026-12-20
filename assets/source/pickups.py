@@ -82,12 +82,21 @@ def layout(street, section, level=1):
         fish.extend((n*section+200, 632) for n in (1, 5))
     else:
         raise ValueError(f'No pickup layout for level {level}')
-    # Two hanging platforms, two upper balconies and the garden sill.
+    from street_layout import POTS, TREATS
     shift = 8*(level-1)
-    biscuits = [(136, 480), (1136+shift, 432), (2184, 480),
-                (3184+shift, 432), (3744+shift, 432)]
+    biscuits = [(POTS[i][0]-8, POTS[i][2]-16) for i in TREATS[level]]
     yarn = [(base+x, y) for base in (0, 2048) for x, y in
             ((104, 480), (816, 320 if base else 456), (1136+shift, 568), (1752+shift, 568))]
+    # Loot is drawn after clay. A shared cell would erase part of a
+    # standing pot, even if the foreground item has transparent pixels.
+    for cx, rim, landing in POTS:
+        for i, (x, y) in enumerate(fish+biscuits+yarn):
+            if cx+8 <= x or cx-8 >= x+16:
+                continue
+            h = 8 if i < FISH_COUNT else 16
+            assert y+h <= rim-16 or y >= rim, (cx, rim, i)
+            if y+h > landing-16 and y < landing:
+                assert (x, y) in biscuits and (x, y) == (cx-8, landing-16)
     for x, y in fish+biscuits+yarn:
         height = 8 if (x, y) in fish else 16
         assert any(l*8 <= x % section <= r*8-16 and row*8 == y+height

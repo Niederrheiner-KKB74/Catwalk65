@@ -157,15 +157,22 @@ def verify():
     for i in range(23):
         x = block('fishX', 23)[i] + 256*block('fishXHi', 23)[i]
         y = block('fishY', 23)[i] + 256*block('fishYHi', 23)[i]
-        if i in (10, 12):
-            # The pot is on the sill 48px above the reward platform.
-            place(x-16, y+16-48)
+        if 10 <= i < 15:
+            pot = block('biscuitPot', 5)[i-10]
+            height = block('pawY', 12)[pot]+256*block('pawYHi', 12)[pot]+12
+            place(x-16, height)
+            ram[s['face']] = 0
             ram[s['attack']] = 1
             call('collect')
             ram[s['attack']] = 0
             assert get('rewardPhase') == 1
-            tick(count=10)
-            assert get('rewardPhase') == 11
+            for _ in range(24):
+                if not block('covered', 12)[pot]:
+                    break
+                call('streetActions')
+            assert not block('covered', 12)[pot]
+            for _ in range(6):
+                call('streetActions')
         place(x, y+(8 if 10 <= i < 15 else 16))
         call('collect')
         assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i), i

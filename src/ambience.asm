@@ -1,6 +1,5 @@
 // Stage 4d7. Composite one transparent 8x8 stamp at a time onto
 // a COPY of the visible glyph. The page and cache stay immutable.
-#import "../build/gen/ambience.asm"
 .const SCENE_START = FOE_SOURCE+71*512
 .const SCENE_BUFFER = $55800
 .const LIST = $9e00
@@ -130,6 +129,10 @@ drawScene:
 sceneFrame:
  ldy sceneRate,x
  beq !birds+
+ bpl !clock+
+ jsr clayFrame
+ jmp !frame+
+!clock:
  lda timer
 !divide:
  lsr

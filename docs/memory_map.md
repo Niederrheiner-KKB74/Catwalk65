@@ -1,3 +1,21 @@
+# Stage 4d8 memory map
+
+[Stage 4d8](stage4d8.md) ends at $5979. The 14,715-byte PRG includes
+the load address and leaves 134 bytes before the screen. The chip RAM
+cache, temporary composites and RRB buffers keep their 4d7 addresses.
+
+| Address | Purpose |
+|---|---|
+| $2B1F-$2CBE | 52 scene entries, including 12 swattable pots |
+| $2CBF-$2CC8 | Five biscuit to pot indices per level |
+| $2CC9-$2D08 | Swat positions and hazard trigger bounds |
+| $2D0C-$2D15 | Danger phase, site and eight spent flags |
+| $2D16-$2D25 | Twelve covers, flight phase, site, direction and dust |
+| $2E0F, $2EA9, $2EF7, $30B4 | Paw interaction, clay stamp, hazard step and RRB output |
+| $8330000-$8338DFF | Actor and flowerpot poses 0..70 |
+| $8338E00-$833B4BF | 155 frame lists |
+| $833B4C0-$833F83F | 270 unique transparent tiles |
+
 # Stage 4d7 memory map
 
 [Stage 4d7](stage4d7.md) ends at $587F. The 14,465-byte PRG includes

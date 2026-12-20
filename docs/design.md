@@ -1,3 +1,11 @@
+# Stage 4d8 - Hidden biscuits
+
+[Window and rooftop pots](stage4d8.md). Keep a full warning visible
+for automatic hazards. Use identical clay pots for rewards and blanks.
+Place each above a reachable surface. An impact leaves shards and
+unlocks at most one biscuit. A retry preserves broken pots, unclaimed
+biscuits and collected flags. A fresh level resets all three.
+
 # Stage 4d7 - Street life
 
 [Street animation and hardware checklist](stage4d7.md). Place effects

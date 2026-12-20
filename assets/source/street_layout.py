@@ -121,6 +121,28 @@ for half in (0, 1):
         base = l//SECTION*SECTION
         FEATURES[4*half+l//SECTION].append((l-base, r-base, y, kind))
 
+# (centre, rim support, landing) in world pixels. Put both tutorial
+# pots first. The same clay art hides a different set on each street.
+POTS = [(144, 448, 496), (2192, 448, 496),
+        (840, 472, 584), (872, 472, 528), (944, 472, 584),
+        (2896, 336, 448), (2944, 336, 448), (3000, 336, 584),
+        (1248, 584, 640), (1656, 584, 640),
+        (3296, 584, 640), (3704, 584, 640)]
+TREATS = {1: (0, 3, 1, 6, 11), 2: (0, 4, 1, 5, 8)}
+# Window pots are widely spaced. One pair of RRB columns covers
+# the whole viewport, including the warning wobble on both sides.
+DANGER = [x+half for x in (240, 680, 1448, 1912) for half in (0, 2048)]
+assert all(b-a >= 352 for a, b in zip(sorted(DANGER), sorted(DANGER)[1:]))
+for centre, top, landing in POTS + [(x, 584, 640) for x in DANGER]:
+    half, u = divmod(centre, 2048)
+    steps = SURFACES + TOWERS[half] + [(GRATE_END, ROOF_END, (472, 336)[half], 'roof')]
+    assert not (centre | top | landing) & 7
+    assert centre in DANGER or any(l <= u < r and y == top for l, r, y, _ in steps)
+    assert min(y for l, r, y, _ in steps if l <= u < r and y > top) == landing
+    assert any(l <= u-8 and u+8 <= r and y == landing for l, r, y, _ in steps)
+for indices in TREATS.values():
+    assert len(set(indices)) == len(indices) == 5
+
 # These sites have matching assembly probes and a specific drop target.
 assert (112, 176, 448, 'sill') in SURFACES and (208, 272, 584, 'sill') in SURFACES
 assert (96, 192, 496, 'cradle') in SURFACES

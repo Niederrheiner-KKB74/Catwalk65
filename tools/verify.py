@@ -1,4 +1,4 @@
-"""Run Stage 4d7 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d8 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -646,14 +646,15 @@ print('49,152 world cells decoded, 2h1 art for Ami, rats, sky and town preserved
 def pot_rrb(image=None):
     """Check all three words, including clipped rows and the wrapped HUD."""
     left, top, _, _ = displayed()
-    phase = get('potPhase')
-    half = int(left >= 1792)
-    broken = phase == 48 or (not phase and get('spent', half))
+    centres = [x+o for x in (240, 680, 1448, 1912) for o in (0, 2048)]
+    site = min(range(len(centres)), key=lambda i: abs(centres[i]-left-160))
+    phase = get('potPhase') if get('dangerIndex') == site else 0
+    broken = phase == 48 or (not phase and get('spent', site))
     shake = (0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1)[(phase-1) % 12] if 1 <= phase <= 36 else 0
-    x = 2048*half + 232 - left + 7 + shake
+    x = centres[site]-8-left+7+shake
     drop = (0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46)
     y = 568 + (56 if broken else drop[max(0, phase-37)]) - (top & ~7)
-    pose = (69 if get('scatter') else 70) if broken else 67 if shake < 0 else 68 if shake else 66
+    pose = (69 if phase and get('scatter') else 70) if broken else 67 if shake < 0 else 68 if shake else 66
     start, fine = divmod(y, 8)
     for row in range(1, 26):
         addr = SCREEN + row*STRIDE + 2*86
@@ -1226,7 +1227,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d7-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d8-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1257,7 +1258,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d7-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d8-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1305,19 +1306,16 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d7-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
-    # Force the one-column edge case in both halves, including after
-    # a retry. Exercise all eight HUD wraps and a high-byte GOTOX.
-    for half in (0, 1):
-        m[s['potPage']] = 8*half
+        reel[0].save('stage4d8-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+    # Force both clipped columns and the high-byte GOTOX at all sites.
+    for i, cx in enumerate(x+o for x in (240, 680, 1448, 1912) for o in (0, 2048)):
         for spent in (0, 1):
-            m[s['spent']+half] = spent
+            m[s['spent']+i] = spent
             call('resetFalls')
-            offsets = list(range(228, 250))
-            if half:
-                offsets.append(-40)
-            for offset in offsets:
-                left = 2048*half+offset
+            for offset in (*range(-12, 10), -280):
+                left = cx+offset
+                if not 0 <= left <= RIGHT:
+                    continue
                 top = 560+offset%8
                 for field in ('viewX', 'camera'):
                     set_word(field, left)
@@ -1329,7 +1327,7 @@ def test_animation(preview):
                 call('streetTokens')
                 call('drawDangerRRB')
                 pot_rrb()
-    print('Sixteen rat poses, actual FCM pixels, both pot sites and clipped guards OK')
+    print('Sixteen rat poses, actual FCM pixels, all eight hazard sites and clipped guards OK')
 
 
 def street_trip(preview):
@@ -1345,10 +1343,12 @@ def street_trip(preview):
     wall_trip(False, delay=11)
     frames = []
     motion = []
+    roof = []
     for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 810)):
         game_start()
         frame(239, 255)
         phases = set()
+        dust = set()
         for f in range((duration*5)//4):
             t = 4*(f//5)+min(3, f % 5)
             if mode == 'gate':
@@ -1365,8 +1365,13 @@ def street_trip(preview):
             pot_rrb()
             if mode == 'gate':
                 phases.add(get('escapeStep'))
+                if preview and 426 <= t < 525 and f % 2 == 0:
+                    roof.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
+            elif mode == 'biscuit':
+                phases.add(get('rewardPhase'))
+                dust.add(get('rewardDust'))
             else:
-                phases.add(get('potPhase') if mode in ('pot', 'miss') else get('rewardPhase'))
+                phases.add(get('potPhase'))
             if preview and mode == 'miss' and 65 <= t and f % 5 != 4:
                 motion.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
             if t % 8 and not (120 <= t <= 134 or 674 <= t <= 690 or 305 <= t <= 325):
@@ -1385,16 +1390,78 @@ def street_trip(preview):
         elif mode == 'pot':
             assert set(range(38)) <= phases and 48 in phases and get('hp') == 8, phases
         elif mode == 'biscuit':
-            assert phases == set(range(17)) and not get('covered') and not get('got', 10)
+            assert phases == set(range(12)) and dust == set(range(7)), (phases, dust)
+            assert not get('covered') and not get('got', 10)
             assert not get('looking') and value16('feet') == 448
         else:
             assert phases == set(range(11)) and value16('worldX') > 1400
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        motion[0].save('stage4d7-pot.gif', save_all=True, append_images=motion[1:],
+        roof[0].save('stage4d8-roof.gif', save_all=True, append_images=roof[1:],
+                     duration=[40]*(len(roof)-1)+[700], loop=0)
+        motion[0].save('stage4d8-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d7.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d8.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+
+
+def pot_trip():
+    """Compare every rooftop and window stamp against the older actor cels."""
+    from verify_pots import SITES
+    from xemu_smoke import projected_objects
+
+    game_start()
+    for i, (cx, top, floor) in enumerate(SITES):
+        left = min(RIGHT, max(0, cx-160))
+        # Follow the drop, including the 248-pixel fall from the higher roof.
+        setup(cx-16, left, top-64)
+        set_word('feet', top)
+        m[s['phase']] = 0
+        m[s['face']] = 0
+        for t in range(32):
+            if t:
+                m[s['attack']] = int(t == 1)
+                call('streetActions')
+            phase = get('rewardPhase')
+            airborne = get('covered', i)
+            y = top if airborne else floor
+            if phase and airborne:
+                assert get('rewardIndex') == i
+                y += 4*get('clayFall', phase)
+            set_word('cameraY', min(BOTTOM, y-64))
+            call('render')
+            x0, y0, _, _ = displayed()
+            overlays = projected_objects(m, s, x0, y0, files['FOES'])
+            for row in range(1, 25 if y0 == BOTTOM else 26):
+                for col in range(41):
+                    pos = (x0//8+col, y0//8+row)
+                    off = row*STRIDE+FG+2*col
+                    word = m.word(SCREEN+off)
+                    assert word == overlays.get(pos, m.word(PAGE+off)), (i, phase, pos)
+            # Sample opaque pixels in the final character cells, except
+            # where the freshly revealed biscuit takes priority.
+            pose = 47 if airborne else 48 if phase else 49
+            cel = files['FOES'][pose*512:pose*512+384]
+            for j, ink in enumerate(cel):
+                if not ink:
+                    continue
+                x = cx-12+j%24+(4 if airborne and phase else 0)
+                v = y-16+j//24
+                off = (v//8-y0//8)*STRIDE+FG+2*(x//8-x0//8)
+                word = m.word(SCREEN+off)
+                if 0x15a0 <= word < 0x15e8:
+                    assert not airborne
+                    continue
+                assert m[word*64+v%8*8+x%8] == ink, (i, t, x, v, word)
+            if t and not phase:
+                break
+        assert not get('covered', i) and not phase
+    print('All twelve pots, falling pixels, landing heights, shards and screen words OK')
+
+
+if '--pots' in sys.argv:
+    pot_trip()
+    sys.exit(0)
 
 
 def ambience_trip():
@@ -1418,7 +1485,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(69)) and get('hp') == 9
-    flight[0].save('stage4d7-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d8-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1451,7 +1518,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d7-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d8-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 

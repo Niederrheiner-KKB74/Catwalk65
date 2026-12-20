@@ -1,6 +1,6 @@
 """Transparent animated FCM stamps. Native pixels, no change to the maps."""
 from PIL import Image, ImageDraw
-from street_layout import SHOPS
+from street_layout import SHOPS, POTS, TREATS, DANGER
 
 BASE = 71*512
 INK = dict(zip("#pwlyrgtdvihsm", (1, 3, 9, 10, 23, 21, 18, 19, 16, 11, 12, 8, 26, 20)))
@@ -130,7 +130,17 @@ def paper(d, t):
 def generate(out, prefix):
     """Frame lists followed by a deduplicated library of transparent cells."""
     assert len(prefix) == BASE
-    groups = ((pigeon, 32), (steam, 8), (butterfly, 16), (signal, 4),
+    def clay(d, t):
+        # Reuse the actor cels. Frames 3..6 add directional drift and
+        # half-tile vertical steps between release and impact.
+        pos = (47+min(t, 2) if t < 3 else 47)*512
+        dx = 4 if t < 3 else (8 if t < 5 else 0)
+        dy = 4 if t in (4, 6) else 0
+        for i, pixel in enumerate(prefix[pos:pos+384]):
+            if pixel:
+                d.point((dx+i%24, dy+i//24), pixel)
+
+    groups = ((clay, 7), (pigeon, 32), (steam, 8), (butterfly, 16), (signal, 4),
               (laundry, 8), (resident, 16), (leaf, 32), (paper, 32))
     frames, tiles, directory = [], {}, {}
     start = BASE+sum(n for _, n in groups)*64
@@ -163,6 +173,9 @@ def generate(out, prefix):
         assert not (x | y) & 7
         sites.append((u & 255, u >> 8, y//8, first, mask, delay, rate, level))
 
+    origin = 0
+    for cx, y, landing in POTS:
+        site(clay, cx-16, y-16, (landing-y)//4, 128)
     for half in (0, 1):
         origin = 2048*half
         for x, delay in ((472, 0), (496, 6)):
@@ -194,7 +207,7 @@ def generate(out, prefix):
             group = frames[first:first+mask+1]
             width = max(max(row[1:row[0]:4], default=0) for row in group)
             height = max(max(row[2:row[0]:4], default=0) for row in group)
-            assert width <= 32 and height <= 41 and rate <= 7
+            assert width <= 32 and height <= 41 and (rate <= 7 or rate == 128)
             x = hi*256+lo
             for left in range(max(0, x-40), min(len(peak), x+width+1)):
                 peak[left] += max(row[0]//4 for row in group)
@@ -204,4 +217,16 @@ def generate(out, prefix):
     lines = [f'.const SCENE_COUNT = {len(sites)}']
     for name, values in zip(names, zip(*sites)):
         lines.append('scene'+name+': .byte '+','.join(map(str, values)))
+    lines.append(f'.const N_POTS = {len(POTS)}')
+    lines.append(f'.const N_DANGER = {len(DANGER)}')
+
+    def table(name, values):
+        lines.append(name+': .byte '+','.join(map(str, values)))
+
+    table('biscuitPot', TREATS[1]+TREATS[2])
+    for name, coords in (('pawX', [cx-12 for cx, _, _ in POTS]),
+                         ('pawY', [y-12 for _, y, _ in POTS]),
+                         ('hazard', [cx-68 for cx in DANGER])):
+        table(name, [v & 255 for v in coords])
+        table(name+'Hi', [v >> 8 for v in coords])
     (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

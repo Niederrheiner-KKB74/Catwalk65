@@ -342,6 +342,19 @@ def play(hwnd, mode):
         for t in range(duration):
             time.sleep(max(0, start+t/GAME_HZ-time.monotonic()))
             new = route_keys(t, level) if t <= HALF+SECOND-66 else 8
+            # Stop beneath the second warning after losing a life.
+            if mode == 'carry' and t == 334:
+                key(6, 0x4d, True)
+                time.sleep(52/GAME_HZ)
+                start += 52/GAME_HZ
+                old &= ~8
+            # On the first roof, hammering fire can hit either pot
+            # depending on PAL input sampling. Target the middle pot
+            # explicitly, or leave both alone for the no-biscuit runs.
+            if level == 1 and 425 <= t < 470:
+                new &= ~16
+                if mode not in ('carry', 'campaign') and t >= 466:
+                    new |= 16
             for bit, number, scan in ((8, 6, 0x4d), (2, 2, 0x50), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
@@ -1027,7 +1040,19 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
             return ram[labels['scene'+field]+i]
         if site('Level') not in (0, ram[labels['currentLevel']]):
             continue
-        if not site('Rate'):
+        extra_y = 0
+        if site('Rate') == 128:
+            moving = i == ram[labels['rewardIndex']] and ram[labels['rewardPhase']]
+            if not ram[labels['covered']+i]:
+                extra_y = site('Delay')//2
+                step = 1 if moving else 2
+            elif moving:
+                fall = (0,0,0,1,2,3,4,5,7,9,10,12,14,17,20,24,28,32,36,41,46,51,57,63)
+                extra_y, fine = divmod(fall[moving], 2)
+                step = 3+ram[labels['rewardDir']]+fine
+            else:
+                step = 0
+        elif not site('Rate'):
             elapsed = ram[labels['birdTime']+site('High')]
             step = max(0, elapsed+(delta if elapsed else 0)-site('Delay'))//2
             if step >= 31:
@@ -1037,7 +1062,7 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
         k = 71*512+64*(site('First')+step)
         for pos in range(k+1, k+data[k], 4):
             dx, dy, start = struct.unpack_from('<BBH', data, pos)
-            x, y = 256*site('High')+site('X')+dx, site('Y')+dy
+            x, y = 256*site('High')+site('X')+dx, site('Y')+dy+extra_y
             if 0 <= x-camera//8 < 41 and 1 <= y-top//8 <= 25:
                 yield (x, y), data[start:start+64]
 
@@ -1065,17 +1090,8 @@ def projected_objects(ram, labels, camera, top, data):
         cells[xy] = glyph
         count += 1
     assert count <= 64 and count == ram[labels['sceneSlot']], ('Stamp count', count)
-    fall = [0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46, 56]
     for half in range(2):
         origin = 2048*half
-        phase = ram[labels['rewardPhase']]
-        if phase:
-            y = 472 if phase >= 11 else 424+fall[phase]
-            stamp(origin+ram[labels['rewardX']], y, 4, 4, 0x1d8, 1)
-        elif ram[labels['covered']+half]:
-            stamp(origin+132, 424, 4, 4, 0x1d8, 1)
-        else:
-            stamp(origin+132, 472, 4, 4, 0x1d8, 1)
         step = ram[labels['escapeStep']+half]
         x = origin+1280
         if not step:
@@ -1091,8 +1107,10 @@ def projected_objects(ram, labels, camera, top, data):
     for kind, (start, stop) in enumerate(((0, 10), (10, 15), (15, 23))):
         height = 2 if kind else 1
         for slot in range(start, stop):
-            if slot in (10, 12) and ram[labels['covered']+(slot-10)//2]:
-                continue
+            if 10 <= slot < 15:
+                index = 5*(ram[labels['currentLevel']]-1)+slot-10
+                if ram[labels['covered']+ram[labels['biscuitPot']+index]]:
+                    continue
             if ram[labels['got']+slot]:
                 continue
             x = coord('fishX', 'fishXHi', slot)
@@ -1187,7 +1205,8 @@ def check_pickups(ram, labels, mode):
 
     fish, treats, yarn = counts
     points, = struct.unpack_from('<H', ram, labels['points'])
-    carried = 1300 if mode in AUTO else 0
+    # Advance includes the 300-point biscuit. Carry and campaign skip it.
+    carried = 1300 if mode in ('carry', 'campaign') else 1600 if mode in AUTO else 0
     if mode in AUTO:
         assert points == carried + (1400 if mode == 'campaign' else 0), points
     if mode == 'campaign':
@@ -1204,7 +1223,7 @@ def check_pickups(ram, labels, mode):
     if mode in ('checkpoint', 'nap-collect', 'nap-retry'):
         assert bonus == 150, 'Expected two dog stuns and one crow stun'
     if mode in ('finish', 'score-finish'):
-        assert counts == (8, 0, 2) and bonus == 100
+        assert counts == (8, 1, 2) and bonus == 100
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
     assert 0 <= remaining <= 300 and 0 <= get('subSecond') < GAME_HZ
     if mode in TITLES:

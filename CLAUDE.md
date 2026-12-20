@@ -1,3 +1,11 @@
+# Stage 4d8 hardware test
+
+Stage 4d7 is the hardware baseline. See docs/stage4d8.md.
+Keep source positions, impact surfaces and reward slots together in
+assets/source/street_layout.py. Run verify_pots.py and verify_pickups.py
+from build/ as well as verify.py --pots, --preview and --ambience. The first 12 scene entries
+are interactive. Preserve the 71 FOES poses before the frame lists.
+
 # Stage 4d7 stable
 
 Stage 4d7 is confirmed on a physical MEGA65. See docs/stage4d7.md.

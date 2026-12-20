@@ -1,4 +1,4 @@
-"""Stage 4d7. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d8. Run from build. Drive both complete levels from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
@@ -107,6 +107,8 @@ class Street:
         assert word('worldX') == 4048 and get('lives') == 3 and kicks == 6
         assert self.word('escapeStep') == 0x0a0a and len(drops) >= 24
         assert bytes(self.ram[0x8500:0x8500+len(self.terrain)]) == self.terrain
+        assert get('hp') == 9
+        assert sum(get('spent', i) for i in range(8)) == (6 if level == 1 else 8)
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
@@ -213,7 +215,7 @@ class Street:
         tick(0, 24)
         assert word('worldX') == 2852 and word('feet') == 336 and not get('looking')
         assert 32 <= word('feet')-word('cameraY') <= 108
-        print('Street gates, warning, hit protection, facing, both biscuits, retries, escape and survey OK')
+        print('Street gates, warning, hit protection, facing, both first-window biscuits, retries, escape and survey OK')
 
 
 if __name__ == '__main__':

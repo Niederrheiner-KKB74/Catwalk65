@@ -16,13 +16,13 @@ KINDS = (0,)*10 + (1,)*5 + (2,)*8
 # to a search sector. Y is absolute at the top of the visible item.
 LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 112, 688), (4, 112, 688),
-    (0, 136, 480), (2, 112, 432), (4, 136, 480), (6, 112, 432), (7, 160, 432),
+    (0, 136, 480), (1, 352, 512), (4, 136, 480), (5, 376, 432), (7, 112, 624),
     (0, 104, 480), (1, 304, 456), (2, 112, 568), (3, 216, 568),
     (4, 104, 480), (5, 304, 320), (6, 112, 568), (7, 216, 568),
 ]
 LEVEL2 = [(n, 88, 688) for n in range(8)] + [
     (1, 200, 632), (5, 200, 632),
-    (0, 136, 480), (2, 120, 432), (4, 136, 480), (6, 120, 432), (7, 168, 432),
+    (0, 136, 480), (1, 424, 568), (4, 136, 480), (5, 328, 432), (2, 216, 624),
     (0, 104, 480), (1, 304, 456), (2, 120, 568), (3, 224, 568),
     (4, 104, 480), (5, 304, 320), (6, 120, 568), (7, 224, 568),
 ]
@@ -84,7 +84,7 @@ def verify(level, slots):
             ram[s[label]] = 0
         check(set())
         # Isolate the original collection bounds from the covering pots.
-        ram[s['covered']:s['covered']+2] = [0, 0]
+        ram[s['covered']:s['covered']+12] = [0]*12
 
     ticks = 0
 
@@ -212,7 +212,7 @@ def verify(level, slots):
     check(set())
     print('Independent counters, no repeats, 4100 pickup points and restart OK')
 
-    # All items on a single life. The two hidden biscuits need actual
+    # All items on a single life. The five hidden biscuits need actual
     # swats here. No position, item, health or enemy edits after reset.
     start()
     call('reset')
@@ -275,10 +275,16 @@ def verify(level, slots):
             for i in range(56 if room == 1 else 90):
                 tick(RIGHT | FIRE2*(i in ((0, 10, 27) if room == 1 else (0, 10, 27, 44, 61))))
             assert word('feet') == (472 if room == 1 else 336)
+            # Clear the line of pots before returning to the grating.
+            walk(462)
             walk(330)
             tick(2)
             tick(2 | SWAT)
             assert not get('grounded') and not get('attack')
+            if room == 5:
+                for _ in range(22):
+                    tick()
+                walk(386)
         elif kind == 2:
             walk(198)
             leap(-164, 584)
@@ -289,6 +295,21 @@ def verify(level, slots):
             tick(SWAT)
             for _ in range(12):
                 tick()
+            if room == 2 and level == 2:
+                # Jump to the sill above the launch canopy, then drop.
+                walk(196)
+                tick(FIRE2)
+                for _ in range(25):
+                    tick()
+                assert word('feet') == 584, word('feet')
+                walk(218)
+                for _ in range(15):
+                    tick()
+                tick(2)
+                tick(2 | SWAT)
+                for _ in range(18):
+                    tick()
+                assert word('feet') == 640
             leap(240, 584)
             leap(312, 528)
         else:
@@ -296,6 +317,20 @@ def verify(level, slots):
             walk(216)
             if room == 7:
                 garden(176, 160)
+                if level == 1:
+                    # Backtrack to the sill and its supporting awning.
+                    walk(108)
+                    tick(FIRE2)
+                    for _ in range(24):
+                        tick()
+                    assert word('feet') == 584, word('feet')
+                    tick(SWAT)
+                    for _ in range(18):
+                        tick()
+                    tick(2)
+                    tick(2 | SWAT)
+                    for _ in range(18):
+                        tick()
         walk(min(512, GOAL-base))
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
