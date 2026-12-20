@@ -8,7 +8,7 @@
 // for eight more. No per-frame pixel work or new scroll transfers.
 .const LOOT_SOURCE = $8340000
 .const LOOT = $56800
-.const LOOT_BYTES = 80*64        // 72 pickup cells and eight reserved before the icons
+.const LOOT_BYTES = 80*64        // 72 pickup cells and eight fire-escape glyphs
 .const ICONS = $5fd00
 .const ICON_BYTES = 12*64   // Two sky cells, then five icon/guard pairs.
 .const START_LIVES = 3
@@ -360,7 +360,9 @@ resetLevel:
  sta got,x
  dex
  bpl !clearLoot-
+ jsr resetStreet
 spawn:
+ jsr resetFalls
  lda #ENERGY
  sta hp
  lda #0
@@ -376,6 +378,8 @@ spawn:
  sta prevX+1
  sta pan
  sta climbing
+ sta looking
+ sta lookDelay
  sta ducked
  sta jumping
  jsr clearWall
@@ -531,6 +535,10 @@ play:
  jsr beep
  jmp loseLife
 !move:
+ jsr lookDown
+ bcc !step+
+ rts
+!step:
  lda worldX
  sta prevX
  lda worldX+1
@@ -574,6 +582,7 @@ play:
  sta keys
 !:
 #import "world.asm"
+#import "street_actions.asm"
 #import "wall_jump.asm"
 #import "climb.asm"
 #import "sneak.asm"
@@ -709,6 +718,7 @@ readMsg:
  sta maskData+1
  CacheRun(maskJob)
 !unchanged:
+ jsr drawStreetActions
  lda firstSection
  sta section
  jsr drawSection
@@ -795,7 +805,12 @@ copy:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda #1                         // $7000-$7bff = FCM $01c0-$01ef
+ lda #1
+ ldx base
+ cpx #$9b
+ bne !normal+
+ lda #2                         // $9c00-$9eff = FCM $0270-$027b
+!normal:
  sta ($fa),y
  lda #>tileJob
  sta $d701

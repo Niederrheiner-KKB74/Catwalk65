@@ -4,6 +4,7 @@ All pieces are in world pixels. Keeping the furniture, shutters and
 roof courses aligned to 8-pixel cells lets different houses share tiles.
 """
 from PIL import ImageDraw
+from street_layout import SILLS
 
 
 # Deep joints, shaded brick, face, sunlit edge.
@@ -563,6 +564,8 @@ def paint(world, n, x, w, ground, floors, style, title, home=False):
             garden = (n+story+j) % 3 == 0
             cat = lit and not garden and (n+story+j) % 5 == 2
             lamp = lit and not cat and not garden
+            if (x+dx, v+112) in SILLS:
+                garden = cat = lamp = False
             sash(d, x+dx-32, v+32, lit, garden, cat, story == 0 or n % 3 == 1, lamp)
     cornice(d, x, ground-136, w)
     frontage(d, x, ground, w, home, title)

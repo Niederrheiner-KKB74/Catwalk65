@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4d hardware test](releases/stage4d)** | [CATWALK65.D81](releases/stage4d/CATWALK65.D81) | [Route and controls](docs/stage4d.md)
+
 **[Stage 4c stable](releases/stage4c)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4c-stable/releases/stage4c/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/62669636a18533ab5d0c0b7a5d706bed90127629) | [Shared libraries and hardware checklist](docs/stage4c.md)
 
 **[Stage 4b1 stable](releases/stage4b1)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4b1-stable/releases/stage4b1/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/22e58c74ee5cbb16d10c6c81d6d3d34090aac003) | [Loading screen and hardware checklist](docs/stage4b1.md)
@@ -45,6 +47,14 @@
 Guide Ami home through two levels at sunset. Follow the
 pavement or climb the awnings to the rooftops. The heart door at the
 far end opens with any number of collectibles.
+
+## Stage 4d - Above the street
+
+Climb past six blocked passages in Level 1 and eight in Level 2.
+Jump again at the arrow wall, swat the red rope to lower the escape,
+and look for a biscuit behind the upper flowerpot. Hold down on a
+high platform away from the vines to check the landing.
+See the [hardware checklist](docs/stage4d.md).
 
 ## Stage 4c - Shared graphics and enemy profiles
 
@@ -387,7 +397,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4c tests from build as described in [the test notes](docs/stage4c.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4d checks from build as described in [the test notes](docs/stage4d.md). No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

@@ -1,3 +1,29 @@
+# Stage 4d - Traversal and sight lines
+
+The [new route](stage4d.md) uses static solids for the piers. The
+existing side, ceiling, landing and wall-jump tests therefore agree on
+their bounds. The bottles at their feet mark a blocked path. The gaps
+between shops still show the moving skyline. Casements selected for
+walking have an unobstructed white rim with two brass brackets. Their
+decorative cats, lamps and permanent planters are suppressed.
+
+The two fire escapes are the only mutable terrain. A material probe
+accepts the horizontal deck once the last animation step is reached.
+Earlier frames show it pivoting around its hinge. Drawing uses the
+copied foreground page, so a stationary camera also removes the rope.
+Cutting the rope and uncovering a biscuit survive a retry independently
+of the collection flags. resetLevel restores them. Animated falls end
+on respawn. Both pots reuse the enemy compositor. The reward window
+cannot share a viewport with the enemy assigned to slot two. The
+dangerous pot uses its own twelve cells. Both can appear together.
+
+The elevated camera band is 80 to 108 pixels at the paws. Crouching
+moves towards 58. A sustained down input away from a trellis pans
+farther to inspect a deep drop. Once the scan begins, enemies and Ami
+wait while the clock continues. Releasing returns to the saved origin
+before normal input resumes. The RRB emitter suppresses an offscreen
+cat during this scan. Ground-level naps and climbing take precedence.
+
 # Stage 4c - Shared graphics and enemy profiles
 
 The build draws both streets before assigning any logical tile numbers.

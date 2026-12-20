@@ -1,5 +1,6 @@
-"""Draw both Stage 4a streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
+import math
 import struct
 import sys
 
@@ -10,7 +11,7 @@ import facades
 import pickups
 from street_layout import (BALCONIES, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, LANDINGS, SHOPS, STREET, TRELLISES,
-                           WALLS, WIDTH, collision_map, compact_collision, patrols)
+                           WALLS, SILLS, WIDTH, walls, collision_map, compact_collision, patrols)
 
 SRC = Path(__file__).resolve().parents[2] / 'src/street'
 
@@ -86,7 +87,7 @@ def alley(x, right, n):
                 box(x+i-1, v, 3, 5, 1)
                 box(x+i-2, v+4, 5, 5, [22, 8, 19, 21][i//16 % 4])
                 box(x+i-1, v+5, 2, 2, 9)
-    # The second jump wall takes the place of this alley's lamp.
+    # A pier takes the place of an alley lamp.
     for left, top, end, bottom in WALLS:
         if x <= left and end <= right:
             for y in (top+3, bottom-5):
@@ -182,6 +183,8 @@ def jump_wall(x, top, right, bottom):
         box(x+2, y+1, w-6, 1, 9)
         box(x+3, y+4, w-6, 1, 11)
     for y in range(top+20, bottom-20, 40):
+        if top == 480 and y == 580:
+            continue
         box(x+4, y, 16, 16, 1)
         box(x+5, y+1, 14, 14, 23)
         box(x+6, y+2, 12, 12, 16)
@@ -290,8 +293,7 @@ def tables(out, level):
         'retryMsg': ' ax2   WEITER MIT FEUER *00000   0:00   ',
     }
     text = bytearray()
-    # Store the intermission row in the PRG. CORE and both CWLV files
-    # stay byte-identical to the hardware-confirmed Stage 4a1 version.
+    # Store the intermission row in the PRG.
     advance = ' Lvl.1 ZIEL *00000   WEITER ZU Lvl.2    '
     assert len(advance) == 40
     lines = ['.label HEART = 60', 'nextMsg: .byte ' + ','.join(str(glyph[c]) for c in advance)]
@@ -358,6 +360,14 @@ def tables(out, level):
         '.fill FISH_COUNT, <((LOOT>>6)+2*i)',
         '.fill ITEM_COUNT-FISH_COUNT, <((LOOT>>6)+2*FISH_COUNT+4*i)',
     ))
+    # Eleven angles of an 80px iron ladder, snapped to character cells.
+    # Measure from the fixed hinge and use the same end angles as collision.
+    for label, fn in [('ladderX', math.sin), ('ladderY', math.cos)]:
+        offsets = [round((i+1)*fn(step*math.pi/20))*8
+                   for step in range(11) for i in range(10)]
+        if label == 'ladderX':
+            offsets = [max(8, x) for x in offsets]
+        lines.append(label + ': .byte ' + ','.join(map(str, offsets)))
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])
     # Use the same coordinates for collision and the masked FCM pictures.
@@ -465,12 +475,30 @@ def draw_street(level):
     for n, (ledges, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
-        trellis(*TRELLISES[n])
+
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
             paint(base+OBSTACLES[n])
         for i, (l, r, row) in enumerate(ledges):
             x, y, w = base+l*8, row*8, (r-l)*8
+            if (x+w//2, y) in SILLS:
+                # The white rim and brass brackets distinguish walkable sills.
+                box(x, y, w, 7, 1)
+                box(x, y, w, 2, 9)
+                box(x+1, y+2, w-2, 3, 10)
+                for u in (x+4, x+w-10):
+                    box(u, y+6, 6, 5, 13)
+                    box(u+1, y+6, 4, 3, 23)
+                continue
+            if y == 192:
+                # Roof deck, with railings and lights above the walking line.
+                balcony(x, y, w)
+                for u in (x+4, x+w-8):
+                    box(u, y-23, 3, 23, 1)
+                    box(u-2, y-25, 7, 9, 1)
+                    box(u-1, y-24, 5, 6, 23)
+                    box(u, y-24, 2, 5, 9)
+                continue
             support(x, y, w)
             if (i == len(ledges)-1 and n in BALCONIES) or (i >= 3 and i % 3 == 0):
                 balcony(x, y, w)
@@ -478,8 +506,23 @@ def draw_street(level):
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
 
-    for wall in WALLS:
+        trellis(*TRELLISES[n])
+    for wall in walls(level):
         jump_wall(*wall)
+        x, y, end, bottom = wall
+        if bottom == GROUND:
+            # Diagonal hazard stripe and a broken-bottle inset at the foot.
+            for u in range(x, end, 8):
+                box(u, bottom-24, 8, 16, 1)
+                pen.line((u, bottom-18, u+5, bottom-23), 23, 2)
+                pen.polygon([(u, bottom-9), (u+2, bottom-17),
+                             (u+4, bottom-12), (u+7, bottom-15), (u+6, bottom-9)], 18)
+                box(u+2, bottom-15, 1, 4, 9)
+            # Direction of the kick at the west wall.
+            if y == 480:
+                for dy in (-1, 1):
+                    pen.line((x+7, 584, x+19, 584+dy*8), 1, 5)
+                    pen.line((x+7, 584, x+19, 584+dy*8), 9, 3)
     for left, right, top in LANDINGS:
         canopy(left, top, right-left, (18, 16, 19))
     # Draw once after paving both sides of the old section boundary.
@@ -501,7 +544,7 @@ STAR = (
 )
 
 
-def compile_map(out):
+def compile_map(out, level):
     source = (SRC/'tiles.bin').read_bytes()
     # The first glyph also guards the space against the last street tile.
     if source[:64] != bytes([1])*64:
@@ -527,7 +570,7 @@ def compile_map(out):
         for x in range(0, WIDTH, 8):
             tile = world.crop((x, y, x+8, y+8)).tobytes()
             cells.append(ids.setdefault(tile, 64+len(ids)))
-    (out/'collision.bin').write_bytes(compact_collision(collision_map()))
+    (out/'collision.bin').write_bytes(compact_collision(collision_map(level)))
     (out/'street.bin').write_bytes(world.tobytes())  # independent pixel reference
     return tiles, list(ids), cells
 
@@ -571,7 +614,7 @@ if __name__ == '__main__':
         world = Image.new('L', (WIDTH, HEIGHT))
         pen = ImageDraw.Draw(world)
         draw_street(level)
-        streets.append((out, compile_map(out)))
+        streets.append((out, compile_map(out, level)))
         tables(out, level)
     pack_streets(base, streets)
     backdrop.pack(base)

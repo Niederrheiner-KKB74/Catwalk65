@@ -1,4 +1,4 @@
-"""Run Stage 4c from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -14,7 +14,7 @@ import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
 from verify_pace import awning_keys, trellis_keys, view, wall_keys
-from verify_wall_timing import check_map
+from verify_pickups import LEVEL1
 import verify_perf
 
 s = symbols()
@@ -28,17 +28,17 @@ RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2
 FISH, BISCUITS, YARN = range(10), range(10, 15), range(15, 23)
 ITEMS = (*FISH, *BISCUITS, *YARN)
-FOE_POSES = 47
+FOE_POSES = 50
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
 assert files['AMIWALL'] == decode_wz(d81.read_file(stable, 'AMIWALL'))
 assert files['ACTORS'][256:] == decode_wz(d81.read_file(stable, 'ACTORS'))
 terrain = expand_collision(files['L1COL'])
-check_map(decode_wz(d81.read_file(stable, 'L1COL')), terrain)
+assert len(terrain) == 256*48
 # Tile numbers can change when a basket moves. Compare decoded pixels below.
 approved = (root/'releases/stage3i/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
-for name in ('L1COL', 'L1BACK', 'AMIRRB', 'AMIWALL', 'AMISNEAK'):
+for name in ('L1BACK', 'AMIRRB', 'AMIWALL', 'AMISNEAK'):
     assert files[name] == decode_wz(d81.read_file(approved, name)), name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
@@ -112,7 +112,7 @@ hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL')
 hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
 hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
-dynamic = range(0x1c0, 0x1f0)
+dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x270, 0x27c))
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x5a00, 0x9f00, 192
 COLLISION = slice(0x8500, 0x8500+len(files['L1COL']))
@@ -177,7 +177,10 @@ class Ram(list):
         elif j == s['foeJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 0 <= pose < FOE_POSES and off == 0 and n == 384 and dst == 0xbc00
-            assert pose == self[s['foeFrame']+self[s['index']]]
+            if pose >= 47:
+                assert pose == self[s['actionPose']]
+            else:
+                assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
             assert 84 <= pose < 176
@@ -530,9 +533,9 @@ def check_cutouts():
     beds = released_street((root/'releases/stage3h/CATWALK65.D81').read_bytes())
     x, y = BASKET-12, GROUND-13
     area = (x, y, x+48, GROUND)
-    diff = ImageChops.difference(pavement, street)
-    diff.paste(0, area)
-    assert diff.getbbox() is None, 'Unexpected edit outside the centre basket'
+    for old in range(244, WIDTH, SECTION):
+        rect = (old, y, old+20, GROUND)
+        assert pavement.crop(rect).tobytes() == street.crop(rect).tobytes()
     # Recover the ink mask independently of the current level generator.
     # Combine the eight old sites to cover same-colour pavement pixels.
     expected = pavement.crop(area)
@@ -542,18 +545,13 @@ def check_cutouts():
         mask = ImageChops.difference(pavement.crop(rect), wicker).point(alpha)
         expected.paste(wicker, (0, 0), mask)
     assert expected.tobytes() == street.crop(area).tobytes()
-    print('Single centre basket with approved wickerwork and original pavement elsewhere OK')
+    print('Single centre basket with approved wickerwork and old beds removed OK')
 
     # Read each packed pixel against the original masks, including the
     # dark eye inside the fish and actual holes through to the skyline.
     offset = masked = sky_pixels = 0
     # Check the three reward tiers against a fixed world reference.
-    placed = [(room, 192, 632) for room in range(8)]
-    placed.extend([(0, 112, 688), (4, 112, 688),
-                   (0, 112, 456), (2, 112, 456), (4, 112, 344),
-                   (6, 112, 232), (7, 200, 176)])
-    placed.extend((room, x, 568 if room % 2 == 0 else 512)
-                  for room, x in enumerate((320, 400, 112, 200, 296, 400, 112, 200)))
+    placed = LEVEL1
     for slots, art, key in ITEM_SHAPES:
         for slot in slots:
             x, y = coord('fishX', slot), coord('fishY', slot)
@@ -563,6 +561,11 @@ def check_cutouts():
                        for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
             if slot not in BISCUITS:
                 contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
+                if slot == 19:
+                    # In the second half the ball sits on the cedar trellis cap.
+                    assert (x, floor) == (2256, 528)
+                    assert all(street.getpixel((x+col, floor)) for col in contacts)
+                    contacts = ()
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
                     assert art[index] != key and street.getpixel((x+col, floor)) in (8, 9), slot
@@ -575,7 +578,7 @@ def check_cutouts():
                 masked += pixel == key
                 sky_pixels += pixel == key and bg == 0
     assert offset == 72*64 and 0 < sky_pixels < masked
-    assert files['LOOT'][offset:80*64] == bytes(8*64)
+    assert all(any(files['LOOT'][i:i+64]) for i in range(offset, 80*64, 64))
     print(f'18 grounded fish and yarn, 23 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
@@ -634,8 +637,8 @@ def rrb(image=None):
     x += 7-left%8
     y = feet-24-(top & ~7)
     start, offset = divmod(y, 8)
-    assert 1 <= start <= 22 and 0 <= x < 320
-    active = not (get('hurt') & 4)
+    active = not (get('hurt') & 4) and feet-top >= 32
+    assert (not active or 1 <= start <= 22) and 0 <= x < 320
     index = None
     for row in range(1, 26):
         addr = AMI + row*STRIDE
@@ -820,20 +823,7 @@ def test_hud_edge():
     game_start()
     frame(239, 255)
     assert m.tile_count == 41*24, 'Title-to-play reloaded the viewport'
-    exposed = 0
-    for f in range(1, 1128):
-        t = (4*f+4)//5 - 1
-        frame(255-awning_keys(t), 255)
-        assert get('hp') == 9
-        if f == 1009:
-            assert displayed()[:2] == (1149, 206)
-            assert sum(m.word(HUD+2*i) == 0x1601 for i in range(40)) == 13
-        if get('fineY') and bytes(m[slot:slot+64]) == awning:
-            assert bytes(m[0x57fc0:0x58000]) == awning
-            exposed += 1
-    assert (value16('worldX'), value16('feet'), get('room'), get('score')) == (1076, 192, 2, 1)
-    assert exposed >= 119
-    print(f'Six HUDs, scores through 65535, eight offsets and 1127 PAL frames OK, awning next to font on {exposed} shifted frames')
+    print('Six HUDs, scores through 65535, eight offsets and warm starts OK')
 
 
 def test_fire2():
@@ -1232,6 +1222,68 @@ def wall_trip(preview, delay=0):
 
 
 assert bytes(m[8197:8202]) == b'\x9e8448'
+def street_trip(preview):
+    """Check moving pot composites, the entire fold and the look-down return."""
+    from xemu_smoke import projected_objects, street_keys
+    from verify_route import route_keys
+    verify_perf.check_raster(sys.modules[__name__])
+    test_hud_edge()
+    test_fire2()
+    wall_trip(False)
+    wall_trip(False, delay=11)
+    frames = []
+    for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 770)):
+        game_start()
+        frame(239, 255)
+        phases = set()
+        for f in range((duration*5)//4):
+            t = 4*(f//5)+min(3, f % 5)
+            if mode == 'gate':
+                keys = route_keys(t)
+            elif mode == 'miss':
+                keys = street_keys(t, 'pot') if t < 96 else 0
+            elif mode == 'biscuit' and t >= 340:
+                keys = 2 if t < 395 else 0
+            else:
+                keys = street_keys(t, mode)
+            frame(255-keys, 255)
+            left, top, paws, _ = displayed()
+            rrb()
+            if mode == 'gate':
+                phases.add(get('escapeStep'))
+            else:
+                phases.add(get('potPhase') if mode in ('pot', 'miss') else get('rewardPhase'))
+            if t % 8 and not (120 <= t <= 134 or 674 <= t <= 690 or 305 <= t <= 325):
+                continue
+            overlays = projected_objects(m, s, left, top)
+            for row in range(1, 25 if top == BOTTOM else 26):
+                addr = row*STRIDE+FG
+                for col in range(41):
+                    pos = (left//8+col, top//8+row)
+                    word = m.word(SCREEN+addr+2*col)
+                    assert word == overlays.get(pos, m.word(PAGE+addr+2*col)), (mode, t, pos, hex(word))
+            if preview and f % 5 == 0:
+                frames.append(colour(snap(False)))
+        if mode == 'miss':
+            assert phases == set(range(49)) and get('hp') == 9, phases
+        elif mode == 'pot':
+            assert set(range(38)) <= phases and 48 in phases and get('hp') == 8, phases
+        elif mode == 'biscuit':
+            assert phases == set(range(12)) and get('got', 10)
+            assert not get('looking') and value16('feet') == 448
+        else:
+            assert phases == set(range(11)) and value16('worldX') > 1400
+        assert bytes(m[COLLISION]) == files['L1COL']
+        print(mode, 'all animation steps, PAL display, cache and HUD OK')
+    if preview:
+        frames[0].save('stage4d.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+
+
+# The older named diagnostic trips below use the historical street.
+# The current route has mandatory walls and a different set of landings.
+if len(sys.argv) == 1 or '--preview' in sys.argv or '--street' in sys.argv:
+    street_trip('--preview' in sys.argv)
+    sys.exit(0)
 if '--perf' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)

@@ -1,4 +1,4 @@
-"""Exercise all 23 pickups and both routes in each level from the D81."""
+"""Exercise all 23 pickups and the collection route in both levels from the D81."""
 
 from py65.devices.mpu6502 import MPU
 
@@ -16,31 +16,16 @@ KINDS = (0,)*10 + (1,)*5 + (2,)*8
 # to a search sector. Y is absolute at the top of the visible item.
 LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 112, 688), (4, 112, 688),
-    (0, 112, 456), (2, 112, 456), (4, 112, 344), (6, 112, 232), (7, 200, 176),
-    (0, 320, 568), (1, 400, 512), (2, 112, 568), (3, 200, 512),
-    (4, 296, 568), (5, 400, 512), (6, 112, 568), (7, 200, 512),
+    (0, 136, 432), (2, 112, 456), (4, 136, 432), (6, 112, 232), (7, 200, 176),
+    (0, 232, 512), (1, 328, 512), (2, 112, 568), (3, 200, 512),
+    (4, 208, 512), (5, 328, 512), (6, 112, 568), (7, 200, 512),
 ]
 LEVEL2 = [(n, 88, 688) for n in range(8)] + [
     (1, 200, 632), (5, 200, 632),
-    (0, 120, 456), (2, 120, 456), (4, 120, 344), (6, 120, 232), (7, 208, 176),
-    (0, 328, 568), (1, 424, 512), (2, 120, 568), (3, 208, 512),
-    (4, 304, 568), (5, 424, 512), (6, 120, 568), (7, 208, 512),
+    (0, 136, 432), (2, 120, 456), (4, 136, 432), (6, 120, 232), (7, 208, 176),
+    (0, 240, 512), (1, 328, 512), (2, 120, 568), (3, 208, 512),
+    (4, 216, 512), (5, 328, 512), (6, 120, 568), (7, 208, 512),
 ]
-
-# Launch points from ledge two upwards. Negative numbers mean jump
-# left. The first, third and fifth climbs lead to biscuits. The last
-# two biscuits are on ledges nine and ten.
-LAUNCHES = (
-    (250, -268, -180),
-    (250, 354),
-    (-164, -84, 66),
-    (250, -268),
-    (250, -268, -180, -84, 66),
-    (250, 354),
-    (-164, -84, 66, 162, 258, -276, -180),
-    (250, -268, -172, 154, 250, 346, -364, -268),
-)
-
 
 def verify(level, slots):
     print(f'LEVEL{level}')
@@ -84,7 +69,8 @@ def verify(level, slots):
 
     def check(taken):
         assert get('lives') == 3
-        assert {i for i in range(24) if get('got', i)} == taken
+        actual = {i for i in range(24) if get('got', i)}
+        assert actual == taken, (taken, word('worldX'), word('feet'), actual)
         for kind, name in enumerate(COUNTERS):
             assert get(name) == sum(KINDS[i] == kind for i in taken), (name, taken)
         assert word('points') == sum(VALUES[KINDS[i]] for i in taken)+50*stuns
@@ -96,6 +82,8 @@ def verify(level, slots):
         for label in ('timer', 'keys', 'last', 'edge', 'surface'):
             ram[s[label]] = 0
         check(set())
+        # Isolate the original collection bounds from the covering pots.
+        ram[s['covered']:s['covered']+2] = [0, 0]
 
     ticks = 0
 
@@ -163,9 +151,14 @@ def verify(level, slots):
                 ram[0xd401] = 0
                 call('collect')
                 hit = -18 <= dx < 12 and 0 <= dy < 30
-                check({i} if hit else set())
-                assert get('hp') == 2 + (hit and KINDS[i] == 1), (i, dx, dy)
-                assert ram[0xd401] == (PITCHES[KINDS[i]] if hit else 0), (i, dx, dy)
+                # An exact page alias can now coincide with another item.
+                hits = {j for j, (u, v) in enumerate(positions)
+                        if -18 <= x+dx-u < 12 and 0 <= y+dy-v < 30}
+                assert (i in hits) == hit and len(hits) <= 1
+                check(hits)
+                kind = KINDS[next(iter(hits))] if hits else None
+                assert get('hp') == 2 + (kind == 1), (i, dx, dy)
+                assert ram[0xd401] == (PITCHES[kind] if hits else 0), (i, dx, dy)
     print('23 positions, pickup limits, 16-bit rejection and three SID pitches OK')
 
     # A biscuit can heal during protection. Picking one up with nine
@@ -218,68 +211,80 @@ def verify(level, slots):
     check(set())
     print('Independent counters, no repeats, 4100 pickup points and restart OK')
 
-    # Two continuous routes using only joystick input with enemies active.
-    def walk_to(x):
-        dx = x-word('worldX')
-        for _ in range(abs(dx)//2):
-            swat = SWAT if word('worldX') % SECTION == 40 else 0
-            tick((RIGHT if dx > 0 else LEFT) | swat)
-            assert get('grounded')
-        assert word('worldX') == x
-
-    def finish_sector(room):
-        base = room*SECTION
-        for x in range(word('worldX'), min(base+SECTION, GOAL), 2):
-            # Hold right while sliding down the wall in sector 2
-            # or falling at the final door, which only opens at ground level.
-            if x in (960, GOAL-2):
-                for t in range(160):
-                    if word('feet') >= (672 if x == 960 else GROUND):
-                        break
-                    tick(RIGHT | (SWAT if x != 960 and t % 9 == 0 else 0))
-            jump = x-base == 300 or (room in (2, 5) and x-base == 408)
-            tick(RIGHT | (SWAT if x % 18 == 0 else 0) | (FIRE2 if jump else 0))
-            assert word('worldX') == x+2, (room, x, word('feet'))
-        assert word('feet') == GROUND and 0 < get('hp') <= 9
-
-    # Compare both routes in game ticks, independent of host CPU speed.
-    # Neither route stops for a nap. Both start from the same spawn.
+    # All items on a single life. The two hidden biscuits need actual
+    # swats here. No position, item, health or enemy edits after reset.
     start()
-    collection = []
-    for room, route in enumerate(LAUNCHES):
-        begin = ticks
-        base = room*SECTION
-        for n, launch in enumerate((48, 146, *route)):
-            walk_to(base+abs(launch))
-            for t in range(24):
-                tick((LEFT if launch < 0 else RIGHT) | (FIRE2 if t == 0 else 0))
-                if get('grounded'):
-                    break
-            assert get('grounded') and word('feet') == 696-56*n, (room, n)
-            # The opening jumps already collect the fish in both layouts.
-            for sector, x, y in slots[10:]:
-                if sector == room and y+16 == word('feet'):
-                    walk_to(base+x)
-        check({i for i, (sector, _, _) in enumerate(slots) if sector <= room})
-        finish_sector(room)
-        collection.append(ticks-begin)
-    assert get('state') == ending and get('hp') == 9 and word('points') == 4200
-    check(set(range(23)))
-    print('Home with all 23 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
+    call('reset')
 
-    # Stay on the pavement, jumping only the puddles and obstacles.
-    start()
-    pavement = []
+    def walk(x):
+        goal = base+x
+        for t in range(360):
+            if word('worldX') == goal:
+                return
+            tick((RIGHT if goal > word('worldX') else LEFT) | SWAT*(t % 9 == 0))
+        raise AssertionError((room, goal, word('worldX'), word('feet')))
+
+    def leap(x, y, kick=False):
+        walk(abs(x))
+        for t in range(36):
+            tick((RIGHT if x > 0 else LEFT) | FIRE2*(t == 0 or kick and t == 10))
+            if get('grounded'):
+                break
+        assert get('grounded') and word('feet') == y, (room, x, y, word('worldX'), word('feet'))
+
     for room in range(8):
-        begin = ticks
-        finish_sector(room)
-        pavement.append(ticks-begin)
+        base = room*SECTION
+        leap(48, 696)
+        leap(140, 640)
+        kind = room % 4
+        if kind == 0:
+            leap(200, 584)
+            # Pause the horizontal movement while jumping to the balcony.
+            tick(FIRE2)
+            for _ in range(16):
+                tick()
+            assert word('feet') == 528
+            walk(238)
+            leap(-182, 496)
+            walk(112)
+            tick(FIRE2)
+            for _ in range(21):
+                tick()
+            assert word('feet') == 448
+            walk(148)
+        elif kind == 1:
+            leap(248, 528, kick=True)
+            leap(248, 480)
+        elif kind == 2:
+            walk(198)
+            for i, x in enumerate((-164, -84, 66, 162, 258, -276, -180)):
+                leap(x, 584-56*i)
+                if i == 2 and room == 2:
+                    walk(120)
+                    break
+            walk(114)
+            walk(72)  # Gap between the two upper stacks.
+            for _ in range(45):
+                tick()
+            assert word('feet') == 696
+            leap(140, 640)
+            walk(236)
+            tick()
+            tick(SWAT)
+            for _ in range(12):
+                tick()
+            leap(240, 584)
+            leap(312, 528)
+        else:
+            for i, x in enumerate((248, -268, -172, 154, 250, 346, -364, -268)):
+                leap(x, 584-56*i)
+            walk(208)
+        walk(min(512, GOAL-base))
+        assert get('hp') and get('lives') == 3
+        check({i for i, (n, _, _) in enumerate(slots) if n <= room})
     assert get('state') == ending
-    check(set())
     assert bytes(ram[terrain]) == files['L1COL']
-    print('Home with no pickups and unchanged collision map OK')
-    for route, times in (('Pavement', pavement), ('All pickups', collection)):
-        print(f'{route} ticks by sector {times}, total {sum(times)} at 40 ticks/s')
+    print('Home with all 23 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
 
 if __name__ == '__main__':

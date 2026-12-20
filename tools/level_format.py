@@ -19,7 +19,7 @@ LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
 WIDTH, HEIGHT, SECTION = 4096, 768, 512
 ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
 HALF_MAP_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
-COLLISION_BYTES = 16*256 + MAP_ROWS//2
+COLLISION_BYTES = 22*256 + MAP_ROWS//2
 LOOT_BYTES = 92*64
 PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
@@ -165,7 +165,7 @@ def _validate_members(raw):
                 row, col = divmod(i, MAP_COLS)
                 raise ValueError(f'{name}: invalid FCM word ${word:04x} at ({col}, {row})')
     col = raw['L1COL']
-    if len(col) != COLLISION_BYTES or set(col[-48:]) != set(range(0x85, 0x95)):
+    if len(col) != COLLISION_BYTES or set(col[-48:]) != set(range(0x85, 0x85+(COLLISION_BYTES-48)//256)):
         raise ValueError('Invalid L1COL page directory or collision buffer size')
     back = raw['L1BACK']
     # The 27 row-directory pages precede pairs of FCM glyphs. Bank 5

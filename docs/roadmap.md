@@ -35,26 +35,17 @@ the two data files and the revised game rules.
 | [4b](stage4b.md) | Automatic progression to Level 2 with score, lives and hearts. Confirmed on hardware |
 | [4b1](stage4b1.md) | Dedicated loading screen for automatic and manual level changes. Confirmed on hardware |
 | [4c](stage4c.md) | Shared street tiles, backdrop and enemy profiles in CWLV v2. Confirmed on hardware |
-| 4d | Redesign the route, integrate platforms with buildings and test [flowerpots](stage3j-pots.md) |
+| [4d](stage4d.md) | Hardware test of blocked streets, wall jumps, window sills, pots, folding escapes and landing visibility |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 
 ### Level design pass
 
-Lay out the route and the buildings together. Put awnings above shop
-fronts, balconies at doors and kick walls against solid masonry. Each
-wall jump needs a visible destination and a reason to take that path.
-Test each descent from the point where the player must commit.
-
-Ami's feet can settle at screen Y = 152. A landing 56 pixels lower then
-starts at Y = 208, outside the 200-pixel frame. Test the actual camera
-after arriving from either direction. Show a safe landing edge before
-takeoff by moving the platform or previewing the lower route. Keep a
-visible path home even when optional high rewards are skipped.
-
-Prototype one warning and falling pot at a visible window. Also test a
-pot that can be swatted to uncover one of the five biscuits. Keep the
-start and midpoint safe. See [placement and rendering limits](stage3j-pots.md).
+The [4d hardware checklist](stage4d.md) covers the mandatory climbs,
+optional upper route, pot warnings and both descents. Check whether
+the arrow and red knot communicate the required inputs, particularly
+when approaching a gate for the first time. Verify the downward scan
+and return with both jump controls before laying out additional worlds.
 
 ## Stages 5 to 7
 

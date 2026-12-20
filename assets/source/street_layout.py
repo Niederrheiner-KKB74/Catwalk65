@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4a test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -6,17 +6,27 @@ BALCONIES = (0, 2, 4, 6)
 STAND = 2  # Street 3 has a raised planter instead of a solid bin.
 OBSTACLES = {STAND: 448, 5: 448}
 
-# World pixels, right and bottom exclusive. Each wall has a striped
-# landing canopy. The lower edges clear a full jump from the pavement.
-WALLS = [(32, 512, 56, 648), (984, 512, 1008, 648)]
-LANDINGS = [(88, 160, 584), (896, 952, 584)]
+# Three climbs per half. Narrow gates leave the puddle and patrol lanes
+# clear. The tall pier requires a kick to reach the west balcony.
+GATES = ((288, 584, 320), (272, 480, 320), (344, 528, 376))
+WALLS = [(32, 512, 56, 648)] + [
+    (i*SECTION+x, top, i*SECTION+right, GROUND)
+    for i in range(8) if i % 4 < 3
+    for x, top, right in [GATES[i % 4]]]
+LANDINGS = [(88, 160, 584)]
+
+# Free sills receive a light lip. Their casements have no static planter,
+# lamp or sleeping cat. These two windows hold interactive pots.
+SILLS = {(n*SECTION+x, y) for n in (0, 4)
+         for x, y in ((144, 448), (240, 584))}
+SILLS.update((x, 584) for x in (440, 2488))
 
 # Each street has one 24px wide climbing lane. X denotes the left edge.
 # From either end the centre of the lane rests on an existing walkable row.
 TRELLISES = [
-    (208, 528, GROUND), (912, 304, 528),
+    (208, 528, GROUND), (840, 304, 528),
     (1248, 416, 640), (1744, 416, 528),
-    (2256, 528, GROUND), (2960, 304, 528),
+    (2256, 528, GROUND), (2888, 304, 528),
     (3296, 416, 640), (3896, 360, 584),
 ]
 
@@ -37,9 +47,9 @@ SHOPS = {
         'EIS', 'GARTEN', 'CAFE', '', 'TEE', ''),
 }
 
-# The first two shelves and the last balcony lead back to the pavement.
+# The first two shelves and the east balconies lead back to the pavement.
 # Above them the routes weave past windows to different roof heights.
-# Each step rises 56px or less. Ledges are in 8px units, right exclusive.
+# Ledges are in 8px units, right exclusive. The kick spans 112 pixels.
 ROUTES = [
     [(35, 46), (24, 33), (12, 22), (1, 10), (12, 22),
      (24, 34), (36, 46), (24, 34), (12, 22), (1, 10)],
@@ -56,7 +66,29 @@ def route(n):
     ledges = [(8, 20, 87), (22, 33, 80)]
     for i, (left, right) in enumerate(ROUTES[n % 4]):
         ledges.append((left, right, max(13, 73-7*i)))
-    ledges.append((45, 54, 87) if n in OBSTACLES else (49, 58, 87))
+    k = n % 4
+    if k == 0:
+        ledges[2] = (34, 36, 73)   # west cap of the low gate
+        ledges[4] = (13, 24, 62)
+        ledges.extend([(40, 46, 73), (44, 54, 80)])
+    elif k == 1:
+        ledges[1] = (22, 34, 80)
+        ledges[2] = (43, 48, 73)
+        ledges[3] = (40, 45, 66)
+        ledges[4] = (38, 48, 59)
+        ledges[7] = (40, 58, 38)
+        ledges.extend([(22, 33, 66), (46, 51, 80)])
+    elif k == 2:
+        # The folded escape is generated separately, not baked into L1COL.
+        ledges.extend([(47, 52, 73), (48, 56, 80)])
+    else:
+        ledges.append((44, 54, 80))
+    for x, y in sorted(SILLS):
+        if x//SECTION == n:
+            centre = (x % SECTION)//8
+            ledges.append((centre-4, centre+4, y//8))
+    ledges.append((47, 59, 87) if k == 2 else
+                  (45, 54, 87) if n in OBSTACLES else (49, 58, 87))
     return ledges
 
 
@@ -97,7 +129,15 @@ def compact_collision(data):
     return b''.join(pages) + index
 
 
-def collision_map():
+def walls(level):
+    # The final shops of each half stay open at street height in Level 1.
+    # In Level 2 the existing awning at 584 caps a solid pier below it.
+    if level == 2:
+        return WALLS + [(n*SECTION+288, 592, n*SECTION+320, GROUND) for n in (3, 7)]
+    return WALLS
+
+
+def collision_map(level=1):
     """Each byte describes four 8x8 quadrants of a 16x16 metatile."""
     width, height = WIDTH, HEIGHT
     stride = width//16
@@ -123,7 +163,7 @@ def collision_map():
             for dx in range(0, 24, 8):
                 for dy in ((24,) if n == STAND else (8, 16, 24)):
                     put(base+OBSTACLES[n]+dx, GROUND-dy, SOLID)
-    for left, top, right, bottom in WALLS:
+    for left, top, right, bottom in walls(level):
         for x in range(left, right, 8):
             for y in range(top, bottom, 8):
                 put(x, y, SOLID)

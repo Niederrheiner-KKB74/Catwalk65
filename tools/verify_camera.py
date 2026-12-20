@@ -63,9 +63,9 @@ def verify():
                 centre += turn*2
                 assert move(centre, turn) == 0
 
-    # Ear line at 64 corresponds to feet at 88. The lower line uses feet.
-    for paws, speed, expected in ((88, -3, 0), (87, -3, -1), (64, -11, -6),
-                                  (152, 7, 0), (153, 7, 1), (152, 8, 5),
+    # Ear line at 56 corresponds to feet at 80. The lower line uses feet.
+    for paws, speed, expected in ((80, -3, 0), (79, -3, -1), (64, -11, -6),
+                                  (108, 7, 0), (109, 7, 1), (108, 8, 5),
                                   (176, 13, 6), (175, 14, 6), (176, 14, 10),
                                   (220, 32, 32), (220, 0, 32)):
         put('cameraY', 32)

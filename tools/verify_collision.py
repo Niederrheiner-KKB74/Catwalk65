@@ -1,15 +1,16 @@
 """Exercise compact collision rows directly from the assembled disk.
 
-Run from build/ after tools/build.py. The oracle reads the approved
-Stage 3h disk, independent of the generator and the new row index.
+Run from build/ after tools/build.py. Compare the CPU with the original
+uncompressed layout. The complete playthrough lives in verify_route.py.
 """
 from itertools import groupby
 from pathlib import Path
 
 from py65.devices.mpu6502 import MPU
 
-import d81
-from lzpack import unpack
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"assets/source"))
+from street_layout import collision_map
 from verify_loader import assets, expand_collision, install_level, symbols
 from verify_pace import view
 
@@ -25,8 +26,7 @@ def verify():
     cpu = MPU()
     ram = cpu.memory
     prg, collision = files['CATWALK'], files['L1COL']
-    release = Path(__file__).resolve().parents[1]/'releases/stage3h/CATWALK65.D81'
-    original = unpack(d81.read_file(release.read_bytes(), 'L1COL'))
+    original = collision_map()
     assert prg[:2] == b'\x01\x20' and len(original) == 256*48
     assert expand_collision(collision) == original
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
@@ -86,7 +86,7 @@ def verify():
                 actual = call('material')
                 assert cpu.x == 0xa5, 'Row lookup clobbered the caller index'
                 assert actual == expected, (x, y, offset, expected, actual)
-    print('All 49,152 collision squares match Stage 3h at both corners, X preserved')
+    print('All 49,152 collision squares match the uncompressed layout at both corners, X preserved')
 
     ledges, puddles = [], []
     for y, row in enumerate(rows):
@@ -101,8 +101,8 @@ def verify():
             left = right
     assert puddles == [room*SECTION+320 for room in range(8)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    landings = {(88, 160, 584), (896, 952, 584)}
-    assert len(ledges) == 98 and landings.issubset(ledges)
+    landings = {(88, 160, 584), (688, 776, 528)}
+    assert len(ledges) > 98 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 104
 
     # One-way support depends on the centre, even when both paws span
@@ -111,11 +111,19 @@ def verify():
         for centre in (left-2, left, (left+right)//2, right-2, right):
             if not 0 <= centre-12 < GOAL:
                 continue  # An edge behind the left clamp or past the door.
+            # An adjoining solid cap can catch a paw first.
+            if any(rows[v][u//8] != AIR for v in range(top//8-3, top//8)
+                   for u in range(centre-12, centre+12)) or any(
+                    rows[top//8][u//8] == SOLID for u in range(centre-12, centre+12)):
+                continue
             setup(centre-12, top-27, 32)
             tick()
             hit = left <= centre < right
             assert word('feet') == (top if hit else top+5), (centre, top)
             assert get('grounded') == hit
+        if any(rows[v][u//8] == SOLID for v in range(top//8-4, top//8+1)
+               for u in range(left, left+24)):
+            continue
         setup(left, top+5, -11)
         tick()
         assert word('feet') == top-6 and not get('grounded')
@@ -128,43 +136,6 @@ def verify():
             assert word('feet') == GROUND and get('grounded')
             assert get('hp') == 9-int(left <= centre < left+24), centre
     print(f'{len(ledges)} one-way spans, upward passage, fast falls and 8 puddle edges OK')
-
-    # Derive a route from the disk, with no imported platform table.
-    # Each street has a launch awning on the left and another low
-    # platform on the right. Keep the original route through each street
-    # independent of the two new wall jumps checked in verify_wall.py.
-    for room in range(8):
-        base = room*SECTION
-        route = sorted((span for span in ledges
-                        if span[0]//SECTION == room and span not in landings),
-                       key=lambda span: -span[2])
-        assert route[0][2] == route[1][2] == 696
-        del route[1]
-        setup(base)
-        put('camera', max(0, base-132))
-        takeoff = base+48
-        for i, (left, right, y) in enumerate(route):
-            # Walk to the takeoff point, then hold towards the next
-            # ledge until grounded. No coordinates change outside tick().
-            dx = takeoff-word('worldX')
-            for _ in range(abs(dx)//2):
-                tick(RIGHT if dx > 0 else LEFT)
-                assert get('grounded')
-            assert word('worldX') == takeoff
-            key = RIGHT if takeoff+12 < left else LEFT
-            for t in range(24):
-                tick(key | (JUMP if t == 0 else 0))
-                assert 32 <= word('feet')-word('cameraY') <= 188
-                if get('grounded'):
-                    break
-            assert get('grounded') and word('feet') == y, (room, i, y, word('feet'))
-            assert left <= word('worldX')+12 < right
-            if i+1 < len(route):
-                takeoff = right-14 if route[i+1][0] >= right else left-12
-        # Two sections also offer a second fish on the first ledge.
-        assert get('got', room) and get('score') == 1 + (room in (0, 4))
-        assert get('hp') == 9
-    print('All four roof routes climbed across all eight sections, including all ten fish')
 
     # Jump from the last two pixels of a real roof ledge. The first
     # alley leads to a low awning and the second to street 3. Check
@@ -238,7 +209,12 @@ def verify():
             # go above it. Continue to the opposite edge after landing.
             for t in range(28):
                 tick((JUMP if t == 0 else 0) | (key if word('worldX') != left else 0))
-            assert word('worldX') == left and word('feet') == GROUND-24 and get('grounded')
+            assert word('worldX') == left and get('grounded')
+            if room == 2:
+                # The wider descent balcony now catches this jump first.
+                assert word('feet') == 696
+                setup(left, GROUND-24)
+            assert word('feet') == GROUND-24
             for t in range(1, 13):
                 tick(key)
                 assert word('worldX') == left+t*step

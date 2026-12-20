@@ -58,21 +58,22 @@ def verify():
     # Reach both new canopies with the stick still pointing into the
     # wall during the kick. At tick 15 the stick regains control.
     for stop, step, into, away, jump, left, right in (
-            (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (960, -2, RIGHT, LEFT, UP, 896, 952)):
-        setup(stop+10*step)
+            (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (760, -2, RIGHT, LEFT, UP, 688, 776)):
+        height = 696 if into == LEFT else 640
+        setup(stop+10*step, height)
         tick(into | jump)
         tick(into, 11)
-        assert word('worldX') == stop and word('feet') == 630
+        assert word('worldX') == stop and word('feet') == height-66
         assert get('wallDir') == away and get('wallTime') and not get('lastWall')
         for t in range(1, 15):
             tick(into | jump)
             assert word('worldX') == stop+t*step and get('lastWall') == away
             if t == 11:
-                assert word('feet') == 564
+                assert word('feet') == height-132
         tick(into)
         assert word('worldX') == stop+13*step
         tick(away, 8)
-        assert word('feet') == 584 and get('grounded')
+        assert word('feet') == height-112 and get('grounded')
         assert left <= word('worldX')+12 < right
         assert not any(map(get, ('wallTime', 'wallDir', 'lastWall', 'kickTicks')))
     print('Both wall jumps, 14 outward steps, air steering and canopy landings OK')
@@ -135,21 +136,15 @@ def verify():
     assert bytes(ram[terrain]) == files['L1COL']
     print('Same-wall lock, non-wall surfaces and ordinary pavement jump OK')
 
-    # Reach the second wall from the real spawn. Clear both puddles,
-    # take the last awning, jump right and centre the stick during the kick.
+    from verify_route import route_keys
     setup(0, 744)
-    for t in range(520):
-        right = t < 470 or 482 <= t < 503
-        jump = t in (150, 406, 450, 482, 499)
-        swat = t < 450 and t % 9 == 0
-        tick(RIGHT*right | FIRE2*jump | 16*swat)
-        if t == 498:
-            assert word('worldX') == 960 and get('wallTime')
-        if t == 499:
+    for t in range(425):
+        tick(route_keys(t))
+        if t == 400:
             assert get('lastWall') == LEFT
-    assert (word('worldX'), word('feet'), get('hp')) == (932, 584, 9)
+    assert word('feet') == 528 and get('hp') == 9
     assert get('grounded') and get('room') == 1
-    print('Second wall from spawn, both puddles and all hearts OK')
+    print('Second wall from spawn and all hearts OK')
 
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.

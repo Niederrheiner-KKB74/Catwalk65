@@ -60,9 +60,21 @@ tokenStep: .byte 2*(STREET_SLOT-1),2*(AMI_SLOT-STREET_SLOT+1),10,PITCH-2*(AMI_SL
 
 // Apply the same foreground fine shift to Ami's own GOTOX.
 drawAmi:
+ // A deliberate look down can move the viewport below Ami. Do not
+ // index rowLo outside the page, including the first blend on return.
+ lda viewFeet
+ sec
+ sbc viewY
+ tay
+ lda viewFeet+1
+ sbc viewY+1
+ bne !hidden+
+ cpy #32
+ bcc !hidden+
  lda hurt
  and #4
  beq !visible+
+!hidden:
  rts
 !visible:
  // Use the pose nearest the displayed instant, particularly at touchdown.

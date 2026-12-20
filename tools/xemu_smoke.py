@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4c smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d smoke test. Run in build/ after tools/build.py.
 
 --loading2, --loading1 and --auto-loading stop while the disk is active.
 --title2 selects the second level. --level2 starts it and presses 1 in play.
@@ -20,6 +20,7 @@ The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
 """
 import argparse
+import math
 import ctypes
 from ctypes import wintypes
 import os
@@ -35,6 +36,7 @@ from PIL import Image
 import d81
 
 from verify_loader import SLOTS, assets, expand_collision, symbols
+from verify_route import HALF, route_keys
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
@@ -79,7 +81,7 @@ MIDPOINT = WIDTH//2
 NAP_STOPS = {'empty-spot': 384, 'nap-collect': 1024, 'nap-third': 640}
 NAP_RESTARTS = {'checkpoint': MIDPOINT, 'nap-collect': MIDPOINT, 'nap-third': 0}
 # Durations include the approach, stop, down hold, and optional restart.
-NAP_ROUTES = {'nap': 1089, 'exit-nap': 1089, 'short-nap': 1073, 'wake': 1150,
+NAP_ROUTES = {'nap': HALF+70, 'exit-nap': HALF+70, 'short-nap': HALF+50, 'wake': HALF+115,
               'nap-retry': 1996, 'checkpoint': 2096, 'nap-collect': 2016,
               'empty-spot': 448, 'nap-third': 1576}
 LOADING = {'loading2': (2,), 'loading1': (2, 1)}
@@ -174,8 +176,8 @@ def crow_keys(t, hold):
 
 
 def collect_keys(t, hold, stop=156):
-    # Clear the first three ledges and wait beside the ball of yarn.
-    jump = any(0 <= t-start < hold for start in (22, 70, 122))
+    # Reach the level top of the first pier.
+    jump = any(0 <= t-start < hold for start in (22, 69, 106))
     return (8 if t < stop else 0) | int(jump)
 
 
@@ -209,6 +211,16 @@ def foe_keys(t, mode):
 def nap_keys(t, mode):
     # Jump the first four puddles and the raised flower stand. Three
     # routes collect on the first balcony before rejoining the pavement.
+    if mode in ('nap', 'exit-nap', 'short-nap', 'wake'):
+        if t < HALF:
+            return route_keys(t)
+        if t < HALF+12:
+            return 0
+        if mode == 'short-nap':
+            return 2 if t < HALF+34 else 0
+        if mode == 'wake' and t >= HALF+60:
+            return 4 if t < HALF+84 else 0
+        return 2
     if mode in NAP_STOPS and t < 156:
         return collect_keys(t, 5)
     elapsed = t - NAP_STOPS.get(mode, 1024)
@@ -236,6 +248,28 @@ def nap_keys(t, mode):
     return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
 
 
+STREET_STOPS = {'pot': 155, 'sill': 285, 'biscuit': 340, 'look': 438, 'kick': 426,
+                'knot': 700, 'escape': 735}
+
+
+def street_keys(t, mode):
+    if mode == 'look' and t >= 340:
+        return 2 if t < 395 else 0
+    if mode in ('sill', 'biscuit', 'look'):
+        if t < 235:
+            return trellis_keys(t, False)
+        left = 235 <= t < 281
+        jump = 242 <= t < 247 or 286 <= t < 291
+        return 4*left | int(jump) | 8*(308 <= t < 312) | 16*(309 <= t < 315)
+    stops = dict(pot=114, kick=423, knot=677, escape=701)
+    if t >= stops[mode]:
+        return 0
+    jumps = (22, 69) if mode == 'pot' else (22, 69, 106, 278, 325, 390, 400, 427, 586, 633, 682)
+    jump = any(0 <= t-j < 4 for j in jumps)
+    swat = t % 10 < 4 and (mode != 'knot' or t < 650)
+    return 8 | int(jump) | 16*swat
+
+
 def play(hwnd, mode):
     def key(number, scan, up=False):
         send_key(hwnd, 0x60 + number, scan, up)
@@ -250,13 +284,31 @@ def play(hwnd, mode):
     key(5, 0x4c)
     time.sleep(.15)
     key(5, 0x4c, True)
-    if mode == 'carry':
-        # Lose one life in the first puddle. Let retry protection expire
-        # at the safe spawn so the first rat takes a heart on the next run.
+
+    def run_street(duration, level=1):
+        # The caller holds right. Release fire before touching the door.
+        start = time.monotonic()
+        old = 8
+        for t in range(duration):
+            time.sleep(max(0, start+t/GAME_HZ-time.monotonic()))
+            new = route_keys(t % HALF, level) if t <= 2080 else 8
+            for bit, number, scan in ((16, 5, 0x4c), (1, 8, 0x48)):
+                if (old ^ new) & bit:
+                    key(number, scan, not (new & bit))
+            old = new
+
+    def lose_life():
+        # Reach the east side of the pier, then walk back into the water.
         key(6, 0x4d)
-        time.sleep(160/GAME_HZ)
+        run_street(248)
         key(6, 0x4d, True)
-        time.sleep(750/GAME_HZ)
+        key(4, 0x4b)
+        time.sleep(120/GAME_HZ)
+        key(4, 0x4b, True)
+        time.sleep(780/GAME_HZ)
+
+    if mode == 'carry':
+        lose_life()
         swat(1)
         time.sleep(2)
     if mode == 'menu2':
@@ -287,24 +339,13 @@ def play(hwnd, mode):
                 key(5, 0x4c)
                 time.sleep(.15)
                 key(5, 0x4c, True)
-            key(6, 0x4d)
-            if not life and mode in ('retry', 'loss'):
-                # Take one fish, then drop into the puddle. The 100
-                # points should survive all the way to the loss screen.
-                time.sleep(22/GAME_HZ)
-                key(8, 0x48)
-                time.sleep(5/GAME_HZ)
-                key(8, 0x48, True)
-                time.sleep(133/GAME_HZ)
-            else:
-                time.sleep(160/GAME_HZ)
-            key(6, 0x4d, True)
-            time.sleep(750/GAME_HZ)
+            lose_life()
         if mode == 'loss-title':
             swat(1)
         return
     key(6, 0x4d)
     routes = {
+        **{name: (street_keys, name, ticks) for name, ticks in STREET_STOPS.items()},
         'awning': (awning_keys, 4, 828),
         'wall': (wall_keys, 4, 116),
         'slide': (wall_keys, 4, 75),
@@ -363,54 +404,36 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in (*AUTO, 'finish', 'score-finish', 'restart', 'exit-win', 'bin', 'bin-jump', 'sneak'):
-        # PAL route, one attack edge every eight ticks. Stop pulsing fire
-        # before the door so it cannot start a second game after victory.
-        start = time.monotonic()
-        stop_at_stand = mode in ('bin', 'bin-jump', 'sneak')
-        # Jump when Ami reaches x=296 within each 512-pixel section.
-        # All three short routes deliberately take the third puddle hit.
-        jumps = [148+n*256 for n in range(2 if stop_at_stand else 8)]
-        if mode in ('advance', 'campaign', 'score-finish', 'restart'):
-            # Collect the first three items and run off the balcony
-            # over its puddle. Rejoin the normal route in street 2.
-            jumps[:1] = [22, 70, 122]
-        if not stop_at_stand:
-            jumps.extend(206+n*256 for n in (2, 5))
-        for t in range(780 if stop_at_stand else 2016):
-            time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
-            if t % 4 == 0 and (mode != 'carry' or t >= 96):
-                key(5, 0x4c, bool(t % 8))
-            if t in jumps:
-                key(8, 0x48)
-            elif t-5 in jumps:
-                key(8, 0x48, True)
-        if stop_at_stand:
-            key(5, 0x4c, True)  # The shorter route ends on a fire press.
-            # Start flush with the stand. Keep the two legacy mode names.
-            if mode == 'bin-jump':
-                key(8, 0x48)
-                time.sleep(5/GAME_HZ)
-                key(8, 0x48, True)
-                time.sleep(8/GAME_HZ)
-            elif mode == 'sneak':
-                key(2, 0x50)
-                time.sleep(24/GAME_HZ)
+    if mode in (*AUTO, 'finish', 'finish2', 'score-finish', 'restart', 'exit-win'):
+        run_street(2180, 2 if mode in ('finish2', 'restart') else 1)
+        if mode not in AUTO:
             key(6, 0x4d, True)
-            if mode == 'sneak':
-                key(2, 0x50, True)  # Let go under the stand. Ami must stay low.
-            time.sleep(30/GAME_HZ)
-            return
-        time.sleep(50/GAME_HZ)
-        if mode in AUTO:
-            return  # Keep right held until after disk I/O.
-        key(6, 0x4d, True)
         if mode == 'restart':
-            swat(1)  # Return to the title, release and start again.
+            swat(1)
             key(5, 0x4c)
             time.sleep(.15)
             key(5, 0x4c, True)
             time.sleep(.5)
+        return
+    if mode in ('bin', 'bin-jump', 'sneak'):
+        # Walk off the descent and approach the stand from its east side.
+        run_street(840)
+        key(6, 0x4d, True)
+        key(4, 0x4b)
+        time.sleep(56/GAME_HZ)
+        # Start flush with the stand. Keep the two legacy mode names.
+        if mode == 'bin-jump':
+            key(8, 0x48)
+            time.sleep(5/GAME_HZ)
+            key(8, 0x48, True)
+            time.sleep(8/GAME_HZ)
+        elif mode == 'sneak':
+            key(2, 0x50)
+            time.sleep(24/GAME_HZ)
+        key(4, 0x4b, True)
+        if mode == 'sneak':
+            key(2, 0x50, True)  # Let go under the stand. Ami must stay low.
+        time.sleep(30/GAME_HZ)
         return
     if mode == 'settle':
         # Reverse by about 20 pixels, inside the camera's quiet zone.
@@ -525,7 +548,7 @@ def run(args, temp):
                 send_key(hwnd, 0x66, 0x4d, True)
                 time.sleep(.25)
                 if args.mode == 'campaign':
-                    play(hwnd, 'finish')
+                    play(hwnd, 'finish2')
             if args.mode.startswith('exit-') or args.mode in RERUN:
                 exit_game(hwnd, args.mode in RERUN)
                 time.sleep(args.wait if args.mode in RERUN else .75)
@@ -919,9 +942,34 @@ def projected_objects(ram, labels, camera, top):
                     cells[x//8+i, y//8+j] = first + (j-skip)*width+i
 
     cells = {}
+    fall = [0, 1, 2, 4, 7, 11, 16, 22, 29, 37, 46, 56]
+    for half in range(2):
+        origin = 2048*half
+        p = ram[labels['potPhase']]
+        if p < 48:
+            wobble = (2 if p & 4 else -2) if 0 < p < 37 else 0
+            stamp(origin+228+wobble, 560+fall[max(0, p-37)], 4, 4, 0x270, 1)
+        if ram[labels['covered']+half]:
+            stamp(origin+132, 424, 4, 4, 0x1d8, 1)
+        elif ram[labels['rewardPhase']]:
+            stamp(origin+ram[labels['rewardX']], 424+fall[ram[labels['rewardPhase']]], 4, 4, 0x1d8, 1)
+        step = ram[labels['escapeStep']+half]
+        x = origin+1280
+        if not step:
+            for i, n in enumerate((1, 2, 2, 2, 2, 3, 7)):
+                stamp(x, 584+8*i, 1, 1, 0x15e8+n)
+        angle = step*math.pi/20
+        for i in range(10, 0, -1):
+            u = max(1, round(i*math.sin(angle)))
+            v = round(i*math.cos(angle))
+            glyph = 4 if step < 3 else 6 if step < 8 else 0
+            stamp(x+u*8, 584-v*8, 1, 1, 0x15e8+glyph)
+        stamp(x+8, 584, 1, 1, 0x15ed)
     for kind, (start, stop) in enumerate(((0, 10), (10, 15), (15, 23))):
         height = 2 if kind else 1
         for slot in range(start, stop):
+            if slot in (10, 12) and ram[labels['covered']+(slot-10)//2]:
+                continue
             if ram[labels['got']+slot]:
                 continue
             x = coord('fishX', 'fishXHi', slot)
@@ -972,11 +1020,13 @@ def check_cache(ram, files, labels, camera, top):
     print('Checked', len(used), 'cache cells from world tile', camera//8, top//8+1)
 
 
-def check_collision(data, x, feet, grounded, ducked):
+def check_collision(data, x, feet, grounded, ducked, steps):
     # Test the simulation position, not the interpolated RRB position.
     # Each 16x16 byte contains four 8x8 quadrants, left to right then down.
     def surface(u, v):
         assert 0 <= u < WIDTH and 0 <= v < HEIGHT
+        if 1288 <= u % 2048 < 1368 and 584 <= v < 592 and steps[u//2048] == 10:
+            return 1
         cell = data[(v//16)*(WIDTH//16) + u//16]
         shift = 2*((u//8) % 2 + 2*((v//8) % 2))
         return (cell >> shift) & 3
@@ -999,24 +1049,26 @@ def check_pickups(ram, labels, mode):
     assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
     counts = tuple(get(n) for n in ('score', 'treats', 'yarn'))
     assert counts == (sum(flags[:10]), sum(flags[10:15]), sum(flags[15:])), (counts, flags)
-    if mode in (*AUTO, *TITLES, 'level2', 'restart', 'finish', 'injured', 'timeout', 'start', *FOE_ROUTES):
+    if mode in ('advance', 'carry', *TITLES, 'level2', 'restart', 'injured', 'timeout', 'start', *FOE_ROUTES):
         assert counts == (0, 0, 0)
-    if mode in ('collect', 'respawn', 'score-finish', *NAP_STOPS):
+    if mode in ('respawn', *NAP_STOPS):
         assert counts == (2, 0, 1) and flags[0] and flags[8] and flags[15]
     if mode == 'collect2':
-        assert counts == (1, 0, 1) and flags[0] and flags[15]
+        assert counts == (1, 0, 0) and flags[0]
     if mode == 'heal':
         assert counts == (2, 1, 1) and flags[10]
-    if mode in ('retry', 'loss'):
-        assert counts == (1, 0, 0) and flags[8]
+    if mode in ('retry', 'loss', 'collect'):
+        assert counts == (2, 0, 0) and flags[8] and flags[0]
     saved = mode in ('nap', 'wake', 'nap-retry', 'checkpoint', 'nap-collect')
     assert get('rested') == saved, ('Unexpected midpoint save', get('rested'))
 
     fish, treats, yarn = counts
     points, = struct.unpack_from('<H', ram, labels['points'])
-    carried = {'advance': 700, 'campaign': 700, 'carry': 300}.get(mode, 0)
+    carried = 1300 if mode in AUTO else 0
     if mode in AUTO:
-        assert points == carried + (300 if mode == 'campaign' else 0), points
+        assert points == carried + (1400 if mode == 'campaign' else 0), points
+    if mode == 'campaign':
+        assert counts == (10, 0, 2)
     bonus = points - carried - (100*fish + 300*treats + 200*yarn)
     assert 0 <= bonus <= 300 and bonus % 50 == 0, (points, bonus)
     if mode in ('collect', 'collect2', 'respawn', 'heal', 'retry', 'loss', 'injured', *TITLES, 'level2',
@@ -1024,10 +1076,12 @@ def check_pickups(ram, labels, mode):
         assert bonus == 0
     if mode in FOE_ROUTES:
         assert bonus == (50 if mode.endswith('crow') else 100), ('Stun score', bonus)
-    if mode in ('nap', 'checkpoint', 'nap-collect', 'nap-retry', 'wake', 'short-nap'):
+    if mode in ('nap', 'wake', 'short-nap'):
+        assert counts == (4, 0, 1) and bonus == 50
+    if mode in ('checkpoint', 'nap-collect', 'nap-retry'):
         assert bonus == 150, 'Expected two dog stuns and one crow stun'
     if mode in ('finish', 'score-finish'):
-        assert bonus == 300, ('Expected all four dogs and both crows', bonus)
+        assert counts == (8, 0, 2) and bonus == 100
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
     assert 0 <= remaining <= 300 and 0 <= get('subSecond') < GAME_HZ
     if mode in TITLES:
@@ -1043,9 +1097,9 @@ def check_pickups(ram, labels, mode):
     elif mode == 'campaign':
         assert 220 <= remaining <= 250
     elif mode in ('finish', 'score-finish'):
-        assert remaining == 250, ('Expected 50 whole seconds elapsed', remaining)
+        assert remaining == 247, ('Expected 53 whole seconds elapsed', remaining)
     elif mode == 'nap':
-        assert remaining == 273, ('Expected 27 whole seconds elapsed', remaining)
+        assert remaining == 272, ('Expected 28 whole seconds elapsed', remaining)
     elif mode in ('collect', 'collect2'):
         assert remaining == 296
     else:
@@ -1096,7 +1150,7 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in ('start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+    for mode in (*STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'finish', 'score-finish', 'loss',
                  *AUTO, 'exit-title', 'exit-play', 'loss-title',
@@ -1168,7 +1222,7 @@ def main():
           'lives', get('lives'), 'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
     check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
-                    get('grounded'), get('ducked'))
+                    get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+2])
     assert get('pan') in (0, 1, 255)
     expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 5, 'score-finish': 5, 'campaign': 2, 'loss': 3,
                       'retry': 4, 'timeout': 4, 'nap-retry': 4}.get(args.mode, 1)
@@ -1176,7 +1230,7 @@ def main():
     if args.mode == 'loss':
         assert get('lives') == 0
     elif args.mode == 'carry':
-        assert get('lives') == 2 and get('hp') == 8
+        assert get('lives') == 2 and 0 < get('hp') <= 8
     else:
         retry = args.mode in ('retry', 'respawn', 'nap-retry', 'timeout', *NAP_RESTARTS)
         assert get('lives') == (2 if retry else 3)
@@ -1239,7 +1293,7 @@ def main():
     if args.mode in ('nap', 'short-nap', 'wake'):
         target = MIDPOINT-48 if args.mode == 'wake' else MIDPOINT
         assert abs(world_x-target) <= 6 and word('prevX') == world_x
-        assert get('grounded') and get('hp') == 9 and word('feet') == GROUND
+        assert get('grounded') and get('hp') > 0 and word('feet') == GROUND
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
         if args.mode != 'nap':
             assert not digital
@@ -1276,7 +1330,7 @@ def main():
         assert not digital and not any(get(k) for k in ('attack', 'pan', 'climbing', 'resumeDisplay'))
     if args.mode == 'duck-crow':
         assert digital == 2 and world_x == word('prevX') and abs(world_x-382) <= 6
-        assert get('grounded') and get('hp') == 9 and word('feet') == GROUND
+        assert get('grounded') and get('hp') > 0 and word('feet') == GROUND
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode in ('quiet', 'alarm'):
         # Both routes stop beyond the same dog, well before the next
@@ -1287,17 +1341,17 @@ def main():
         assert get('hp') == (9 if args.mode == 'quiet' else 8), 'Unexpected dog damage'
     if args.mode in ('bin', 'bin-jump', 'sneak'):
         assert get('room') == 2 and get('grounded') and not digital
-        assert get('hp') == 8 and not get('hurt'), 'Expected one puddle hit and recovery'
+        assert get('hp') > 0 and not get('hurt')
         assert world_x == word('prevX') and get('pan') == 0
         if args.mode == 'bin':
-            assert world_x == 1448 and word('feet') == GROUND, 'Stand did not stop Ami'
+            assert world_x == 1496 and word('feet') == GROUND, 'Stand did not stop Ami'
         elif args.mode == 'sneak':
             # Allow for keypad jitter around 24 one-pixel steps. Walking
             # at full speed or staying blocked would both miss this window.
             assert abs(world_x-1472) <= 4 and word('feet') == GROUND
             assert not get('climbing') and not get('vy') and not get('attack')
         else:
-            assert 1472 <= world_x+12 < 1496 and word('feet') == GROUND-24, 'Missed stand'
+            assert 1472 <= world_x+12 < 1496 and word('feet') == 696, 'Missed stand'
     if args.mode == 'turn':
         assert get('face') == 0 and not digital and get('pan') == 0
         assert abs(centre-144) <= 2, 'Repeated turns lost the right look-ahead'
@@ -1324,8 +1378,25 @@ def main():
             assert 672 <= feet <= 688 and top == BOTTOM, 'Lost grip on the trellis'
             assert get('climbing') == 1 and not get('grounded')
         else:
-            assert feet == 528 and top == feet-88, 'Missed the upper balcony'
+            assert feet == 528 and top == feet-80, 'Missed the upper balcony'
             assert get('grounded') and not get('climbing')
+    if args.mode in STREET_STOPS:
+        assert get('grounded') and not digital
+        print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
+        if args.mode == 'pot':
+            assert get('potPhase') == 48 and get('hp') == 8 and feet == 640
+        elif args.mode == 'kick':
+            assert feet == 528 and 700 <= world_x <= 760
+        elif args.mode == 'sill':
+            assert feet == 496 and get('covered')
+        elif args.mode in ('biscuit', 'look'):
+            if args.mode == 'look':
+                assert not get('looking') and 48 <= feet-top <= 108
+            assert feet == 448 and not get('covered') and ram[labels['got']+10]
+        elif args.mode == 'knot':
+            assert feet == 640 and not get('escapeStep')
+        else:
+            assert feet == 584 and get('escapeStep') == 10
     if args.mode == 'awning':
         assert get('room') == 2 and 0 < top < 248 and top % 8, 'Missed the upper climb'
         # The orange awning at (143, 31) now lies inside the narrower

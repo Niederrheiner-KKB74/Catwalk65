@@ -1,3 +1,51 @@
+# Stage 4d memory map
+
+[Stage 4d](stage4d.md) adds six unique collision pages, three streamed
+poses and a 768-byte pot buffer. The PRG including the load word is
+12,764 bytes, ending at $51DA with 2,085 bytes free before $5A00.
+The zero page, display pages, WZ workspace, BASIC snapshot and loaded
+HUD retain the 4c layout.
+
+| Address | Purpose |
+|---|---|
+| $2001-$200C, $2010-$20A1 | BASIC stub, file names and loader messages |
+| $2100, $210C, $2120, $212F | SYS, switch level, cold entry, shared display setup |
+| $2270, $22EC, $230E, $2329 | Frame loop, selection, title, beginRound |
+| $2357-$2359, $235A, $2367, $2386 | Menu, mask and delay, reset run, level and spawn |
+| $2426, $2539, $258F, $2715 | PAL frame, tick, update, terrain lookup |
+| $2AE1-$2AE2, $2AE3, $2AE4-$2AE5 | Escape steps, danger phase and biscuit covers |
+| $2AE6-$2AE9, $2AEA-$2AF5 | Reward phase, direction, X and half, falling offsets |
+| $2B06, $2B0F, $2B27, $2BA9, $2C08 | Reset falls, item filter, actions, reward, falling pot |
+| $2CBD-$2CC4, $2CC5, $2D74, $2DB5, $2E37 | Draw scratch, action pass, ladder cell, pot pair, pot |
+| $31DE, $32BB-$32BE, $32C7-$32CA, $32CB | Y tracking, camera X/Y, scan mode, delay and origin, scan code |
+| $3450, $367E, $383A, $3A55 | Section, frame, title and actor drawing |
+| $3BB1-$3BC0, $3BC1-$3BE3, $3BE4-$3BE7 | CWLV v2 prefix, descriptors, library ID |
+| $3BE8-$3C17, $3C18-$3C36, $3C37-$3C92 | Trellises, pickup chains, pickup positions |
+| $3C93-$3CA2, $3CA3-$3CA4, $3CA5-$3D44 | Patrol IDs, header sum, expanded patrols |
+| $3D45-$3D6E, $3D6F-$3D72 | Seven shared profiles and expected library ID |
+| $3D73-$3D9A, $3D9B-$3E06, $3E07-$3E1D | Door message, loading rows, item tile offsets |
+| $3E1E-$3E8B, $3E8C-$3EF9 | X and Y offsets for 11 ladder angles, ten cells each |
+| $4411, $4422, $475C, $4795, $47F4, $4813 | Pose fetch and DMA, keyboard, exit, I/O restore, loading |
+| $4910, $4912, $4916, $4917-$4918, $4919-$491B | State, hearts, lives, points and clock |
+| $491C-$491F, $494C | World X and feet Y, POTX idle |
+| $4980, $499B, $4A3F | Warm load, cold load, restore BASIC on error |
+| $4EA9-$4EAA, $4EAB-$4EBA, $4EBB, $4FE9, $50B0 | Requested and active levels, prefix, header, collision and patrol checks |
+| $50F8-$517E, $517F-$51C9, $51CA-$51DA | CORE and level descriptors, checksum error |
+| $7600-$78FF | Enemy slot two doubles as reward pot when that enemy is out of view |
+| $8500-$9AFF, $9B00-$9B2F | 22 terrain pages and 48 absolute page IDs |
+| $9C00-$9EFF | Hazard compositor, FCM $0270-$027B, before clean page at $9F00 |
+| $57A00-$57BFF | Eight escape cells in LOOT, FCM $15E8-$15EF |
+
+| Attic range used | Payload |
+|---|---|
+| $8000000-$800E83F, $8010000-$801E83F, $8020000-$802E83F | Three banks of 929 shared FCM cells each |
+| $8030000-$803477F or $8030000-$803493F | Local bank, 286 or 293 cells |
+| $8230000-$823162F | Active collision stream |
+| $8330000-$83363FF | 50 poses with 512-byte stride, pots at indices 47 to 49 |
+| $8340000-$83416FF | LOOT including the escape in the former eight spare cells |
+
+All other Attic destinations follow the [4c map](#stage-4c-memory-map).
+
 # Stage 4c memory map
 
 [Stage 4c](stage4c.md) uses the fourth logical FCM bank in Attic RAM.

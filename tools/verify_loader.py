@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4c.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d.md for Xemu.
 """
 import re
 import struct
@@ -137,7 +137,7 @@ def assets(level=1):
     assert len(files['AMIWALL']) == 48*1024+64
     # The sleeping frames follow the 36 low poses in the same DMA bank.
     assert len(files['AMISNEAK']) == 44*1024+64
-    assert len(files['FOES']) == 47*512
+    assert len(files['FOES']) == 50*512
     loot = files['LOOT']
     assert len(loot) == 92*64
     # Five HUD glyphs with solid sky guards on both sides. The final
@@ -155,8 +155,10 @@ def assets(level=1):
     assert files['ACTORS'][256:768] == (Path('gen/ami_columns.bin').read_bytes() +
                                       Path('gen/palette.bin').read_bytes()+bytes(32))
     assert 0 < len(files['AMIRRB']) <= 0xd800 and len(files['AMIRRB']) % 256 == 64
-    approved = Path(__file__).resolve().parents[1]/'releases/stage3h/CATWALK65.D81'
-    assert expand_collision(files['L1COL']) == unpack(d81.read_file(approved.read_bytes(), 'L1COL'))
+    terrain = expand_collision(files['L1COL'])
+    assert len(terrain) == 48*256
+    for i in range(8):
+        assert terrain[46*256+i*32:46*256+(i+1)*32][20] & 0xf0 == 0xf0
     assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
@@ -382,7 +384,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4C - ATTIC OK' in text
+        assert 'CATWALK65 4D - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -527,7 +529,7 @@ def test_metadata(files, labels, ram):
             data[RECORDS+171+slot] = value
             bad[f'profile {slot} value {value}'] = seal(data)
     for name, i, value in (('off-grid tile', 0, 65), ('short map', 1, 0xbfff),
-                           ('large map', 2, 0xc001), ('large collision', 3, 0x1031),
+                           ('large map', 2, 0xc001), ('large collision', 3, 0x1631),
                            ('short items', 4, 5824)):
         data = bytearray(metadata)
         struct.pack_into('<H', data, 17+7*i, value)
@@ -616,9 +618,9 @@ if __name__ == '__main__':
 
     # Re-seal the descriptor too. The member checksum now passes, but
     # its directory would allow terrain reads outside the resident map.
-    bad = dict(files, L1COL=files['L1COL'][:-1]+b'\x95')
-    packed = dict(streams, L1COL=streams['L1COL'][:-3]+b'\x95\x00\x00')
+    bad = dict(files, L1COL=files['L1COL'][:-1]+b'\x9b')
+    packed = dict(streams, L1COL=streams['L1COL'][:-3]+b'\x9b\x00\x00')
     result = boot(fixture(bad, labels, packed), labels, 'collision page', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4c loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

@@ -1,4 +1,4 @@
-"""Run in build/. Check both Stage 4c files and trial D81 layouts in memory.
+"""Run in build/. Check both Stage 4d files and trial D81 layouts in memory.
 
 Repeat each level independently to estimate capacity with a shared CORE.
 This measures allocation only. The test game supports level IDs 1 and 2.
@@ -59,7 +59,7 @@ def street_tiles(banks, maps):
 def compare_4b1(previous, name, raw, records):
     # Read the approved v1 disk without using the current generator.
     payload = d81.read_file(previous, name)
-    assert payload[:5] == b'CWLV\x01' and payload[72:403] == records
+    assert payload[:5] == b'CWLV\x01' and payload[72:403] != records
     old, pos = [], 405
     for i in range(8):
         slot, size, checksum, packed = struct.unpack_from('<BHHH', payload, 16+7*i)
@@ -70,12 +70,17 @@ def compare_4b1(previous, name, raw, records):
     assert pos == len(payload)
     banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
     assert old[0][:4096] == banks[0][:4096]
-    assert old[5:] == [raw[k] for k in ('L1COL', 'L1BACK', 'LOOT')]
+    assert old[6] == raw['L1BACK'] and old[7][-768:] == raw['LOOT'][-768:]
     before = list(street_tiles(old[:3], old[3]+old[4]))
     after = list(street_tiles(banks, raw['L1MAP']+raw['L1LOW']))
-    assert len(before) == 49152 and before == after
-    print(f'{name} matches 4b1 in all 49,152 street cells, HUD, backdrop, pickups, collision and patrols')
-    return set(before)
+    assert len(after) == 49152 and before != after
+    street = (Path('gen' if name == 'LEVEL1' else 'gen/level2')/'street.bin').read_bytes()
+    for i, tile in enumerate(after):
+        y, x = divmod(i, 512)
+        pos = y*8*4096 + x*8
+        assert tile == b''.join(street[j:j+8] for j in range(pos, pos+8*4096, 4096))
+    print(f'{name} matches all 49,152 source cells. HUD and backdrop match 4b1.')
+    return set(after)
 
 
 def verify():
@@ -95,8 +100,11 @@ def verify():
 
     old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
-    # All Ami, enemy and HUD streams must stay byte-identical.
-    assert d81.read_file(old, 'CORE') == b''.join(members[k] for k in CORE[:5])
+    # Keep Ami, HUD and the original 47 enemy poses.
+    core = d81.read_file(old, 'CORE')
+    prefix = b''.join(members[k] for k in CORE[:4])
+    assert core.startswith(prefix)
+    assert unpack(core[len(prefix):]) == unpack(members['FOES'])[:47*512]
     streets = []
     locals_by_level = []
     for level in (1, 2):

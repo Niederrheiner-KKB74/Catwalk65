@@ -181,6 +181,18 @@ def dazed(bird, frame, left):
     return p.pixels(left, stamps)
 
 
+def pot(warning=0):
+    """Geraniums, a glazed terracotta bowl and a flashing warning."""
+    p = Cel()
+    p.put(4, 1, '...cc.....yy', '..cwcc...ywy', '...cc..c..yy',
+          '.aa...ccc....aa', '..aaa..c..aaaa', '....aaaaaaa',
+          '.hhhhhhhhhhhhhh', '.gggyggggggggoo', '..oooooooooooo',
+          '...ghggggggoo', '...ghggggggoo', '....gggggggo', '....ooooooor', '....rrrrrrrr')
+    if warning:
+        p.put(18 if warning == 1 else 2, 1, 'yy', 'ww', 'yy', 'yy', '..', 'yy')
+    return p.pixels(False)
+
+
 if __name__ == '__main__':
     poses = [draw(i, left) for draw, count in ((dog, 8), (crow, 6))
              for left in (False, True) for i in range(count)]
@@ -189,4 +201,5 @@ if __name__ == '__main__':
     poses.extend(dazed(bird, frame, left) for bird in (False, True)
                  for left in (False, True) for frame in range(4))
     assert len(set(poses)) == 47 and all(len(p) == 512 and not any(p[384:]) for p in poses)
+    poses.extend(pot(i) for i in range(3))
     (Path(sys.argv[1])/'foes.bin').write_bytes(b''.join(poses))

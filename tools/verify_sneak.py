@@ -57,7 +57,7 @@ def verify():
     # Cross the X page in both directions. The first regular step off an
     # odd pixel restores alignment without an extra snap or a lost tick.
     for key, dx, still in ((RIGHT, 1, 132), (LEFT, -1, 141)):
-        start = 256-16*dx
+        start = 3*512+256-16*dx
         setup(start)
         poses = set()
         for i in range(1, 34):
@@ -165,7 +165,7 @@ def verify():
     assert get('room') == 1 and word('worldX') == 512
     tick(DOWN | LEFT)
     assert get('room') == 0 and word('worldX') == 511
-    setup(307)
+    setup(3*512+307)
     tick(DOWN | RIGHT)
     assert get('hp') == 8 and get('hurt')
     for attack in (0, SWAT):

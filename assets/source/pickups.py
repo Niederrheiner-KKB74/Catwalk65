@@ -95,7 +95,8 @@ def layout(street, section, level=1):
     # third or fourth ledge. Keep the first ball just beyond the opening HUD.
     biscuits = [on_ledge(n, shelf, 2 if level == 1 else 3, 16)
                 for n, shelf in ((0, 4), (2, 4), (4, 6), (6, 8), (7, 9))]
-    yarn = [on_ledge(n, 2+n%2, offset, 16) for n, offset in enumerate(yarn_offsets)]
+    biscuits[0], biscuits[2] = (136, 432), (2184, 432)
+    yarn = [on_ledge(n, 3 if n % 4 == 0 else 2+n%2, 1 if n % 4 == 1 else offset, 16) for n, offset in enumerate(yarn_offsets)]
     assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
     return fish + biscuits + yarn
 
@@ -119,8 +120,20 @@ def build(items, street, fish):
             bg = street.crop((u, v, u+8, v+8)).tobytes()
             data.extend(b if p == key else p for p, b in zip(shape[offset:offset+64], bg))
     assert len(data) == 72*64
-    # Leave eight unused glyphs before the existing icon DMA boundary.
-    data.extend(bytes(8*64))
+    # Fire escape in the last eight cells. Zero reveals the distant
+    # backdrop through the ironwork in the alley.
+    for rows in (
+        ('wwwwwwww','hhhhhhhh','bbbbbbbb','naaaanan','nnnnnnnn','..nn..nn','..nn..nn','nnnnnnnn'),
+        ('nnggggnn','ngwwwwgn','nggbbggn','nnggggnn','nnnoonnn','nnnggnnn','nnnoonnn','nnnggnnn'),
+        ('..noogn.','..nggon.','..noogn.','..nggon.','..noogn.','..nggon.','..noogn.','..nggon.'),
+        ('nnnrrnnn','nrrwwrrn','nrwrrwrn','nnrrrrnn','nrrrrrrn','nrnnnnrn','nrnnnnrn','nnnnnnnn'),
+        ('nwnnnnwn','nhnnnnhn','nhnnnnhn','nwnwwnwn','nhnnnnhn','nhnnnnhn','nhnnnnhn','nbnnnnbn'),
+        ('nnnnnnnn','nggggggn','ngnwwngn','ngnwwngn','ngnwwngn','ngnwwngn','nggggggn','nnnnnnnn'),
+        ('......nn','.....nwn','....nwhn','...nwhnn','..nwhnn.','.nwhnn..','nwhnn...','whnn....'),
+        ('nnnnnnnn','nwwwwwwn','nhhhhhhn','nabbaban','nnnnnnnn','..nnnn..','...nn...','........'),
+    ):
+        assert all(len(row) == 8 for row in rows)
+        data.extend(0 if c == '.' else INK[c] for row in rows for c in row)
 
     # GOTOX can sample the end of the preceding glyph. As with the
     # main font, keep a solid sky guard before and after each symbol.

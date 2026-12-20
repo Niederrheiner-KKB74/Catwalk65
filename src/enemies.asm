@@ -3,7 +3,7 @@
 // page on both axes. Check their origins in street2b.py.
 .const FOE_SOURCE = $8330000
 .const FOE_BASE = $bc00
-.if (CW_LEN_FOES != 47*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
+.if (CW_LEN_FOES != 50*512 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 
 // Stage 3j. Preserve the usual rat removal. A dog or crow keeps
 // its position and direction. The encounter loop skips all contacts
@@ -335,6 +335,7 @@ actorPose:
 !fetch:
  jsr selectFoe
  sta foeFrame,x
+fetchPose:
  asl
  sta foeJob+10
  CacheRun(foeJob)

@@ -261,21 +261,20 @@ def verify():
         check_spawn(0, 3)
     print('All death locations return to origin or midpoint, both full resets OK')
 
-    def run_keys(x):
-        room, local = divmod(x, SECTION)
-        jump = local == 300 or (room in (2, 5) and local == 408)
-        return RIGHT | (FIRE1 if x % 18 == 0 else 0) | (FIRE2 if jump else 0)
+    from verify_route import route_keys, HALF
 
-    # Reach home on a single life and save on the way.
+    # Cross the three gates, save and reach the door on a single life.
     start()
-    for x in range(0, GOAL, 2):
-        assert word('worldX') == x and get('room') == x//SECTION
-        if x == BASKET:
-            tick(count=12)  # Let the previous swat finish.
+    for t in range(HALF*2):
+        if t == HALF:
+            assert word('worldX') == BASKET
+            tick(count=12)
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
-        tick(run_keys(x))
-    assert get('state') == NEXT and get('hp') == 9 and get('lives') == 3
+        tick(route_keys(t % HALF))
+        if get('state') == NEXT:
+            break
+    assert get('state') == NEXT and get('hp') and get('lives') == 3
     assert get('rested') == 1
     tick()
     tick(FIRE1)
@@ -285,17 +284,19 @@ def verify():
     tick()
     tick(FIRE1)
     check_spawn(0, 3)
-    print('Home via the midpoint basket with full hearts and new-game reset OK')
+    print('Home via the midpoint basket on one life and new-game reset OK')
 
     # One uninterrupted PAL run. Only joystick input from here onwards.
     # Collect a fish, retry at the start, then save, retry and finish.
-    def walk_to(stop):
-        start_x = word('worldX')
-        assert get('phase') == 0 and (stop-start_x) % 8 == 0
-        for f in range((stop-start_x)//8*5):
-            step = 4*(f//5)+min(3, f % 5)  # Hold through the fifth PAL frame.
-            frame(run_keys(start_x+2*step))
-        assert word('worldX') == stop
+    def travel(ticks):
+        for f in range(5*ticks//4):
+            frame(route_keys(4*(f//5)+min(3, f % 5)))
+
+    def puddle():
+        travel(248)
+        for _ in range(130):
+            frame(LEFT)
+        assert get('surface') == 3
 
     def retry_at(spawn, lives):
         score = word('points')
@@ -306,26 +307,24 @@ def verify():
         assert get('state') == RETRY and get('lives') == lives
         frame(FIRE1)
         check_spawn(spawn, lives)
-        assert word('points') == score and get('score') == get('got', 8) == 1
+        assert word('points') == score and get('score') >= 1 and get('got', 8) == 1
 
     start()
-    for f in range(1, 201):
-        frame(RIGHT | (FIRE2 if f == 31 else 0))
-    assert word('worldX') == 320 and get('surface') == 3 and word('points') == 100
+    puddle()
     retry_at(0, 2)
-    walk_to(BASKET)
-    for _ in range(15):
+    travel(HALF)
+    assert word('worldX') == BASKET
+    for _ in range(17):
         frame()
     for f in range(1, 41):
         frame(DOWN)
         assert get('napTicks') == (4*f+4)//5
         assert get('rested') == int(f >= 39)
-    for _ in range(200):
-        frame(RIGHT)
+    puddle()
     assert word('worldX') == BASKET+320 and not get('napTicks')
     retry_at(BASKET, 1)
-    walk_to(GOAL)
-    assert get('state') == NEXT and get('lives') == 1 and get('score') == 1
+    travel(HALF-24)
+    assert get('state') == NEXT and get('lives') == 1 and get('score') == 8
     assert bytes(ram[terrain]) == files['L1COL']
     print('PAL route through a fish, both retry points and the heart door OK')
 

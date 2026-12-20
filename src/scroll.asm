@@ -100,7 +100,7 @@ drawSection:
  ldx pickupFirst,y
  bmi !rats+
 !pickup:
- lda got,x
+ jsr pickupHidden
  bne !next+
  lda fishX,x
  ldy fishXHi,x

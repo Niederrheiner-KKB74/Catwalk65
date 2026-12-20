@@ -35,6 +35,34 @@ indexBits: .byte 0
 
 // A = material at probeX,probeY. Both coordinates are world pixels.
 material:
+ // Both escapes occupy local X=264..343, row 73. Keep X for callers.
+ lda probeY+1
+ cmp #2
+ bne !map+
+ lda probeY
+ and #$f8
+ cmp #72
+ bne !map+
+ lda probeX
+ cmp #8
+ bcc !map+
+ cmp #88
+ bcs !map+
+ lda probeX+1
+ and #$f7
+ cmp #5
+ bne !map+
+ lda probeX+1
+ lsr
+ lsr
+ lsr
+ tay
+ lda escapeStep,y
+ cmp #10
+ bne !map+
+ lda #ONE_WAY
+ rts
+!map:
  MetaIndex(probeY)
  php
  // The final 48 bytes hold page numbers. Keep X and the saved Y quadrant.

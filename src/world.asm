@@ -87,6 +87,7 @@ vertical:
 // Type-major slots. Traverse only the local entries. The extra flag
 // after the final item is reserved so the other RAM arrays stay put.
 collect:
+ jsr streetActions
  clc
  lda worldX
  adc #18
@@ -98,7 +99,7 @@ collect:
  ldx pickupFirst,y
  bmi enemies
 !pickup:
- lda got,x
+ jsr pickupHidden
  bne !next+
  // Preserve the original fish reach, with both high bytes checked.
  sec

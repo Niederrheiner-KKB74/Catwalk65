@@ -157,6 +157,11 @@ def verify():
     for i in range(23):
         x = block('fishX', 23)[i] + 256*block('fishXHi', 23)[i]
         y = block('fishY', 23)[i] + 256*block('fishYHi', 23)[i]
+        if i in (10, 12):
+            place(x-16, y+16)
+            ram[s['attack']] = 1
+            call('collect')
+            ram[s['attack']] = 0
         place(x, y+(8 if 10 <= i < 15 else 16))
         call('collect')
         assert block('got', 23) == bytes([1])*(i+1) + bytes(22-i)
@@ -165,7 +170,7 @@ def verify():
     assert (get('score'), get('treats'), get('yarn')) == (10, 5, 8)
     for remaining in (2, 1, 0):
         ram[s['hp']] = 1
-        place(112, 472)  # First biscuit already eaten.
+        place(136, 448)  # First biscuit already eaten.
         tick()
         assert get('hp') == 1
         place(7*SECTION+320)
@@ -196,8 +201,12 @@ def verify():
     start()
     for lives in range(3, 0, -1):
         check_spawn(lives)
-        for _ in range(200):
-            frame(RIGHT)
+        # Cross the first gate, then return to the water on its east side.
+        for f in range(310):
+            t = f*4//5
+            frame(RIGHT | FIRE2*(t in (22, 69, 106)) | FIRE1*(t % 9 == 0))
+        for _ in range(130):
+            frame(LEFT)
         assert word('worldX') == 320 and get('surface') == 3
         for _ in range(920):
             frame(FIRE1)
