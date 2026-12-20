@@ -1,4 +1,12 @@
-# Stage 4d1 hardware test
+# Stage 4d2 hardware test
+
+Stage 4d remains the hardware baseline. Read docs/stage4d2.md.
+Define ground-floor openings in STOREFRONTS and upper windows and
+doors in COLUMNS before adding independent structures. Run
+verify_facades.py from build/ alongside the route and pickup replays.
+Keep the lower first roof distinct from the second challenge.
+
+# Stage 4d1 previous test
 
 Stage 4d remains the hardware baseline. See docs/stage4d1.md. Update
 FRONTS, FEATURES, EDGES and their checks together. Moving an alley or

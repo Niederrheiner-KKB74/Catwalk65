@@ -1,6 +1,8 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d1 hardware test](releases/stage4d1)** | [CATWALK65.D81](releases/stage4d1/CATWALK65.D81) | [Alley, controls and pots](docs/stage4d1.md)
+**[Stage 4d2 hardware test](releases/stage4d2)** | [CATWALK65.D81](releases/stage4d2/CATWALK65.D81) | [Level design research, screenshots and controls](docs/stage4d2.md)
+
+[Stage 4d1 earlier test](releases/stage4d1) | [CATWALK65.D81](releases/stage4d1/CATWALK65.D81) | [Alley, controls and pots](docs/stage4d1.md)
 
 **[Stage 4d stable](releases/stage4d)** | [CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/stage4d-stable/releases/stage4d/CATWALK65.D81) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/7511023b2a77124990c30890e88d06944fd8db81) | [Route and controls](docs/stage4d.md)
 

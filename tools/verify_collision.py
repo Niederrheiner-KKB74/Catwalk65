@@ -101,8 +101,8 @@ def verify():
             left = right
     assert puddles == [room*SECTION+320 for room in range(8)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    landings = {(96, 192, 496), (112, 176, 448), (808, 856, 336), (688, 784, 640)}
-    assert len(ledges) == 74 and landings.issubset(ledges)
+    landings = {(96, 192, 496), (112, 176, 448), (808, 856, 472), (2856, 2904, 336), (648, 784, 640)}
+    assert len(ledges) == 68 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 336
 
     # One-way support depends on the centre, even when both paws span
@@ -139,7 +139,7 @@ def verify():
 
     # Start above the new roofs to retain the terminal-speed stress
     # test. Real terrace descents are covered by verify_route.py.
-    for edge, hold, target in ((80, 3, 696), (456, 36, GROUND)):
+    for edge, hold, target in ((80, 3, 640), (456, 36, GROUND)):
         start = edge-14
         setup(start, 104)
         put('camera', max(0, start-132))

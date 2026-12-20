@@ -4,7 +4,7 @@ All pieces are in world pixels. Keeping the furniture, shutters and
 roof courses aligned to 8-pixel cells lets different houses share tiles.
 """
 from PIL import ImageDraw
-from street_layout import SURFACES
+from street_layout import COLUMNS, STOREFRONTS
 
 
 # Deep joints, shaded brick, face, sunlit edge.
@@ -309,15 +309,12 @@ def shop_sign(draw, x, y, width, title):
     b(x, y+1, width, 1, 26)
     b(x, y+22, width, 1, 25)
     b(x+3, y+3, width-6, 18, 27 if title in ('PAPIER', 'EIS', 'TEE') else 16)
-    for dx in (16, width-16):
+    for dx in ((12, width-12) if width-12*len(title) >= 40 else ()):
         for i in range(-4, 5):
             n = 4-abs(i)
             b(x+dx-n, y+12+i, 2*n+1, 1, 26)
         b(x+dx-1, y+11, 3, 3, 8)
     x += width//2-6*len(title)+1
-    if title == 'BACKSTUBE':
-        # Centre the lettering between the new pilaster and right ornament.
-        x += 16
     for ch in title:
         for i, mask in enumerate(LETTERS[ch]):
             for j in range(5):
@@ -413,11 +410,17 @@ def ware(draw, x, y, kind):
             b(u+7, y+2, 4, 4, 20)
 
 
-def shop_window(draw, x, y, width, title):
+def shop_window(draw, x, y, width, title, label=True):
     b = draw.box
-    shop_sign(draw, x, y, width, title)
-    pane = 48 if width == 160 else 56
-    count = (width-16)//pane
+    if label:
+        assert width >= len(title)*12+8
+        shop_sign(draw, x, y, width, title)
+    else:
+        b(x, y, width, 24, 16)
+        b(x, y+5, width, 2, 17)
+        b(x, y+16, width, 2, 17)
+    count = max(1, (width-12)//48)
+    pane = min(64, (width-12)//count)
     b(x, y+24, width, 104, 1)
     b(x+3, y+24, width-6, 82, 17)
     b(x+6, y+24, width-12, 80, 13)
@@ -427,11 +430,11 @@ def shop_window(draw, x, y, width, title):
                            else (19, 18, 17))
     # Cool the opening flower shop display in Level 2 so
     # the gold fish on the first awning stands out against the glass.
-    if title == 'BLUMEN' and width == 192:
+    if title == 'BLUMEN':
         light, glass, shade = 18, 17, 16
     menu = MENUS[title]
     for j in range(count):
-        u = x+8+j*pane
+        u = x+(width-count*pane)//2+j*pane
         for i in range(3):
             v = y+32+i*24
             b(u+2, v-6, pane-4, 23, shade)
@@ -520,94 +523,74 @@ def doorstep(draw, x, y, home, brass):
         b(x+17, y+60, 3, 4, 9)
 
 
-def frontage(draw, x, ground, w, home, title):
+def frontage(draw, x, ground, width, home, title, index):
+    # A canopy covers one complete bay, including its two masonry piers.
+    # No fabric or bracket is positioned from the jump path.
     b = draw.box
     y = ground-128
-    b(x, y, w, 128, 1)
-    b(x, y, w, 124, 16)
-    for u in (x+w-90, x+w-14):
-        b(u, y+14, 4, 104, 1)
-        b(u, y+14, 1, 104, 17)
-        b(u, y+82, 4, 2, 18)
-    for dx in (0, w-96, w-8):
-        b(x+dx, y, 8, 120, 1)
-        b(x+dx+1, y+4, 5, 112, 17)
-        b(x+dx+1, y+4, 2, 110, 18)
-        for v in (0, 112):
-            b(x+dx, y+v, 8, 8, 17)
-            b(x+dx, y+v, 8, 2, 18)
-    if title and not home:
-        shop_window(draw, x+8, y, w-96, title)
-    else:
-        if w == 224:
-            sash(draw, x+32, y+16, True, True, arch=True)
+    b(x, y, width, 128, 1)
+    b(x, y, width, 124, 16)
+    for left, right, kind, cover in STOREFRONTS[index]:
+        l, r = x-x % 2048+left, x-x % 2048+right
+        for u in (l, r-8):
+            b(u, y, 8, 120, 1)
+            b(u+1, y+4, 6, 112, 17)
+            b(u+1, y+4, 2, 110, 18)
+            for v in (0, 112):
+                b(u, y+v, 8, 8, 17)
+                b(u, y+v, 8, 2, 18)
+        if kind == 'door':
+            doorstep(draw, (l+r)//2-32, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
+        elif home:
+            sash(draw, (l+r)//2-32, y+32, True, True)
         else:
-            for u in (x+16, x+w-160):
-                sash(draw, u, y+16, True, True, arch=home)
-    doorstep(draw, x+w-80, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
+            name = title if kind in ('shop', 'display') else kind
+            shop_window(draw, l+8, y, r-l-16, name, kind != 'display')
+
+
+def french_door(draw, cx, base, fire_exit):
+    """Tall paired doors on the same lintel line as the adjacent windows."""
+    b = draw.box
+    x, y = cx-24, base-80
+    b(x, y, 48, 80, 1)
+    b(x, y, 48, 2, 10)
+    b(x, y+2, 48, 4, 11)
+    for u in (x+3, x+25):
+        b(u, y+7, 20, 72, 17 if fire_exit else 25)
+        b(u+1, y+8, 18, 70, 13)
+        for v in (y+10, y+27, y+44):
+            b(u+2, v, 16, 15, 18 if fire_exit else 7)
+            b(u+2, v, 16, 8, 19 if fire_exit else 8)
+            b(u+2, v, 2, 15, 9)
+            b(u+9, v, 1, 15, 16 if fire_exit else 25)
+        b(u+2, y+61, 16, 15, 16 if fire_exit else 24)
+        b(u+4, y+63, 12, 11, 17 if fire_exit else 25)
+    b(cx-6, y+47, 4, 3, 23)
+    b(cx-6, y+47, 3, 1, 9)
 
 
 def paint(world, n, x, w, ground, floors, style, title, home=False):
-    """Paint one entire house. Ground is the top edge of the pavement."""
+    """Every storey shares a cornice, lintel and window line."""
     d = Painter(world)
     y = ground-136*floors
+    index = n % len(COLUMNS)
+    origin = x-x % 2048
     brickwork(d, x, y, w, ground-y, style)
-    if x % 2048 != 784:
+    if index != 2:
         roof(d, x, y, w, style, n % 3)
-    # Reserve the actual bays before placing any decorative windows.
-    bays = [(l, r, h, kind) for l, r, h, kind in SURFACES
-            if x <= l < r <= x+w and kind in ('sill', 'balcony', 'stairs')]
-    centres = list(range(48, w-39, 96))
     for story in range(floors-1):
         v = y+136*story
         cornice(d, x, v, w)
-        for j, dx in enumerate(centres):
-            if any(l < x+dx+40 and r > x+dx-40 and v+24 < h+12 and
-                   v+120 > h-(80 if kind == 'sill' else 40)
-                   for l, r, h, kind in bays):
-                continue
-            lit = (n+story+2*j) % 4 < 2
-            garden = (n+story+j) % 3 == 0
-            cat = lit and not garden and (n+story+j) % 5 == 2
-            lamp = lit and not cat and not garden
-            sash(d, x+dx-32, v+32, lit, garden, cat, story == 0 or n % 3 == 1, lamp)
+        for j, (axis, column) in enumerate(COLUMNS[index]):
+            cx = origin+axis
+            kind = column[floors-2-story]
+            if kind in 'be':
+                french_door(d, cx, v+112, kind == 'e')
+            elif kind in 'ws':
+                lit = kind == 's' or (n+story+2*j) % 4 < 2
+                garden = kind == 'w' and (n+story+j) % 3 == 0
+                cat = kind == 'w' and lit and not garden and (n+story+j) % 5 == 2
+                lamp = kind == 'w' and lit and not cat and not garden
+                sash(d, cx-32, v+32, lit, garden, cat, story == 0, lamp)
     cornice(d, x, ground-136, w)
-    if w == 456:
-        frontage(d, x, ground, 240, False, 'CAFE')
-        frontage(d, x+240, ground, 216, False, 'TEE')
-    else:
-        frontage(d, x, ground, w, home, title)
-    for l, r, h, kind in bays:
-        if kind == 'sill':
-            if h == 584:
-                # The landing above has a door, leaving a short casement.
-                d.box(l, h-40, 64, 40, 1)
-                for u in (l+4, l+34):
-                    d.box(u, h-37, 26, 34, 25)
-                    d.box(u+2, h-35, 22, 30, 8)
-                    d.box(u+2, h-35, 22, 14, 9)
-                    d.box(u+12, h-35, 2, 30, 13)
-            else:
-                sash(d, l, h-80, True, False)
-        elif kind == 'balcony':
-            french_door(d, (l+r)//2-16, h)
-        else:
-            french_door(d, r-40, h)
-
-
-def french_door(draw, x, base):
-    """A recessed double door opening directly onto the ironwork."""
-    b = draw.box
-    y = base-40
-    b(x-4, y, 40, 4, 12)
-    b(x-4, y, 40, 2, 10)
-    b(x, y+4, 32, 36, 1)
-    for u in (x+2, x+17):
-        b(u, y+5, 13, 35, 25)
-        b(u+1, y+6, 11, 33, 13)
-        for v in (y+7, y+17):
-            b(u+2, v, 9, 9, 7)
-            b(u+2, v, 9, 5, 8)
-            b(u+2, v, 2, 9, 9)
-        b(u+2, y+28, 9, 9, 24)
-    b(x+12, y+26, 3, 2, 9)
+    frontage(d, x, ground, w, home, title, index)

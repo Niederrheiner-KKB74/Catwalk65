@@ -71,6 +71,8 @@ def verify():
         shift = 4*((y//8) % 2)+2*((x//8) % 2)
         ram[index] = (ram[index] & ~(3 << shift)) | (kind << shift)
 
+    for x in range(8, 152, 8):
+        patch(x, 640, 0)  # Original wall fixture has no shop canopy.
     for y in range(512, 648, 8):
         for x in range(32, 56, 8):
             patch(x, y, 2)
@@ -176,7 +178,7 @@ def verify():
     ram[terrain] = files['L1COL']
     from verify_route import route_keys
     for wait in (0, 10, 18):
-        setup(0, 744)
+        setup(2048, 744)
         launches = []
         for t in range(490+4*wait):
             if t < 400:
@@ -189,9 +191,9 @@ def verify():
                     launches.append(get('lastWall'))
         assert launches == [LEFT, RIGHT, LEFT, RIGHT]
         assert word('feet') == 336 and get('hp') == 9
-        assert get('grounded') and get('room') == 1 and not get('grip')
+        assert get('grounded') and get('room') == 5 and not get('grip')
     assert bytes(ram[terrain]) == files['L1COL']
-    print('Real alley from spawn, four alternating kicks to the terrace at three tempos OK')
+    print('Tall alley from the checkpoint, four alternating kicks to the terrace at three tempos OK')
 
 
 if __name__ == '__main__':

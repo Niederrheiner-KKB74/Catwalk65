@@ -1,4 +1,4 @@
-"""Run Stage 4d1 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d2 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -568,11 +568,6 @@ def check_cutouts():
                        for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
             if slot not in BISCUITS:
                 contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
-                if slot == 19:
-                    # In the second half the ball sits on the cedar trellis cap.
-                    assert (x, floor) == (2256, 528)
-                    assert all(street.getpixel((x+col, floor)) for col in contacts)
-                    contacts = ()
                 for col in contacts:
                     index = len(art)-128 + 64*(col//8)+56+col % 8
                     assert art[index] != key and street.getpixel((x+col, floor)) in ((8, 10) if slot in (16, 20) else (8, 9)), slot
@@ -1189,7 +1184,7 @@ def wall_trip(preview, delay=0):
     """Use real PAL input samples, including active-low fire 2."""
     game_start()
     frame(239, 255)
-    setup(760, 628, 560)
+    setup(2808, 2676, 560)
     cpu.pc = s['loop']
     set_word('feet', 640)
     set_word('old', 640)
@@ -1201,17 +1196,17 @@ def wall_trip(preview, delay=0):
         frame(255-8 if t < 99+delay else 255, 0 if press else 255)
         shown.add(rrb())
         if t == 9:
-            assert get('wallTime') and value16('worldX') == 760
+            assert get('wallTime') and value16('worldX') == 2808
         if t in (10+delay, 27+delay, 44+delay, 61+delay):
             assert get('lastWall') == (4 if t-delay in (10, 44) else 8)
             assert get('vy') == 246
         if preview and f % 2:
             frames.append(colour(snap(False)))
     assert get('grounded') and value16('feet') == 336 and get('hp') == 9
-    assert 784 <= value16('worldX') < 844
+    assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d1-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d2-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1271,7 +1266,7 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        frames[0].save('stage4d1.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d2.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 # The older named diagnostic trips below use the historical street.

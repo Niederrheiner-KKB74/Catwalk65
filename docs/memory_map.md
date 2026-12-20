@@ -1,3 +1,34 @@
+# Stage 4d2 memory map
+
+[Stage 4d2](stage4d2.md) ends at $52AA. The PRG with load word is
+12,972 bytes and leaves 1,877 bytes before $5A00. The following
+addresses replace the corresponding entries in the Stage 4d table.
+The full symbol list is generated in build/main.sym.
+
+| Address | Purpose |
+|---|---|
+| $2010-$20A2, $2100, $2270 | Loader text, SYS and main loop |
+| $2367, $2386, $2426, $2539, $258F, $2739 | Reset, spawn, PAL frame, tick, update, terrain lookup |
+| $2B05-$2B06, $2B07, $2B08-$2B09, $2B0A-$2B0B | Escape steps, hazard phase, spent flags and reward covers |
+| $2B0C-$2B0F, $2B10-$2B1B | Reward phase, direction, X and half, falling offsets |
+| $2B1C, $2B35, $2B4B, $2B63, $2BE8, $2C55 | Street reset, settle, pickup filter, actions, reward, danger |
+| $2CFD-$2D04, $2D05, $2DB4, $2DF5, $2E96 | Scratch, overlay, ladder cell, pot pair, pot |
+| $2EC7-$2ECB, $2EDE | Wall time, direction, last wall, kick ticks, grip ticks, jump |
+| $326B, $338B-$338E, $3397-$339A, $339B | Y tracking, camera X/Y, scan state and code |
+| $374E, $390A, $3B25 | Frame, title and actor drawing |
+| $3C81-$3C90, $3C91-$3CB3, $3CB4-$3CB7 | CWLV prefix, descriptors, library ID |
+| $3CB8-$3CE7, $3CE8-$3D06, $3D07-$3D62 | Trellises, pickup chains, pickup positions |
+| $3D63-$3D72, $3D73-$3D74, $3D75-$3E14 | Patrol IDs, header sum, expanded patrols |
+| $3E15-$3E3E, $3E3F-$3E42, $3E43-$3EED, $3EEE-$3FC9 | Profiles, expected ID, messages and offsets, ladder data |
+| $44E1, $44F2, $49E0, $49E2, $49E6, $49E7-$49EB | Pose fetch and DMA, state, hearts, lives, points and clock |
+| $49EC-$49EF, $4A1C, $4A50, $4A6B, $4B0F | X and feet Y, POTX idle, warm load, cold load, restore BASIC |
+| $4F79-$4F7A, $4F7B-$4F8A, $4F8B, $50B9, $5180 | Level IDs, prefix, header, collision and patrol checks |
+| $51C8-$524E, $524F-$5299, $529A-$52AA | CORE and level descriptors, checksum error |
+| $8500-$99FF, $9A00-$9A2F, $9C00-$9EFF | 21 terrain pages, directory and danger pot buffer |
+| $8000000, $8010000, $8020000 | Shared FCM banks with 804, 804 and 802 cells including font and padding |
+| $8030000, $8230000-$823152F | Local bank of 363 or 338 cells, collision data |
+| $8330000-$83365FF | 51 poses with 512-byte stride, shard pose 50 |
+
 # Stage 4d1 memory map
 
 [Stage 4d1](stage4d1.md) ends at $5267. The PRG with load word is

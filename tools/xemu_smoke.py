@@ -36,7 +36,7 @@ from PIL import Image
 import d81
 
 from verify_loader import SLOTS, assets, expand_collision, symbols
-from verify_route import HALF, route_keys
+from verify_route import HALF, SECOND, route_keys
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
 WIDTH, HEIGHT = 4096, 768
@@ -248,11 +248,22 @@ def nap_keys(t, mode):
     return 16 if mode == 'checkpoint' and 984 <= elapsed < 990 else 0
 
 
-STREET_STOPS = {'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 500, 'alley': 390, 'grip': 416,
-                'knot': 728, 'escape': 763}
+STREET_STOPS = {'garden': 777, 'tower': HALF+500, 'shop': 106,
+                'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
+                'knot': 694, 'escape': 729}
 
 
 def street_keys(t, mode):
+    if mode == 'garden':
+        if t < 648:
+            return route_keys(t)
+        if t < 670:
+            return 5 if t < 652 else 4
+        return int(680 <= t < 755)
+    if mode == 'tower':
+        return route_keys(t) if t < HALF+489 else 0
+    if mode == 'shop':
+        return route_keys(t) if t < 88 else 0
     if mode == 'look' and t >= 340:
         return 2 if t < 395 else 0
     if mode in ('sill', 'reward', 'biscuit', 'look'):
@@ -260,15 +271,15 @@ def street_keys(t, mode):
             return trellis_keys(t, False)
         if t >= 330 and mode == 'biscuit':
             return 4*int(332 <= t < 347) | 8*int(357 <= t < 376)
-        left = 235 <= t < 281
-        jump = 242 <= t < 247 or 286 <= t < 291
+        left = 235 <= t < 253
+        jump = 286 <= t < 291
         return 4*left | int(jump) | 8*(308 <= t < 312) | 16*(309 <= t < 315)
-    stops = dict(pot=114, alley=383, grip=406, kick=489, knot=705, escape=729)
+    stops = dict(pot=114, alley=383, grip=406, kick=455, knot=671, escape=695)
     if t >= stops[mode]:
         return 0
     if mode == 'pot' and t >= 100:
         return 8
-    return route_keys(t) & (15 if mode == 'knot' and t >= 678 else 255)
+    return route_keys(t) & (15 if mode == 'knot' and t >= 644 else 255)
 
 
 def play(hwnd, mode):
@@ -292,7 +303,7 @@ def play(hwnd, mode):
         old = 8
         for t in range(duration):
             time.sleep(max(0, start+t/GAME_HZ-time.monotonic()))
-            new = route_keys(t % HALF, level) if t <= 2*HALF-66 else 8
+            new = route_keys(t, level) if t <= HALF+SECOND-66 else 8
             for bit, number, scan in ((16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
@@ -406,7 +417,7 @@ def play(hwnd, mode):
                 key(8, 0x48, True)
         return
     if mode in (*AUTO, 'finish', 'finish2', 'score-finish', 'restart', 'exit-win'):
-        run_street(2*HALF+24, 2 if mode in ('finish2', 'restart') else 1)
+        run_street(HALF+SECOND+24, 2 if mode in ('finish2', 'restart') else 1)
         if mode not in AUTO:
             key(6, 0x4d, True)
         if mode == 'restart':
@@ -1100,9 +1111,9 @@ def check_pickups(ram, labels, mode):
     elif mode == 'campaign':
         assert 220 <= remaining <= 250
     elif mode in ('finish', 'score-finish'):
-        assert remaining == 246, ('Expected 54 whole seconds elapsed', remaining)
+        assert remaining == 247, ('Expected 53 whole seconds elapsed', remaining)
     elif mode == 'nap':
-        assert remaining == 271, ('Expected 29 whole seconds elapsed', remaining)
+        assert remaining == 272, ('Expected 28 whole seconds elapsed', remaining)
     elif mode in ('collect', 'collect2'):
         assert remaining == 296
     else:
@@ -1372,7 +1383,7 @@ def main():
         assert not get('grounded') and get('hp') == 9 and not get('kickTicks')
         assert word('feet') == word('old')+1 and 630 < word('feet') <= 656, 'Expected slow slide'
     if args.mode in ('trellis', 'trellis-top'):
-        assert world_x == word('prevX') == 208 and not digital and not get('pan')
+        assert world_x == word('prevX') == 152 and not digital and not get('pan')
         assert get('hp') == 9 and not get('vy') and feet == word('feet')
         assert not any(get(k) for k in ('kickTicks', 'lastWall', 'wallTime', 'landing'))
         if args.mode == 'trellis':
@@ -1381,7 +1392,7 @@ def main():
             assert 672 <= feet <= 688 and top == BOTTOM, 'Lost grip on the trellis'
             assert get('climbing') == 1 and not get('grounded')
         else:
-            assert feet == 528 and top == feet-80, 'Missed the upper balcony'
+            assert feet == 496 and top == feet-80, 'Missed the suspended stage'
             assert get('grounded') and not get('climbing')
     if args.mode in STREET_STOPS:
         # The fifth PAL frame samples the physical stick but skips
@@ -1392,12 +1403,18 @@ def main():
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
         if args.mode == 'pot':
             assert get('potPhase') == 48 and get('hp') == 8 and feet == 640
+        elif args.mode == 'garden':
+            assert world_x == 1160 and feet == 448 and 584+8-top <= 200
+        elif args.mode == 'tower':
+            assert feet == 336 and 2832 <= world_x <= 2874
+        elif args.mode == 'shop':
+            assert feet == 640 and 164 <= world_x <= 188
         elif args.mode == 'alley':
             assert world_x == 760 and feet == 640
         elif args.mode == 'grip':
             assert world_x == 736 and get('grip') and get('wallDir') == 8
         elif args.mode == 'kick':
-            assert feet == 336 and 784 <= world_x <= 826
+            assert feet == 472 and 784 <= world_x <= 826
         elif args.mode == 'sill':
             assert feet == 496 and get('covered')
         elif args.mode in ('reward', 'biscuit', 'look'):

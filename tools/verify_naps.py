@@ -261,17 +261,17 @@ def verify():
         check_spawn(0, 3)
     print('All death locations return to origin or midpoint, both full resets OK')
 
-    from verify_route import route_keys, HALF
+    from verify_route import route_keys, HALF, SECOND
 
     # Cross the three gates, save and reach the door on a single life.
     start()
-    for t in range(HALF*2):
+    for t in range(HALF+SECOND):
         if t == HALF:
             assert word('worldX') == BASKET
             tick(count=12)
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
-        tick(route_keys(t % HALF))
+        tick(route_keys(t))
         if get('state') == NEXT:
             break
     assert get('state') == NEXT and get('hp') and get('lives') == 3
@@ -288,9 +288,9 @@ def verify():
 
     # One uninterrupted PAL run. Only joystick input from here onwards.
     # Collect a fish, retry at the start, then save, retry and finish.
-    def travel(ticks):
+    def travel(ticks, start=0):
         for f in range(5*ticks//4):
-            frame(route_keys(4*(f//5)+min(3, f % 5)))
+            frame(route_keys(start+4*(f//5)+min(3, f % 5)))
 
     def puddle():
         travel(248)
@@ -314,7 +314,9 @@ def verify():
     retry_at(0, 2)
     travel(HALF)
     assert word('worldX') == BASKET
-    for _ in range(17):
+    for _ in range(15):
+        frame()
+    while get('phase'):
         frame()
     for f in range(1, 41):
         frame(DOWN)
@@ -323,7 +325,7 @@ def verify():
     puddle()
     assert word('worldX') == BASKET+320 and not get('napTicks')
     retry_at(BASKET, 1)
-    travel(HALF-24)
+    travel(SECOND-24, HALF)
     assert get('state') == NEXT and get('lives') == 1 and get('score') == 8
     assert bytes(ram[terrain]) == files['L1COL']
     print('PAL route through a fish, both retry points and the heart door OK')

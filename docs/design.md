@@ -1,3 +1,12 @@
+# Stage 4d2 - Designing the street
+
+[Design study and playtests](stage4d2.md). The ground floor defines
+every canopy from its opening and two piers. Each upper column has
+either windows or full-height doors. Intermediate fire escape rests
+do not create doors. Keep a 136px storey pitch and test the actual
+landing view from each high platform. The low terrace introduces
+two wall contacts before the taller four-contact climb.
+
 # Stage 4d1 - Facade features and wall jumps
 
 The [street layout](../assets/source/street_layout.py) owns the house

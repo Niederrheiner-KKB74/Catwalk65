@@ -1,4 +1,4 @@
-"""Play surfaces, objects and street furniture for both Stage 4d1 test levels."""
+"""Play surfaces, objects and street furniture for both Stage 4d2 test levels."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
@@ -11,84 +11,124 @@ OBSTACLES = {STAND: 448, 5: 448}
 # gable. The east wall ends flush with the roof terrace.
 FRONTS = [(0, 288, 4), (352, 384, 4), (784, 240, 3),
           (1024, 264, 3), (1368, 456, 3), (1856, 192, 3)]
-HOUSES = [(base+x, w, floors, style)
+HOUSES = [(base+x, w, 2 if base+x == 784 else floors, style)
           for base, styles in ((0, (0, 1, 2, 3, 1, 0)), (2048, (2, 3, 0, 1, 3, 2)))
           for (x, w, floors), style in zip(FRONTS, styles)]
 EDGES = [(288, 584, 320, GROUND), (712, 200, 736, 608),
          (736, 696, 784, GROUND), (784, 336, 808, GROUND), (1368, 528, 1400, GROUND)]
-TRELLISES = [(base+x, top, bottom) for base in (0, 2048) for x, top, bottom in
-             ((208, 528, GROUND), (816, 392, 584), (1248, 416, 640), (1744, 416, 528))]
+TRELLISES = [(base+x, 528 if base+x == 888 else top, bottom) for base in (0, 2048) for x, top, bottom in
+             ((152, 496, GROUND), (888, 448, 584), (1160, 448, 584), (1712, 448, 584))]
 
-# Keep the comparison route, but open at the florist in Level 2.
-SHOPS = {
-    1: ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
-        'EIS', 'GARTEN', 'KUCHEN', '', 'TEE', ''),
-    2: ('BLUMEN', 'BÜCHER', 'KUCHEN', 'BACKSTUBE', '', 'PAPIER',
-        'EIS', 'GARTEN', 'CAFE', '', 'TEE', ''),
-}
+# Ground floor bays, in world pixels within a half. Each covered opening
+# supplies the entire walking surface. The two outer 8px strips are piers.
+# A blank shop label uses the house's own merchandise.
+STOREFRONTS = [
+    [(8, 152, 'shop', True), (176, 264, 'door', True)],
+    [(352, 440, 'display', True), (440, 648, 'shop', False), (648, 736, 'door', True)],
+    [(808, 888, 'door', True), (888, 1000, 'shop', True)],
+    [(1024, 1200, 'shop', False), (1200, 1288, 'door', True)],
+    [(1400, 1504, 'EIS', True), (1504, 1592, 'door', False),
+     (1592, 1712, 'TEE', True), (1712, 1800, 'door', True)],
+    [(1856, 1952, 'shop', True), (1952, 2048, 'door', False)],
+]
 
-# The first two entries are the approach and the last is the patrol.
-# Others describe a specific opening or part of the street furniture.
-# Left/right are local pixels, right exclusive. Only a scaffold, the
-# retractable fire escape or a works deck may bridge an alley.
-FEATURES = [
-    [(64, 160, 696, 'bench'), (176, 264, 640, 'awning'),
-     (208, 272, 584, 'sill'), (192, 264, 528, 'balcony'),
-     (96, 192, 496, 'balcony'), (112, 176, 448, 'sill'),
-     (272, 288, 584, 'deck'), (320, 368, 584, 'deck'),
-     (352, 432, 640, 'awning'), (392, 464, 696, 'bench')],
-    [(64, 160, 696, 'bench'), (176, 224, 640, 'awning'),
-     (224, 272, 640, 'deck'), (296, 344, 336, 'terrace'),
-     (296, 368, 392, 'stairs'), (296, 392, 448, 'stairs'),
-     (296, 416, 496, 'stairs'), (296, 440, 544, 'stairs'),
-     (296, 464, 584, 'stairs'), (296, 424, 640, 'awning'), (424, 488, 640, 'awning'),
-     (440, 512, 696, 'bench'), (360, 440, 696, 'bench')],
-    [(64, 160, 696, 'bench'), (176, 264, 640, 'awning'),
-     (96, 168, 584, 'balcony'), (8, 88, 528, 'balcony'),
-     (96, 176, 472, 'balcony'), (192, 256, 416, 'balcony'),
-     (376, 416, 528, 'balcony'), (400, 464, 584, 'sill'),
-     (416, 488, 640, 'awning'), (472, 512, 696, 'bench'), (376, 472, 696, 'bench')],
-    [(64, 160, 696, 'bench'), (176, 264, 640, 'awning'),
-     (240, 288, 584, 'balcony'), (176, 248, 528, 'balcony'),
-     (88, 168, 472, 'balcony'), (176, 256, 416, 'balcony'),
-     (288, 320, 584, 'deck'), (320, 368, 584, 'deck'),
-     (344, 424, 640, 'awning'), (392, 464, 696, 'bench')],
+# Each column is a fixed architectural axis. Entries run from street
+# level upwards, one per residential floor, at a constant 136px pitch.
+# w = window, s = walkable sill, b = balcony, e = fire exit, - = masonry.
+COLUMNS = [
+    [(56, 'www'), (144, '-sw'), (240, 'sww')],
+    [(400, 'www'), (496, 'www'), (592, 'www'), (672, 'www')],
+    [(840, 'ee'), (976, '--')],
+    [(1064, 'sw'), (1136, 'bb'), (1232, 'sw')],
+    [(1448, 'sw'), (1552, 'ww'), (1656, 's-'), (1704, '-s'), (1776, 'b-')],
+    [(1904, 'ww'), (2000, 'ww')],
 ]
 
 
 def openings():
-    for n in range(8):
-        for l, r, y, kind in FEATURES[n % 4]:
-            assert 0 <= l < r <= SECTION and (l | r | y) % 8 == 0
-            assert kind in ('bench', 'deck', 'terrace', 'stairs', 'balcony', 'sill', 'awning')
-            left, right = n*SECTION+l, n*SECTION+r
-            if kind not in ('bench', 'deck'):
-                owner, = [(x, w, GROUND-136*h) for x, w, h, _ in HOUSES
-                          if x <= left < right <= x+w]
-                roof = owner[2]
-                if kind == 'terrace':
-                    assert y == roof and left % 2048 == 808
-                elif kind == 'awning':
-                    assert y == GROUND-104
-                else:
-                    headroom = 80 if kind == 'sill' and y != 584 else 40
-                    assert roof+headroom <= y <= GROUND-144
-                    assert r-l >= 40 and (kind != 'sill' or r-l == 64)
-            yield left, right, y, kind
+    for i, (x, width, storeys) in enumerate(FRONTS):
+        last = x
+        for l, r, kind, cover in STOREFRONTS[i]:
+            assert last <= l < r <= x+width and r-l >= 80
+            last = r
+            if kind == 'door':
+                center = (l+r)//2
+                assert l+8 <= center-32 and center+32 <= r-8
+            if cover:
+                yield l, r, GROUND-104, 'awning'
+        reserved = []
+        for cx, column in COLUMNS[i]:
+            assert len(column) == storeys-1
+            for floor, kind in enumerate(column):
+                if kind == '-':
+                    continue
+                y = GROUND-160-136*floor
+                half = 40 if kind in 'ws' else 24
+                assert x <= cx-half and cx+half <= x+width
+                assert kind in 'wsbe'
+                # A line of French doors serves exactly one axis. A
+                # window cannot share that axis even on another floor.
+                for u, row, hw in reserved:
+                    if y == row or half != hw:
+                        assert abs(cx-u) >= half+hw, (i, cx, y, u, row)
+                for vine, top, bottom in TRELLISES[:4]:
+                    if top < y and bottom > y-80:
+                        assert vine+24 <= cx-half or vine >= cx+half, (i, vine, cx)
+                reserved.append((cx, y, half))
+                if kind == 's':
+                    yield cx-32, cx+32, y, 'sill'
+                if kind == 'b':
+                    l, r = (cx-32, cx+56) if i == 3 else (cx-64, cx+48)
+                    assert x <= l < r <= x+width
+                    yield l, r, y, 'balcony'
 
 
-SURFACES = list(openings())
-# The actor compositor uses the same fixed offsets in both halves.
-for origin in (0, 2048):
-    assert (origin+112, origin+176, 448, 'sill') in SURFACES
-    assert (origin+208, origin+272, 584, 'sill') in SURFACES
-    assert (origin+96, origin+192, 496, 'balcony') in SURFACES
-assert (712, 200, 736, 608) in EDGES
-assert (784, 336, 808, GROUND) in EDGES
+# Keep the comparison route, but open at the florist in Level 2.
+SHOPS = {
+    1: ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
+        'EIS', 'GARTEN', 'KUCHEN', 'BLUMEN', 'TEE', ''),
+    2: ('BLUMEN', 'BÜCHER', 'KUCHEN', 'BACKSTUBE', '', 'PAPIER',
+        'EIS', 'GARTEN', 'CAFE', 'PAPIER', 'TEE', ''),
+}
+
+# Independently supported structures. The fire escape has only two
+# exits, both on the same axis. Short intermediate rests carry no door.
+STRUCTURES = [
+    (64, 152, 696, 'bench'), (96, 192, 496, 'cradle'),
+    (272, 288, 584, 'deck'), (320, 368, 584, 'deck'), (392, 464, 696, 'bench'),
+    (576, 672, 696, 'bench'), (736, 784, 640, 'deck'),
+    (872, 952, 696, 'bench'), (952, 1024, 696, 'bench'),
+    (1088, 1184, 696, 'bench'), (1400, 1408, 528, 'deck'),
+    (1400, 1496, 696, 'bench'), (1496, 1528, 696, 'bench'),
+    (1600, 1696, 696, 'bench'), (1824, 1856, 584, 'deck'),
+    (1856, 1904, 584, 'deck'), (1880, 1976, 696, 'bench'),
+]
+# First introduce a two-kick alley. After the basket the same
+# movement spans one extra storey, with twice as many contacts.
+TOWERS = [
+    [(808, 856, 472, 'terrace'), (864, 912, 528, 'rest')],
+    [(808, 856, 336, 'terrace'), (864, 888, 392, 'rest'),
+     (808, 912, 448, 'landing'), (904, 944, 512, 'rest')],
+]
+SURFACES = list(openings()) + STRUCTURES + [(808, 976, 584, 'landing')]
+FEATURES = [[] for _ in range(8)]
+for half in (0, 1):
+    for l, r, y, kind in SURFACES + TOWERS[half]:
+        assert (l | r | y) % 8 == 0 and l//SECTION == (r-1)//SECTION
+        base = l//SECTION*SECTION
+        FEATURES[4*half+l//SECTION].append((l-base, r-base, y, kind))
+
+# These sites have matching assembly probes and a specific drop target.
+assert (112, 176, 448, 'sill') in SURFACES and (208, 272, 584, 'sill') in SURFACES
+assert (96, 192, 496, 'cradle') in SURFACES
+assert (712, 200, 736, 608) in EDGES and (784, 336, 808, GROUND) in EDGES
+
+# Patrol limits are independent of feature order and adjoining benches.
+PERCHES = [(392, 464), (360, 440), (376, 472), (344, 440)]
 
 
 def route(n):
-    return [(l//8, r//8, y//8) for l, r, y, _ in FEATURES[n % 4]]
+    return [(l//8, r//8, y//8) for l, r, y, _ in FEATURES[n]]
 
 
 # Puddle X is local to the block, in pixels.
@@ -107,10 +147,11 @@ def patrols(level):
         kind = dog if n in kennels else rat
         start = 132 if level == 2 and kind == rat else 120
         yield x+start, x+50, x+144, GROUND, kind
-        left, right, row = platforms[-1]
-        lo, hi = x+left*8, x+right*8-24
+        left, right = PERCHES[n % 4]
+        assert (left, right, 696, 'bench') in FEATURES[n]
+        lo, hi = x+left, x+right-24
         if n in ELEVATED_PATROLS:
-            yield (lo+hi)//2, lo, hi, row*8, crow if n in (0, 4) else rat
+            yield (lo+hi)//2, lo, hi, 696, crow if n in (0, 4) else rat
         else:
             yield lo+32, lo, hi+16, GROUND, rat
 
@@ -130,7 +171,8 @@ def compact_collision(data):
 
 def walls(level):
     edges = EDGES + ([(1824, 592, 1856, GROUND)] if level == 2 else [])
-    return [(x+base, y, r+base, b) for base in (0, 2048) for x, y, r, b in edges]
+    return [(x+base, 472 if x+base == 784 else y, r+base, b)
+            for base in (0, 2048) for x, y, r, b in edges]
 
 
 def collision_map(level=1):

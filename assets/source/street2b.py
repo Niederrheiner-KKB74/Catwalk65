@@ -1,4 +1,4 @@
-"""Draw both Stage 4d1 streets, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d2 streets, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -118,9 +118,11 @@ def pavement(x, puddle):
 def canopy(x, y, width, shade):
     # The cream edge marks the exact landing line. A scalloped valance
     # and braces keep the shape distinct from the decorative stone sills.
-    for end, sign in ((x+4, 1), (x+width-5, -1)):
-        pen.line((end, y+7, end+sign*10, y+20), 1, 3)
-        pen.line((end, y+7, end+sign*10, y+19), 24)
+    # All fixings remain inside the two outer piers of the bay.
+    for u in (x, x+width-8):
+        box(u+1, y+5, 6, 14, 1)
+        box(u+2, y+7, 4, 10, 25)
+        box(u+3, y+13, 2, 2, 8)
     box(x, y, width, 10, 1)
     for i, u in enumerate(range(x, x+width, 8)):
         body, edge, lip = (9, 10, 8) if i % 2 == 0 else shade
@@ -385,6 +387,53 @@ def deck(x, y, width):
         box(u+2, y+4, 1, 1, 10)
 
 
+def cradle(x, y, width):
+    """Window cleaner's stage suspended from pulleys in the upper cornice."""
+    for u in (x+3, x+width-5):
+        box(u-4, y-160, 10, 10, 1)
+        box(u-3, y-159, 8, 8, 25)
+        box(u-1, y-157, 4, 4, 23)
+        box(u, y-151, 2, 151, 1)
+        for v in range(y-151, y, 4):
+            box(u, v, 1, 3, 26)
+        box(u-2, y-8, 6, 8, 1)
+        box(u-1, y-7, 4, 5, 23)
+    box(x, y, width, 9, 1)
+    box(x, y, width, 2, 8)
+    box(x+1, y+2, width-2, 4, 25)
+    for u in range(x+4, x+width, 16):
+        box(u, y+2, 3, 6, 13)
+        box(u+1, y+3, 1, 1, 9)
+
+
+def iron_flight(x, y, end, bottom):
+    """A continuous banister and open treads between two landings."""
+    steps = (bottom-y)//8
+    for dy in (0, -18):
+        pen.line((x, y+dy, end, bottom+dy), 1, 4)
+        pen.line((x, y+dy-1, end, bottom+dy-1), 11)
+    for i in range(steps):
+        u, v = x+(end-x)*i//steps, y+i*8
+        if not i % 2:
+            box(u, v-18, 2, 19, 1)
+        box(u-3, v, 11, 4, 1)
+        box(u-3, v, 11, 1, 10)
+
+
+def escape_stairs(base):
+    # The fire exits are on the two real floors. The intermediate
+    # platforms are supported by the stringers, without extra doors.
+    flights = (((856, 472, 880, 528), (908, 528, 964, 584)) if base == 0 else
+               ((856, 336, 868, 392), (884, 392, 904, 448),
+                (908, 448, 922, 512), (936, 512, 966, 584)))
+    for x, y, r, bottom in flights:
+        iron_flight(base+x, y, base+r, bottom)
+    if base:
+        for u in (base+810, base+870):
+            box(u, 448, 3, 136, 1)
+            box(u, 448, 1, 136, 11)
+
+
 def works(x, y, w):
     # Timber shoring, warning chevrons and a cut through the pavement.
     box(x, y, w, GROUND+24-y, 1)
@@ -461,8 +510,9 @@ def draw_street(level):
         if n in OBSTACLES:
             paint = flower_stand if n == STAND else wheelie_bin
             paint(base+OBSTACLES[n])
-        previous_y = None
-        for l, r, y, kind in FEATURES[n % 4]:
+        if n % 4 == 1:
+            escape_stairs(base-SECTION)
+        for l, r, y, kind in FEATURES[n]:
             x, w = base+l, r-l
             if kind == 'sill':
                 box(x, y, w, 7, 1)
@@ -474,7 +524,6 @@ def draw_street(level):
             elif kind in ('terrace', 'balcony'):
                 balcony(x, y, w)
                 if kind == 'terrace':
-                    previous_y = y
                     box(x+w-5, y-24, 3, 24, 1)
                     box(x+w-7, y-26, 7, 9, 1)
                     box(x+w-6, y-25, 5, 6, 23)
@@ -489,25 +538,22 @@ def draw_street(level):
                 box(x, y, w, 2, 8)
                 box(x+1, y+2, w-2, 3, 25)
                 box(x+8, y+13, w-16, 4, 13)
-            elif kind == 'stairs':
-                # Link each iron landing to the one above, keeping the
-                # stair run beside the entrance and clear of the shop sign.
-                assert previous_y is not None and 0 < y-previous_y <= 56
-                rise = y-previous_y
-                for u in (x+4, x+w-6):
-                    box(u, y-rise, 3, rise, 1)
-                    box(u, y-rise, 1, rise, 11)
-                for i in range(rise//8):
-                    u = x+w-68+i*4
-                    box(u, y-rise+8*i, 12, 3, 1)
-                    box(u, y-rise+8*i, 12, 1, 10)
+            elif kind == 'cradle':
+                cradle(x, y, w)
+            elif kind in ('rest', 'landing'):
                 deck(x, y, w)
-                previous_y = y
-            else:
+                if kind == 'landing':
+                    for u in range(x, x+w, 8):
+                        box(u, y-13, 2, 13, 1)
+                        box(u, y-14, 8, 2, 1)
+                        box(u, y-14, 8, 1, 11)
+            elif kind == 'deck':
                 for u, step in ((x+1, 1), (x+w-2, -1)):
                     pen.line((u, y+24, u+step*min(w//2, 18), y+5), 1, 3)
                     pen.line((u, y+22, u+step*min(w//2, 18), y+5), 11)
                 deck(x, y, w)
+            else:
+                raise ValueError(f'No artwork for {kind}')
         trellis(*TRELLISES[n])
     for x, y, end, bottom in walls(level):
         if x % 2048 in (288, 736, 1824):
@@ -515,7 +561,7 @@ def draw_street(level):
         else:
             jump_wall(x, y, end, bottom)
     for base in (0, 2048):
-        for i in range(4):
+        for i in range(4 if base else 2):
             x = base+(720 if i % 2 else 788)
             y = 566-i*64
             for sign in (-1, 1):

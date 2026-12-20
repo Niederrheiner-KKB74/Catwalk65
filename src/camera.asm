@@ -106,7 +106,9 @@ followY:
  lda feet+1
  sbc cameraY+1
  bmi !above+
- bne !below+
+ beq !inView+
+ jmp !below+
+!inView:
  // Look farther down while crouching. Keep the 24-pixel actor
  // clear of the HUD even on the first frame of the next jump.
  lda ducked
@@ -114,11 +116,46 @@ followY:
  lda relative
  sec
  sbc #58
+ bcs !duck+
+ rts
+!duck:
+ cmp #6
+ bcs !below+
+ jmp advanceAxis
+!normal:
+ // The garden balconies are 136 pixels apart. Frame their trellis
+ // from below so both endpoints stay visible when Ami reaches the top.
+ lda room
+ and #2
+ beq !usual+
+ lda climbing
+ bne !garden+
+ lda grounded
+ beq !usual+
+ lda feet+1
+ cmp #>448
+ bne !usual+
+ lda feet
+ cmp #<448
+ bne !usual+
+!garden:
+ lda relative
+ cmp #48
+ bcs !gardenDown+
+ lda #48
+ sec
+ sbc relative
+ cmp #6
+ bcs !above+
+ jmp retreatAxis
+!gardenDown:
+ sec
+ sbc #52
  bcc !done+
  cmp #6
- bcc advanceAxis
- jmp !below+
-!normal:
+ bcs !below+
+ jmp advanceAxis
+!usual:
  lda relative
  cmp #EAR_LINE
  bcs !down+

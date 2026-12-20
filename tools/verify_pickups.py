@@ -16,16 +16,17 @@ KINDS = (0,)*10 + (1,)*5 + (2,)*8
 # to a search sector. Y is absolute at the top of the visible item.
 LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 112, 688), (4, 112, 688),
-    (0, 136, 480), (2, 112, 456), (4, 136, 480), (6, 208, 400), (7, 192, 400),
-    (0, 232, 512), (1, 304, 320), (2, 112, 568), (3, 192, 512),
-    (4, 208, 512), (5, 304, 320), (6, 112, 568), (7, 192, 512),
+    (0, 136, 480), (2, 112, 432), (4, 136, 480), (6, 112, 432), (7, 160, 432),
+    (0, 104, 480), (1, 304, 456), (2, 112, 568), (3, 216, 568),
+    (4, 104, 480), (5, 304, 320), (6, 112, 568), (7, 216, 568),
 ]
 LEVEL2 = [(n, 88, 688) for n in range(8)] + [
     (1, 200, 632), (5, 200, 632),
-    (0, 136, 480), (2, 120, 456), (4, 136, 480), (6, 216, 400), (7, 200, 400),
-    (0, 240, 512), (1, 304, 320), (2, 120, 568), (3, 200, 512),
-    (4, 216, 512), (5, 304, 320), (6, 120, 568), (7, 200, 512),
+    (0, 136, 480), (2, 120, 432), (4, 136, 480), (6, 120, 432), (7, 168, 432),
+    (0, 104, 480), (1, 304, 456), (2, 120, 568), (3, 224, 568),
+    (4, 104, 480), (5, 304, 320), (6, 120, 568), (7, 224, 568),
 ]
+
 
 def verify(level, slots):
     print(f'LEVEL{level}')
@@ -232,20 +233,30 @@ def verify(level, slots):
                 break
         assert get('grounded') and word('feet') == y, (room, x, y, word('worldX'), word('feet'))
 
+    def garden(vine, treat):
+        walk(vine)
+        for _ in range(72):
+            tick(1)
+        assert word('feet') == 448 and get('grounded')
+        walk(treat)
+        walk(vine)
+        assert 32 <= word('feet')-word('cameraY') and 584+8-word('cameraY') <= 200
+        for _ in range(68):
+            tick(2)
+        assert word('feet') == 584
+
     for room in range(8):
         base = room*SECTION
         leap(48, 696)
-        leap(140, 640)
+        leap(138, 640)
         kind = room % 4
         if kind == 0:
-            leap(200, 584)
-            # Pause the horizontal movement while jumping to the balcony.
-            tick(FIRE2)
-            for _ in range(16):
-                tick()
-            assert word('feet') == 528
-            walk(238)
-            leap(-182, 496)
+            walk(192)
+            walk(152)
+            for _ in range(130):
+                tick(1)
+            assert word('feet') == 496, (room, word('feet'))
+            walk(100)
             walk(112)
             tick(FIRE2)
             for _ in range(21):
@@ -259,23 +270,14 @@ def verify(level, slots):
             walk(146)
         elif kind == 1:
             walk(248)
-            for i in range(90):
-                tick(RIGHT | FIRE2*(i in (0, 10, 27, 44, 61)))
-            assert word('feet') == 336
+            for i in range(56 if room == 1 else 90):
+                tick(RIGHT | FIRE2*(i in ((0, 10, 27) if room == 1 else (0, 10, 27, 44, 61))))
+            assert word('feet') == (472 if room == 1 else 336)
         elif kind == 2:
             walk(198)
-            for i, x in enumerate((-164, -84, 66, 162)):
-                leap(x, 584-56*i)
-                if i == 2 and room == 2:
-                    walk(120)
-                    break
-            if room == 6:
-                walk(220)
-            walk(80)
-            for _ in range(45):
-                tick()
-            assert word('feet') == 696
-            leap(140, 640)
+            leap(-164, 584)
+            walk(112)
+            garden(136, 112)
             walk(236)
             tick()
             tick(SWAT)
@@ -284,9 +286,10 @@ def verify(level, slots):
             leap(240, 584)
             leap(312, 528)
         else:
-            for i, x in enumerate((232, -248, -164, 154)):
-                leap(x, 584-56*i)
-            walk(208)
+            leap(232, 584)
+            walk(216)
+            if room == 7:
+                garden(176, 160)
         walk(min(512, GOAL-base))
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})

@@ -74,29 +74,24 @@ FISH_COUNT, BISCUIT_COUNT, YARN_COUNT = 10, 5, 8
 
 def layout(street, section, level=1):
     """Type-major slots. Sectors are only a search index within the level."""
-    def on_ledge(n, shelf, offset, height):
-        left, right, row = street[n][0][shelf]
-        assert left+offset+2 <= right
-        return n*section+(left+offset)*8, row*8-height
-
     if level == 1:
-        # Eight familiar fish on ledge two and two near the start of each half.
-        fish = [on_ledge(n, 1, 2, 8) for n in range(len(street))]
-        fish.extend(on_ledge(n, 0, 6, 8) for n in (0, 4))
-        yarn_offsets = (5, 2, 2, 2, 2, 2, 2, 2)
+        fish = [(n*section+192, 632) for n in range(8)]
+        fish.extend((n*section+112, 688) for n in (0, 4))
     elif level == 2:
-        # Bring the first fish into view and change the local item lists.
-        fish = [on_ledge(n, 0, 3, 8) for n in range(len(street))]
-        fish.extend(on_ledge(n, 1, 3, 8) for n in (1, 5))
-        yarn_offsets = (6, 5, 3, 3, 3, 5, 3, 3)
+        fish = [(n*section+88, 688) for n in range(8)]
+        fish.extend((n*section+200, 632) for n in (1, 5))
     else:
         raise ValueError(f'No pickup layout for level {level}')
-    # Two biscuits wait for impact below the sill. Yarn is on the
-    # third or fourth ledge. Keep the first ball just beyond the opening HUD.
-    biscuits = [on_ledge(n, shelf, 2 if level == 1 else 3, 16)
-                for n, shelf in ((0, 4), (2, 4), (4, 4), (6, 5), (7, 5))]
-    biscuits[0], biscuits[2] = (136, 480), (2184, 480)
-    yarn = [on_ledge(n, 3 if n % 4 != 2 else 2, 1 if n % 4 == 1 else offset, 16) for n, offset in enumerate(yarn_offsets)]
+    # Two hanging platforms, two upper balconies and the garden sill.
+    shift = 8*(level-1)
+    biscuits = [(136, 480), (1136+shift, 432), (2184, 480),
+                (3184+shift, 432), (3744+shift, 432)]
+    yarn = [(base+x, y) for base in (0, 2048) for x, y in
+            ((104, 480), (816, 320 if base else 456), (1136+shift, 568), (1752+shift, 568))]
+    for x, y in fish+biscuits+yarn:
+        height = 8 if (x, y) in fish else 16
+        assert any(l*8 <= x % section <= r*8-16 and row*8 == y+height
+                   for l, r, row in street[x//section][0]), (x, y)
     assert (len(fish), len(biscuits), len(yarn)) == (FISH_COUNT, BISCUIT_COUNT, YARN_COUNT)
     return fish + biscuits + yarn
 

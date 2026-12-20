@@ -3,9 +3,9 @@
 
 def trellis_keys(t, hold=True):
     """Walk past the first rat, pause, then climb to a rest or the balcony."""
-    if t < 104:
+    if t < 76:
         return 8 | (16 if t <= 80 and t % 10 < 3 else 0)
-    return int(110 <= t < (142 if hold else 230))
+    return int(82 <= t < (114 if hold else 222))
 
 
 def wall_keys(t, hold=1):

@@ -1,15 +1,19 @@
-"""Stage 4d. Run from build. Drive both complete levels from disk at PAL pace."""
+"""Stage 4d2. Run from build. Drive both complete levels from disk at PAL pace."""
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
-HALF = 1107  # Includes the four alternating alley jumps.
+HALF, SECOND = 1073, 1107  # Two kicks before the basket, four after it.
 
 
 def route_keys(t, level=1):
-    """One half of the street, indexed by simulation tick. No position edits."""
-    jumps = (22, 69, 106, 278, 325, 390, 400, 417, 434, 451, 614, 661, 710, 748)
+    """Continuous simulation ticks, including both different roof heights."""
+    if t >= HALF:
+        t -= HALF
+    elif t >= 434:
+        t += 34  # Skip the two extra kicks on the introductory climb.
+    jumps = (22, 68, 106, 278, 325, 390, 400, 417, 434, 451, 614, 661, 710, 748)
     jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
@@ -74,7 +78,7 @@ class Street:
         for f in range(3000):
             before = get('grounded')
             old_y = word('feet')
-            self.set('keys', route_keys(t % HALF, level))
+            self.set('keys', route_keys(t, level))
             self.call('palFrame')
             self.call('projectFrame')
             left, top, feet, _ = view(get, word)
@@ -96,7 +100,7 @@ class Street:
             if get('state') != 1:
                 break
         assert get('state') == (5 if level == 1 else 2), (t, word('worldX'), word('feet'))
-        assert word('worldX') == 4048 and get('lives') == 3 and kicks == 8
+        assert word('worldX') == 4048 and get('lives') == 3 and kicks == 6
         assert self.word('escapeStep') == 0x0a0a and len(drops) >= 24
         assert bytes(self.ram[0x8500:0x8500+len(self.terrain)]) == self.terrain
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
@@ -197,13 +201,13 @@ class Street:
             self.reset()
             assert not word('escapeStep') and get('covered', half)
         # One uninterrupted survey from a roof. The clock keeps running.
-        self.place(804, 336)
+        self.place(2852, 336)
         tick(DOWN, 100)
         assert word('cameraY') == 568 and get('looking') and word('timeLeft') < 300
         tick(RIGHT, 8)
-        assert word('worldX') == 804 and get('looking')
+        assert word('worldX') == 2852 and get('looking')
         tick(0, 24)
-        assert word('worldX') == 804 and word('feet') == 336 and not get('looking')
+        assert word('worldX') == 2852 and word('feet') == 336 and not get('looking')
         assert 32 <= word('feet')-word('cameraY') <= 108
         print('Street gates, warning, hit protection, facing, both biscuits, retries, escape and survey OK')
 
