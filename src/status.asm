@@ -56,6 +56,7 @@ awardYarn:    Award(200)
 awardBiscuit: Award(300)
 
 awardPot:     Award(10)
+awardGold:    Award(250)
 
 // Only called when the HUD changes. The five digits have one sky
 // guard each. Use binary subtraction, independent of digit glyph order.

@@ -105,7 +105,12 @@ def verify():
             ram[0xd401] = 0
             for _ in range(40):
                 tick(DOWN)
-                assert get('ducked') and not get('napTicks') and not get('rested')
+                assert not get('napTicks') and not get('rested')
+                if 1032 <= x+12 < 1080:
+                    # DOWN on the cellar entrance is a deliberate detour.
+                    assert get('inCellar') and word('worldX') == 28
+                    continue
+                assert not get('inCellar') and get('ducked')
                 assert ram[0xd401] == 0 and call('choosePose') == 132, x
     print('Former basket positions and page aliases have no hidden nap or checkpoint OK')
 

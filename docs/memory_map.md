@@ -1,3 +1,38 @@
+# Stage 4d11 memory map
+
+[Stage 4d11](stage4d11.md) uses 785,536 bytes in 17 Attic streams.
+7,603,072 bytes remain free, including a contiguous 4,949,888-byte tail.
+The table lists changes to 4d10. Screen, patrol, scratch and RRB buffers
+keep their previous ranges.
+
+| Address | Purpose |
+|---|---|
+| $2100-$5E93 | Program, game data and loader, including descriptors at $5DB7-$5E82 |
+| $34DC-$34EF | Four carton phases, four timers, eight lid timers and four line awards |
+| $34F0 | End of the current line first reached |
+| $3660 | Rat hide and release routine, using the existing ratHi array |
+| $36BB-$36C2 | Cellar flag, three gold fish flags, saved world X and camera X |
+| $36C3-$36E4 | Cellar DMA descriptors |
+| $5E94-$66FF | 2,156 bytes available for code |
+| $6700-$6C7F | 44 shared collision strips |
+| $6C80-$6DFF | 384 relative strip IDs |
+| $6E00-$6FC3 | CWLV v5 header |
+| $40000-$447FF | Temporary cellar atlas inside the 41-column street cache |
+| $8230000-$82306FF | 1,792 bytes of L1COL |
+| $8330000-$8338DFF | 71 poses with two scene glyphs in each unused tail of poses 31 through 65 |
+| $8338E00-$833B7BF | 167 frame lists |
+| $833B7C0-$833FCFF | Remaining 277 scene glyphs |
+| $8340000-$83428FF | Existing LOOT and icons |
+| $8342900-$83470FF | 288 cellar glyphs appended to LOOT |
+| $8347100-$834787F | 24 rows of 40 screen words |
+| $8347880-$87FFFFF | Free contiguous Attic tail |
+
+Only the first 384 bytes of each affected 512-byte pose are actor art.
+The scene uses 347 unique glyphs in total. The worst visible combination
+needs 65 of 72 temporary cells. The cellar loads its own atlas on entry
+and copies 80 bytes per row to the clean screen. Returning to the street
+invalidates both cached axes and restores all visible columns.
+
 # Stage 4d10 memory map
 
 [Stage 4d10](stage4d10.md) keeps the 4d9 Attic addresses. The 17 streams

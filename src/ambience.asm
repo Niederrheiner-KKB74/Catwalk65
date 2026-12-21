@@ -112,10 +112,29 @@ drawScene:
  bpl !site-
  rts
 
+// Delay selects the persistent object slot for cartons and bin lids.
+// The count runs down from 10, with four ticks at full extension.
+lidFrame: .byte 0,1,1,2,2,3,3,3,3,2,1
 sceneFrame:
  ldy sceneRate,x
  beq !birds+
  bpl !clock+
+ cpy #129
+ bcc !pot+
+ bne !lid+
+ ldy sceneDelay,x
+ lda cartonFrame,y
+ jmp !frame+
+!lid:
+ ldy sceneDelay,x
+ lda lidTicks,y
+ beq !idle+
+ tay
+ lda lidFrame,y
+ jmp !frame+
+!idle:
+ rts
+!pot:
  jsr clayFrame
  jmp !frame+
 !clock:

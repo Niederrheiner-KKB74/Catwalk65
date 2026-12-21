@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d10.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d11.md for Xemu.
 """
 import re
 import struct
@@ -47,7 +47,7 @@ def disk_members(disk, labels, level=1):
     """Split CORE using the PRG and the selected level using only its header."""
     program = d81.read_file(disk, 'CATWALK')
     data = d81.read_file(disk, f'LEVEL{level}')
-    expected = (b'CWLV', 4, level, 8, 3, 8192, 768, 16, 32, 46, 1)
+    expected = (b'CWLV', 5, level, 8, 3, 8192, 768, 16, 32, 46, 1)
     assert struct.unpack_from('<4sBBBBHHBBBB', data) == expected
     assert sum(data[:HEADER-2]) & 0xffff == struct.unpack_from('<H', data, HEADER-2)[0]
     streams = {}
@@ -90,10 +90,10 @@ def install_level(ram, files, labels, level=1):
 
 def expand_collision(data):
     """Reconstruct the original metatiles independently of the generator."""
-    assert len(data) == 42*32+384
+    assert len(data) == 44*32+384
     strips = [data[i:i+32] for i in range(0, len(data)-384, 32)]
-    assert len(set(strips)) == 42
-    assert set(data[-384:]) == set(range(42)), 'Invalid or missing collision strip'
+    assert len(set(strips)) == 44
+    assert set(data[-384:]) == set(range(44)), 'Invalid or missing collision strip'
     return b''.join(strips[i] for i in data[-384:])
 
 
@@ -141,7 +141,7 @@ def assets(level=1):
     assert len(files['AMISNEAK']) == 44*1024+64
     assert 71*512 < len(files['FOES']) < 65536 and len(files['FOES']) % 64 == 0
     loot = files['LOOT']
-    assert len(loot) == 164*64
+    assert len(loot) == 164*64+20352
     # Five HUD glyphs with solid sky guards on both sides. The final
     # guard for the multiplication sign reaches the end of bank 5.
     for tile in range(154, 164, 2):
@@ -389,7 +389,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D10 - ATTIC OK' in text
+        assert 'CATWALK65 4D11 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -532,7 +532,7 @@ def test_metadata(files, labels, ram):
             data[RECORDS+342+slot] = value
             bad[f'profile {slot} value {value}'] = seal(data)
     for name, i, value in (('off-grid tile', 0, 65), ('short map', 2, 0xbfff),
-                           ('large map', 3, 0xc001), ('large collision', 6, 0x6c1),
+                           ('large map', 3, 0xc001), ('large collision', 6, 0x701),
                            ('short items', 7, 5824)):
         data = bytearray(metadata)
         struct.pack_into('<H', data, 17+7*i, value)
@@ -612,4 +612,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d10 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d11 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

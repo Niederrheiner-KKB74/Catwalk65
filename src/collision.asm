@@ -10,7 +10,7 @@
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
 .const STRIP_COUNT = (CW_LEN_COL-384)/32
 .label collisionIndex = COLLISION + CW_LEN_COL - 384
-.if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 42) { .error "Invalid collision strip layout" }
+.if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 44) { .error "Invalid collision strip layout" }
 stripColumn: .byte 0
 probeX: .word 0
 probeY: .word 0
@@ -36,6 +36,38 @@ indexBits: .byte 0
 
 // A = material at probeX,probeY. Both coordinates are world pixels.
 material:
+ lda inCellar
+ beq !street+
+ jmp cellarMaterial
+!street:
+ // Once a parcel folds, pass through its original top.
+ lda probeY+1
+ cmp #2
+ bne !ordinary+
+ lda probeY
+ and #$f8
+ cmp #160
+ bne !ordinary+
+ lda probeX+1
+ and #7
+ cmp #2
+ bne !ordinary+
+ lda probeX
+ sec
+ sbc #104
+ cmp #32
+ bcs !ordinary+
+ lda probeX+1
+ lsr
+ lsr
+ lsr
+ tay
+ lda cartonFrame,y
+ cmp #2
+ bcc !ordinary+
+ lda #0
+ rts
+!ordinary:
  // Both escapes occupy local X=264..343, row 73. Keep X for callers.
  lda probeY+1
  cmp #2

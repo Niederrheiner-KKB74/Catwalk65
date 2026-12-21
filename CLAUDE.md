@@ -1,3 +1,14 @@
+# Stage 4d11 hardware test
+
+Stage 4d10 is the hardware baseline. See docs/stage4d11.md. Keep the
+first 24 scene slots for pots. Keep the carton and lid frame numbers
+in sync with src/street_play.asm. Poses 31 to 65 use 384 bytes each.
+Their unused tails now hold scene tiles. The cellar temporarily owns
+the start of the street atlas. Always invalidate the cache on return.
+Use the matching CWLV v5 disk. Run verify_street_play.py,
+verify_mousehole.py and verify.py with --cellar and --props separately
+from build/ as well as the existing route and memory tests.
+
 # Stage 4d10 stable
 
 Stage 4d10 is confirmed on a physical MEGA65. See docs/stage4d10.md and

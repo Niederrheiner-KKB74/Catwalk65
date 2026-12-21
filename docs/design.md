@@ -1,3 +1,19 @@
+# Stage 4d11 - Alternative paths and a bonus room
+
+[Street interactions and controls](stage4d11.md). Retain the continuous
+route and all 46 street pickups. Cartons reward a prompt second jump
+but always leave a landing below. Mark every spring lid with two gold
+chevrons. The ordinary roof of a delivery van gives a steady approach
+to its awning. The pipe and laundry line lead to a high windowsill.
+A full crossing earns points once in either direction. A hidden rat
+cannot hurt Ami and waits for a clear exit before walking back out.
+
+The first cafe has one bonus room. A fresh down press at the marked
+pavement window enters or exits. Share the game clock, score, camera
+return position and street state. Suspend patrols while inside. A
+retry preserves the gold fish and crossing flags. A new game clears
+them. Cartons, lids and rat patrols reset with each life.
+
 # Stage 4d9 - One street
 
 [The continuous route](stage4d9.md) keeps a single clock and a single

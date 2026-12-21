@@ -1,4 +1,4 @@
-"""Draw both Stage 4d9 districts, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d11 districts, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -9,6 +9,8 @@ from PIL import Image, ImageDraw
 import backdrop
 import facades
 import neighbourhood
+import cellar
+from mousehole import draw_mouseholes
 import pickups
 from street_props import furniture
 from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
@@ -566,6 +568,9 @@ def draw_street(level):
                 canopy(x, y, w, shade)
             elif kind == 'furniture':
                 furniture(world, x, y, w, level)
+            elif kind in ('line', 'carton'):
+                # Painted by neighbourhood.houses and the live stamp renderer.
+                pass
             elif kind == 'cradle':
                 cradle(x, y, w)
             elif kind in ('rest', 'landing'):
@@ -610,6 +615,26 @@ def draw_street(level):
                 pen.line((x+4, y-4, x+4+sign*5, y+1), 9, 2)
     # Draw once after paving both sides of the old section boundary.
     neighbourhood.street(world, level)
+    draw_mouseholes(world, level)
+    if level == 1:
+        cellar.draw_window(world, 1032)
+    for base in (0, 2048):
+        # Rain pipe on the outside of the wall, terminating at the
+        # laundry anchor. Brass straps signal the climbable section.
+        u = base+1288
+        box(u, 464, 8, 280, 1)
+        box(u+1, 465, 6, 277, 16)
+        box(u+2, 465, 4, 277, 17)
+        box(u+2, 465, 2, 277, 10)
+        for v in range(464, 744, 32):
+            box(u-2, v, 12, 6, 1)
+            box(u-1, v+1, 10, 4, 26)
+            box(u, v+1, 8, 2, 23)
+        for v in (704, 711):
+            for j in range(5):
+                box(u+3-j, v+j, 2+2*j, 2, 1)
+                box(u+3-j, v+j, 2, 1, 23)
+                box(u+3+j, v+j, 2, 1, 23)
     if level == 2:
         basket(0)
 
@@ -705,4 +730,5 @@ if __name__ == '__main__':
             for x, y, ink in ((1056,584,9), (1352,464,1), (1544,584,10)):
                 assert all(world.getpixel((origin+x+u, y)) == ink for u in (6,7,9,10))
     pack_streets(base, streets)
+    (base/'cellar.bin').write_bytes(cellar.pack())
     backdrop.pack(base)

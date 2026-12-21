@@ -30,7 +30,7 @@ KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f8
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
 DISK_TITLE = 'CATWALK65'
-# Only the CORE member descriptors and fixed CWLV v4 layout belong in
+# Only the CORE member descriptors and fixed CWLV v5 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),

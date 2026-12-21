@@ -46,6 +46,7 @@ the two data files and the revised game rules.
 | [4d8](stage4d8.md) | Eight falling hazards and twelve swattable pots hiding five biscuits per level. Hardware test |
 | [4d9](stage4d9.md) | One 8192-pixel street, more birds and ten points per pot. Earlier test |
 | [4d10](stage4d10.md) | Compact collision data and loader, 3,668 bytes available for code. Confirmed on hardware |
+| [4d11](stage4d11.md) | Cartons, spring lids, drainpipes, laundry lines, delivery vans, rat holes and a bonus cellar. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

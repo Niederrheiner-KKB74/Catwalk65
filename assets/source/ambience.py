@@ -128,6 +128,70 @@ def paper(d, t):
         stamp(d, x+2, y, '....ll', '...lww', '..lwww', '.lwwvl', 'lwwvl', 'llwl', '.ll')
 
 
+def carton(d, t):
+    """Uncreased parcel, buckling seam, crushed sides and a folded remnant."""
+    rim, dark, side, face, edge, tape = 1, 24, 25, 26, 7, 8
+    if t == 3:
+        d.polygon([(0, 23), (2, 19), (11, 20), (17, 18), (30, 20),
+                   (31, 23)], fill=side, outline=rim)
+        d.line([(2, 20), (11, 21), (17, 19), (28, 20)], edge)
+        d.line((6, 22, 23, 22), dark)
+        d.line((12, 21, 15, 20), tape)
+        return
+    top = (0, 0, 8)[t]
+    bend = (0, 2, 4)[t]
+    mid = (top+23)//2
+    d.polygon([(0, top), (31, top), (31-bend, mid), (31, 23),
+               (0, 23), (bend, mid)], fill=face, outline=rim)
+    d.polygon([(25, top+1), (30, top+1), (30-bend, mid),
+               (30, 22), (25, 22), (25-bend, mid)], fill=side)
+    d.line([(25, top+1), (25-bend, mid), (25, 22)], dark)
+    d.line((2, 22, 29, 22), dark)
+    d.rectangle((11, top+1, 15, 21), fill=edge)
+    d.rectangle((12, top+1, 14, 21), fill=tape)
+    d.line([(1, top+1), (10, top+1), (16, top+1+bend), (30, top+1)], edge)
+    d.line([(1, top+4), (10, top+4), (16, top+4+bend), (29, top+4)], dark)
+    # Postage label and the crease where the folded flaps meet.
+    d.rectangle((5, 16, 10, 20), fill=9)
+    d.line((6, 17, 9, 17), side)
+    d.line((6, 19, 8, 19), side)
+    if t:
+        d.line([(12, top), (17, top+3), (14, top+5), (18, top+8)], rim)
+        d.line([(17, top+4), (19, top+3), (21, top+4)], dark)
+        d.line([(bend+1, mid), (8, mid+1), (10, mid-1), (14, mid+1)], dark)
+        d.line([(17, mid+1), (20, mid-1), (30-bend, mid)], dark)
+        if t == 1:
+            stamp(d, 3, 5, 'rr...rr', '.hr.rh.', '...r...')
+            stamp(d, 18, 12, '...h...', 'm..h..m', '.m.r.m.', '...r...')
+    else:
+        stamp(d, 17, 10, '...m...', '.m.m.m.', '.m...m.', '...m...', '..mmm..', '.mmmmm.', '.mm.mm.')
+
+
+def spring_lid(d, t, pair=False):
+    """Lift the sprung rim over the matching recessed bin top."""
+    if not t:
+        return
+    y = (0, 4, 2, 0)[t]
+    width = 36 if pair else 40
+    for i in range(2 if pair else 1):
+        x = i*width
+        shade, light = (24, 26) if i else (16, 18)
+        d.rectangle((x, y, x+width-1, y+3), fill=1)
+        d.line((x+1, y, x+width-2, y), 9)
+        d.rectangle((x+1, y+1, x+width-2, y+2), fill=light)
+        mid = x+width//2
+        d.line((mid-5, y+2, mid+4, y+2), shade)
+        if t >= 2:
+            for u in (x+5, x+width-9):
+                for v in range(y+4, 8):
+                    left = u+(v % 2)
+                    d.line((left, v, left+2, v), 23 if v % 2 else 8)
+
+
+def paired_lids(d, t):
+    spring_lid(d, t, pair=True)
+
+
 def generate(out, prefix):
     """Frame lists followed by a deduplicated library of transparent cells."""
     assert len(prefix) == BASE
@@ -142,9 +206,17 @@ def generate(out, prefix):
                 d.point((dx+i%24, dy+i//24), pixel)
 
     groups = ((clay, 7), (pigeon, 32), (steam, 8), (butterfly, 16), (signal, 4),
-              (laundry, 8), (resident, 16), (leaf, 32), (paper, 32))
+              (laundry, 8), (resident, 16), (leaf, 32), (paper, 32),
+              (carton, 4), (spring_lid, 4), (paired_lids, 4))
     frames, tiles, directory = [], {}, {}
     start = BASE+sum(n for _, n in groups)*64
+    # The first 31 approved poses remain byte-identical. Poses 31..65
+    # transfer only 384 bytes of each 512-byte slot. Reuse the two spare
+    # cells per pose before growing the tail of the bank. RRB poses 66..70
+    # include guard cells which must stay clear.
+    spare = [i*512+j for i in range(31, 66) for j in (384, 448)]
+    assert all(not any(prefix[i:i+64]) for i in spare)
+    offsets = iter(spare+list(range(start, 65536-64, 64)))
     for draw, count in groups:
         directory[draw] = len(frames), count-1
         for t in range(count):
@@ -157,12 +229,19 @@ def generate(out, prefix):
                     for x in range(l//8*8, r, 8):
                         glyph = im.crop((x, y, x+8, y+8)).tobytes()
                         if any(glyph):
-                            offset = tiles.setdefault(glyph, start+64*len(tiles))
+                            if glyph not in tiles:
+                                offset = next(offsets, None)
+                                if offset is None:
+                                    raise ValueError('FOES stamp library exceeds 64 KiB bank')
+                                tiles[glyph] = offset
+                            offset = tiles[glyph]
                             entry.extend((x//8, y//8, offset & 255, offset >> 8))
             assert len(entry) <= 64, (draw, t, len(entry))
             entry[0] = len(entry)
             frames.append(entry.ljust(64, b'\x00'))
-    data = prefix+b''.join(frames)+b''.join(tiles)
+    data = bytearray(prefix+b''.join(frames))
+    for glyph, offset in tiles.items():
+        data[offset:offset+64] = glyph
     print(f'Ambience: {len(frames)} frames, {len(tiles)} glyphs, {len(data)} bytes including FOES')
     assert len(data) < 65536
     (out/'foes.bin').write_bytes(data)
@@ -185,6 +264,9 @@ def generate(out, prefix):
         site(clay, cx-16, y-16, (landing-y)//4, 128)
     for half in range(4):
         origin = 2048*half
+        site(carton, 616, 672, half, 129)
+        site(spring_lid, 984, 688, 2*half, 130)
+        site(paired_lids, 1880, 688, 2*half+1, 130)
         flocks.append((origin+408,600))
         for x, delay in ((472, 8), (496, 20)):
             site(pigeon, x, 392, delay, 0)
@@ -216,7 +298,7 @@ def generate(out, prefix):
         group = frames[first:first+(mask+1 if rate else 32)]
         width = max(max(row[1:row[0]:4], default=0) for row in group)
         height = max(max(row[2:row[0]:4], default=0) for row in group)
-        assert width <= 32 and height <= 41 and (rate <= 7 or rate == 128)
+        assert width <= 32 and height <= 41 and (rate <= 7 or rate in (128, 129, 130))
         x = hi*256+lo
         cost = max(row[0]//4 for row in group)
         if rate == 128:

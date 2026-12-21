@@ -284,7 +284,9 @@ resetLevel:
  dex
  bpl !clearLoot-
  jsr resetStreet
+ jsr resetBonuses
 spawn:
+ jsr resetProps
  jsr resetFalls
  lda #ENERGY
  sta hp
@@ -388,6 +390,10 @@ tick:
  jmp follow
 !track:
  jsr updateStride
+ lda inCellar
+ beq !street+
+ rts
+!street:
  jsr updateNap
  jmp follow
 update:
@@ -453,7 +459,14 @@ play:
  jsr beep
  jmp loseLife
 !move:
+ jsr cellarDoor
+ bcc !+
+ rts
+!:
  jsr readDrop
+ lda inCellar
+ bne !step+
+ jsr stepProps
  jsr lookDown
  bcc !step+
  rts
@@ -491,6 +504,7 @@ play:
  jmp collect
 !:
  jsr tryJump
+ jsr surfaceJump
  lda grip
  beq !normal+
  dec grip
@@ -522,6 +536,9 @@ play:
 !:
 #import "world.asm"
 #import "street_actions.asm"
+#import "street_play.asm"
+#import "mousehole.asm"
+#import "cellar.asm"
 #import "wall_jump.asm"
 #import "climb.asm"
 #import "sneak.asm"
@@ -649,6 +666,11 @@ readMsg:
  sta maskData+1
  CacheRun(maskJob)
 !unchanged:
+ lda inCellar
+ beq !street+
+ jsr streetTokens
+ jmp drawAmi
+!street:
  jsr drawScene
  jsr drawStreetActions
  lda firstSection
@@ -857,7 +879,7 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v4 binds maps and patrol IDs to the shared library.
+// CWLV v5 binds maps and patrol IDs to the shared library.
 .const LEVEL_SLOTS = 8
 .const LEVEL_ENTRY = 7
 .const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 342 + 32 + 2

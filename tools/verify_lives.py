@@ -4,7 +4,7 @@ from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 
 
-LEFT, RIGHT, FIRE1, FIRE2 = 4, 8, 16, 32
+DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 2, 4, 8, 16, 32
 TITLE, PLAY, HOME, LOST, RETRY = range(5)
 SECTION, GROUND = 512, 744
 
@@ -137,7 +137,10 @@ def verify():
     tick()
     tick(LEFT | FIRE2)
     tick(LEFT, 23)
-    tick(RIGHT, 18)
+    tick(RIGHT, 38)
+    assert word('worldX') == 1344 and word('feet') == 464 and get('grounded')
+    tick(DOWN | FIRE1)   # Drop off the new washing line over the puddle.
+    tick(0, 25)
     assert status() == (RETRY, 2, 0) and word('feet') == GROUND
     assert word('feet')-word('cameraY') <= 188, scene()[:4]
     frozen = scene()

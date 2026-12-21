@@ -78,63 +78,142 @@ def bike(d, x, y, w):
         b(m+dx-1, v-1, 3, 3, 23)
 
 
-def board(d, x, y, w):
-    """Painted bookshop sign with an open book and chalk lines."""
-    b, m = d.box, x+w//2
-    for p in (x+4, x+w-10):
-        b(p, y, 6, 48, 1)
-        b(p+1, y+1, 4, 45, 25)
-        b(p+1, y+1, 1, 44, 7)
-    b(x, y, w, 6, 1)
-    b(x+1, y, w-2, 2, 8)
-    b(x+1, y+2, w-2, 3, 26)
-    b(x+9, y+5, w-18, 37, 1)
-    b(x+10, y+5, w-20, 36, 25)
-    b(x+12, y+6, w-24, 32, 16)
-    for sign in (-1, 1):
-        for i in range(1, 14):
-            v = y+10+max(0, 4-i//2)
-            b(m+i*sign, v+2, 1, 11, 21)
-            if i < 12:
-                b(m+i*sign, v, 1, 11, 8 if sign < 0 else 9)
-                if i > 2:
-                    for dy in (3, 6):
-                        b(m+i*sign, v+dy, 1, 1, 26)
-        b(m+sign*16-1, y+13, 3, 1, 23)
-        b(m+sign*16, y+12, 1, 3, 23)
-    b(m-14, y+28, 28, 2, 10)
-    b(m-9, y+33, 18, 1, 9)
-    for p in (x+6, x+w-8):
-        b(p, y+2, 2, 2, 1)
-        b(p, y+40, 2, 2, 23)
+def parcels(d, x, y, w):
+    """Two tiers of taped book cartons with an open-book packing stamp."""
+    assert w == 72
+    b = d.box
+    for v, widths in ((y, (40, 32)), (y+24, (24, 48))):
+        u = x
+        for width in widths:
+            b(u, v, width, 24, 1)
+            b(u+1, v+1, width-2, 22, 24)
+            b(u+1, v+1, width-6, 20, 26)
+            b(u+1, v+1, width-6, 2, 7)
+            b(u+2, v+5, width-7, 1, 25)
+            b(u+width-6, v+1, 4, 20, 25)
+            # Pale packing tape and crimped ends.
+            b(u+5, v+1, 5, 20, 7)
+            b(u+6, v+1, 3, 5, 8)
+            b(u+6, v+17, 3, 4, 8)
+            b(u+7, v+18, 1, 3, 7)
+            if width >= 40:
+                m = u+width-16
+                for sign in (-1, 1):
+                    for i in range(1, 8):
+                        edge = v+8+max(0, 3-i//2)
+                        b(m+sign*i, edge+1, 1, 8, 24)
+                        if i < 7:
+                            b(m+sign*i, edge, 1, 6, 9)
+            else:
+                # Address sticker with a vermilion postmark.
+                b(u+12, v+9, width-19, 8, 8)
+                b(u+13, v+11, width-22, 1, 25)
+                b(u+13, v+13, width-22, 1, 25)
+                b(u+width-11, v+9, 4, 4, 20)
+            u += width
+    b(x+1, y, 38, 1, 8)
+
+
+def delivery_van(d, x, y, w):
+    """The tea shop's mint delivery van with a full-width roof rack."""
+    assert w == 96
+    b = d.box
+    # A lit aluminium rail makes the complete landing surface legible.
+    b(x, y, w, 4, 1)
+    b(x+1, y, w-2, 2, 9)
+    b(x+1, y+2, w-2, 1, 11)
+    for dx in (8, 40, 72):
+        b(x+dx, y+3, 5, 4, 1)
+        b(x+dx+1, y+3, 2, 3, 11)
+
+    # Body shell and stepped windshield.
+    b(x+2, y+6, 79, 35, 1)
+    b(x+3, y+7, 76, 31, 10)
+    b(x+4, y+7, 74, 20, 9)
+    for i in range(6):
+        b(x+79+i, y+8+2*i, 3, 17-2*i, 1)
+        b(x+78+i, y+9+2*i, 2, 15-2*i, 10)
+    b(x+79, y+12, 1, 10, 16)
+    b(x+80, y+14, 1, 8, 17)
+    b(x+81, y+16, 1, 6, 18)
+    b(x+82, y+18, 1, 4, 17)
+    b(x+78, y+21, 16, 20, 1)
+    b(x+78, y+22, 14, 6, 9)
+    b(x+3, y+27, 89, 11, 17)
+    b(x+3, y+28, 89, 6, 18)
+    b(x+3, y+28, 89, 1, 19)
+    for dx in (4, 55, 81):
+        b(x+dx, y+9 if dx < 81 else y+22, 1, 27 if dx < 81 else 7, 11)
+    b(x+57, y+10, 21, 12, 1)
+    b(x+59, y+11, 17, 9, 16)
+    b(x+59, y+12, 17, 5, 17)
+    for dx, width in ((64, 3), (69, 1)):
+        d.line((x+dx, y+12, x+dx-4, y+19), 18, width)
+    b(x+58, y+23, 6, 2, 1)
+    b(x+78, y+19, 5, 4, 1)
+    b(x+79, y+19, 3, 2, 11)
+    # A steaming red teacup on the cream cargo panel.
+    b(x+20, y+16, 22, 6, 20)
+    b(x+36, y+17, 4, 3, 9)
+    b(x+20, y+16, 16, 7, 21)
+    b(x+21, y+17, 3, 4, 22)
+    b(x+22, y+23, 12, 1, 20)
+    b(x+17, y+24, 22, 2, 17)
+    for dx in (24, 28, 32):
+        b(x+dx, y+10, 2, 3, 18)
+        b(x+dx-1, y+12, 2, 3, 18)
+
+    # Rear lamps, front indicator and chrome bumpers.
+    b(x+2, y+25, 4, 8, 1)
+    b(x+3, y+26, 2, 4, 21)
+    b(x+3, y+30, 2, 2, 23)
+    b(x+86, y+25, 7, 8, 1)
+    b(x+87, y+26, 5, 4, 8)
+    b(x+87, y+30, 5, 2, 22)
+    for dx in (0, 86):
+        b(x+dx, y+34, 10, 6, 1)
+        b(x+dx+1, y+35, 8, 3, 11)
+        b(x+dx+1, y+35, 8, 1, 10)
+    for dx in (19, 75):
+        c, v = x+dx, y+39
+        for r, ink in ((8, 1), (6, 2), (4, 10), (2, 11)):
+            d.ellipse((c-r, v-r, c+r, v+r), fill=ink)
+        b(c-2, v-3, 4, 1, 9)
 
 
 def bins(d, x, y, w):
     """A closed wheeled bin or a sorted pair."""
     b = d.box
+    # Deep shade between bins keeps all their glyphs reusable across shops.
+    b(x, y, w, 48, 13)
     for i in range(1 if w < 60 else 2):
         width = w if w < 60 else w//2
         u = x+i*width
         dark, body, light = (16, 17, 18) if i == 0 else (24, 25, 26)
-        for p in (u+4, u+width-10):
+        # Narrow the right bin below its handle so the mouse hole beside
+        # it stays clear. The paired lids still form one 72-pixel platform.
+        body_width = width-6 if i else width
+        for p in (u+4, u+body_width-10):
             b(p, y+41, 6, 7, 1)
             b(p+2, y+44, 2, 2, 11)
-        b(u+2, y+4, width-4, 40, 1)
-        b(u+4, y+5, width-8, 37, dark)
-        b(u+4, y+9, width-11, 31, body)
+        b(u+2, y+4, body_width-4, 40, 1)
+        b(u+4, y+5, body_width-8, 37, dark)
+        b(u+4, y+9, body_width-11, 31, body)
         b(u+4, y+10, 2, 29, light)
-        for dx in range(9, width-8, 6):
+        for dx in range(9, body_width-8, 6):
             b(u+dx, y+26, 2, 12, dark)
             b(u+dx+2, y+26, 1, 11, light)
         b(u, y, width, 7, 1)
         b(u+1, y, width-2, 2, 9)
         b(u+1, y+2, width-2, 3, light)
-        p = u+width//2
-        b(p-5, y+3, 10, 3, dark)
-        b(p-7, y+12, 14, 11, 1)
-        b(p-6, y+13, 12, 9, 8)
-        b(p-4, y+15, 8, 2, dark)
-        b(p-4, y+18, 5, 1, dark)
+        b(u+width//2-5, y+3, 10, 3, dark)
+        p = u+body_width//2
+        # Both upward chevrons remain visible below the moving lid.
+        b(p-8, y+9, 17, 16, 1)
+        for v in (y+11, y+17):
+            for dx in range(-6, 7):
+                b(p+dx, v+abs(dx)//2, 1, 3, 23)
+                b(p+dx, v+abs(dx)//2, 1, 1, 8)
 
 
 def florist(d, x, y, w):
@@ -159,9 +238,9 @@ def florist(d, x, y, w):
 def furniture(world, x, y, width, level):
     half, local = divmod(x, 2048)
     shops = SHOPS[level][6*half:6*half+6]
-    which = {64: shops[0], 392: 'bike', 576: shops[1], 888: shops[2],
-             984: 'bin', 1088: shops[3], 1400: 'EIS', 1600: 'bike',
+    which = {64: shops[0], 392: 'bike', 576: 'parcels', 888: shops[2],
+             984: 'bin', 1088: shops[3], 1400: 'EIS', 1600: 'van',
              1880: 'bin'}[local]
-    paint = {'bike': bike, 'bin': bins, 'PAPIER': board, 'BÜCHER': board,
+    paint = {'bike': bike, 'bin': bins, 'parcels': parcels, 'van': delivery_van,
              'BLUMEN': florist, 'GARTEN': florist}.get(which, bistro)
     paint(Painter(world), x, y, width)

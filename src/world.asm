@@ -45,6 +45,11 @@
 !air:
  jsr stepLeft
 moved:
+ lda inCellar
+ beq !street+
+ jsr cellarBounds
+ jmp vertical
+!street:
  jsr checkSide
 // Sections are a search index for nearby objects, never a
 // component of the player's coordinates.
@@ -78,7 +83,12 @@ vertical:
 // Type-major slots. Traverse only the local entries. Two spare flags
 // separate the collectible list from the checkpoint.
 collect:
+ lda inCellar
+ beq !street+
+ jmp cellarCollect
+!street:
  jsr streetActions
+ jsr propContact
  clc
  lda worldX
  adc #18
@@ -159,8 +169,8 @@ safe:
 !patrol:
  lda foeKind,x
  bne !skip+
- lda ratHi,x
- bmi !skip+
+ jsr inMousehole
+ bcs !skip+
  lda dir,x
  bmi !left+
  clc

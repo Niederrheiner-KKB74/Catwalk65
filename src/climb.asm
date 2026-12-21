@@ -1,4 +1,4 @@
-// Stage 4d3. One trellis per section. Carry bypasses gravity only.
+// Stage 4d11. Trellises and drainpipes share one grip and jump model.
 climbing: .byte 0
 vineLock: .byte 0
 dropRequest: .byte 0
@@ -64,8 +64,57 @@ dropStep:
  clc
  rts
 
-climbStep:
+// Keep the trellis and rain pipe in the same section. Use a
+// temporary lane so an approach across X=$xxff needs no special grip.
+laneX: .word 0
+.label laneXHi = laneX+1
+laneTop: .word 0
+.label laneTopHi = laneTop+1
+laneBottom: .word 0
+.label laneBottomHi = laneBottom+1
+selectLane:
  ldx room
+ txa
+ and #3
+ cmp #2
+ bne !vine+
+ lda worldX
+ clc
+ adc #10
+ cmp #21
+ bcs !vine+
+ lda worldX+1
+ and #$fe
+ ora #1
+ sta laneXHi
+ lda #0
+ sta laneX
+ lda #<464
+ sta laneTop
+ lda #>464
+ sta laneTopHi
+ lda #<GROUND
+ sta laneBottom
+ lda #>GROUND
+ sta laneBottomHi
+ rts
+!vine:
+ lda vineX,x
+ sta laneX
+ lda vineXHi,x
+ sta laneXHi
+ lda vineTop,x
+ sta laneTop
+ lda vineTopHi,x
+ sta laneTopHi
+ lda vineBottom,x
+ sta laneBottom
+ lda vineBottomHi,x
+ sta laneBottomHi
+ rts
+
+climbStep:
+ jsr selectLane
  lda keys
  and #1
  bne !held+
@@ -159,18 +208,18 @@ climbStep:
  and #1
  beq !down+
  lda feet
- cmp vineTop,x
+ cmp laneTop
  bne !grab+
  lda feet+1
- cmp vineTopHi,x
+ cmp laneTopHi
  beq !miss-
  jmp !grab+
 !down:
  lda feet
- cmp vineBottom,x
+ cmp laneBottom
  bne !grab+
  lda feet+1
- cmp vineBottomHi,x
+ cmp laneBottomHi
  beq !miss-
 !grab:
  jsr clearWall
@@ -186,10 +235,10 @@ climbStep:
 inLane:
  sec
  lda worldX
- sbc vineX,x
+ sbc laneX
  tay
  lda worldX+1
- sbc vineXHi,x
+ sbc laneXHi
  pha
  tya
  clc
@@ -201,13 +250,13 @@ inLane:
  cpy #21
  bcs !outside+
  lda feet
- cmp vineTop,x
+ cmp laneTop
  lda feet+1
- sbc vineTopHi,x
+ sbc laneTopHi
  bcc !outside+
- lda vineBottom,x
+ lda laneBottom
  cmp feet
- lda vineBottomHi,x
+ lda laneBottomHi
  sbc feet+1
  bcc !outside+
  sec
@@ -219,7 +268,7 @@ centreGrip:
  // The width check makes a signed low-byte delta unambiguous.
  lda worldX
  sec
- sbc vineX,x
+ sbc laneX
  beq !aligned+
  bmi !right+
  jsr stepLeft
@@ -250,13 +299,13 @@ centreGrip:
  sbc #0
  sta feet+1
  // The grip may start at an odd height in mid-air.
- lda vineTop,x
+ lda laneTop
  cmp feet
- lda vineTopHi,x
+ lda laneTopHi
  sbc feet+1
  bcc !hold+
- lda vineTop,x
- ldy vineTopHi,x
+ lda laneTop
+ ldy laneTopHi
  jmp !land+
 !down:
  clc
@@ -267,12 +316,12 @@ centreGrip:
  adc #0
  sta feet+1
  lda feet
- cmp vineBottom,x
+ cmp laneBottom
  lda feet+1
- sbc vineBottomHi,x
+ sbc laneBottomHi
  bcc !hold+
- lda vineBottom,x
- ldy vineBottomHi,x
+ lda laneBottom
+ ldy laneBottomHi
 !land:
  // Let the zero-speed sweep identify the surface at the exact end.
  sta feet

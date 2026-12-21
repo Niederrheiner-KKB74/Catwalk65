@@ -1,6 +1,10 @@
-"""Windows Xemu Stage 4d10 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d11 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
+--cellar enters the hidden room. --cellar-back collects all fish and returns.
+--line climbs the drainpipe and stops on the laundry line.
+--carton crushes the top box. --spring reaches the upper landing from a bin.
+--van stops on the roof. --mousehole checks a rat hiding under the arch.
 --restart returns from the door to the title. Allow --wait seconds for boot.
 Each run uses an isolated Xemu instance and a disposable SD image.
 The optional input passes send keyboard events only to that child window.
@@ -191,6 +195,8 @@ def nap_keys(t, mode):
 
 
 STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
+                'cellar': 632, 'cellar-back': 980, 'line': 932,
+                'carton': 388, 'spring': 626, 'van': 918, 'mousehole': 1122,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
                 'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
@@ -198,6 +204,39 @@ STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flower
 
 
 def street_keys(t, mode):
+    if mode == 'carton':
+        return route_keys(t) if t < 310 else int(310 <= t < 314)
+    if mode == 'spring':
+        if t < 553:
+            return route_keys(t)
+        return 5 if 574 <= t < 579 else 4 if 579 <= t < 599 else 0
+    if mode == 'van':
+        if t < 850:
+            return route_keys(t)
+        return 9 if t < 854 else 8 if t < 877 else 0
+    if mode == 'mousehole':
+        return route_keys(t) if t < 950 else 0
+    if mode == 'line':
+        if t < 576:
+            return route_keys(t)
+        if t < 695:
+            return 8 | (16 if t % 10 < 4 else 0)
+        if 710 <= t < 857:
+            return 1
+        return 8 if 862 <= t < 912 else 0
+    if mode in ('cellar', 'cellar-back'):
+        # Walk off the first roof and settle at X=1042. Release right
+        # and fire completely before tapping down in front of the hatch.
+        if t < 576:
+            return route_keys(t)
+        if t < 613 or mode == 'cellar':
+            return 2 if 596 <= t < 603 else 0
+        t -= 613
+        if t < 125:
+            return 8 | int(any(start <= t < start+4 for start in (16,53,92)))
+        if 145 <= t < 270:
+            return 4
+        return 2 if 280 <= t < 287 else 0
     if mode == 'pigeons':
         return route_keys(t) if t < 206 else 0
     if mode == 'miss':
@@ -542,6 +581,10 @@ def check_loads(ram, labels, mode):
         expected += startup
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
+    if mode == 'cellar':
+        banner = b'CATWALK65 4D11'
+        start = labels['ld_msg_ready']
+        assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
 
@@ -782,6 +825,19 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         assert image.crop((80, line, 719, line+1)).tobytes() == image.crop(
             (80, line+1, 719, line+2)).tobytes(), ('Single raster in HUD', y)
 
+    if mode == 'cellar':
+        # The room uses an opaque 40x24 screen. Compare every visible
+        # background pixel except the 32x24 RRB pose checked above.
+        for y in range(8, 200):
+            for x in range(320):
+                if ax <= x < ax+32 and ay <= y < ay+24:
+                    continue
+                word, = struct.unpack_from('<H', ram, STREET+(y//8)*STRIDE+2*(x//8))
+                ink = ram[64*word+(y % 8)*8+x % 8]
+                assert matches(x, y, ink), ('Cellar pixel', x, y, ink)
+        print('Cellar pixels, Ami and HUD match')
+        return
+
     # The screenshot and RAM read are asynchronous. Identify a whole
     # warning pose, allowing a different wobble step for the screenshot.
     pot_pixels = {}
@@ -923,6 +979,14 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
                 step = 3+ram[labels['rewardDir']]+fine
             else:
                 step = 0
+        elif site('Rate') == 129:
+            step = ram[labels['cartonFrame']+site('Delay')]
+            assert step < 4
+        elif site('Rate') == 130:
+            remaining = ram[labels['lidTicks']+site('Delay')]
+            if not remaining:
+                continue
+            step = (0, 1, 1, 2, 2, 3, 3, 3, 3, 2, 1)[remaining]
         elif not site('Rate'):
             elapsed = ram[labels['birdTime']+site('Mask')]
             step = max(0, elapsed+(delta if elapsed else 0)-site('Delay'))//4
@@ -998,6 +1062,22 @@ def projected_objects(ram, labels, camera, top, data):
                 # The transparent top row consumes no FCM words.
                 stamp(x, y-24, 4, 4, 0x1c0 + 12*(i % 4), skip=1)
     return cells
+
+
+def check_cellar(ram, files):
+    """Reconstruct the room at entry from the final bytes of LOOT."""
+    data = files['LOOT'][164*64:]
+    assert len(data) == 288*64+24*80
+    assert ram[0x40000:0x40000+288*64] == data[:288*64], 'Cellar atlas differs from disk'
+    rows = bytearray(data[288*64:])
+    for col, row in ((13, 15), (24, 9), (34, 4)):
+        offset = 80*(row-1)+2*col
+        assert struct.unpack_from('<HH', rows, offset) == (0x1000, 0x1000)
+        struct.pack_into('<HH', rows, offset, 0x111e, 0x111f)
+    for row in range(1, 25):
+        start = STREET+row*STRIDE
+        assert ram[start:start+80] == rows[(row-1)*80:row*80], ('Cellar row', row)
+    print('Cellar atlas, 960 cells and all three golden fish match disk')
 
 
 def check_cache(ram, files, labels, camera, top):
@@ -1195,8 +1275,13 @@ def main():
           'room', get('room'), 'centre', centre, 'pan', get('pan'), 'hp', get('hp'),
           'lives', get('lives'), 'face', get('face'), 'keys', get('keys'), 'grounded', get('grounded'))
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
-    check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
-                    get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
+    assert get('inCellar') == int(args.mode == 'cellar'), 'Unexpected room'
+    if args.mode == 'cellar':
+        assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 28, GROUND)
+        assert feet == GROUND and get('grounded')
+    else:
+        check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
+                        get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
     assert get('pan') in (0, 1, 255)
     expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 2, 'score-finish': 2, 'loss': 3,
                       'retry': 4, 'timeout': 4, 'nap-retry': 4}.get(args.mode, 1)
@@ -1220,7 +1305,7 @@ def main():
     gfx = files['L1GFX']
     assert ram[0x58000:0x59000] == gfx[:64*64]
     assert ram[0x55a00:0x58000] == files['LOOT'][:PICKUP_BYTES]
-    assert ram[0x5fd00:0x60000] == files['LOOT'][PICKUP_BYTES:]
+    assert ram[0x5fd00:0x60000] == files['LOOT'][PICKUP_BYTES:164*64]
     check_pickups(ram, labels, args.mode)
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
     for addr in (SCREEN, HUD_WRAP):
@@ -1237,8 +1322,11 @@ def main():
         assert ram[64*tail:64*(tail+1)] == bytes([1])*64
     mask = (0xff << (top % 8)) & 0xff
     assert word('maskData') == (0x98 | mask << 8), 'Wrong HUD mask'
-    check_layers(ram, files['L1BACK'], camera, top)
-    check_cache(ram, files, labels, camera, top)
+    if args.mode == 'cellar':
+        check_cellar(ram, files)
+    else:
+        check_layers(ram, files['L1BACK'], camera, top)
+        check_cache(ram, files, labels, camera, top)
     if args.mode == 'play':
         assert world_x > 0 and word('feet') < GROUND and not get('grounded'), 'Jump not captured'
         assert camera == 0 and top == BOTTOM, 'Street jump moved the camera'
@@ -1399,6 +1487,21 @@ def main():
             assert not get('covered') and not get('rewardPhase')
             assert feet == (496 if args.mode == 'biscuit' else 448)
             assert ram[labels['got']+10] == int(args.mode == 'biscuit')
+        elif args.mode == 'carton':
+            assert get('cartonFrame') == 3 and feet == 696 and 604 <= world_x < 636
+        elif args.mode == 'spring':
+            assert feet == 584 and 900 <= world_x+12 < 976 and not get('lidTicks')
+        elif args.mode == 'van':
+            assert feet == 696 and 1600 <= world_x+12 < 1696
+        elif args.mode == 'mousehole':
+            assert 0x80 <= ram[labels['ratHi']+7] < 0xff and feet == GROUND
+        elif args.mode == 'line':
+            assert 1320 <= world_x <= 1340 and feet == 464 and not get('climbing')
+        elif args.mode == 'cellar-back':
+            assert abs(world_x-1042) <= 8 and feet == GROUND
+            assert ram[labels['goldTaken']:labels['goldTaken']+3] == bytes([1,1,1])
+        elif args.mode == 'cellar':
+            assert get('grounded') and not any(ram[labels['goldTaken']+i] for i in range(3))
         elif args.mode == 'knot':
             assert feet == 640 and not get('escapeStep')
         else:
@@ -1427,7 +1530,10 @@ def main():
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
     check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames)
-    print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
+    if args.mode == 'cellar':
+        print('Xemu OK: cellar entrance, room, fish, HUD, Ami, camera and input')
+    else:
+        print('Xemu OK: parallax, collision map, cache slots, pinned glyphs, poses, screen, camera and input')
 
 
 if __name__ == '__main__':

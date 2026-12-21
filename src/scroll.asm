@@ -53,6 +53,10 @@ preparePage:
  lda byteX
  and #$fe
  sta byteX
+ lda inCellar
+ beq !+
+ rts
+!:
  lda byteX
  cmp cached
  bne !update+

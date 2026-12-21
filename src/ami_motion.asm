@@ -42,6 +42,18 @@ updateStride:
  and #31
  jmp !advance+
 !normal:
+ // Balance advances one pixel per tick. Keep the standing walk
+ // tied to distance, including when reversing on an odd pixel.
+ ldx stepSize
+ cpx #1
+ bne !stride+
+ lda worldX
+ and #1
+ beq !even+
+ rts
+!even:
+ lda strideTick
+!stride:
  and #15
 !advance:
  clc

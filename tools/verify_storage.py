@@ -24,13 +24,14 @@ def capacity(files, shared):
     """Add copies until the next complete set no longer fits."""
     entries = [('CATWALK', files['CATWALK'], d81.PRG)]
     entries.extend((name, files[name], d81.SEQ) for name in shared)
+    image = d81.build_disk(entries)
     for count in range(1, 100):
         batch = [(f'{count:02d}-{name}', files[name], d81.SEQ)
                  for name in files if name != 'CATWALK' and name not in shared]
         try:
             candidate = d81.build_disk(entries+batch)
         except ValueError as exc:
-            if str(exc) != 'disk full or empty file' or count == 1:
+            if str(exc) != 'disk full or empty file' or not all(data for _, data, _ in batch):
                 raise
             break
         entries.extend(batch)
@@ -66,7 +67,7 @@ def compare_4b1(previous, name, raw, records):
     assert pos == len(payload)
     banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
     assert old[0][:4096] == banks[0][:4096]
-    assert old[6] == raw['L1BACK'] and old[7][-768:] == raw['LOOT'][-768:]
+    assert old[6] == raw['L1BACK'] and old[7][-768:] == raw['LOOT'][152*64:164*64]
     before = list(street_tiles(old[:3], old[3]+old[4]))
     joined = b''.join(raw[k] for k in ('L1MAP','L1LOW','L1E','L1SE'))
     start = 1024 if name == 'LEVEL2' else 0
@@ -129,6 +130,7 @@ def verify():
                                  ('Bundled WZ', {'CORE': bundled['CORE'],
                                                  name: bundled[name]}, ('CORE',))):
         copies, unused = capacity({'CATWALK': prg, **files}, shared)
+        assert copies or label == 'Raw'
         print(f'  {label}: {copies} copies, {unused} blocks left')
 
     common = streets[0] & streets[1]

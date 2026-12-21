@@ -104,7 +104,7 @@ def verify():
     assert puddles == [base+x for base in (0, 2048) for x in (320, 528, 1344, 1856)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
     landings = {(96, 192, 496), (112, 176, 448), (808, 888, 472), (2856, 2936, 336), (648, 784, 640)}
-    assert len(ledges) == 70 and landings.issubset(ledges)
+    assert len(ledges) == 76 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 336
 
     # One-way support depends on the centre, even when both paws span

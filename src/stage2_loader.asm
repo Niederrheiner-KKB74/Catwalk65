@@ -400,7 +400,7 @@ ld_sum:       .word 0
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (ACTOR_BASE+CW_LEN_ACTORS > SCREEN) { .error "Actors overlap screen" }
 .if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || ICONS-BACKDROP != $5500) { .error "Backdrop outside free bank 5 area" }
-.if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
+.if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES+CELLAR_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
 .if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
 .if (ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
 ld_table:
@@ -439,7 +439,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4D10 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4D11 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

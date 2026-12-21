@@ -1,4 +1,4 @@
-"""Stage 4d10 CWLV v4. The loader owns all DMA destinations.
+"""Stage 4d11 CWLV v5. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -20,8 +20,9 @@ LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
 WIDTH, HEIGHT, SECTION = 8192, 768, 512
 ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
 BAND_BYTES = MAP_COLS * (MAP_ROWS // 4) * 2
-COLLISION_BYTES = 42*32 + 384
-LOOT_BYTES = 164*64
+COLLISION_BYTES = 44*32 + 384
+CELLAR_BYTES = 288*64 + 24*40*2
+LOOT_BYTES = 164*64 + CELLAR_BYTES
 PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
 # Low and high bytes occupy separate arrays, as indexed by the CPU.
@@ -71,7 +72,7 @@ def join_street(gen):
     for side,i in order:
         offset, size = (2*i,2) if i < 10 else (20+4*(i-10),4)
         cells.extend(loot[side][offset*64:(offset+size)*64])
-    (gen/'street_loot.bin').write_bytes(cells + loot[0][72*64:])
+    (gen/'street_loot.bin').write_bytes(cells + loot[0][72*64:] + (gen/'cellar.bin').read_bytes())
     fields = []
     for field,(a,b) in enumerate(zip(*districts)):
         # X high bytes for vines, pickups, spawn, left and right limits.
@@ -95,7 +96,7 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 4, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
+    return PREFIX.pack(b'CWLV', 5, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
                        ROOMS, 32, 46, 1)
 
 
@@ -223,7 +224,7 @@ def _validate_members(raw):
                 row, col = divmod(i, MAP_COLS)
                 raise ValueError(f'{name}: invalid FCM word ${word:04x} at ({col}, {row})')
     col = raw['L1COL']
-    if len(col) != COLLISION_BYTES or set(col[-384:]) != set(range(42)):
+    if len(col) != COLLISION_BYTES or set(col[-384:]) != set(range(44)):
         raise ValueError('Invalid L1COL strip directory or collision buffer size')
     back = raw['L1BACK']
     # The 27 row-directory pages precede pairs of FCM glyphs. Bank 5
@@ -238,7 +239,10 @@ def _validate_members(raw):
             if not first < word < end:
                 raise ValueError(f'Invalid backdrop glyph pair in row {row}')
     if len(raw['LOOT']) != LOOT_BYTES:
-        raise ValueError('Invalid pickup and icon bank size')
+        raise ValueError('Invalid pickup, icon and cellar bank size')
+    for (word,) in struct.iter_unpack('<H', raw['LOOT'][-24*40*2:]):
+        if not 0x1000 <= word < 0x111e:
+            raise ValueError('Invalid cellar tile')
 
 
 def decode_level(level_id, payload, library):

@@ -8,6 +8,10 @@
 .const PAW_LINE = 108
 
 follow:
+ lda inCellar
+ beq !+
+ rts
+!:
  jsr followY
 followX:
  // A stop or a reversal releases the current tracking direction.

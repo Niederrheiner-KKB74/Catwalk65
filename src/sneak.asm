@@ -11,6 +11,8 @@ groundInput:
  clc
  adc #1
  sta stepSize
+ lda inCellar
+ bne !free+
  jsr climbStep
  bcc !free+
  lda #0
@@ -51,6 +53,7 @@ groundInput:
  sta stepSize
  bne !store+
 !stand:
+ jsr linePace
  lda #0
 !store:
  sta ducked

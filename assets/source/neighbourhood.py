@@ -109,10 +109,10 @@ def houses(world):
         for a in (1284, 1368):
             b(origin+a, 461, 5, 8, 1)
             b(origin+a+1, 462, 3, 3, 10)
-        for j in range(80):
-            # Keep the ends taut at the anchors, including the pigeon perch.
-            sag = max(0, (j-6)*(74-j))//360
-            b(origin+1288+j, 464+sag, 1, 1, 1)
+        # Tensioned wire. Its top follows the collision row along
+        # the entire crossing, including the pigeon perch.
+        b(origin+1288, 464, 80, 1, 1)
+        b(origin+1288, 465, 80, 1, 10)
 
 
 def bench(d, x):
