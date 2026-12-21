@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d14 hardware test](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)
+**[Stage 4d14 stable](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)
 
 **[Stage 4d13 stable](releases/stage4d13)** | [CATWALK65.D81](releases/stage4d13/CATWALK65.D81) | [Follow Toffi and dodge the EIS crow](docs/stage4d13.md)
 

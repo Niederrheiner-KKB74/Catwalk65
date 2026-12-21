@@ -1,8 +1,8 @@
 # Stage 4d14 - Wall jumps with Toffi
 
-[PAL test disk](../releases/stage4d14/CATWALK65.D81) | [Build and controls](../releases/stage4d14/README.md) | [Memory map](memory_map.md)
+[Stable PAL disk](../releases/stage4d14/CATWALK65.D81) | [Build and controls](../releases/stage4d14/README.md) | [Memory map](memory_map.md)
 
-Physical MEGA65 test pending. Stage 4d13 remains the approved baseline.
+Confirmed on a physical MEGA65 at `64136888c9415766fbf1b20f34a715ee48959a40`.
 
 ## Follow the paws
 

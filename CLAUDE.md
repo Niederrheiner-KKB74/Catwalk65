@@ -1,6 +1,6 @@
-# Stage 4d14 hardware test
+# Stage 4d14 stable
 
-Stage 4d13 is the hardware baseline. See docs/stage4d14.md. Keep the
+Stage 4d14 is confirmed on a physical MEGA65. See docs/stage4d14.md. Keep the
 21 guide poses followed by 224 five-byte records in the same DMA bank.
 Do not place any more code at $6700 or above. Test --toffi, --guide
 and --perches separately with verify.py. Run verify_camera.py,
