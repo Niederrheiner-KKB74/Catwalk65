@@ -1,8 +1,10 @@
 # Stage 4d11 - New ways across the street
 
-[PAL test disk](../releases/stage4d11/CATWALK65.D81) | [Build and controls](../releases/stage4d11/README.md) | [Memory map](memory_map.md)
+Confirmed on a physical MEGA65 on 2026-12-21 at `d792ee09982baeb65b091b6b3b5923386d0cab52`.
 
-Stage 4d10 remains the hardware-confirmed baseline. Mount the complete
+[Stable PAL disk](../releases/stage4d11/CATWALK65.D81) | [Build and controls](../releases/stage4d11/README.md) | [Memory map](memory_map.md)
+
+Mount the complete
 4d11 image in drive 8. The program, CORE and CWLV v5 LEVEL1 go together.
 The original route, midpoint basket and five-minute limit still apply.
 

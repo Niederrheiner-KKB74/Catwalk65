@@ -1,6 +1,6 @@
-# Stage 4d11 hardware test
+# Stage 4d11 stable
 
-Stage 4d10 is the hardware baseline. See docs/stage4d11.md. Keep the
+Stage 4d11 is confirmed on a physical MEGA65. See docs/stage4d11.md. Keep the
 first 24 scene slots for pots. Keep the carton and lid frame numbers
 in sync with src/street_play.asm. Poses 31 to 65 use 384 bytes each.
 Their unused tails now hold scene tiles. The cellar temporarily owns
