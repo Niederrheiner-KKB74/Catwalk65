@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4d11 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d12 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
@@ -36,7 +36,7 @@ GROUND = HEIGHT-24
 GOAL = WIDTH-48
 SECTION = 512
 CACHE_COLS = 41
-PICKUP_WORDS = (0x1568, 0x1590, 0x15b8)  # First fish, biscuit and yarn
+PICKUP_WORDS = (0x1568, 0x1590, 0x15b8)  # First fish, biscuit and coils
 PICKUP_BYTES = 152*64
 STRIDE = 192
 SCREEN = 0x8500
@@ -74,7 +74,7 @@ NAP_ROUTES = {'nap': TO_BASKET+70, 'exit-nap': TO_BASKET+70,
               'short-nap': TO_BASKET+50, 'wake': TO_BASKET+115}
 RERUN = ('rerun',)
 TITLES = ('title', 'loss-title', *RERUN)
-FOE_ROUTES = {'stun-crow': 266, 'stun-dog': 373, 'return-crow': 414, 'return-dog': 495}
+FOE_ROUTES = {'stun-crow': 316, 'stun-dog': 373, 'return-crow': 438, 'return-dog': 495}
 
 
 def copy_sd(src, dst):
@@ -139,13 +139,15 @@ def exit_game(hwnd, rerun):
 
 
 def crow_keys(t, hold):
-    # Clear the rat and jump the puddle. Release fire before landing.
-    if t < 152:
-        return awning_keys(t, hold)
-    if t < 184:
+    # Clear the works barrier on the upper route, stop on the awning
+    # and drop to the pavement before ducking under the incoming bird.
+    if t < 163:
+        return route_keys(t)
+    if t < 187:
         return 8
-    # Duck during the warning, sneak a few steps and wait for the return.
-    return 10 if t < 198 else 2
+    if t < 193:
+        return 0
+    return 2 | (16 if 195 <= t < 195+hold else 0)
 
 
 def collect_keys(t, hold, stop=156):
@@ -155,7 +157,7 @@ def collect_keys(t, hold, stop=156):
 
 
 def respawn_keys(t, hold):
-    # Take the two low fish and the yarn, then wait in the next puddle.
+    # Take the two low fish and the coils, then wait in the next puddle.
     if t < 156:
         return collect_keys(t, hold)
     if t < 416:
@@ -177,8 +179,15 @@ def heal_keys(t, hold):
 def foe_keys(t, mode):
     # Stop clear of the dazed actor to inspect the whole halo. The
     # longer companion routes also wait for the return home.
-    stop = 247 if mode.endswith('crow') else 353
-    return awning_keys(t, hold=4) if t < stop else 0
+    if mode.endswith('crow'):
+        if t < 217:
+            return crow_keys(t,4)
+        if t < 221 or 226 <= t < 230:
+            return 16
+        if 239 <= t < 299:
+            return 8 | int(t < 243)
+        return 0
+    return awning_keys(t, hold=4) if t < 353 else 0
 
 
 def nap_keys(t, mode):
@@ -225,17 +234,20 @@ def street_keys(t, mode):
             return 1
         return 8 if 862 <= t < 912 else 0
     if mode in ('cellar', 'cellar-back'):
-        # Walk off the first roof and settle at X=1042. Release right
+        # Walk off the first roof and settle at X=1046. Release right
         # and fire completely before tapping down in front of the hatch.
-        if t < 576:
+        if t < 578:
             return route_keys(t)
         if t < 613 or mode == 'cellar':
             return 2 if 596 <= t < 603 else 0
         t -= 613
-        if t < 125:
-            return 8 | int(any(start <= t < start+4 for start in (16,53,92)))
-        if 145 <= t < 270:
+        # Step down all three shelves and jump back to the high window.
+        if t < 105:
             return 4
+        if 115 <= t < 118:
+            return 2  # A press on the floor cannot leave the room.
+        if 123 <= t < 228:
+            return 8 | int(any(start <= t < start+4 for start in (124,159,201)))
         return 2 if 280 <= t < 287 else 0
     if mode == 'pigeons':
         return route_keys(t) if t < 206 else 0
@@ -376,7 +388,7 @@ def play(hwnd, mode):
         'trellis-top': (trellis_keys, False, 245),
         'quiet': (dog_keys, True, 482),
         'alarm': (dog_keys, False, 425),
-        'duck-crow': (crow_keys, 4, 275),
+        'duck-crow': (crow_keys, 4, 304),
         'collect': (collect_keys, 5, 180),
         'injured': (lambda t, _: 8 if t < 96 else 0, None, 144),
         'heal': (heal_keys, 5, 295),
@@ -582,7 +594,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     if mode == 'cellar':
-        banner = b'CATWALK65 4D11'
+        banner = b'CATWALK65 4D12'
         start = labels['ld_msg_ready']
         assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
@@ -650,7 +662,7 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
     return x, y - top % 8, pose
 
 
-def check_ami_pixels(image, colors, frames, ami, blinking, foes):
+def check_ami_pixels(image, colors, frames, ami, blinking, files):
     # A screenshot can predate the final RAM dump. Match the silhouette
     # and every coloured pixel against a single complete pose, even in
     # motion. Find Ami by her unique colours, then check the shared
@@ -658,7 +670,13 @@ def check_ami_pixels(image, colors, frames, ami, blinking, foes):
     palette = [(r & 254, g, b) for r, g, b in colors]
     ink = {color: i for i, color in enumerate(palette) if i >= 32}
     assert len(ink) == 16 and set(ink).isdisjoint(palette[:32])
-    shared = set(foes) & set(ink.values())
+    # Only actual glyphs can share an ink. Counting scene commands
+    # or cellar map words as pixels hid most of the fur palette once
+    # the fish started using Ami's brilliant whites and blues.
+    foes, loot = files['FOES'], files['LOOT']
+    art = foes[:71*512] + foes[71*512+167*64:] + loot[:452*64] + loot[0x7880:]
+    shared = set(art) & set(ink.values())
+    assert len(ink)-len(shared) >= 8
     pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
               if (c := image.getpixel((80+2*x, 88+2*y))) in ink and ink[c] not in shared]
     if blinking and not pixels:
@@ -682,7 +700,7 @@ def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
     # These routes end with the camera still and no overlap with Ami.
     # In each case the actor is aligned to the foreground tile grid.
     if mode in ('settle', 'duck-crow'):
-        slot, kind, x, feet, poses = 1, 2, 416, 696, (16, 22)
+        slot, kind, x, feet, poses = 1, 2, 416, 640, (16, 22)
     else:
         slot, kind, x, feet, poses = 2, 1, 632, GROUND, (8, 9)
 
@@ -696,7 +714,7 @@ def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
         assert 84 <= field('foePhase') <= 115, ('Missed the return', field('foePhase'))
         assert field('dir') == 1
         poses = (16,)
-        print('Crow back on the balcony at phase', field('foePhase'))
+        print('Crow back on the awning at phase', field('foePhase'))
     else:
         assert field('foePhase') == 0, 'Expected a resting enemy'
     assert field('rats') + 256*field('ratHi') == x and field('ratY') + 256*field('ratYHi') == feet
@@ -735,7 +753,7 @@ def check_stun(mode, ram, labels, frames, camera, top, matches):
     # The route stops well past the actor. Check position, pose, orientation
     # and the full set of coloured pixels, including the moving stars.
     crow = mode.endswith('crow')
-    slot, home_x, home_y = (1, 416, 696) if crow else (2, 632, GROUND)
+    slot, home_x, home_y = (1, 416, 640) if crow else (2, 632, GROUND)
 
     def field(name):
         return ram[labels[name]+slot]
@@ -772,7 +790,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     palette = Path('gen/palette.bin').read_bytes()
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
-    shown = check_ami_pixels(image, colors, frames, ami, blinking, files['FOES'])
+    shown = check_ami_pixels(image, colors, frames, ami, blinking, files)
     if mode in ('duck', 'sneak', 'duck-crow', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
@@ -1064,16 +1082,16 @@ def projected_objects(ram, labels, camera, top, data):
     return cells
 
 
-def check_cellar(ram, files):
+def check_cellar(ram, files, phase):
     """Reconstruct the room at entry from the final bytes of LOOT."""
-    data = files['LOOT'][164*64:]
+    data = files['LOOT'][164*64:0x7880]
     assert len(data) == 288*64+24*80
     assert ram[0x40000:0x40000+288*64] == data[:288*64], 'Cellar atlas differs from disk'
     rows = bytearray(data[288*64:])
-    for col, row in ((13, 15), (24, 9), (34, 4)):
+    for col, row in ((13, 15), (24, 9), (8, 21)):
         offset = 80*(row-1)+2*col
         assert struct.unpack_from('<HH', rows, offset) == (0x1000, 0x1000)
-        struct.pack_into('<HH', rows, offset, 0x111e, 0x111f)
+        struct.pack_into('<HH', rows, offset, 0x1118+2*phase, 0x1119+2*phase)
     for row in range(1, 25):
         start = STREET+row*STRIDE
         assert ram[start:start+80] == rows[(row-1)*80:row*80], ('Cellar row', row)
@@ -1143,10 +1161,12 @@ def check_pickups(ram, labels, mode):
 
     flags = ram[labels['got']:labels['got']+46]
     assert set(flags) <= {0, 1}, ('Invalid pickup flags', flags)
-    counts = tuple(get(n) for n in ('score', 'treats', 'yarn'))
+    counts = tuple(get(n) for n in ('score', 'treats', 'coils'))
     assert counts == (sum(flags[:20]), sum(flags[20:30]), sum(flags[30:])), (counts, flags)
-    if mode in (*TITLES, 'restart', 'injured', 'timeout', 'start', *FOE_ROUTES):
+    if mode in (*TITLES, 'restart', 'injured', 'timeout', 'start', 'stun-dog', 'return-dog'):
         assert counts == (0, 0, 0)
+    if mode in ('duck-crow', 'stun-crow', 'return-crow'):
+        assert counts == (2, 0, 0)
     if mode == 'respawn':
         assert counts == (2, 0, 1) and flags[0] and flags[8] and flags[30]
     if mode == 'heal':
@@ -1156,13 +1176,13 @@ def check_pickups(ram, labels, mode):
     saved = mode in ('nap', 'wake', 'nap-retry', 'checkpoint', 'nap-collect')
     assert get('rested') == saved, ('Unexpected midpoint save', get('rested'))
 
-    fish, treats, yarn = counts
+    fish, treats, coils = counts
     points, = struct.unpack_from('<H', ram, labels['points'])
     pushed = sum(v == 2 for v in ram[labels['spent']:labels['spent']+16])
     pushed += ram[labels['covered']:labels['covered']+24].count(0)
     if get('rewardPhase') and ram[labels['covered']+get('rewardIndex')]:
         pushed += 1
-    bonus = points - 10*pushed - (100*fish + 300*treats + 200*yarn)
+    bonus = points - 10*pushed - (100*fish + 300*treats + 200*coils)
     assert 0 <= bonus <= 1600 and bonus % 50 == 0, (points, bonus)
     if mode in ('collect', 'respawn', 'heal', 'retry', 'loss', 'injured', *TITLES,
                 'restart', 'timeout', 'play', 'start'):
@@ -1170,9 +1190,9 @@ def check_pickups(ram, labels, mode):
     if mode in FOE_ROUTES:
         assert bonus == (50 if mode.endswith('crow') else 100), ('Stun score', bonus)
     if mode in ('nap', 'wake', 'short-nap'):
-        assert fish >= 7 and yarn >= 2
+        assert fish >= 7 and coils >= 2
     if mode in ('finish', 'score-finish'):
-        assert fish >= 10 and yarn >= 2
+        assert fish >= 10 and coils >= 2
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
     assert 0 <= remaining <= 300 and 0 <= get('subSecond') < GAME_HZ
     if mode in TITLES:
@@ -1224,7 +1244,7 @@ def check_pickups(ram, labels, mode):
         put(19, 'FEUER ZUM TITEL')
     words = struct.unpack_from('<40H', ram, SCREEN+2)
     assert words == tuple(expected), ('HUD and game state differ', words, expected)
-    print('Fish, biscuits and yarn', *counts, 'points', points, 'clock', clock)
+    print('Fish, biscuits and coils', *counts, 'points', points, 'clock', clock)
 
 
 def main():
@@ -1277,8 +1297,8 @@ def main():
     assert 0 <= world_x <= GOAL and get('room') == world_x//SECTION
     assert get('inCellar') == int(args.mode == 'cellar'), 'Unexpected room'
     if args.mode == 'cellar':
-        assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 28, GROUND)
-        assert feet == GROUND and get('grounded')
+        assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 268, 608)
+        assert feet == 608 and get('grounded') and get('face') == 5
     else:
         check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
                         get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
@@ -1304,7 +1324,15 @@ def main():
     assert 0 <= camera <= RIGHT and 0 <= top <= BOTTOM
     gfx = files['L1GFX']
     assert ram[0x58000:0x59000] == gfx[:64*64]
-    assert ram[0x55a00:0x58000] == files['LOOT'][:PICKUP_BYTES]
+    phases = ram[labels['lootPhase']:labels['lootPhase']+46]
+    starts = (0, 0x7880, 0x9c80, 0xc080)
+    for slot, phase in enumerate(phases):
+        pos = slot*128 if slot < 20 else (slot-10)*256
+        length = 128 if slot < 20 else 256
+        src = starts[phase]+pos
+        dest = 0x55a00+pos
+        assert ram[dest:dest+length] == files['LOOT'][src:src+length], (slot, phase)
+    assert ram[0x57e00:0x58000] == files['LOOT'][144*64:PICKUP_BYTES]
     assert ram[0x5fd00:0x60000] == files['LOOT'][PICKUP_BYTES:164*64]
     check_pickups(ram, labels, args.mode)
     assert ram[64*BLANK:64*(BLANK+1)] == bytes(64)
@@ -1323,7 +1351,7 @@ def main():
     mask = (0xff << (top % 8)) & 0xff
     assert word('maskData') == (0x98 | mask << 8), 'Wrong HUD mask'
     if args.mode == 'cellar':
-        check_cellar(ram, files)
+        check_cellar(ram, files, get('timer')//8 % 4)
     else:
         check_layers(ram, files['L1BACK'], camera, top)
         check_cache(ram, files, labels, camera, top)
@@ -1386,7 +1414,7 @@ def main():
         assert 0 < get('hurt') < 64
         assert not digital and not any(get(k) for k in ('attack', 'pan', 'climbing', 'resumeDisplay'))
     if args.mode == 'duck-crow':
-        assert digital == 2 and world_x == word('prevX') and abs(world_x-382) <= 6
+        assert digital == 2 and world_x == word('prevX') and abs(world_x-374) <= 6
         assert get('grounded') and get('hp') > 0 and word('feet') == GROUND
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode in ('quiet', 'alarm'):
@@ -1498,7 +1526,7 @@ def main():
         elif args.mode == 'line':
             assert 1320 <= world_x <= 1340 and feet == 464 and not get('climbing')
         elif args.mode == 'cellar-back':
-            assert abs(world_x-1042) <= 8 and feet == GROUND
+            assert abs(world_x-1046) <= 8 and feet == GROUND
             assert ram[labels['goldTaken']:labels['goldTaken']+3] == bytes([1,1,1])
         elif args.mode == 'cellar':
             assert get('grounded') and not any(ram[labels['goldTaken']+i] for i in range(3))

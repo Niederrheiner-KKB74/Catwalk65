@@ -6,36 +6,46 @@ from PIL import Image
 from facades import Painter
 
 
-def draw_window(world, x, y=712):
-    """An open cellar hatch at street level. The same paw marks the way out."""
-    d = Painter(world)
+def draw_window(world, x, y=727):
+    """A low vent set into one existing panel beneath the cafe window."""
+    b = Painter(world).box
+    # Keep the timber border, cornice and sill of the neighbouring panels.
+    b(x+10, y, 41, 11, 13)
+    b(x+16, y, 28, 11, 1)
+    b(x+16, y, 28, 1, 12)
+    b(x+17, y+1, 26, 1, 13)
+    for u in (x+16, x+39):
+        b(u, y+1, 5, 10, 12)
+        for v in range(y+2, y+10, 3):
+            b(u+1, v, 3, 1, 28)
+    # A shaft of warm light through the partly open shutters.
+    b(x+21, y+9, 18, 2, 24)
+    b(x+23, y+9, 14, 1, 25)
+    b(x+24, y+8, 8, 1, 26)
+    b(x+25, y+7, 3, 1, 25)
+
+
+def inside_window(d):
+    """The interior faces the pavement. Cool light picks out the threshold."""
     b = d.box
-    b(x, y, 48, 32, 1)
-    b(x, y, 48, 2, 10)
-    b(x, y+2, 48, 3, 11)
-    b(x+3, y+5, 42, 23, 24)
-    b(x+5, y+5, 38, 22, 8)
-    b(x+5, y+9, 38, 18, 7)
-    for dx in (1, 39):
-        b(x+dx, y+5, 8, 24, 1)
-        b(x+dx+1, y+6, 6, 21, 17)
-        for v in range(y+7, y+27, 4):
-            b(x+dx+1, v, 6, 2, 18)
-        b(x+dx+2, y+23, 4, 2, 23)
-    b(x+3, y+28, 42, 3, 11)
-    b(x+3, y+28, 42, 1, 9)
-    b(x+9, y+23, 30, 5, 25)
-    b(x+11, y+6, 26, 19, 26)
-    b(x+12, y+6, 24, 18, 13)
-    for dx in (10, 36):
-        b(x+dx, y+6, 2, 15, 9)
-    # Paw and a bright down arrow.
-    for u, v in ((15, y+13), (17, y+10), (21, y+10), (23, y+13)):
-        b(x+u, v, 2, 3, 7)
-    d.ellipse((x+17, y+15, x+22, y+19), 8)
-    b(x+29, y+9, 3, 7, 23)
-    for j in range(5):
-        b(x+26+j, y+15+j, 9-2*j, 1, 9)
+    b(262, 8, 36, 24, 1)
+    b(263, 9, 34, 23, 24)
+    b(265, 11, 30, 21, 1)
+    b(266, 12, 28, 19, 16)
+    # A sliver of pavement and a strip of sky through the recess.
+    b(266, 12, 28, 6, 17)
+    b(266, 17, 28, 2, 18)
+    b(266, 19, 28, 1, 10)
+    b(266, 20, 28, 2, 11)
+    b(280, 20, 1, 2, 12)
+    b(266, 28, 28, 3, 17)
+    for u in (256, 296):
+        b(u, 10, 8, 22, 1)
+        b(u+1, 11, 6, 20, 12)
+        for v in range(12, 30, 4):
+            b(u+1, v, 6, 2, 28)
+        b(u+2, 26, 4, 2, 26)
+    b(264, 31, 32, 1, 10)
 
 
 def alcove(d, x):
@@ -195,7 +205,7 @@ def bakery_sign(d, x, y):
         b(u, v, 2, 2, 25)
 
 
-def fish():
+def fish(phase=0):
     """Two golden reward cells. The dark slot underneath uses glyph zero."""
     im = Image.new('L', (16, 8), 1)
     d = Painter(im)
@@ -206,8 +216,12 @@ def fish():
     d.line((6, 1, 12, 1), 8)
     d.line((7, 4, 9, 3), 22)
     d.box(12, 2, 2, 2, 1)
-    d.box(7, 0, 1, 3, 9)
-    d.box(6, 1, 3, 1, 9)
+    tail = (0, 1, 2, 1)[phase]
+    if tail:
+        im.paste(im.crop((0, 0, 4-tail, 8)), (tail, 0))
+        d.box(0, 0, tail, 8, 1)
+    d.box(7+phase, 0, 1, 3, 42)
+    d.box(6+phase, 1, 3, 1, 42)
     return im
 
 
@@ -240,7 +254,7 @@ def room():
             d.line((x, v, x+w, v+4), 17, 3)
             d.line((x-1, v, x-w, v+3), 18)
         b(x-3, y-1, 7, 2, 25)
-    draw_window(im, 16, 136)
+    inside_window(d)
     for x in range(0, 320, 32):
         for y in range(168, 192, 8):
             b(x, y, 32, 8, 13)
@@ -253,7 +267,7 @@ def room():
             b(u+2, y, 5, 1, 25)
     for x, y, w in ((80, 120, 72), (168, 72, 72), (232, 32, 72)):
         shelf(d, x, y, w)
-    for x, y in ((104, 112), (192, 64), (272, 24)):
+    for x, y in ((104, 112), (192, 64), (64, 160)):
         b(x, y, 16, 8, 1)
     return im
 
@@ -268,7 +282,7 @@ def pack():
             glyph = im.crop((x, y, x+8, y+8)).tobytes()
             index = tiles.setdefault(glyph, len(tiles))
             out.extend(struct.pack('<H', 0x1000+index))
-    assert len(tiles) <= 286, len(tiles)
-    reward = fish()
-    cels = b''.join(reward.crop((x, 0, x+8, 8)).tobytes() for x in (0, 8))
-    return b''.join(tiles).ljust(286*64, b'\x00')+cels+out
+    assert len(tiles) <= 280, len(tiles)
+    cels = b''.join(fish(phase).crop((x, 0, x+8, 8)).tobytes()
+                    for phase in range(4) for x in (0, 8))
+    return b''.join(tiles).ljust(280*64, b'\x00')+cels+out

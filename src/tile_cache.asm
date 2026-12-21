@@ -35,6 +35,7 @@ initCache:
  lda #>WORLD
  sta projectDst+1
  CacheRun(fontJob)
+ jsr initLootFrames
  CacheRun(lootJob)
  CacheRun(iconJob)
  // Both copies of each projection row are identical. A row DMA can

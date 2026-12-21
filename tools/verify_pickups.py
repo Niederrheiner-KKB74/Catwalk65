@@ -7,7 +7,7 @@ from verify_loader import assets, install_level, symbols
 
 LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
 SECTION, GROUND, GOAL = 512, 744, 8144
-COUNTERS = ('score', 'treats', 'yarn')
+COUNTERS = ('score', 'treats', 'coils')
 PITCHES = (48, 60, 72)
 VALUES = (100, 300, 200)
 KINDS = (0,)*20 + (1,)*10 + (2,)*16
@@ -101,7 +101,7 @@ def verify(level, slots):
     # saturates at the largest five-digit score that fits in a word.
     points = s['points']
     for award, extra in (('awardPot', 10), ('awardFish', 100), ('awardBiscuit', 300),
-                         ('awardYarn', 200), ('awardFoe', 50)):
+                         ('awardCoil', 200), ('awardFoe', 50)):
         for total in (0, 255, 9999, 65534-extra, 65535-extra, 65536-extra, 65535):
             ram[points:points+2] = total.to_bytes(2, 'little')
             cpu.a, cpu.x, cpu.y = 63, 12, 57

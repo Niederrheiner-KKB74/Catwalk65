@@ -1,4 +1,4 @@
-"""Stage 4d11 CWLV v5. The loader owns all DMA destinations.
+"""Stage 4d12 CWLV v6. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -22,7 +22,8 @@ ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
 BAND_BYTES = MAP_COLS * (MAP_ROWS // 4) * 2
 COLLISION_BYTES = 44*32 + 384
 CELLAR_BYTES = 288*64 + 24*40*2
-LOOT_BYTES = 164*64 + CELLAR_BYTES
+MOTION_OFFSET = 164*64 + CELLAR_BYTES
+LOOT_BYTES = MOTION_OFFSET + 3*144*64
 PREFIX = struct.Struct('<4sBBBBHHBBBB')
 ENTRY = struct.Struct('<BHHH')
 # Low and high bytes occupy separate arrays, as indexed by the CPU.
@@ -72,7 +73,19 @@ def join_street(gen):
     for side,i in order:
         offset, size = (2*i,2) if i < 10 else (20+4*(i-10),4)
         cells.extend(loot[side][offset*64:(offset+size)*64])
-    (gen/'street_loot.bin').write_bytes(cells + loot[0][72*64:] + (gen/'cellar.bin').read_bytes())
+    cells.extend(loot[0][72*64:])
+    cells.extend((gen/'cellar.bin').read_bytes())
+    # Frame zero stays at offset zero. Alternate frames follow the room
+    # in the same slot order so each DMA needs only a bank-relative offset.
+    assert len(cells) == MOTION_OFFSET
+    motion = [(d/'loot_motion.bin').read_bytes() for d in folders]
+    for phase in range(3):
+        for side, i in order:
+            offset, size = (2*i,2) if i < 10 else (20+4*(i-10),4)
+            offset += phase*72
+            cells.extend(motion[side][offset*64:(offset+size)*64])
+    assert len(cells) == LOOT_BYTES < 65536
+    (gen/'street_loot.bin').write_bytes(cells)
     fields = []
     for field,(a,b) in enumerate(zip(*districts)):
         # X high bytes for vines, pickups, spawn, left and right limits.
@@ -96,7 +109,7 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 5, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
+    return PREFIX.pack(b'CWLV', 6, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
                        ROOMS, 32, 46, 1)
 
 
@@ -147,13 +160,15 @@ def validate_records(records, collision=None):
     for i, (x, lo, hi, y, home, kind) in enumerate(zip(starts, left, right, feet, homes, kinds)):
         base = (i//2)*SECTION
         # Rats step by two and turn on exact equality. Dog charges
-        # and crow flights use single-page coordinates in enemies.asm.
+        # and crow flights stay within one horizontal page. A roof
+        # aerial is scenery above a solid roof, never a new platform.
+        mast = kind == 2 and (x-base, y) in ((400, 424), (400, 288))
         if not (i*256 <= lo < x < hi < (i+1)*256 and hi <= base+SECTION-24
                 and (x | lo | hi) % 2 == 0
-                and 336 <= y <= 744 and y % 8 == 0 and y % 256 == home
-                and kind <= 2 and supported(x+12, y)
+                and (mast or 336 <= y <= 744) and y % 8 == 0 and y % 256 == home
+                and kind <= 2 and supported(x+12, y+48 if mast else y)
                 and (kind != 1 or (x-base, y) == (120, 744))
-                and (kind != 2 or (x-base, y) in ((416,696),(400,472),(400,336),(392,584)))):
+                and (kind != 2 or mast or (x-base, y) in ((416, 640), (432, 448)))):
             raise ValueError(f'Invalid enemy {i}')
 
 
@@ -240,8 +255,8 @@ def _validate_members(raw):
                 raise ValueError(f'Invalid backdrop glyph pair in row {row}')
     if len(raw['LOOT']) != LOOT_BYTES:
         raise ValueError('Invalid pickup, icon and cellar bank size')
-    for (word,) in struct.iter_unpack('<H', raw['LOOT'][-24*40*2:]):
-        if not 0x1000 <= word < 0x111e:
+    for (word,) in struct.iter_unpack('<H', raw['LOOT'][MOTION_OFFSET-24*40*2:MOTION_OFFSET]):
+        if not 0x1000 <= word < 0x1118:
             raise ValueError('Invalid cellar tile')
 
 

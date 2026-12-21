@@ -71,6 +71,12 @@ def check(level):
             colour(origin+(l+r)//2, roof-40, 9)
             for u in range(origin+r, start+width, 8):
                 support(u, roof, SOLID)
+            # The aerial carries a perched crow. Ami still walks on
+            # the roof below and can jump straight through its top.
+            for u in range(origin+912, origin+936):
+                colour(u, roof-48, 11)
+                support(u, roof-48, AIR)
+                support(u, roof, SOLID)
             neighbour, _, height, _ = HOUSES[i+1]
             assert neighbour == start+width and height > floors
             for v in range(GROUND-136*height, roof, 8):

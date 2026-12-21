@@ -1,3 +1,22 @@
+# Stage 4d12 - Animated rewards and elevated ambushes
+
+[Controls, examples and test plan](stage4d12.md). Give every pickup a
+recognisable silhouette throughout the cycle. Use the same positions and
+scoring for the plastic coils as for the former yarn. The timer selects
+one of four poses at 5 Hz. Restore exposed background pixels from the
+exact street beneath that item. Refresh only visible, uncollected slots
+on a phase change. All cellar fish share eight atlas cells.
+
+Align the street entrance with a single panel in the cafe plinth. The
+interior window meets the highest shelf. Enter and leave there, with the
+three rewards on the route down. Rat holes borrow the colours of the
+uprights where the patrols turn around.
+
+Give each crow a visible perch directly above the approach it guards.
+Use a 48, 104 or 136 pixel height difference. Keep the low point 18
+pixels above the attacked surface and return to the exact perch.
+Window birds hit beyond the sill drift back over it before landing.
+
 # Stage 4d11 - Alternative paths and a bonus room
 
 [Street interactions and controls](stage4d11.md). Retain the continuous

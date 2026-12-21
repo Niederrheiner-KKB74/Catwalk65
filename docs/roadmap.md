@@ -47,6 +47,7 @@ the two data files and the revised game rules.
 | [4d9](stage4d9.md) | One 8192-pixel street, more birds and ten points per pot. Earlier test |
 | [4d10](stage4d10.md) | Compact collision data and loader, 3,668 bytes available for code. Confirmed on hardware |
 | [4d11](stage4d11.md) | Cartons, spring lids, drainpipes, laundry lines, delivery vans, rat holes and a bonus cellar. Confirmed on hardware |
+| [4d12](stage4d12.md) | Animated fish, biscuits and toy coils, upper cellar window, smaller rat holes and higher crow perches. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

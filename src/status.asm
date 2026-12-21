@@ -52,7 +52,7 @@ stepClock:
 }
 awardFoe:     Award(50)
 awardFish:    Award(100)
-awardYarn:    Award(200)
+awardCoil:    Award(200)
 awardBiscuit: Award(300)
 
 awardPot:     Award(10)

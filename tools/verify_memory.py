@@ -66,15 +66,15 @@ def verify():
     assert pos == len(a)
     print('Archived 4d10 art, gameplay records and terrain match 4d9')
     check_directory(files, labels)
-    assert files['HEADER'][4] == 5
+    assert files['HEADER'][4] == 6
     assert labels['collisionIndex'] == 0x6700+44*32
     assert labels['levelHeader'] == 0x6700+len(files['L1COL']) == 0x6e00
     assert labels['levelHeader']+HEADER <= 0x7000
     assert labels['patrolData'] == 0x8500+29*192 == 0x9ac0
     assert labels['patrolData']+320 == 0x9c00
     assert 0x40000+288*64 < 0x54800
-    assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 < 65536
-    print('4d11 directory bounds, header, patrols and cellar layout OK')
+    assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
+    print('4d12 directory bounds, header, patrols and cellar layout OK')
     free = 0x6700 - (0x2001+len(files['CATWALK'])-2)
     assert free >= 0
     print(f'Contiguous program space {free} bytes')

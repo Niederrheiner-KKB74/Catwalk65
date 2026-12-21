@@ -130,7 +130,7 @@ collect:
  bne !tone+
 !other:
  cpx #(FISH_COUNT+BISCUIT_COUNT)
- bcs !yarn+
+ bcs !coils+
  inc treats
  jsr awardBiscuit
  // Still earn points at full energy. Never bank spare hearts.
@@ -141,9 +141,9 @@ collect:
 !full:
  lda #60
  bne !tone+
-!yarn:
- inc yarn
- jsr awardYarn
+!coils:
+ inc coils
+ jsr awardCoil
  lda #72
 !tone:
  jsr beep

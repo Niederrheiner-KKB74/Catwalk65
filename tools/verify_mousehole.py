@@ -1,10 +1,31 @@
 """Exercise all four mouse holes in the assembled street from build/."""
+from verify_loader import assets
 from verify_route import Street, PAW
+from verify_storage import street_tiles
+
+
+def check_plinths(tiles):
+    def colour(x, y):
+        return tiles[y//8*1024+x//8][y%8*8+x%8]
+
+    for quarter in range(4):
+        x = 2048*quarter+1944
+        # The opening must fit under the upright, use its paint and
+        # meet the pavement directly beneath the hiding rat.
+        face, edge = colour(x+8, 735), colour(x+8, 729)
+        assert face != edge
+        assert colour(x+6, 736) == edge and colour(x+12, 736) == face
+        assert colour(x+6, 743) == face and colour(x+18, 743) == face
+        assert all(colour(x+i, 743) == 1 for i in range(7, 16))
+        assert colour(x+12, 744) == 9
 
 
 def verify():
     game = Street(1)
     get, tick = game.get, game.tick
+    files = assets()
+    banks = [files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL', 'EAST')]
+    check_plinths(list(street_tiles(banks, files['L1MAP']+files['L1LOW']+files['L1E']+files['L1SE'])))
 
     def pos(slot):
         return get('rats', slot) + 256*get('ratHi', slot)

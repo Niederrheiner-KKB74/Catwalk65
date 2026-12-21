@@ -7,7 +7,7 @@ from verify_loader import assets, install_level, symbols
 
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
-GROUND, PERCH = 744, 696
+GROUND, PERCH = 744, 640
 CROWS = (1, 9, 17, 25)
 HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
 
@@ -15,10 +15,12 @@ HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
 def check_flight(path):
     """Positions relative to the perch, reflected to face right on departure."""
     assert len(path) == 73
-    # Evaluate the parabola independently of any generated movement tables.
+    # The awning attack overlays a smooth 56px descent on the original arc.
     # The bird keeps travelling at 2 px/tick even at the bottom of the dive.
     for t, (dx, dy) in enumerate(path[:31]):
-        assert dx == 2*t and dy == round(30-(2*t-30)**2/30), (t, dx, dy)
+        u = min(1, t/8, (30-t)/8)
+        offset = 56*u*u*(3-2*u)
+        assert dx == 2*t and dy == round(30+offset-(2*t-30)**2/30), (t, dx, dy)
     # A single bank beyond the end of the dive. As horizontal speed
     # drops to zero, the crow must still be climbing, with no hover.
     for t in range(31, 43):
@@ -99,8 +101,8 @@ def verify(level, dogs, rat_x):
     for i, (x, y) in enumerate(home):
         if i in HIGH:
             assert get('foeKind', i) == 2 and pos(i) == (x,y)
-            assert (x%4096, y) == {3:(912,472), 5:(1416,584),
-                                   11:(2960,336), 13:(3464,584)}[i%16]
+            assert (x%4096, y) == {3:(912,424), 5:(1456,448),
+                                   11:(2960,288), 13:(3504,448)}[i%16]
             continue
         kind = 1 if i in dogs else 2 if i in CROWS else 0
         assert get('foeKind', i) == kind and not get('foePhase', i)
@@ -111,15 +113,20 @@ def verify(level, dogs, rat_x):
             if i % 2 == 0:
                 assert (x, y) == (512*(i//2)+(rat_x if i < 16 else 132), GROUND)
             assert pos(i) == (x+(2 if i % 2 else -2), y)
-    print('Twelve rats, eight dogs, four low crows and eight high crows OK')
+    print('Twelve rats, eight dogs and twelve crows on elevated supports OK')
     for i in HIGH:
-        x,y = home[i]
+        x, y = home[i]
+        surface = 584 if y == 448 else y+48
         for sign in (-1,1):
             setup(x+sign*40,744)
             cpu.x = i
             call('noticeFoe')
             assert not get('foePhase', i)
-            place(x+sign*40,y)
+            place(x+sign*40, y)
+            cpu.x = i
+            call('noticeFoe')
+            assert not get('foePhase', i)
+            place(x+sign*40, surface)
             cpu.x = i
             call('noticeFoe')
             assert get('foePhase', i) == 1
@@ -127,8 +134,52 @@ def verify(level, dogs, rat_x):
             for _ in range(83):
                 call('updateFoes')
                 flight.append(pos(i))
-            assert all(y-38 <= v <= y and 0 <= sign*(u-x) <= 68 for u,v in flight)
-            assert (x+sign*60,y-35) in flight and pos(i) == home[i]
+            assert all(y-38 <= v <= surface-18 and 0 <= sign*(u-x) <= 68 for u,v in flight)
+            assert flight[25] == (x+sign*30, surface-18)
+            assert (x+sign*60, y-35) in flight and pos(i) == home[i]
+            # Stun at the low point. Check Y across a page transition
+            # in both directions and on a retry mid-dive.
+            for retry in (True, False):
+                setup(x+sign*40, surface)
+                cpu.x = i
+                call('noticeFoe')
+                for _ in range(26):
+                    call('updateFoes')
+                assert pos(i) == flight[25]
+                if retry:
+                    call('spawn')
+                    assert pos(i) == home[i]
+                    continue
+                cpu.x = i
+                call('swatFoe')
+                for t in range(156):
+                    call('updateFoes')
+                    assert y-8 <= pos(i)[1] <= surface
+                    if 5 <= t < 119:
+                        assert pos(i)[1] == surface
+                        if surface == 584:
+                            assert 1416 <= pos(i)[0]%2048 <= 1456
+                assert pos(i) == home[i] and word('points') == 50
+            if surface == 584:
+                # A mid-air hit beyond either edge must settle on the
+                # lower sill, even at the widest point of the turn.
+                for count in (41, 48):
+                    setup(x+sign*40, surface)
+                    cpu.x = i
+                    call('noticeFoe')
+                    for _ in range(count):
+                        call('updateFoes')
+                    assert not 1416 <= pos(i)[0]%2048 <= 1456
+                    cpu.x = i
+                    call('swatFoe')
+                    for _ in range(60):
+                        call('updateFoes')
+                    px, py = pos(i)
+                    assert 1416 <= px%2048 <= 1456 and py == surface
+                    assert get('foePhase', i) == 180
+                    for _ in range(96):
+                        call('updateFoes')
+                    assert pos(i) == home[i] and word('points') == 50
             setup(x,y)
             cpu.x = i
             call('swatFoe')
@@ -256,7 +307,7 @@ def verify(level, dogs, rat_x):
             while get('foePhase', i) == 240:
                 px, py = pos(i)
                 assert abs(px-last_x) <= 2 and abs(x-px) <= abs(x-last_x)
-                assert abs(py-last_y) <= 4 and home[i][1]-8 <= py <= GROUND
+                assert abs(py-last_y) <= 6 and home[i][1]-8 <= py <= GROUND
                 assert get('hp') == 9 and word('points') == 50
                 route.append((px, py))
                 assert len(route) <= 34
@@ -264,7 +315,7 @@ def verify(level, dogs, rat_x):
                 tick()
             assert pos(i) == home[i] and get('foePhase', i) == (61 if dog else 84)
             if not dog:
-                assert len(route) == 34 and min(py for _, py in route) < PERCH
+                assert len(route) == 34 and min(py for _, py in route) <= PERCH
             # Re-enter after cooldown and swat again. Isolate other slots.
             place(512 if i == 1 else 0)
             tick(count=32)
@@ -334,7 +385,7 @@ def verify(level, dogs, rat_x):
             # crow cross one another. A miss must also finish the flight.
             setup(x+57*side)
             tick(DOWN | key, 27)
-            assert get('ducked') and pos(i) == (x+30*side, y+30)
+            assert get('ducked') and pos(i) == (x+30*side, GROUND-18)
             assert cpu.WordAt(s['worldX']) == pos(i)[0] and get('hp') == 9
             tick(DOWN | key, 57)
             assert get('foePhase', i) == 84 and pos(i) == home[i] and get('hp') == 9

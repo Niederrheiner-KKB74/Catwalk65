@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4d12 hardware test](releases/stage4d12)** | [CATWALK65.D81](releases/stage4d12/CATWALK65.D81) | [Animated loot, hidden cellar and elevated crows](docs/stage4d12.md)
+
 **[Stage 4d11 stable](releases/stage4d11)** | [CATWALK65.D81](releases/stage4d11/CATWALK65.D81) | [New routes, street interactions and bonus cellar](docs/stage4d11.md)
 
 **[Stage 4d10 stable](releases/stage4d10)** | [CATWALK65.D81](releases/stage4d10/CATWALK65.D81) | [Program space and hardware checklist](docs/stage4d10.md)

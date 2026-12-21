@@ -1,4 +1,4 @@
-"""Run Stage 4d11 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d12 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
@@ -28,8 +28,8 @@ WIDTH *= 2
 STREET = STREET*2
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2+12
-FISH, BISCUITS, YARN = range(20), range(20, 30), range(30, 46)
-ITEMS = (*FISH, *BISCUITS, *YARN)
+FISH, BISCUITS, COILS = range(20), range(20, 30), range(30, 46)
+ITEMS = (*FISH, *BISCUITS, *COILS)
 FOE_POSES = 71
 previous = (root/'releases/stage2h1/CATWALK65.D81').read_bytes()
 stable = (root/'releases/stage3b/CATWALK65.D81').read_bytes()
@@ -158,6 +158,7 @@ class Ram(list):
         self.indexed = []
         self.loaded = []
         self.pinned = []
+        self.motion = []
         self.projected = []
         self.last_rect = None
         self.tile_count = 0
@@ -168,7 +169,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -215,6 +216,15 @@ class Ram(list):
             assert n == (768 if hud else 152*64) and src == 0x8340000+152*64*hud
             assert dst == (0x5fd00 if hud else 0x55a00)
             self.pinned.append(j)
+        elif j == s['motionJob']:
+            slot = self[s['index']]
+            assert 0 <= slot < 46
+            phase = self[s['timer']]//8 % 4
+            offset = 128*slot if slot < 20 else 256*(slot-10)
+            assert self[s['lootPhase']+slot] == phase
+            assert n == (128 if slot < 20 else 256)
+            assert src == 0x8340000+LOOT_FRAMES[phase]+offset and dst == 0x55a00+offset
+            self.motion.append((slot, phase))
         elif j == s['cellarTiles']:
             assert (src, dst, n) == (0x8340000+164*64, 0x40000, 288*64)
             self.last_rect = None
@@ -238,7 +248,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -408,7 +418,13 @@ def check_cache():
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
     assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
-    assert bytes(m[0x55a00:0x58000]+m[0x5fd00:0x60000]) == files['LOOT'][:164*64]
+    assert bytes(m[0x57e00:0x58000]+m[0x5fd00:0x60000]) == files['LOOT'][144*64:164*64]
+    for slot in ITEMS:
+        off = 128*slot if slot < 20 else 256*(slot-10)
+        length = 128 if slot < 20 else 256
+        src = LOOT_FRAMES[get('lootPhase',slot)] + off
+        dst = 0x55a00 + off
+        assert bytes(m[dst:dst+length]) == files['LOOT'][src:src+length], slot
     assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
 
 
@@ -525,33 +541,15 @@ assert len(pal) == 3*48
 rgb = bytes(x % 16*16 + x//16 for i in range(48) for x in pal[i::48])
 
 
-def grounded_yarn(original):
-    """Move the approved ball down two pixels and the loose end down one."""
-    out = bytearray([1]*256)
-    for i, pixel in enumerate(original):
-        if pixel == 1:
-            continue
-        tile, p = divmod(i, 64)
-        x, y = 8*(tile % 2)+p % 8, 8*(tile//2)+p//8
-        if x >= 10 and (y >= 13 or (y == 12 and x == 14)):
-            # Route the bend past the lower right edge of the ball.
-            x += int(y == 13)
-            y += 1
-        else:
-            y += 2
-        j = (y//8*2+x//8)*64 + y % 8*8 + x % 8
-        assert out[j] == 1
-        out[j] = pixel
-    assert sorted(out) == sorted(original)
-    return bytes(out)
-
+import pickups as loot_art
 
 alpha = bytes([0]+[255]*255)
-ITEM_SHAPES = (
-    (FISH, (root/'src/street/tiles.bin').read_bytes()[31*64:33*64], 4),
-    (BISCUITS, old_loot[:256], 1),
-    (YARN, grounded_yarn(old_loot[256:512]), 1),
-)
+LOOT_FRAMES = (0, 0x7880, 0x9c80, 0xc080)
+ITEM_FRAMES = [tuple(zip((FISH, BISCUITS, COILS), loot_art.shapes(phase), (0,0,0)))
+               for phase in range(4)]
+assert ITEM_FRAMES[0][1][1] == old_loot[:256].replace(b'\1',b'\0')
+for kind in range(3):
+    assert len({frame[kind][1] for frame in ITEM_FRAMES}) == 4
 
 
 def released_street(disk):
@@ -594,35 +592,37 @@ def check_cutouts():
     assert all(differs((u, y, u+48, GROUND)) for u in range(244, WIDTH, SECTION))
     print('Single centre basket with approved wickerwork and old beds removed OK')
 
-    # Read each packed pixel against the original masks, including the
-    # dark eye inside the fish and actual holes through to the skyline.
-    offset = masked = sky_pixels = 0
-    # Check the three reward tiers against a fixed world reference.
-    placed = [ (n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
-               for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b] ]
-    for slots, art, key in ITEM_SHAPES:
-        for slot in slots:
-            x, y = coord('fishX', slot), coord('fishY', slot)
-            assert (*divmod(x, SECTION), y) == placed[slot], slot
-            floor = y+len(art)//16
-            assert any(row*8 == floor and left*8 <= x%SECTION <= right*8-16
-                       for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
-            if slot not in BISCUITS:
-                contacts = (0, 11) if slot in FISH else (5, 6, 7, 8, 10, 14)
-                for col in contacts:
-                    index = len(art)-128 + 64*(col//8)+56+col % 8
-                    assert art[index] != key and street.getpixel((x+col, floor)) in ((9,) if slot in (31, 35, 39, 43) else (8, 9)), slot
-            for i, pixel in enumerate(art):
-                tile, p = divmod(i, 64)
-                bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
-                expected = bg if pixel == key else pixel
-                assert files['LOOT'][offset] == expected, (slot, i)
-                offset += 1
-                masked += pixel == key
-                sky_pixels += pixel == key and bg == 0
-    assert offset == 144*64 and 0 < sky_pixels < masked
-    assert all(any(files['LOOT'][i:i+64]) for i in range(offset, 152*64, 64))
-    print(f'36 grounded fish and yarn, 46 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+    # Compare every phase against the unmasked source at its actual
+    # position. A moving edge may reveal the sky as well as shop art.
+    masked = sky_pixels = 0
+    placed = [(n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
+              for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b]]
+    for phase, frames in enumerate(ITEM_FRAMES):
+        offset = LOOT_FRAMES[phase]
+        for slots, art, key in frames:
+            for slot in slots:
+                x, y = coord('fishX', slot), coord('fishY', slot)
+                assert (*divmod(x, SECTION), y) == placed[slot], slot
+                floor = y+len(art)//16
+                assert any(row*8 == floor and left*8 <= x%SECTION <= right*8-16
+                           for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
+                if slot not in BISCUITS:
+                    contacts = [u for u in range(16)
+                                if art[len(art)-128+64*(u//8)+56+u%8] != key]
+                    assert contacts and all(street.getpixel((x+u, floor)) in (8,9)
+                                            for u in contacts), (slot, phase, contacts)
+                for i, pixel in enumerate(art):
+                    tile, p = divmod(i, 64)
+                    bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
+                    expected = bg if pixel == key else pixel
+                    assert files['LOOT'][offset] == expected, (phase, slot, i)
+                    offset += 1
+                    masked += pixel == key
+                    sky_pixels += pixel == key and bg == 0
+        assert offset == LOOT_FRAMES[phase]+144*64
+    assert 0 < sky_pixels < masked
+    assert all(any(files['LOOT'][i:i+64]) for i in range(144*64, 152*64, 64))
+    print(f'36 grounded fish and coils, 184 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
 check_cutouts()
@@ -1074,7 +1074,7 @@ def pickup_trip(preview):
         keys = 8*(t < 157) + int(t in (24, 73, 125))
         frame(255-keys, 255)
         assert get('hp') == 9 and not get('hurt')
-        current = tuple(get(field) for field in ('score', 'treats', 'yarn'))
+        current = tuple(get(field) for field in ('score', 'treats', 'coils'))
         if current != previous:
             changes.append(current)
             previous = current
@@ -1092,7 +1092,7 @@ def pickup_trip(preview):
     if preview:
         frames[0].save('stage4c.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
-    print('235 PAL frames through two fish and yarn with all hearts and 00100, 00200, 00400 points OK')
+    print('235 PAL frames through two fish and coils with all hearts and 00100, 00200, 00400 points OK')
 
 
 def enemy_trip(preview):
@@ -1178,7 +1178,7 @@ def crow_trip(preview):
         warning, landed = (23, 16) if sign < 0 else (17, 22)
         assert {warning, *range(18, 22), *range(24, 31)} <= shown, shown
         assert pose == landed
-        assert 84 <= phase < 116 and rat_x(slot) == home and coord('ratY', slot) == 696
+        assert 84 <= phase < 116 and rat_x(slot) == home and coord('ratY', slot) == 640
     if preview:
         frames[0].save('stage3d1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
@@ -1257,7 +1257,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d11-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d12-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1288,7 +1288,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d11-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d12-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1336,7 +1336,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d11-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d12-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1429,11 +1429,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d11-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d12-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d11-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d12-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d11.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d12.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1504,21 +1504,21 @@ def cellar_trip():
     setup(1042, 910)
     call('render')
     source = cellar.room()
-    assert files['LOOT'][164*64:] == cellar.pack()
+    assert files['LOOT'][164*64:LOOT_FRAMES[1]] == cellar.pack()
     old = bytes(m[s['rats']:s['rats']+32])
     m[s['keys']] = 2
     call('sampleInput')
     call('tick')
-    assert get('inCellar') and value16('worldX') == 28 and value16('feet') == GROUND
+    assert get('inCellar') and value16('worldX') == 268 and value16('feet') == 608
     assert (value16('outsideX'), value16('outsideCamera')) == (1042, 910)
 
     def verify_room():
         call('render')
         check_hud()
         expected = source.copy()
-        for i, pos in enumerate(((104,112), (192,64), (272,24))):
+        for i, pos in enumerate(((104,112), (192,64), (64,160))):
             if not get('goldTaken', i):
-                expected.paste(cellar.fish(), pos)
+                expected.paste(cellar.fish(get('timer')//8 % 4), pos)
         # Reconstruct from the actual output words and the DMA-filled atlas.
         actual = Image.new('L', (320, 192))
         for row in range(24):
@@ -1530,9 +1530,13 @@ def cellar_trip():
         assert rrb() is not None and bytes(m[s['rats']:s['rats']+32]) == old
 
     verify_room()
+    stops = {604: (608, 0), 653: (648, 250), 693: (696, 500),
+             730: (GROUND, 750), 890: (608, 750)}
     for t in range(597, 893):
         tick(street_keys(t,'cellar-back'))
-        if t in (604, 653, 693, 743, 890):
+        if t in stops:
+            assert get('inCellar') and get('grounded')
+            assert (value16('feet'), value16('points')) == stops[t]
             verify_room()
     assert value16('points') == 750 and value16('timeLeft') == 293
     assert [get('goldTaken', i) for i in range(3)] == [1,1,1]
@@ -1540,6 +1544,7 @@ def cellar_trip():
     call('sampleInput')
     call('tick')
     assert not get('inCellar') and value16('worldX') == 1042 and camera() == 910
+    assert value16('feet') == GROUND and get('grounded')
     call('render')
     check_hud()
     assert get('hurt') and m.last_rect == (910//8, BOTTOM//8)
@@ -1565,6 +1570,106 @@ def cellar_trip():
 
 if '--cellar' in sys.argv:
     cellar_trip()
+    sys.exit(0)
+
+
+def perch_trip():
+    """Check the actual FCM pixels before and after each flight."""
+    game_start()
+    examples = []
+    for slot in range(32):
+        if get('foeKind',slot) != 2:
+            continue
+        x, y = coord('ratStart',slot), coord('ratY',slot)
+        surface = {640:GROUND, 448:584, 424:472, 288:336}[y]
+        left, top = x-144, min(BOTTOM, surface-176)
+        setup(x-40, left, top)
+        set_word('feet',surface)
+        for t in (0, 27, 84):
+            if t:
+                if t == 27:
+                    cpu.x = slot
+                    call('noticeFoe')
+                for _ in range(26 if t == 27 else 57):
+                    call('updateFoes')
+            assert get('foePhase',slot) == t
+            im = snap()
+            if t == 0:
+                examples.append(im.crop((80,y-top-32,208,y-top+56)))
+            if t == 27:
+                assert coord('ratY',slot) == surface-18
+                continue
+            assert rat_x(slot) == x and coord('ratY',slot) == y
+            pose = get('foeFrame',slot)
+            assert pose in (16,22)
+            stamp = files['FOES'][512*pose:512*pose+384]
+            for i, pixel in enumerate(stamp):
+                if pixel:
+                    assert im.getpixel((x-left+i%24, y-top-16+i//24)) == pixel, (slot, t, i)
+    assert len(examples) == 12
+    strip = Image.new('L', (384,88))
+    for j in range(3):
+        strip.paste(examples[j], (128*j,0))
+    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d12-perches.png')
+    print('All 12 crow poses rendered on their perches before and after a dive OK')
+
+
+if '--perches' in sys.argv:
+    perch_trip()
+    sys.exit(0)
+
+
+def loot_trip():
+    """Check visible phases, slot ownership, collection and stale glyphs."""
+    game_start()
+    examples = (0, 30, 20)
+    reel = [Image.new('L', (3*48, 36)) for _ in range(4)]
+    for slot in ITEMS:
+        x, y = coord('fishX', slot), coord('fishY', slot)
+        left = min(RIGHT, max(0, x-144))
+        top = min(BOTTOM, y-88)
+        setup(left+32, left, top)
+        set_word('feet', top+144)
+        for name in ('rats','ratHi'):
+            m[s[name]:s[name]+32] = [255]*32
+        if slot in BISCUITS:
+            m[s['timer']] = 8
+            m.motion.clear()
+            call('render')
+            assert (slot,1) not in m.motion
+            m[s['covered']+get('biscuitPot', slot-20)] = 0
+        start = (0x1568+2*slot if slot < 20 else 0x1590+4*(slot-20))
+        pos = SCREEN+(y-top)//8*STRIDE+FG+(x-left)//4
+        for phase in (0,1,2,3,0):
+            previous = get('lootPhase',slot)
+            m[s['timer']] = 8*phase
+            m.motion.clear()
+            call('render')
+            assert m.word(pos) == start and m.word(pos+2) == start+1
+            if slot >= 20:
+                assert m.word(pos+STRIDE) == start+2 and m.word(pos+STRIDE+2) == start+3
+            assert get('lootPhase',slot) == phase and m.motion.count((slot,phase)) == (phase != previous)
+            m.motion.clear()
+            call('render')
+            assert not m.motion
+            if slot in examples:
+                # Game pixels only. The three crops show the actual
+                # backgrounds that emerge between turns of the coil.
+                dy = y-top - (15 if slot < 20 else 10)
+                frame = snap(False).crop((x-left-16,dy,x-left+32,dy+36))
+                reel[phase].paste(frame,(48*examples.index(slot),0))
+        m[s['got']+slot] = 1
+        m[s['timer']] = 8
+        m.motion.clear()
+        call('render')
+        assert (slot,1) not in m.motion and m.word(pos) != start
+    frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
+    frames[0].save('stage4d12-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
+    print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
+
+
+if '--loot' in sys.argv:
+    loot_trip()
     sys.exit(0)
 
 
@@ -1627,7 +1732,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d11-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d12-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1660,7 +1765,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d11-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d12-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 
@@ -1757,7 +1862,7 @@ def restart():
     frame(255, 255)
     frame(239, 255)
     assert get('state') == 1 and get('hp') == 9 and get('lives') == 3 and get('score') == 0
-    assert not get('treats') and not get('yarn') and not value16('points')
+    assert not get('treats') and not get('coils') and not value16('points')
     assert value16('timeLeft') == 300 and not get('rested')
     assert all(not get('got', i) for i in ITEMS)
     assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
@@ -1960,9 +2065,9 @@ def compare(cat=0):
     def overlay(actor, x, y):
         expected.paste(actor, (x-left, y-top), actor.point(lambda i: 255 if i else 0))
 
-    for slots, art, key in ITEM_SHAPES:
+    for slots, art, key in ITEM_FRAMES[get('timer')//8 % 4]:
         for i in slots:
-            if get('got', i):
+            if get('got', i) or (i in BISCUITS and get('covered', get('biscuitPot',i-20))):
                 continue
             for part in range(len(art)//64):
                 offset = 64*part
@@ -2105,7 +2210,7 @@ for slot in ITEMS:
         previous = m.map_rows
         m[s['got']+slot] = 1
         field, amount = (('score', 100) if slot in FISH else
-                         ('treats', 300) if slot in BISCUITS else ('yarn', 200))
+                         ('treats', 300) if slot in BISCUITS else ('coils', 200))
         m[s[field]] = 1
         set_word('points', amount)
         compare()
@@ -2169,7 +2274,7 @@ def route_keys(t):
 
 def route_state():
     fields = ('state', 'room', 'vy', 'grounded', 'pan', 'landing', 'strideTick',
-              'face', 'hp', 'hurt', 'score', 'treats', 'yarn', 'attack', 'timer')
+              'face', 'hp', 'hurt', 'score', 'treats', 'coils', 'attack', 'timer')
     return (camera(), value16('cameraY'), value16('worldX'), value16('feet'),
             value16('points'), value16('timeLeft'), get('subSecond'),
             *(get(f) for f in fields), *(rat_x(i) for i in range(16)))

@@ -82,7 +82,10 @@ def houses(world):
     # dishes on the parapet are visible during the playable roof walk.
     for origin, roof in ((0, 472), (2048, 336)):
         roof_detail(d, origin+984, roof, True)
+        # A horizontal top crossbar gives the crow a solid perch.
         roof_detail(d, origin+928, roof, False)
+        b(origin+910, roof-48, 36, 2, 1)
+        b(origin+911, roof-48, 34, 1, 11)
         # Recessed windows with lowered slats or gathered side curtains.
         for cx, y, style in ((56, 368, 0), (400, 504, 1), (672, 368, 2),
                              (496, 232, 0), (1232, 368, 1), (1552, 504, 0),

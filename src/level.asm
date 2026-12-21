@@ -1,10 +1,10 @@
-// Stage 4d11. CWLV v5, mirrored by tools/level_format.py. No pointer or
+// Stage 4d12. CWLV v6, mirrored by tools/level_format.py. No pointer or
 // DMA address comes from disk. Use the same WZ byte reader and channel
 // cleanup as the members, including on premature EOI during the header.
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 levelPrefix:
-    .byte $43,$57,$4c,$56, 5,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
+    .byte $43,$57,$4c,$56, 6,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
     .word CW_COLS*8,CW_ROWS*8
     .byte CW_ROOMS,2*CW_ROOMS,ITEM_COUNT,1
 .if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 452) { .error "CWLV header layout" }

@@ -1,6 +1,6 @@
 // Stage 3j. Two actors per 512-pixel section share 16-bit positions,
-// paw reach and the damage timer. Each dog or crow stays within one
-// page on both axes. Check their origins in street2b.py.
+// paw reach and the damage timer. X always stays within a page.
+// Flights cross Y=256 above tall roofs and Y=512 between windows.
 .const FOE_BASE = $bc00
 .if (CW_LEN_FOES <= 71*512 || CW_LEN_FOES >= $10000 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 
@@ -26,49 +26,59 @@ swatFoe:
  lda #6
  jmp beep
 
-// A stunned bird drops to its balcony when above it, otherwise
-// to the pavement. Neither actor can hit Ami on the way home.
+// A stunned bird settles on its perch or the surface it was attacking.
+// Neither actor can hit Ami on the way home.
 stunnedFoe:
  cmp #RECOVER
- beq returnHome
+ bne !+
+ jmp returnHome
+!:
  inc foePhase,x
  cmp #RECOVER-1
  beq !release+
  lda foeKind,x
  cmp #CROW
  bne !done+
- jsr lowPerch
- beq !street+
- lda homeY,x
- sta gap
- jmp !drop+
-!street:
- lda #<GROUND
- sta gap
+ lda rats,x
+ cmp ratStart,x
+ bne !drop+
  lda ratY,x
  cmp homeY,x
- beq !check+
- bcs !drop+
-!check:
- // Crow perch is 72 pixels wide. Keep its 24-pixel box on the ledge.
- lda rats,x
- sec
- sbc ratStart,x
- clc
- adc #24
- cmp #49
- bcs !drop+
- lda homeY,x
- sta gap
+ beq !done+
 !drop:
+ // A swat can intercept a window dive beyond the narrow sill.
+ // Drift back over the ledge before settling with the stun stars.
+ lda homeY,x
+ cmp #<448
+ bne !above+
+ lda rats,x
+ cmp #<1416
+ bcc !right+
+ cmp #<1457
+ bcc !above+
+ sbc #6
+ bcs !land+
+!right:
+ adc #6
+!land:
+ sta rats,x
+!above:
+ jsr crowFloor
  lda ratY,x
  clc
  adc #3
- cmp gap
- bcc !+
- lda gap
-!:
  sta ratY,x
+ bcc !+
+ inc ratYHi,x
+!:
+ cmp gap
+ lda ratYHi,x
+ sbc delta
+ bcc !done+
+ lda gap
+ sta ratY,x
+ lda delta
+ sta ratYHi,x
 !done:
  rts
 !release:
@@ -104,10 +114,10 @@ returnHome:
  bcs !walk+
  // Span the actual distance in 34 ticks. Horizontal steps stay even
  // for the compositor. The last step lands exactly on the perch.
- lda crowRise,y
- clc
- adc homeY,x
- sta ratY,x
+ tya
+ jsr crowArc
+ lda crowPaths+30,y
+ jsr setCrowY
  inc riseTick,x
  lda riseSlope,x
  clc
@@ -136,32 +146,64 @@ returnHome:
  sta foePhase,x
  rts
 
-// Smooth takeoff from 48 px below the ledge and a shallow crest
-// just before touchdown. Both ends have zero vertical slope.
-.function riseHeight(u) {
- .return floor(48*(1 - 3*u*u + 2*u*u*u) - 330*u*u*(1-u)*(1-u) + 0.5)
-}
-crowRise:
- .fill RISE_TICKS, riseHeight((i+1)/RISE_TICKS)
-
-// Only the two local slots may start an encounter. Each trigger zone
-// lies entirely in the home X page. Face the approach, even from behind.
-lowPerch:
- lda ratYHi,x
- cmp #2
- bne !out+
+// Stage 4d12. Lure a crow off the awning, TV aerial or upstairs
+// window only when Ami approaches the surface below. Preserve Y.
+crowFloor:
+ lda #1
+ sta delta
  lda homeY,x
- cmp #<696
-!out:
+ cmp #<640
+ beq !street+
+ cmp #<448
+ beq !sill+
+ clc
+ adc #48                    // roof below its aerial
+ bne !save+
+!street:
+ inc delta
+ lda #<GROUND
+ bne !save+
+!sill:
+ inc delta
+ lda #<584
+!save:
+ sta gap
+ rts
+
+// 64 bytes per perch type. Select by home height, never by the
+// moving high byte. Offsets are 0..136 down and at most 38 up.
+crowArc:
+ ldy homeY,x
+ cpy #<640
+ bne !+
+ ora #64
+!:
+ cpy #<448
+ bne !+
+ ora #128
+!:
+ tay
+ rts
+
+setCrowY:
+ ldy #0
+ cmp #192
+ bcc !+
+ dey
+!:
+ clc
+ adc homeY,x
+ sta ratY,x
+ tya
+ ldy patrolIDs,x
+ adc profileYHi,y
+ sta ratYHi,x
  rts
 
 noticeFoe:
  lda foeKind,x
  beq !skip+
  lda foePhase,x
- bne !skip+
- lda feet+1
- cmp ratYHi,x
  bne !skip+
  lda worldX+1
  cmp ratHi,x
@@ -183,6 +225,9 @@ noticeFoe:
  lda foeKind,x
  cmp #DOG
  bne !perch+
+ lda feet+1
+ cmp ratYHi,x
+ bne !out+
  lda gap
  cmp #57
  bcs !out+
@@ -205,20 +250,17 @@ noticeFoe:
  lda gap
  cmp #65
  bcs !out+
- jsr lowPerch
- beq !low+
+ jsr crowFloor
+ lda feet+1
+ cmp delta
+ bne !out+
  sec
  lda feet
- sbc homeY,x
+ sbc gap
  clc
  adc #24
  cmp #49
  bcs !out+
- bcc !start+
-!low:
- lda feet
- cmp #<(GROUND-24)
- bcc !out+
 !start:
  tya
  sta dir,x
@@ -288,24 +330,19 @@ moveCrow:
  bcs foeIdle
  cmp #(CROW_LAND+1)
  bcs !done+
- tay
- jsr lowPerch
- beq !normal+
- // Skim the roof instead of diving into the masonry.
- lda crowY-13,y
- bmi !height+
- lsr
- lsr
- eor #255
- clc
- adc #1
+ cmp #43
+ bcs !bank+
+ sec
+ sbc #13
+ jsr crowArc
+ lda crowPaths,y
  jmp !height+
-!normal:
- lda crowY-13,y
+!bank:
+ tay
+ lda crowBank-43,y
 !height:
- clc
- adc homeY,x
- sta ratY,x
+ jsr setCrowY
+ ldy foePhase,x
  cpy #43
  bcc foeStep
  cpy #55
@@ -323,22 +360,40 @@ moveCrow:
 !done:
  rts
 
-// Phase 13..42: 60 pixels across, 30 down at the vertex.
-// Phase 43..54: climb another 35 pixels in a rounded turn.
-// Phase 55..84: ease down to the perch with a level touchdown.
-// All maths runs at assembly time. Only one byte per height in RAM.
-.function crowReturn(u) {
- .return floor(-35 - 30*u + 165*u*u - 100*u*u*u + 0.5)
+// The final 30 pixels of each dive follow the original parabola.
+// Ease through the extra height of a taller perch, preserving the
+// standing danger window and 18px clearance for a crouching Ami.
+.function smooth(u) {
+ .return u*u*(3 - 2*u)
 }
+.function crowDrop(t, height) {
+ .var k = min(t,30-t)
+ .var ramp = min(1.0, k / (height == 136 ? 12.0 : 8.0))
+ .return floor(30.5 - (2*k-30)*(2*k-30)/30.0 + (height-48)*smooth(ramp))
+}
+crowPaths:
+ .for (var h=0; h<3; h++) {
+    .var height = h == 0 ? 48 : (h == 1 ? 104 : 136)
+    .fill 30, crowDrop(i+1, height)
+    .for (var t=1; t<=RISE_TICKS; t++) {
+        .var u = t / (1.0*RISE_TICKS)
+        .byte floor(height*(1-smooth(u)) - 330*u*u*(1-u)*(1-u) + 0.5)
+    }
+ }
+.if (*-crowPaths != 3*64) { .error "Crow arc stride" }
+
+// One rounded turn above the perch, shared by all three approaches.
 bankStep: .byte 1,1,1,0,1,0,0,1,0,1,1,1
-crowY:
- .fill 30, floor(30.5 - (2*i-28)*(2*i-28)/30.0)
+crowBank:
  .byte -4,-8,-12,-16,-19,-22,-25,-28,-30,-32,-34,-35
- .fill 30, crowReturn((i+1)/30.0)
-.if (*-crowY != CROW_LAND-12) { .error "Crow flight duration" }
+ .for (var t=1; t<=30; t++) {
+    .var u = t / 30.0
+    .byte floor(-35 - 30*u + 165*u*u - 100*u*u*u + 0.5)
+ }
+.if (*-crowBank != CROW_LAND-42) { .error "Crow flight duration" }
 
 // Carry = harmful after checking horizontal and vertical overlap.
-// A perched crow still guards the balcony. A low Ami fits under its dive.
+// Perched crows guard the ledge. A low Ami fits under its dive.
 dangerous:
  lda foeKind,x
  beq !hit+

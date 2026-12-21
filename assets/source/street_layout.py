@@ -2,7 +2,6 @@
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
-ELEVATED_PATROLS = (0, 2, 4, 6)
 STAND = 2  # Street 3 has a raised planter instead of a solid bin.
 OBSTACLES = {STAND: 448, 5: 448}
 
@@ -149,7 +148,10 @@ assert (96, 192, 496, 'cradle') in SURFACES
 assert (712, 200, 736, 608) in EDGES and (784, 336, 808, GROUND) in EDGES
 
 # Patrol limits are independent of feature order and street furniture.
-PERCHES = [(392, 464), (376, 448), (376, 448), (344, 416)]
+# Aerials stand 48px above the playable roofs. The other perches
+# use actual storefront and upstairs walking surfaces.
+CROW_PERCHES = {0: (416, 640), 1: (912, 424), 2: (1456, 448),
+                4: (416, 640), 5: (912, 288), 6: (1456, 448)}
 
 
 def route(n):
@@ -179,17 +181,19 @@ def patrols(level):
         kind = dog if n in kennels else rat
         start = 132 if level == 2 and kind == rat else 120
         yield x+start, x+50, x+144, GROUND, kind
-        if n in (1, 2, 5, 6):
-            perch = x + (400 if n in (1, 5) else 392)
-            yield perch, perch-16, perch+16, {1:472, 5:336, 2:584, 6:584}[n], crow
-            continue
-        left, right = PERCHES[n % 4]
-        assert (left, right, 696, 'furniture') in FEATURES[n]
-        lo, hi = x+left, x+right-24
-        if n in ELEVATED_PATROLS:
-            yield (lo+hi)//2, lo, hi, 696, crow if n in (0, 4) else rat
+        if n in CROW_PERCHES:
+            local, perch_y = CROW_PERCHES[n]
+            perch = (n//4)*2048 + local
+            if n % 4 == 1:
+                assert TOWERS[n//4][0][2] == perch_y + 48
+                assert GRATE_END <= local and local+24 <= ROOF_END
+            else:
+                assert any(l <= local and local+24 <= r and top == perch_y and
+                           kind in ('awning', 'sill') for l, r, top, kind in SURFACES)
+            yield perch, perch-16, perch+16, perch_y, crow
         else:
-            yield lo+32, lo, hi+16, GROUND, rat
+            assert (344, 416, 696, 'furniture') in FEATURES[n]
+            yield x+376, x+344, x+408, GROUND, rat
 
 
 def compact_collision(data):

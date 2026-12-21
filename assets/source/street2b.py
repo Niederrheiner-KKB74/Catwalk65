@@ -1,4 +1,4 @@
-"""Draw both Stage 4d11 districts, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d12 districts, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -333,15 +333,16 @@ def tables(out, level):
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])
     # Use the same coordinates for collision and the masked FCM pictures.
-    fish = (SRC/'tiles.bin').read_bytes()[31*64:33*64]
-    (out/'loot.bin').write_bytes(pickups.build(items, world, fish))
+    (out/'loot.bin').write_bytes(pickups.build(items, world))
+    (out/'loot_motion.bin').write_bytes(b''.join(
+        pickups.masked(items, world, phase) for phase in (1,2,3)))
     start, lo, hi, floor, kinds = zip(*patrols(level))
-    # A charge or dive never crosses a page. See enemies.asm.
+    # Charges and dives stay within one horizontal page.
     for i, kind in enumerate(kinds):
         if kind == 1:
             assert (start[i], floor[i]) == ((i//2)*SECTION+120, 744)
         if kind == 2:
-            assert (start[i] % 2048, floor[i]) in ((416,696),(912,472),(912,336),(1416,584))
+            assert 68 <= start[i] % 256 <= 255-68
     positions('ratStart', start)
     positions('minX', lo)
     positions('maxX', hi)

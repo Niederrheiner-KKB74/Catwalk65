@@ -121,6 +121,7 @@ drawSection:
  cmp #208
  bcs !next+
  stx index
+ jsr animateLoot
  jsr address
  ldx index
  lda pickupTiles,x        // first glyph for this item's own background

@@ -1,3 +1,42 @@
+# Stage 4d12 memory map
+
+[Stage 4d12](stage4d12.md) uses 812,672 bytes in 17 Attic streams.
+7,575,936 bytes remain free, including a contiguous 4,922,240-byte tail.
+The table lists changes to 4d11. Both screens, the 41-column cache,
+actor buffers and the chip RAM addresses of the pickup slots are unchanged.
+
+| Address | Purpose |
+|---|---|
+| $2100-$6043 | Game and loader, including descriptors at $5F67-$6032 |
+| $34E5-$34F9 | Carton, lid and laundry line state |
+| $3669 | Rat hiding routine |
+| $36C4-$36CB | Cellar flag, three gold fish flags, saved position and camera X |
+| $36CC-$36ED | Cellar DMA descriptors |
+| $385A, $3946 | Render gold fish and store first glyph index |
+| $4CA6-$4CD3 | Resident pose for each of the 46 pickup slots |
+| $4CD4-$4CDB | Four LOOT frame offsets, low then high bytes |
+| $4CDC-$4CEC | DMA descriptor for a 128 or 256 byte pickup |
+| $4CED, $4CF8 | Initialise and refresh pickup slots |
+| $5077, $50AD | Crow target height and full 16-bit Y update |
+| $51EE-$52AD | Three 64-byte dive and recovery paths |
+| $52BA-$52E3 | Shared turn and glide back to the perch |
+| $6044-$66FF | 1,724 bytes available for code |
+| $6E00-$6FC3 | CWLV v6 header |
+| $55A00-$57DFF | Same 144 pickup glyphs, now updated on demand |
+| $8340000-$83428FF | Base pickup poses, escape and HUD icons |
+| $8342900-$8346EFF | 280 cellar background slots |
+| $8346F00-$83470FF | Four pairs of golden fish tiles |
+| $8347100-$834787F | 24 rows of 40 cellar screen words |
+| $8347880-$8349C7F | Second street pose, 144 glyphs |
+| $8349C80-$834C07F | Third street pose, 144 glyphs |
+| $834C080-$834E47F | Fourth street pose, 144 glyphs |
+| $834E480-$87FFFFF | Free contiguous Attic tail |
+
+The complete LOOT stream occupies 58,496 bytes. The base and alternate
+frames use identical slot offsets, with the 20 fish first, then ten
+biscuits and 16 coils. The room uses screen words $1118 through $111F
+for its fish. They are never referenced by permanent background cells.
+
 # Stage 4d11 memory map
 
 [Stage 4d11](stage4d11.md) uses 785,536 bytes in 17 Attic streams.

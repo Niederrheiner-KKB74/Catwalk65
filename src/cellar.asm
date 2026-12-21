@@ -1,4 +1,4 @@
-// Stage 4d11. During the detour only, the first 288 tile cache slots
+// Stage 4d12. During the detour only, the first 288 tile cache slots
 // hold the cellar atlas. The street stays in Attic RAM throughout.
 .const CELLAR_SRC = LOOT_SOURCE+LOOT_BYTES+ICON_BYTES
 .const CELLAR_MAP = CELLAR_SRC+288*64
@@ -12,7 +12,8 @@ outsideCamera: .word 0
 cellarTiles: FromAttic(CELLAR_SRC, ATLAS, 288*64)
 cellarRows: FromAttic(CELLAR_MAP, CELLAR_ROW, 80)
 
-// DOWN alone on the pavement, once per press. Paused patrols,
+// DOWN alone at the window, once per press. The pavement at y=744
+// and the upper shelf at y=608 share the same high byte. Paused patrols,
 // broken pots, score and the time limit all survive the detour.
 cellarDoor:
  lda edge
@@ -24,29 +25,26 @@ cellarDoor:
  bne !no+
  lda grounded
  beq !no+
- lda feet
- cmp #<GROUND
- bne !no+
  lda feet+1
  cmp #>GROUND
  bne !no+
  lda inCellar
  bne !exit+
+ lda feet
+ cmp #<GROUND
+ bne !no+
+ // Ami's centre on the 28-pixel vent at street X=1048.
  lda worldX+1
  cmp #4
- beq !check+
- cmp #3
  bne !no+
  lda worldX
- cmp #252
- bcs !enter+
+ sec
+ sbc #12
+ cmp #28
+ bcc !enter+
 !no:
  clc
  rts
-!check:
- lda worldX
- cmp #44
- bcs !no-
 !enter:
  jsr cellarSwitch
  .for (var j=0; j<2; j++) {
@@ -59,22 +57,34 @@ cellarDoor:
  sta camera
  sta camera+1
  sta room
+ lda #>268
  sta worldX+1
+ lda #5
  sta face
- lda #28
+ lda #<268
  sta worldX
+ lda #<608
+ sta feet
  inc inCellar
  jsr cellarLoad
  jmp !arrive+
 !exit:
- lda worldX+1
+ lda feet
+ cmp #<608
  bne !no-
+ // Require the centre on the interior threshold at X=264..295.
  lda worldX
- sec
- sbc #4
- cmp #48
+ clc
+ adc #4
+ tay
+ lda worldX+1
+ adc #0
+ beq !no-
+ cpy #32
  bcs !no-
  jsr cellarSwitch
+ lda #<GROUND
+ sta feet
  dec inCellar
  .for (var j=0; j<2; j++) {
  lda outsideX+j
@@ -154,8 +164,17 @@ cellarLoad:
 !:
  dex
  bne !row-
- // Fish art is the last pair of atlas tiles. Only the clean page
- // changes on collection, so no additional redraw or stream is needed.
+ rts
+
+// The last eight atlas cells hold four gold fish poses. No additional
+// DMA is needed. The clean page retains only uncollected pairs.
+drawGold:
+ lda timer
+ lsr
+ lsr
+ and #6
+ ora #$18
+ sta goldTile
  ldx #2
 !fish:
  lda goldTaken,x
@@ -165,13 +184,14 @@ cellarLoad:
  lda goldAddrHi,x
  sta $fb
  ldy #0
- lda #$1e
+ lda goldTile
  sta ($fa),y
  iny
  lda #$11
  sta ($fa),y
  iny
- lda #$1f
+ lda goldTile
+ ora #1
  sta ($fa),y
  iny
  lda #$11
@@ -284,10 +304,11 @@ cellarCollect:
  bpl !fish-
 !done:
  rts
-goldY: .byte 184,136,96
-goldLeft: .byte 104-22,192-22,272-22
+goldTile: .byte $18
+goldY: .byte 184,136,<GROUND
+goldLeft: .byte 104-22,192-22,64-22
 .label firstGold = CELLAR_ROW+14*PITCH+26
 .label secondGold = CELLAR_ROW+8*PITCH+48
-.label thirdGold = CELLAR_ROW+3*PITCH+68
+.label thirdGold = CELLAR_ROW+20*PITCH+16
 goldAddr: .byte <firstGold,<secondGold,<thirdGold
 goldAddrHi: .byte >firstGold,>secondGold,>thirdGold

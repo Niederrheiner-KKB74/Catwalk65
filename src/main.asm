@@ -276,7 +276,7 @@ resetLevel:
  sta room
  sta score
  sta treats
- sta yarn
+ sta coils
  // The single saved flag immediately follows the collectible flags.
  ldx #PICKUPS
 !clearLoot:
@@ -336,6 +336,10 @@ spawn:
  sta foeFrame,x
  lda homeY,x
  sta ratY,x
+ // Crows can cross a vertical page boundary before a retry.
+ ldy patrolIDs,x
+ lda profileYHi,y
+ sta ratYHi,x
  lda ratStart,x
  sta rats,x
  lda ratStartHi,x
@@ -651,6 +655,10 @@ readMsg:
  dex
  bpl !wrap-
 !copy:
+ lda inCellar
+ beq !+
+ jsr drawGold
+!:
  // Restore all guard rows as well as both bytes under previous actors.
  CacheRun(pageJob)
  lda #BIAS
@@ -879,7 +887,7 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v5 binds maps and patrol IDs to the shared library.
+// CWLV v6 binds maps and patrol IDs to the shared library.
 .const LEVEL_SLOTS = 8
 .const LEVEL_ENTRY = 7
 .const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 342 + 32 + 2
@@ -900,6 +908,7 @@ tileDst: .word 0
 *=afterProfiles "Game data and loader"
 #import "../build/gen/hud.asm"
 #import "tile_cache.asm"
+#import "loot_motion.asm"
 #import "ambience.asm"
 #import "enemies.asm"
 #import "ami_rrb.asm"
@@ -924,7 +933,7 @@ room: .byte 0
 hp: .byte 0
 score: .byte 0      // Fish collected, as in Stage 3d1.
 treats: .byte 0
-yarn: .byte 0
+coils: .byte 0
 lives: .byte 0
 points: .word 0
 timeLeft: .word 0

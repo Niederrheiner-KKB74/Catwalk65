@@ -183,7 +183,7 @@ def verify():
         assert block('got', 46) == bytes([1])*(i+1) + bytes(45-i), i
         assert get('hp') == 1+max(0, min(i-19, 8)), (i,get("hp"),get("hurt"))
     assert word('points') == 8300
-    assert (get('score'), get('treats'), get('yarn')) == (20, 10, 16)
+    assert (get('score'), get('treats'), get('coils')) == (20, 10, 16)
     for remaining in (2, 1, 0):
         ram[s['hp']] = 1
         place(136, 448)  # First biscuit already eaten.
@@ -208,7 +208,7 @@ def verify():
     tick()
     tick(FIRE1)
     check_spawn(3)
-    assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'yarn'))
+    assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'coils'))
     assert not word('points') and clock() == (300, 0)
     print('All 46 pickups, ten biscuits, 8300 points, ordinary retries and full reset OK')
 

@@ -106,9 +106,9 @@ def verify():
             for _ in range(40):
                 tick(DOWN)
                 assert not get('napTicks') and not get('rested')
-                if 1032 <= x+12 < 1080:
+                if 1048 <= x+12 < 1076:
                     # DOWN on the cellar entrance is a deliberate detour.
-                    assert get('inCellar') and word('worldX') == 28
+                    assert get('inCellar') and word('worldX') == 268 and word('feet') == 608
                     continue
                 assert not get('inCellar') and get('ducked')
                 assert ram[0xd401] == 0 and call('choosePose') == 132, x
@@ -185,7 +185,7 @@ def verify():
             assert 32 <= get('napTicks') < 96 and get('ducked')
             assert word('worldX') == BASKET and word('feet') == GROUND
             assert get('state') == PLAY and get('lives') == 3 and get('hp') == 2
-            assert not word('points') and not any(get(k) for k in ('score', 'treats', 'yarn'))
+            assert not word('points') and not any(get(k) for k in ('score', 'treats', 'coils'))
             assert get('rested') == 1
             if i >= 5:
                 assert not get('sound')

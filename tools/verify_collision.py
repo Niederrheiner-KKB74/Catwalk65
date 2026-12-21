@@ -250,6 +250,9 @@ def verify():
         for i in elevated:
             x, y = rat_x(i), rat_y(i)
             assert x//SECTION == i//2 and y % 8 == 0
+            if i in (3, 11):
+                assert all(rows[y//8][u//8] == AIR for u in range(x, x+24))
+                y += 48  # antenna is supported by the walkable roof
             assert all(rows[y//8][u//8] in (LEDGE,SOLID) for u in range(x, x+24))
             visited[i].add(x)
     for i, seen in visited.items():
