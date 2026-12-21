@@ -104,6 +104,8 @@ exit_to_basic:
  bne !border-
  lda #0
  sta $d011
+ jsr restoreLoader
+ lda #0
  sta $d070
  ldx #(EXIT_COLOURS-1)
 !palette:

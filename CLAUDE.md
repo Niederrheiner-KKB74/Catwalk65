@@ -1,3 +1,13 @@
+# Stage 4d15 hardware test
+
+Stage 4d14 remains the hardware-confirmed baseline. See docs/stage4d15.md.
+Keep the resident program below $6700. The PRG tail following loaderImage
+may cross that boundary because it executes at $7000 only during loading.
+Preserve the backup at $8300800 and the WZ ring at $7900-$B8FF. Test
+verify_loader.py, verify_exit.py and Xemu --rerun after loader changes.
+Use verify.py --quick --residents for the windows and the legacy Xemu
+--van route for the tea stall. Keep the four stand tops walkable.
+
 # Stage 4d14 stable
 
 Stage 4d14 is confirmed on a physical MEGA65. See docs/stage4d14.md. Keep the

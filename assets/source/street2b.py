@@ -1,4 +1,4 @@
-"""Draw both Stage 4d12 districts, bank their FCM tiles and serialize their records."""
+"""Draw both Stage 4d15 districts, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -81,6 +81,11 @@ def pavement(x, puddle):
         box(u, y, width, 2, 10)
         box(u, y, width, 1, 9)
         box(u, y+7, width, 2, 12)
+        box(u, y+2, 1, 4, 10)
+        box(u+width-2, y+5, 2, 2, 12)
+        box(u+width-1, y+2, 1, 3, 12)
+        box(u+5, y+2, 5, 1, 10)
+        box(u+width-6, y+6, 2, 1, 12)
     for u in range(x, x+SECTION, 32):
         box(u, y+12, 31, 5, 2)
         box(u+2, y+12, 24, 1, 30)
@@ -117,6 +122,13 @@ def canopy(x, y, width, shade):
         box(u, y+1, 8, 1, lip)
         box(u, y+6, 8, 2, edge)
         box(u+1, y+8, 6, 2, edge)
+        box(u, y+2, 1, 4, edge)
+        box(u+1, y+2, 1, 3, lip)
+        box(u+6, y+3, 1, 2, lip)
+        box(u+1, y+6, 6, 1, lip)
+        box(u+2, y+8, 4, 1, body)
+        box(u+1, y+9, 1, 1, 1)
+        box(u+6, y+9, 1, 1, 1)
         box(u+2, y+10, 4, 1, 1)
 
 
@@ -127,7 +139,13 @@ def balcony(x, y, width):
     for dx in range(0, width, 8):
         box(x+dx, y-12, 2, 12, 1)
         box(x+dx, y-12, 1, 2, 23)
-        box(x+dx+4, y-9, 1, 9, 2)
+        u = x+dx
+        box(u+4, y-9, 1, 9, 2)
+        for d in (-1, 1):
+            box(u+4+d, y-8, 1, 1, 1)
+            box(u+4+d*2, y-7, 1, 3, 1)
+            box(u+4+d, y-4, 1, 1, 1)
+        box(u+4, y-6, 1, 1, 26)
     box(x+width-2, y-12, 2, 12, 1)
     box(x+width-1, y-12, 1, 2, 23)
     for dx, step in ((4, 1), (width-6, -1)):
@@ -704,6 +722,17 @@ def pack_streets(base, streets):
     font, first, _ = streets[0][1]
     common = set(first).intersection(*(art for _, (_, art, _) in streets[1:]))
     shared = [tile for tile in first if tile in common]
+    # All five banks have the same 1023-cell WZ limit. Promote only as
+    # many district-only cells as needed to minimise the fullest bank.
+    # Preserve encounter order for stable IDs. No duplicate art or runtime
+    # indirection, even if one district has much more detail than the other.
+    groups = [[tile for tile in art if tile not in common] for _, (_, art, _) in streets]
+    fixed = len(font) + len(shared)
+    limit = (fixed+2)//3
+    while fixed + sum(max(0, len(group)-limit) for group in groups) > 3*limit:
+        limit += 1
+    for group in groups:
+        shared.extend(group[limit:])
     cells = font + shared
     stride = (len(cells)+2)//3
     if not 64 <= stride < 1024:
@@ -715,7 +744,7 @@ def pack_streets(base, streets):
     for folder, (glyphs, art, indices) in streets:
         if glyphs != font:
             raise ValueError('Levels must use the shared HUD font')
-        local = [tile for tile in art if tile not in common]
+        local = [tile for tile in art if tile not in ids]
         if len(local) >= 1024:
             raise ValueError(f'{folder} needs more than one local FCM bank')
         # Even a level using only shared art needs a nonempty WZ member.

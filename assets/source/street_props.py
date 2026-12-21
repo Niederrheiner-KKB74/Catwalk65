@@ -114,71 +114,141 @@ def parcels(d, x, y, w):
     b(x+1, y, 38, 1, 8)
 
 
-def delivery_van(d, x, y, w):
-    """The tea shop's mint delivery van with a full-width roof rack."""
+def tea_stall(d, x, y, w):
+    """Tea counter with a canvas canopy. Its whole top is walkable."""
     assert w == 96
     b = d.box
-    # A lit aluminium rail makes the complete landing surface legible.
-    b(x, y, w, 4, 1)
-    b(x+1, y, w-2, 2, 9)
-    b(x+1, y+2, w-2, 1, 11)
-    for dx in (8, 40, 72):
-        b(x+dx, y+3, 5, 4, 1)
-        b(x+dx+1, y+3, 2, 3, 11)
 
-    # Body shell and stepped windshield.
-    b(x+2, y+6, 79, 35, 1)
-    b(x+3, y+7, 76, 31, 10)
-    b(x+4, y+7, 74, 20, 9)
-    for i in range(6):
-        b(x+79+i, y+8+2*i, 3, 17-2*i, 1)
-        b(x+78+i, y+9+2*i, 2, 15-2*i, 10)
-    b(x+79, y+12, 1, 10, 16)
-    b(x+80, y+14, 1, 8, 17)
-    b(x+81, y+16, 1, 6, 18)
-    b(x+82, y+18, 1, 4, 17)
-    b(x+78, y+21, 16, 20, 1)
-    b(x+78, y+22, 14, 6, 9)
-    b(x+3, y+27, 89, 11, 17)
-    b(x+3, y+28, 89, 6, 18)
-    b(x+3, y+28, 89, 1, 19)
-    for dx in (4, 55, 81):
-        b(x+dx, y+9 if dx < 81 else y+22, 1, 27 if dx < 81 else 7, 11)
-    b(x+57, y+10, 21, 12, 1)
-    b(x+59, y+11, 17, 9, 16)
-    b(x+59, y+12, 17, 5, 17)
-    for dx, width in ((64, 3), (69, 1)):
-        d.line((x+dx, y+12, x+dx-4, y+19), 18, width)
-    b(x+58, y+23, 6, 2, 1)
-    b(x+78, y+19, 5, 4, 1)
-    b(x+79, y+19, 3, 2, 11)
-    # A steaming red teacup on the cream cargo panel.
-    b(x+20, y+16, 22, 6, 20)
-    b(x+36, y+17, 4, 3, 9)
-    b(x+20, y+16, 16, 7, 21)
-    b(x+21, y+17, 3, 4, 22)
-    b(x+22, y+23, 12, 1, 20)
-    b(x+17, y+24, 22, 2, 17)
-    for dx in (24, 28, 32):
-        b(x+dx, y+10, 2, 3, 18)
-        b(x+dx-1, y+12, 2, 3, 18)
+    # Oak uprights with braces, in shadow just below the scallops.
+    b(x+5, y+5, w-10, 25, 1)
+    b(x+10, y+15, w-20, 13, 13)
+    b(x+11, y+17, w-22, 10, 12)
+    for u, sign in ((x+5, 1), (x+w-6, -1)):
+        p = min(u, u+4*sign)
+        b(p, y+8, 5, 40, 1)
+        b(p+1, y+12, 3, 34, 24)
+        b(p+1, y+17, 1, 13, 7)
+        b(p+2, y+17, 1, 13, 26)
+        for k in range(7):
+            b(u+sign*(4+k), y+17-k, 1, 4, 1)
+            b(u+sign*(4+k), y+18-k, 1, 2, 25)
 
-    # Rear lamps, front indicator and chrome bumpers.
-    b(x+2, y+25, 4, 8, 1)
-    b(x+3, y+26, 2, 4, 21)
-    b(x+3, y+30, 2, 2, 23)
-    b(x+86, y+25, 7, 8, 1)
-    b(x+87, y+26, 5, 4, 8)
-    b(x+87, y+30, 5, 2, 22)
-    for dx in (0, 86):
-        b(x+dx, y+34, 10, 6, 1)
-        b(x+dx+1, y+35, 8, 3, 11)
-        b(x+dx+1, y+35, 8, 1, 10)
-    for dx in (19, 75):
-        c, v = x+dx, y+39
-        for r, ink in ((8, 1), (6, 2), (4, 10), (2, 11)):
-            d.ellipse((c-r, v-r, c+r, v+r), fill=ink)
-        b(c-2, v-3, 4, 1, 9)
+    # The taut ridge aligns with the collision plane. Repeated 8px
+    # panels share FCM tiles along the entire length of the canopy.
+    b(x, y, w, 9, 1)
+    for i, u in enumerate(range(x, x+w, 8)):
+        shine, face, fold, shade = ((19, 18, 17, 16), (9, 8, 7, 25))[i%2]
+        b(u, y, 8, 1, 9)
+        b(u, y+1, 8, 6, face)
+        b(u, y+1, 1, 6, shine)
+        b(u+7, y+1, 1, 6, fold)
+        b(u, y+2, 7, 1, shine)
+        b(u+5, y+4, 2, 2, shine)
+        b(u+3, y+6, 3, 1, shine)
+        for j, depth in enumerate((2, 3, 4, 4, 4, 4, 3, 2)):
+            b(u+j, y+8, 1, depth+2, 1)
+            b(u+j, y+8, 1, depth, face if 0 < j < 6 else fold)
+            b(u+j, y+8+depth, 1, 1, shade)
+
+    # The counter is framed with brass, with short inset planks.
+    b(x+4, y+30, w-8, 16, 1)
+    for u in range(x+8, x+w-8, 8):
+        b(u, y+34, 7, 10, 24)
+        b(u, y+35, 6, 8, 25)
+        b(u, y+35, 1, 8, 26)
+        b(u+3, y+39, 1, 3, 24)
+        b(u+3, y+36, 1, 1, 7)
+    b(x+6, y+44, w-12, 1, 26)
+    b(x+2, y+29, w-4, 5, 1)
+    b(x+3, y+30, w-6, 1, 8)
+    b(x+3, y+31, w-6, 1, 26)
+    b(x+3, y+32, w-6, 1, 24)
+
+    # Enamel cup sign with saucer and two wisps of steam.
+    b(x+34, y+32, 28, 15, 1)
+    b(x+35, y+33, 26, 13, 23)
+    b(x+36, y+34, 24, 11, 16)
+    for u in (x+38, x+57):
+        b(u, y+39, 1, 1, 8)
+    for u in (x+45, x+48):
+        b(u, y+35, 1, 2, 10)
+        b(u-1, y+36, 1, 2, 10)
+    b(x+42, y+38, 12, 3, 9)
+    b(x+51, y+39, 2, 1, 16)
+    b(x+43, y+41, 7, 1, 10)
+    b(x+50, y+41, 2, 1, 9)
+    b(x+41, y+43, 13, 1, 8)
+
+    # Loose tea in three labelled tins with gilded lids.
+    for i, (light, dark) in enumerate(((21, 20), (18, 17), (7, 25))):
+        u, v = x+26+i*7, y+18+i*2
+        b(u, v, 7, y+30-v, 1)
+        b(u+1, v+1, 5, 1, 23)
+        b(u+1, v+3, 5, y+26-v, dark)
+        b(u+1, v+3, 3, y+25-v, light)
+        b(u+1, v+3, 1, 2, 8)
+        b(u+2, v+4, 3, 2, 9)
+
+    # Small irregular silhouettes use a single native pixel per mark.
+    inks = {'#': 1, 'w': 9, 'h': 8, 'g': 23, 'o': 22, 'b': 25,
+            's': 24, 'a': 10, 'l': 19, 'm': 18, 'd': 17, 'r': 21}
+
+    def stamp(u, v, rows):
+        for j, row in enumerate(rows):
+            for i, ink in enumerate(row):
+                if ink != '.':
+                    d.point((x+u+i, y+v+j), inks[ink])
+
+    stamp(10, 15, (
+        '.......##.....',
+        '...##.#lm#....',
+        '..#lm##md#.##.',
+        '.##lmd#d###lm#',
+        '#ll#md#d#lmd#.',
+        '#mml#d##mdd#..',
+        '.#ddd#d#rrml#.',
+        '..#lm#d#or##..',
+        '.############.',
+        '.#hgggoooobs#.',
+        '..##########..',
+        '..#ogooobbs#..',
+        '..#ogooobbs#..',
+        '...#boooos#...',
+        '...########...',
+    ))
+    stamp(46, 15, (
+        '..........###........',
+        '.........#hgo#.......',
+        '.......#######.......',
+        '......#hhggoob#..###.',
+        '......###########gho#',
+        '.###.#hhgoooobs#o##b#',
+        '#hgo#hhwoooooobs#.#s#',
+        '.#gohgwoooooobbs#.###',
+        '..#ooghoooooobbs##b#.',
+        '...#bggooooobbbs#s#..',
+        '....#oooooobbbs##....',
+        '.....#bbbbbbss#......',
+        '......########.......',
+        '......#gggoobs#......',
+        '......########.......',
+    ))
+    for i in range(2):
+        stamp(65+9*i, 17, (
+            '....a.....',
+            '...a......',
+            '...a......',
+            '....a.....',
+            '....a.....',
+            '..........',
+            '.#######..',
+            '.#sbbbs##.',
+            '.#wwwwaww#',
+            '.#wwwwa#a#',
+            '..#wwaaa#.',
+            '...#aa#...',
+            '.awwwwaa..',
+        ))
 
 
 def bins(d, x, y, w):
@@ -239,8 +309,8 @@ def furniture(world, x, y, width, level):
     half, local = divmod(x, 2048)
     shops = SHOPS[level][6*half:6*half+6]
     which = {64: shops[0], 392: 'bike', 576: 'parcels', 888: shops[2],
-             984: 'bin', 1088: shops[3], 1400: 'EIS', 1600: 'van',
+             984: 'bin', 1088: shops[3], 1400: 'EIS', 1600: 'tea',
              1880: 'bin'}[local]
-    paint = {'bike': bike, 'bin': bins, 'parcels': parcels, 'van': delivery_van,
+    paint = {'bike': bike, 'bin': bins, 'parcels': parcels, 'tea': tea_stall,
              'BLUMEN': florist, 'GARTEN': florist}.get(which, bistro)
     paint(Painter(world), x, y, width)

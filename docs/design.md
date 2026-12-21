@@ -1,3 +1,24 @@
+# Stage 4d15 - Reusing the cold loader and balancing street art
+
+[Checks and captures](stage4d15.md) | [Address ranges](memory_map.md)
+
+The loader runs once per RUN. Assemble it for the actor workspace and
+append its image to the resident program. The bootstrap first moves
+the entire image there by DMA. Once the Attic probe succeeds, preserve
+the untouched original in the gap between ACTORS and AMIRRB. Restore
+it on X and on disk or validation errors, including errors after the
+header and collision copies. A failed probe leaves the original intact.
+This keeps RUN usable even when the image extends into those buffers.
+No overlay transfer runs in the frame loop or on a title restart.
+
+The street uses the same full-colour 8 by 8 cells as before. Keep the
+common set once, then move the minimum number of district-only cells
+into unused shared space to minimise the largest of the five banks.
+The first feasible limit has room in three banks for the HUD, common
+art and all cells above that limit in each district. IDs are assigned
+in encounter order and baked into the maps. The generated maps are
+decoded back to world pixels in the renderer tests.
+
 # Stage 4d14 - Wall jumps and camera
 
 [Play notes and checks](stage4d14.md). The street clock runs for 390

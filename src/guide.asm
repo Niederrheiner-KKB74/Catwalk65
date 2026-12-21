@@ -8,7 +8,7 @@
 .const GUIDE_B = $1f640
 .const GUIDE_IMAGE = $7500
 .if (WORLD+32*PROJ_BYTES > GUIDE_A || GUIDE_A+14*64 > BACKDROP || AMI_BASE+CW_LEN_RRB > GUIDE_B || GUIDE_B+6*64 > $1f800) { .error "Guide FCM overlap" }
-.if (GUIDE_IMAGE != WZ_BASE+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (ALLEY_SRC & $ffff)+224*5 > $ffff) { .error "Guide buffer overflow" }
+.if (GUIDE_IMAGE != ACTOR_WORK+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (ALLEY_SRC & $ffff)+224*5 > $ffff) { .error "Guide buffer overflow" }
 // 0 seated, 1..15 prepare, 16..44 hop, 45..63 rest (hold at 60).
 // Repeat at offset 64. After the second landing, turn back at 114,
 // hold at 116 if the sill is still hidden, then leave by tick 176.

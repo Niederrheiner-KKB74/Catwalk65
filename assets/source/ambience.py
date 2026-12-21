@@ -3,7 +3,8 @@ from PIL import Image, ImageDraw
 from street_layout import SHOPS, POTS, TREATS, DANGER
 
 BASE = 71*512
-INK = dict(zip("#pwlyrgtdvihsm", (1, 3, 9, 10, 23, 21, 18, 19, 16, 11, 12, 8, 26, 20)))
+INK = dict(zip("#pwlyrgtdvihsmacub",
+               (1, 3, 9, 10, 23, 21, 18, 19, 16, 11, 12, 8, 26, 20, 7, 6, 25, 24)))
 
 
 def stamp(d, x, y, *rows):
@@ -93,17 +94,82 @@ def laundry(d, t):
 def resident(d, t):
     if not 3 <= t < 13:
         return
-    # Stay inside one window. Peek out, look to the street, then withdraw.
-    # Leave both wooden mullions exposed. The shirt meets the sill.
-    x = 11
-    y = 2+max(0, abs(t-8)-2)
-    stamp(d, x, y, '...pppp', '..pivvvp', '.pivvvvpp', '.pvvsssssp', '.pvswhwhs',
-          '.pvs#h#hs', '..shhhshss', '..shhhhh', '...smmms', '....sss',
-          '..#######', '.#ggddggg#', '#gggddgggg#', '#gggddgggg#', '#gggddgggg#')
-    d.rectangle((x, y+15, x+10, 25), 16)
-    if 6 <= t <= 9:
-        u = 5 if t % 2 else 6
-        stamp(d, u, 8, 's.s', 'sss', '.ss', '.gg', '.gg', '..g', '..g')
+    # The inner pane spans columns 11..22. The sill starts at row 26.
+    # A red cardigan, cream shirt and dark hem read on both kinds of glass.
+    stamp(d, 11, 12,
+          '....#ss#....',
+          '..##haah##..',
+          '.#cr#hh#rc#.',
+          '#crrmwwmrrr#',
+          '#rrrmhwmrmr#',
+          '..#rmwwmrmr#',
+          '..#rmhwmrmr#',
+          '..#rmwwmrmr#',
+          '..#rmhwmr#m#',
+          '..#rmwwmr#m#',
+          '..#rmhhmr#h#',
+          '..#mmmmm#ha#',
+          '..######aha#',
+          '..##########')
+    # The head dips over the collar on arrival and departure.
+    stamp(d, 11, (5, 3, 2, 2, 2, 2, 2, 2, 3, 5)[t-3],
+          '....####....',
+          '..##suub##..',
+          '.#ushssuub#.',
+          '.#ssuuaabb#.',
+          '.#ubaahhaa#.',
+          '.#ba#aa#ab#.',
+          '.#ba#aa#aa#.',
+          '.#acaaaaca#.',
+          '..#amhhma#..',
+          '...#amma#...',
+          '....#ss#....')
+    # Swing the forearm about the elbow. The sleeve stays attached to
+    # the shoulder as the hand reaches across the narrow window bar.
+    if t < 5 or t > 10:
+        stamp(d, 11, 17,
+              '#rm',
+              '#rm',
+              '#rm',
+              '#rm',
+              '#rm',
+              '#hh',
+              '#ah',
+              '#ha',
+              '###')
+    elif t in (5, 10):
+        stamp(d, 4, 11,
+              '.#.#.....',
+              '#h#h#....',
+              '#haa#....',
+              '.#as#....',
+              '..#hh###r',
+              '....#rrcr',
+              '....#rrmm',
+              '.....#mm#',
+              '......##.')
+    else:
+        if t % 2:
+            stamp(d, 5, 8,
+                  '..#.#.',
+                  '.#h#h#',
+                  '#hhaa#',
+                  '.#aas#',
+                  '.#as#.',
+                  '.#hh#.',
+                  '..#cr#',
+                  '..#rr#')
+        else:
+            stamp(d, 3, 8,
+                  '.#.#....',
+                  '#h#h#...',
+                  '#hhaa#..',
+                  '.#aas#..',
+                  '..#as#..',
+                  '...#hh#.',
+                  '...#cr#.',
+                  '....#rr#')
+        stamp(d, 8, 16, '#rmcr', '#rrrm', '.#mm#', '..##.')
 
 
 def leaf(d, t):

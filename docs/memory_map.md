@@ -1,3 +1,31 @@
+# Stage 4d15 memory map
+
+[Stage 4d15](stage4d15.md) leaves 2,295 contiguous bytes available
+for resident code. The PRG still includes the cold loader. Its position
+on disk differs from its execution address.
+
+| Address | Purpose and lifetime |
+|---|---|
+| $2100-$5DAE | Resident game through BASIC return |
+| $5DAF-$5DB0 | Requested and current level |
+| $5DB1-$5E08 | Install and restore routines, two DMA descriptors |
+| $5E09-$66FF | Available for resident growth. This PRG carries its 2,174-byte loader image at $5E09-$6686 |
+| $6700-$6DFF | Collision strips and directory after loading |
+| $6E00-$6FC3 | CWLV header including level records |
+| $7000-$787D | Boot overlay with descriptors at $77A1-$786C. Reused for actor and guide buffers during play |
+| $7900-$B8FF | 16 KiB decompression ring until the last member ends. Probe before the ring and verification after it use $7C00 |
+| $8300000-$830077F | CORE actor data |
+| $8300800-$830107D | Copy of the PRG tail saved after the Attic probe and before the first read |
+| $8302000-$830F63F | Ami strips, unchanged |
+| $8330000-$833FBBF | Enemy and scene art, 64,448 bytes |
+
+The 17 unpacked members total 832,740 bytes. Including the loader copy,
+834,914 bytes of 8 MiB Attic RAM are in use. The remaining 7,553,694
+bytes include the unchanged 4,922,240-byte tail. The five FCM banks at
+$8000000 through $8040000 contain 997, 997, 997, 994 and 997 cells.
+Each cell occupies 64 bytes. The first bank includes all 64 HUD and
+guard cells.
+
 # Stage 4d14 memory map
 
 [Stage 4d14](stage4d14.md) uses 833,892 bytes in 17 Attic streams.

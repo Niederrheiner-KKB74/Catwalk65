@@ -1,10 +1,10 @@
-"""Windows Xemu Stage 4d14 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d15 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
 --carton crushes the top box. --spring reaches the upper landing from a bin.
---van stops on the roof. --mousehole checks a rat hiding under the arch.
+--van stops on the tea stall canopy (legacy switch). --mousehole checks a rat hiding under the arch.
 --restart returns from the door to the title. Allow --wait seconds for boot.
 Each run uses an isolated Xemu instance and a disposable SD image.
 The optional input passes send keyboard events only to that child window.
@@ -606,7 +606,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     if mode == 'cellar':
-        banner = b'CATWALK65 4D14'
+        banner = b'CATWALK65 4D15'
         start = labels['ld_msg_ready']
         assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)

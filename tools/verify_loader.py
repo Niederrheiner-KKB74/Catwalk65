@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d14.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4d15.md for Xemu.
 """
 import re
 import struct
@@ -40,7 +40,8 @@ STRIDE = 12
 def member_offset(labels, i):
     # Convert the table address to a PRG offset, including the load word.
     # The size, sum and packed length follow six destination bytes.
-    return 2 + labels['ld_table'] - 0x2001 + i*STRIDE + 6
+    table = labels['loaderImage'] + labels['ld_table'] - labels['load_stage2']
+    return 2 + table - 0x2001 + i*STRIDE + 6
 
 
 def disk_members(disk, labels, level=1):
@@ -187,7 +188,8 @@ class StartupRam(list):
             return
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
-        assert self.loader <= j and j+17 <= 0x6700
+        sym = self.overlay
+        assert j in (sym['installJob'], sym['restoreJob']) or 0x7000 <= j <= sym['loaderEnd']-17
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -197,6 +199,19 @@ class StartupRam(list):
         assert n and b[11] < 16 and b[14] < 16
         assert (dst+n <= 0x1f800 or 0x5a800 <= dst < dst+n <= 0x60000
                 or dst >= 0x8000000), 'Startup wrote outside the reserved slots'
+        image = sym['loaderImage']
+        if j in (sym['installJob'], sym['backupJob'], sym['restoreJob']):
+            assert n == sym['loaderEnd'] - 0x7000 == sym['prgEnd'] - image
+            if j == sym['installJob']:
+                assert (src, dst) == (image, 0x7000)
+                self[dst:dst+n] = self[src:src+n]
+            elif j == sym['backupJob']:
+                assert self.fault != 'no attic' and (src, dst) == (image, 0x8300800)
+                self.attic.update(enumerate(self[src:src+n], dst))
+            else:
+                assert (src, dst) == (0x8300800, image)
+                self[dst:dst+n] = [self.attic[src+i] for i in range(n)]
+            return
         if dst >= 0x8000000:
             if self.stream is None:
                 assert (src, dst, n) == (0x7c00, 0x8000000, 1)  # probe
@@ -205,7 +220,7 @@ class StartupRam(list):
                 # permit a transfer to an adjacent file or a stale page.
                 offset = self.emitted
                 assert dst == SLOTS[self.stream][0]+offset
-                assert src == 0x7000 + offset % 0x4000 and src % 256 == 0
+                assert src == 0x7900 + offset % 0x4000 and src % 256 == 0
                 assert n == min(256, len(self.expected[self.stream])-offset)
                 self.emitted += n
             if self.fault != 'no attic':
@@ -264,10 +279,12 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     if warm is None:
         assert level == 1
         ram = StartupRam(fault)
-        ram.loader = labels['load_stage2']
+        ram.overlay = labels
         program = files['CATWALK']
         assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
-        assert 0x2001+len(program)-2 <= 0x6700, 'PRG overlaps collision data'
+        assert 0x2001+len(program)-2 == labels['prgEnd'] <= 0x7000
+        assert labels['load_stage2'] == 0x7000 and labels['loaderEnd'] <= 0x7900
+        assert labels['loaderImage'] <= 0x6700
         for i, name in enumerate(CORE):
             p = member_offset(labels, i)
             assert struct.unpack_from('<HHH', program, p) == (
@@ -389,13 +406,16 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D14 - ATTIC OK' in text
+        assert 'CATWALK65 4D15 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
         assert pc == 0xfff and cpu.p & cpu.CARRY, (fault, text)
         if fault.startswith('metadata_'):
             assert not set(members).intersection(LEVEL), fault
+        if warm is None:
+            start = labels['loaderImage']
+            assert bytes(ram[start:labels['prgEnd']]) == program[2+start-0x2001:], fault
         return text
     assert pc == (0xfff if warm is not None else labels['game_start']) and not cpu.p & cpu.CARRY
     assert names == bundles
@@ -420,6 +440,9 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         if chip is not None:
             assert bytes(ram[chip:chip+len(data)]) == data
         assert bytes(ram.attic[attic+i] for i in range(len(data))) == data
+    if warm is None:
+        saved = bytes(ram.attic[0x8300800+i] for i in range(labels['loaderEnd']-0x7000))
+        assert saved == program[2+labels['loaderImage']-0x2001:]
     assert ram.reads == reads, 'Wrong verification source, page order or partial page length'
     return ram
 
@@ -455,7 +478,7 @@ def header(n):
 def test_wz(files, labels, streams):
     """Hand-coded WZ streams, independent of the production encoder."""
     # A period of seven exposes a premature read wrap at $8000 as well as
-    # errors at the true $B000 boundary. Then copy at maximum distance.
+    # errors at the true $B900 boundary. Then copy at maximum distance.
     ring = (b'ABCDEFG'*2341)[:16384]
     raw = ring + ring + ring[:5]
     end = bytes(3)
@@ -612,4 +635,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d14 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4d15 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

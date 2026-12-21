@@ -14,6 +14,7 @@ def check_directory(files, labels):
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
+    ram[0x7000:labels['loaderEnd']] = prg[labels['loaderImage']-0x2001:]
     ram[0x6700:0x6e00] = files['L1COL']
     for i in (0, 255, 256, 383):
         pos = labels['collisionIndex']+i
@@ -74,8 +75,12 @@ def verify():
     assert labels['patrolData']+320 == 0x9c00
     assert 0x40000+288*64 < 0x54800
     assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
-    print('4d14 directory bounds, header, patrols and cellar layout OK')
-    free = 0x6700 - (0x2001+len(files['CATWALK'])-2)
+    print('4d15 directory bounds, header, patrols and cellar layout OK')
+    assert labels['prgEnd'] == 0x2001 + len(files['CATWALK']) - 2
+    length = labels['prgEnd'] - labels['loaderImage']
+    assert 0 < length == labels['loaderEnd'] - 0x7000 <= 0x900
+    assert labels['prgEnd'] <= 0x7000 and 0x8300800+length <= 0x8302000
+    free = 0x6700 - labels['loaderImage']
     assert free >= 0
     print(f'Contiguous program space {free} bytes')
 

@@ -15,6 +15,7 @@ ShooterMega65 Stage 19.
 import argparse
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -160,10 +161,15 @@ def main():
     data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
-    if 0x2001 + len(data) - 2 > 0x6700:
-        sys.exit('PRG must end before collision data at $6700')
-
-    print(f'Program headroom before collision data: {0x6700-(0x2001+len(data)-2):,} bytes')
+    symbols = dict((k, int(v, 16)) for k, v in re.findall(
+        r'\.label (\w+)=\$([0-9a-fA-F]+)', (out/'main.sym').read_text()))
+    end = 0x2001 + len(data) - 2
+    resident = symbols['loaderImage']
+    if not (resident <= 0x6700 and resident < end == symbols['prgEnd'] <= 0x7000
+            and end-resident == symbols['loaderEnd']-0x7000 <= 0x900):
+        sys.exit('Invalid packed loader or resident program size')
+    print(f'Program headroom before collision data: {0x6700-resident:,} bytes')
+    print(f'Cold loader in actor workspace: {end-resident:,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='C1')
     for fname, payload, _ in files:

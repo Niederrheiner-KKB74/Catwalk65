@@ -31,15 +31,26 @@ def flowers(draw, x, y):
         v = y+(7, 4, 6)[i % 3]
         b(u-4, v+2, 9, 6, 16)
         b(u+2, v+5, 5, 3, 17)
-        b(u-5, v+3, 4, 4, 18)
-        b(u-5, v+3, 3, 1, 19)
+        for j in (0, 3):
+            b(u-5+j, v+3+j, 3, 2, 18)
+            b(u-4+j, v+4+j, 3, 2, 18)
+            b(u-5+j, v+3+j, 2, 1, 19)
+            b(u-3+j, v+5+j, 1, 1, 17)
         b(u-2, v-2, 6, 4, colour)
         b(u-1, v-3, 3, 6, colour)
-        b(u, v-1, 2, 2, 7 if colour == 8 else 8)
+        b(u, v+2, 2, 1, 20 if colour in (21, 29) else 26)
+        b(u-1, v-3, 2, 1, 9 if colour == 8 else 7)
+        b(u, v-1, 2, 2, 26 if colour == 8 else 8)
+        b(u+1, v-1, 1, 1, 9)
+        b(u+2, v+1, 2, 1, 16)
+        b(u-1, y+18, 1, 3, 26)
+        b(u, y+21, 4, 1, 13)
     for dx in (4, 37):
         b(x+dx, y+11, 4, 6, 16)
         b(x+dx, y+11, 3, 2, 18)
         b(x+dx+2, y+16, 3, 4, 17)
+        b(x+dx+2, y+16, 1, 2, 18)
+        b(x+dx, y+11, 2, 1, 19)
 
 
 def sash(draw, x, y, lit, garden, cat=False, arch=False, lamp=False):
@@ -85,7 +96,12 @@ def sash(draw, x, y, lit, garden, cat=False, arch=False, lamp=False):
         b(u, y+28, 25, 12, 8 if lit else 17)
         b(u, y+59, 25, 15, 26 if lit else 16)
         b(u+11, y+12, 2, 62, 24 if lit else 2)
+        # Small reflections on the transoms, above the waving hand.
+        for j in (2, 15):
+            draw.line((u+j, y+22, u+j+5, y+16), 9 if lit else 19)
+            draw.line((u+j+3, y+22, u+j+5, y+20), 9 if lit else 19)
         b(u, y+26, 25, 3, 13)
+        b(u, y+26, 25, 1, 25 if lit else 16)
         b(u, y+29, 25, 1, 25 if lit else 16)
     # Curtains gathered at the jambs. Keep the centre lit behind the cat.
     for side in (-1, 1):
@@ -94,7 +110,15 @@ def sash(draw, x, y, lit, garden, cat=False, arch=False, lamp=False):
             u = x+6 if side < 0 else x+58-w
             b(u, y+29+i, w, 1, 25 if lit else 16)
             b(u+(w-3 if side < 0 else 0), y+29+i, 3, 1, 22 if lit else 2)
-        b(x+(6 if side < 0 else 53), y+54, 5, 2, 23 if lit else 17)
+            # A fine inside piping and one fold drawn into each tieback.
+            inner = u+w-1 if side < 0 else u
+            b(inner, y+29+i, 1, 1, 8 if lit else 16)
+            if w > 5:
+                b(inner+side*(w//2), y+29+i, 1, 1, 26 if lit else 17)
+        tie = x+(6 if side < 0 else 53)
+        b(tie, y+54, 5, 2, 23 if lit else 17)
+        b(tie+1, y+54, 2, 1, 9 if lit else 18)
+        b(tie+2, y+56, 1, 3, 23 if lit else 17)
     if not lit:
         # Streaks in the two dark glass panes.
         for dx, dy in ((19, 34), (46, 44)):
@@ -106,6 +130,9 @@ def sash(draw, x, y, lit, garden, cat=False, arch=False, lamp=False):
         b(x+36, y+42, 5, 6, 13)
         for k in range(6):
             b(x+34-k, y+45+k, 9+2*k, 1, 20)
+        for k in (-1, 1):
+            draw.line((x+38+k*2, y+45, x+38+k*5, y+50), 21)
+        b(x+34, y+45, 9, 1, 22)
         b(x+30, y+51, 17, 2, 8)
         b(x+36, y+53, 5, 3, 9)
     if cat:
@@ -133,9 +160,13 @@ def brickwork(draw, x, y, width, height, style):
         for i in range(0, width-16, 16):
             u = x+i+8*(row % 2)
             b(u, v+1, 1, 6, shade)
-            if (i//16+row) % 4 == 0:
-                b(u+2, v, 10, 1, edge)
+            # Break up the long walls without producing diagonal rows of marks.
+            if (i//16+(1, 4, 0, 3, 5, 2)[row % 6]) % 7 == 0:
+                b(u+2, v, 6, 1, edge)
+                b(u+2, v+1, 1, 2, edge)
+                b(u+10, v, 2, 1, edge)
                 b(u+12, v+5, 2, 1, shade)
+                b(u+14, v+6, 1, 1, shade)
     for dx in (0, width-16):
         for v in range(y, y+height, 8):
             b(x+dx, v, 16, 8, joint)
@@ -172,6 +203,9 @@ def cornice(draw, x, y, width):
     for u in range(x, x+width, 8):
         b(u, y+6, 4, 6, 13)
         b(u, y+6, 3, 4, 11)
+        b(u, y+6, 1, 3, 10)
+        b(u+1, y+11, 3, 1, 12)
+        b(u+4, y+4, 4, 1, 12)
 
 
 def roof(draw, x, y, width, style, kind):
@@ -183,6 +217,10 @@ def roof(draw, x, y, width, style, kind):
         for v in range(y-84, y-31, 8):
             b(u+3, v, 11, 2, 25)
             b(u+12, v+4, 9, 2, 25)
+            b(u+3, v+1, 1, 5, 26)
+            b(u+10, v+4, 1, 3, 13)
+            b(u+14, v, 1, 3, 13)
+            b(u+5, v, 4, 1, 26)
         b(u-4, y-88, 32, 7, 13)
         b(u-4, y-88, 32, 2, 26)
         for dx in (1, 13):
@@ -197,6 +235,9 @@ def roof(draw, x, y, width, style, kind):
         for u in range(x+12+4*(i % 2), x+width-8, 8):
             b(u, v, 1, 5, 2)
             b(u+1, v, 3, 1, 31)
+            b(u+1, v+1, 1, 3, 3)
+            b(u+3, v+6, 3, 1, 30)
+            b(u+2, v+5, 5, 1, 2)
     b(x+8, y-64, width-16, 3, 4)
     for u in (x, x+width-8):
         b(u, y-64, 8, 64, joint)
@@ -343,90 +384,150 @@ def shop_sign(draw, x, y, width, title):
 
 
 def ware(draw, x, y, kind):
-    """Reusable merchandise on a 40 by 24 display shelf."""
+    """Merchandise at native pixel size. Base lines up with shelf row 20."""
     b = draw.box
     if kind == 'books':
-        for i, color in enumerate((16, 20, 18, 16, 28, 20, 16)):
+        for i, (spine, trim) in enumerate(((16, 17), (20, 21), (17, 18), (16, 17),
+                                          (28, 29), (20, 21), (16, 17))):
             h = (16, 13, 17)[i % 3]
             v, u = y+20-h, x+3+i*5
             b(u, v, 5, h, 13)
-            b(u, v, 4, h-1, color)
+            b(u, v, 4, h-1, spine)
+            b(u, v+1, 1, h-3, trim)
             b(u, v, 4, 1, 10)
             b(u+1, v+3, 2, 1, 23)
+            b(u+1, v+5, 2, 1, 8)
             b(u, v+h-4, 4, 1, 26)
     elif kind == 'stack':
         for i, color in enumerate((16, 20, 28, 17)):
             u, v = x+2+i % 3*4, y+16-i*4
-            b(u, v, 27, 4, color)
-            b(u+3, v+1, 23, 2, 8)
+            b(u, v, 27, 4, 1)
+            b(u, v, 26, 3, color)
+            b(u+1, v+1, 1, 2, 23)
+            b(u+4, v+1, 22, 1, 9)
+            b(u+4, v+2, 21, 1, 7)
+            b(u+6, v+1, 1, 2, 26)
     elif kind == 'cup':
-        b(x+2, y+17, 36, 3, 24)
-        b(x+5, y+17, 30, 2, 8)
-        draw.ellipse((x+22, y+6, x+33, y+14), outline=9, width=2)
-        draw.ellipse((x+8, y+3, x+27, y+17), 10)
-        b(x+8, y+3, 20, 6, 7)
-        b(x+8, y+5, 20, 5, 9)
-        b(x+9, y+4, 18, 2, 24)
-        b(x+11, y+7, 4, 6, 9)
+        # Fine china with a blue flower, a gilded rim and a curved handle.
+        draw.ellipse((x+4, y+16, x+35, y+19), 10, 13)
+        b(x+6, y+17, 27, 1, 9)
+        draw.ellipse((x+23, y+6, x+34, y+14), outline=13, width=3)
+        draw.ellipse((x+24, y+7, x+33, y+13), outline=9, width=2)
+        for j, inset in enumerate((1, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 6, 6)):
+            u, v, w = x+7+inset, y+4+j, 22-2*inset
+            b(u, v, w, 1, 13)
+            b(u+1, v, w-2, 1, 10)
+            if j < 11:
+                b(u+2, v, w-6, 1, 9)
+        draw.ellipse((x+7, y+3, x+28, y+7), 9, 13)
+        b(x+10, y+5, 16, 1, 24)
+        b(x+12, y+5, 4, 1, 26)
+        b(x+8, y+8, 20, 1, 23)
+        b(x+16, y+10, 2, 4, 17)
+        b(x+15, y+11, 4, 2, 18)
+        b(x+16, y+11, 1, 1, 23)
+        b(x+14, y+17, 8, 1, 16)
     elif kind == 'ice':
-        for j, c in enumerate((19, 8, 29)):
+        for j, (cream, shadow) in enumerate(((19, 17), (8, 26), (6, 20))):
             u = x+1+13*j
-            for i in range(6):
-                b(u+i, y+8+2*i, 11-2*i, 2, 25)
-            b(u, y+9, 11, 2, 23)
-            draw.ellipse((u, y+1, u+10, y+9), c)
-            b(u+2, y+3, 4, 2, 9)
+            # Cross-hatched waffle cones, with one drip on the right.
+            for k in range(10):
+                for i in range(k//2, 11-k//2):
+                    edge = min(i, 10-i) == k//2
+                    lattice = (i+k)%5 == 0 or (i-k)%5 == 0
+                    draw.point((u+i, y+10+k), 13 if edge else 8 if lattice else 26)
+            b(u, y+9, 11, 3, 24)
+            b(u+1, y+10, 9, 1, 23)
+            draw.ellipse((u, y+2, u+10, y+10), shadow, 16)
+            draw.ellipse((u+1, y+3, u+8, y+9), cream)
+            b(u+2, y+5, 2, 1, 9)
+            b(u+3, y+4, 2, 1, 9)
+            b(u+7, y+8, 2, 3, cream)
+            b(u+7, y+11, 1, 1, cream)
     elif kind == 'pot':
-        b(x+14, y+12, 12, 8, 16)
-        b(x+12, y+12, 16, 2, 17)
-        b(x+16, y+15, 2, 4, 18)
-        for i in range(-2, 3):
-            u, v = x+20+6*i, y+3+abs(i)*3
-            draw.line((u, v, x+20, y+12), 16, 4)
-            draw.ellipse((u-5, v-3, u+4, v+2), 17)
-            b(u-3, v-2, 5, 2, 18)
+        # Layered foliage with a bright vein along each folded leaf.
+        for u, v, sign in ((20, 7, -1), (20, 7, 1), (15, 10, -1),
+                           (25, 10, 1), (20, 12, -1), (20, 12, 1)):
+            draw.line((x+20, y+13, x+u, y+v), 16, 2)
+            for i, h in enumerate((0, 1, 2, 2, 2, 2, 1, 0)):
+                a, t = x+u+i*sign, y+v-i//2
+                b(a, t-h, 1, h*2+1, 16)
+                if h:
+                    b(a, t-h, 1, h+1, 18)
+                    b(a, t-1, 1, 1, 19 if 2 <= i <= 5 else 17)
+        b(x+14, y+12, 12, 8, 13)
+        b(x+15, y+14, 9, 5, 25)
+        b(x+16, y+14, 2, 4, 26)
+        b(x+12, y+11, 16, 4, 13)
+        b(x+13, y+12, 14, 2, 25)
+        b(x+14, y+12, 10, 1, 7)
     elif kind == 'flowers':
         for j in range(3):
             u, v = x+7+j*13, y+11
             b(u-4, v+1, 8, 8, 13)
-            b(u-4, v+1, 7, 7, 25)
-            b(u-5, v+1, 10, 2, 7)
+            b(u-3, v+1, 6, 7, 25)
+            b(u-2, v+4, 1, 3, 26)
+            b(u-5, v+1, 10, 3, 13)
+            b(u-4, v+2, 8, 1, 7)
             b(u-4, v-5, 9, 6, 16)
             for i, c in enumerate((21, 8, 29)):
                 a = u-6+4*i
                 t = y+(4, 1, 3)[i]
-                b(a, t+3, 4, 5, 17)
+                b(a, t+3, 4, 4, 17)
                 b(a-1, t+6, 3, 2, 18)
+                b(a, t+6, 1, 1, 19)
                 b(a, t+1, 5, 3, c)
                 b(a+1, t, 3, 5, c)
+                b(a+1, t+1, 1, 1, 9)
                 b(a+2, t+2, 1, 1, 23)
     elif kind == 'torte':
-        b(x+1, y+17, 38, 3, 10)
-        b(x+5, y+8, 30, 9, 24)
-        for v in (9, 14):
-            b(x+6, y+v, 27, 2, 29)
+        # Cherry sponge with two layers, cream and glossy berries.
+        b(x+4, y+17, 32, 2, 10)
+        b(x+4, y+17, 32, 1, 9)
+        b(x+5, y+7, 30, 10, 13)
+        for dy, ink in enumerate((9, 10, 24, 29, 9, 20, 29, 6, 24)):
+            b(x+6, y+7+dy, 28, 1, ink)
         for dx in range(5, 34, 6):
-            b(x+dx, y+6, 6, 3, 8)
-            b(x+dx+1, y+7, 3, 4, 8)
-            b(x+dx+1, y+3, 4, 4, 20)
-            b(x+dx+1, y+3, 2, 2, 21)
+            u = x+dx
+            draw.ellipse((u, y+5, u+5, y+10), 9)
+            b(u+1, y+9, 3, 2, 8)
+            b(u+2, y+10, 1, 2, 8)
+            draw.ellipse((u+1, y+3, u+4, y+6), 20)
+            b(u+1, y+4, 2, 2, 21)
+            b(u+2, y+4, 1, 1, 9)
     elif kind == 'loaf':
-        b(x+1, y+17, 38, 3, 13)
-        draw.ellipse((x+3, y+4, x+36, y+18), 24)
-        draw.ellipse((x+5, y+5, x+34, y+15), 26)
-        b(x+10, y+6, 19, 3, 7)
-        for dx in (12, 19, 26):
-            for i in range(3):
-                b(x+dx-i, y+5+i*2, 3, 2, 25)
-                b(x+dx-i+2, y+5+i*2, 1, 2, 8)
+        # Warm crust, three scored seams and scattered flour.
+        b(x+3, y+17, 34, 2, 24)
+        b(x+4, y+17, 32, 1, 8)
+        draw.ellipse((x+3, y+4, x+36, y+18), 24, 13)
+        draw.ellipse((x+5, y+5, x+33, y+15), 25)
+        draw.ellipse((x+6, y+5, x+32, y+13), 26)
+        for dx in (13, 20, 27):
+            for i in range(6):
+                u, v = x+dx-(i+1)//2, y+5+i
+                b(u, v, 3, 1, 24)
+                b(u+1, v, 2, 1, 25)
+                b(u+2, v, 1, 1, 8 if i < 4 else 7)
+        for dx, dy in ((8, 10), (13, 12), (15, 11), (19, 7), (22, 12), (26, 11), (30, 9)):
+            b(x+dx, y+dy, 1, 1, 8)
     else:
-        for u in (x+1, x+21):
-            b(u, y+17, 18, 3, 10)
-            b(u+3, y+11, 12, 6, 24)
-            b(u+5, y+11, 5, 5, 26)
-            draw.ellipse((u+2, y+5, u+15, y+12), 21)
-            b(u+5, y+6, 6, 2, 8)
-            b(u+7, y+2, 4, 4, 20)
+        for u, icing, shade in ((x+1, 6, 20), (x+21, 9, 29)):
+            b(u+2, y+18, 14, 1, 10)
+            for j in range(8):
+                inset = j//3
+                b(u+2+inset, y+10+j, 14-inset*2, 1, 13)
+                b(u+3+inset, y+10+j, 12-inset*2, 1, 25)
+            for i in (5, 8, 11):
+                b(u+i, y+12, 1, 4, 7)
+            for j, inset in enumerate((2, 3, 5)):
+                v = y+8-j*2
+                b(u+inset, v, 18-2*inset, 4, shade)
+                b(u+inset+1, v, 16-2*inset, 3, icing)
+                b(u+inset+2, v, 4, 1, 8)
+                b(u+inset, v, 1, 1, icing)
+            draw.ellipse((u+7, y+3, u+10, y+6), 20)
+            b(u+7, y+4, 2, 2, 21)
+            b(u+8, y+4, 1, 1, 9)
 
 
 def shop_window(draw, x, y, width, title, label=True):
@@ -501,6 +602,10 @@ def doorstep(draw, x, y, home, brass):
     for dx in (2, 55):
         b(x+dx, y+8, 7, 96, 11)
         b(x+dx, y+8, 2, 96, 10)
+        b(x+dx+3, y+10, 1, 83, 12)
+        for dy in (8, 94):
+            b(x+dx, y+dy, 7, 2, 12)
+            b(x+dx, y+dy, 6, 1, 10)
         b(x+dx, y+96, 7, 8, 12)
     b(x+12, y+10, 40, 94, body)
     b(x+12, y+10, 2, 94, light)
@@ -511,12 +616,36 @@ def doorstep(draw, x, y, home, brass):
         b(x+dx, y+18, 13, 13, 8)
         b(x+dx, y+29, 13, 2, 13)
         b(x+dx, y+41, 13, 7, 26)
+        u = x+dx
+        b(u, y+18, 13, 1, 26)
+        b(u, y+19, 1, 29, 25)
+        b(u+1, y+31, 12, 1, 26)
+        for dy, ink in ((20, 9), (33, 8)):
+            draw.line((u+2, y+dy+6, u+8, y+dy), ink)
+            draw.line((u+6, y+dy+5, u+10, y+dy+1), ink)
+        b(u+6, y+19, 1, 10, 24)
+        b(u+6, y+31, 1, 17, 24)
         b(x+dx+2, y+57, 9, 40, dark)
         b(x+dx+4, y+59, 7, 37, body)
         b(x+dx+10, y+59, 1, 37, light)
+        b(u+3, y+96, 8, 1, light)
+        b(u+5, y+62, 4, 30, dark)
+        b(u+6, y+63, 3, 29, body)
+    # Brass mail slot and a turned knob with a keyhole.
+    b(x+17, y+50, 30, 1, light)
+    b(x+23, y+52, 18, 5, 1)
+    b(x+24, y+52, 16, 4, 26)
+    b(x+24, y+52, 16, 1, 8)
+    b(x+26, y+54, 12, 1, 13)
     b(x+42, y+56, 7, 12, 1)
     b(x+43, y+57, 5, 6, 23)
     b(x+43, y+57, 3, 3, 8)
+    for k in (43, 47):
+        b(x+k, y+57, 1, 1, 1)
+        b(x+k, y+62, 1, 1, 1)
+    b(x+44, y+58, 1, 1, 9)
+    b(x+44, y+64, 3, 1, 26)
+    b(x+45, y+65, 1, 2, 26)
     b(x, y+104, 64, 3, 10)
     b(x, y+107, 64, 3, 11)
     if home:
@@ -583,6 +712,9 @@ def french_door(draw, cx, base, fire_exit):
             b(u+2, v, 16, 8, 19 if fire_exit else 8)
             b(u+2, v, 2, 15, 9)
             b(u+9, v, 1, 15, 16 if fire_exit else 25)
+            b(u+4, v, 14, 1, 18 if fire_exit else 26)
+            for dx in (4, 11):
+                draw.line((u+dx, v+6, u+dx+4, v+2), 9)
         b(u+2, y+61, 16, 15, 16 if fire_exit else 24)
         b(u+4, y+63, 12, 11, 17 if fire_exit else 25)
     b(cx-6, y+47, 4, 3, 23)

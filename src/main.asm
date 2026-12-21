@@ -19,7 +19,9 @@
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $6700
-.const WZ_BASE = $7000
+.const ACTOR_WORK = $7000
+.const WZ_BASE = $7900
+.const LOADER_SPARE = $8300800
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
 // Stage 4d10. Screen and expanded patrols share the space between
@@ -53,7 +55,7 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 16 || CW_COLS != 1024 || CW_ROWS != 96 || CW_LEN_MAP != 24*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29 || $7000+4*768 > SCRATCH) { .error "Check actor stride and guards" }
+.if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29 || ACTOR_WORK+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
 .word end
 .word 10
@@ -67,6 +69,7 @@ start:
  cld
  lda #0                      // RUN after X or a failed load always starts fresh
  sta state
+ jsr unpackLoader
  jsr load_stage2
  bcc game_start
  rts
@@ -907,7 +910,7 @@ tileDst: .word 0
 .label levelRecords = levelLibrary+4
 .label patrolIDs = levelRecords+342
 .label levelSum = patrolIDs+32
-.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > WZ_BASE) { .error "Header buffer overlap" }
+.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > ACTOR_WORK) { .error "Header buffer overlap" }
 .label patrolData = SCREEN+PAGE_BYTES
 .if (patrolData+320 > $9c00) { .error "Patrols overlap pot buffers" }
 .label afterProfiles = *
@@ -1042,6 +1045,8 @@ sampleRaster:
 !done:
  rts
 
-// Assemble the loader immediately after the engine, up to COLLISION.
-.label LOADER = *
+// Only the two level numbers are read during play. The disk code runs
+// in the actor workspace and is packed directly after the resident code.
+requestedLevel: .byte 1
+currentLevel:   .byte 1
 #import "stage2_loader.asm"

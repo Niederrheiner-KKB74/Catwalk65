@@ -1,11 +1,11 @@
-"""Run Stage 4d14 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d15 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
-from struct import pack, unpack
+from struct import pack, unpack, unpack_from
 import sys
 
 from PIL import Image, ImageChops
@@ -1276,7 +1276,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d14-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d15-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1307,7 +1307,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d14-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d15-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1355,7 +1355,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d14-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d15-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1448,11 +1448,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d14-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d15-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d14-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d15-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d14.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d15.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1657,7 +1657,7 @@ def guide_trip():
     assert all(get('guideTime',i) == 0 for i in range(4))
     print('Four Toffi routes, two landings per visit, waiting, exit and retry OK')
 
-    # Scroll past the van seat at both edges. Compare every visible
+    # Scroll past the tea stall at both edges. Compare every visible
     # opaque pixel and check the boundary tokens after clipping.
     for offset in (-33, -32, -27, -24, -16, -5, 0, 290, 300, 312, 315, 319, 320):
         left = 3712-offset
@@ -1689,7 +1689,7 @@ def guide_trip():
             reel.append(colour(snap(False)).resize((640,400), Image.Resampling.NEAREST))
         if 0 < get('guideTime') < 176:
             assert get('guideShown'), (t, get('guideTime'), value16('viewY'))
-    reel[0].save('stage4d14-toffi.gif', save_all=True, append_images=reel[1:],
+    reel[0].save('stage4d15-toffi.gif', save_all=True, append_images=reel[1:],
                  duration=80, loop=0)
     assert seen == set(range(16)) and get('guideTime') == 176 and get('hp') == 9
     print('16 guide poses, whole PAL approach and return to the window OK')
@@ -1749,7 +1749,7 @@ def alley_trip():
         assert sum(get('alleyTime', i) for i in range(4)) == end
         assert value16('feet') == roof and get('hp') == 9
         if frames:
-            frames[0].save('stage4d14-guide-%d.gif' % (site+1), save_all=True,
+            frames[0].save('stage4d15-guide-%d.gif' % (site+1), save_all=True,
                            append_images=frames[1:], duration=40, loop=0)
         call('spawn')
         assert not any(get('alleyTime', i) for i in range(4))
@@ -1807,7 +1807,7 @@ def perch_trip():
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
-    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d14-perches.png')
+    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d15-perches.png')
     print('All 12 crow poses rendered on their perches before and after a dive OK')
 
 
@@ -1861,7 +1861,7 @@ def loot_trip():
         call('render')
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
-    frames[0].save('stage4d14-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
+    frames[0].save('stage4d15-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
     print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
 
 
@@ -1908,6 +1908,63 @@ if '--props' in sys.argv:
     sys.exit(0)
 
 
+def resident_trip():
+    """Check torso contrast over the real glass at every occupied window."""
+    from xemu_smoke import projected_objects
+
+    game_start()
+    poses = 0
+    samples = {}
+    for i in range(s['sceneHigh']-s['sceneX']):
+        if get('sceneRate', i) != 4 or get('sceneMask', i) != 15:
+            continue
+        x = (get('sceneX', i)+256*get('sceneHigh', i))*8
+        y = get('sceneY', i)*8
+        glass = street.crop((x, y, x+48, y+32))
+        # Test all ten visible poses against each background. A dark
+        # window and a lit one also get full display-list comparisons.
+        for t in range(3, 13):
+            data = files['FOES']
+            pos = 71*512+64*(get('sceneFirst', i)+t)
+            pose = Image.new('L', glass.size)
+            for k in range(pos+1, pos+data[pos], 4):
+                u, v, address = unpack_from('<BBH', data, k)
+                glyph = Image.frombytes('L', (8, 8), data[address:address+64])
+                pose.paste(glyph, (8*u, 8*v))
+            for v in range(16, 23):
+                assert sum(0 != pose.getpixel((u, v)) != glass.getpixel((u, v))
+                           for u in range(13, 20)) >= 6, (i, t, v)
+            poses += 1
+        samples.setdefault(glass.getpixel((16, 20)), (x, y, get('sceneDelay', i)))
+    assert poses == 240 and len(samples) >= 2
+    panels = []
+    for x, y, delay in list(samples.values())[:2]:
+        left, top = x-128, y-112
+        setup(left+40, left, top)
+        set_word('feet', y+32)
+        panel = []
+        for t in range(7, 23):  # Open the looping preview in mid-wave.
+            m[s['timer']] = ((t-delay) & 15)*16
+            call('render')
+            projected_objects(m, s, left, top, files['FOES'])
+            panel.append(snap(False).crop((104, 48, 200, 160)))
+        panels.append(panel)
+    frames = []
+    for a, b in zip(*panels):
+        page = Image.new('L', (192, 112))
+        page.paste(a, (0, 0))
+        page.paste(b, (96, 0))
+        frames.append(colour(page).resize((768, 448), Image.Resampling.NEAREST))
+    frames[0].save('stage4d15-windows.gif', save_all=True, append_images=frames[1:],
+                   duration=400, loop=0)
+    print('240 resident poses on lit and dark glass, two full projection cycles OK')
+
+
+if '--residents' in sys.argv:
+    resident_trip()
+    sys.exit(0)
+
+
 def ambience_trip():
     """Play the approach, then examine fixed cameras across a full clock cycle."""
     from verify_route import route_keys
@@ -1929,7 +1986,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d14-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d15-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1962,7 +2019,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d14-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d15-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 

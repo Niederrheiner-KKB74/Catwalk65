@@ -20,6 +20,8 @@ class ExitRam(list):
         super().__init__([0] * 65536)
         assert prg[:2] == b'\x01\x20'
         self[0x2001:0x2001+len(prg)-2] = prg[2:]
+        self.sym = symbols()
+        self.image = list(prg[2+self.sym['loaderImage']-0x2001:])
         self.raster = 247
         self.keys = []
         self.held = 0
@@ -44,6 +46,16 @@ class ExitRam(list):
     def __setitem__(self, addr, value):
         if isinstance(addr, slice):
             super().__setitem__(addr, value)
+            return
+        if addr == 0xd705:
+            job = self[0xd701]*256+value
+            assert job == self.sym['restoreJob'] and self[0xd702] == self[0xd704] == 0
+            start = self.sym['loaderImage']
+            data = self[job:job+17]
+            assert data[:7] == [10,128,0x83,129,0,0,0] and data[9:12] == [0,8,0]
+            assert data[7]+256*data[8] == len(self.image)
+            assert data[12]+256*data[13] == start and data[14:] == [0,0,0]
+            self[start:start+len(self.image)] = self.image
             return
         if addr == 0xd610:
             self.keys.pop(0)
@@ -118,7 +130,9 @@ def verify():
             cpu.pc = s['loop']
             m.keys = [ord('1'), key, ord('z')]
             m.held = mode
+            m[s['loaderImage']:s['prgEnd']] = [0x55]*len(m.image)
             until(0xfff)
+            assert m[s['loaderImage']:s['prgEnd']] == m.image
             assert cpu.sp == initial_sp
             assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held

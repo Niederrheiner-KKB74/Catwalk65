@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4d15 hardware test](releases/stage4d15)** | [CATWALK65.D81](releases/stage4d15/CATWALK65.D81) | [More program space and a closer look at the street](docs/stage4d15.md)
+
 **[Stage 4d14 stable](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)
 
 **[Stage 4d13 stable](releases/stage4d13)** | [CATWALK65.D81](releases/stage4d13/CATWALK65.D81) | [Follow Toffi and dodge the EIS crow](docs/stage4d13.md)
@@ -75,6 +77,17 @@
 Guide Ami home along one continuous street at sunset. Climb the
 awnings, follow Toffi up the alley walls and save at the basket
 halfway home. The heart door opens with any number of collectibles.
+
+## Stage 4d15 - A stop for tea
+
+Follow Toffi onto a striped market canopy. Look for the teapot,
+the new bakery display and the neighbours waving in red cardigans.
+The loader now frees another 2 KiB for game code. The street still
+loads in one go.
+
+![Ami on the tea stand at dusk](docs/img/stage4d15-tea.png)
+
+[More pictures, controls and hardware checklist](docs/stage4d15.md)
 
 ## Stage 4d14 - Wall jumps with Toffi
 

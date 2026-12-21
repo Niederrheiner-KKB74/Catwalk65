@@ -1,9 +1,9 @@
 // Stage 2j. WZ sequences from WorldFight65 Stage 10a, src/unpack.asm.
 // The 16 KiB history ring overlays transient enemy state, actors,
-// patrols and parts of both screen buffers. Restore them only once
+// patrols, screens and part of the future BASIC snapshot. Fill them once
 // the final stream has ended. The header must remain outside it.
 .const WZ_END = WZ_BASE+$4000
-.if ((WZ_BASE & 255) != 0 || WZ_END > PAGE+PAGE_BYTES) { .error "Check WZ history" }
+.if ((WZ_BASE & 255) != 0 || WZ_END > $c000) { .error "Check WZ history" }
 
 wz_begin:
     lda #>WZ_BASE

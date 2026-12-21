@@ -53,9 +53,26 @@
     jsr ld_print
 }
 
+// Keep the PRG contiguous. Its final image may extend into the future
+// collision/header space. Copy it before any probe or KERNAL disk access.
+// The run-time overlay never reaches the WZ history or the DMA scratch.
+unpackLoader:
+    lda #$47
+    sta $d02f
+    lda #$53
+    sta $d02f
+    LdRun(installJob)
+    rts
+restoreLoader:
+    LdRun(restoreJob)
+    rts
+installJob: LdJob(loaderImage, ACTOR_WORK, loaderEnd-ACTOR_WORK)
+restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-ACTOR_WORK)
+loaderImage:
+.if (loaderImage > COLLISION) { .error "Resident code overlaps collision" }
+.pseudopc ACTOR_WORK {
 // Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
 load_stage2:
-    cld
     lda #0
     sta currentLevel
     lda $ba
@@ -63,16 +80,20 @@ load_stage2:
     bcs !+
     lda #8
 !:  sta ld_device
-    lda #$47
-    sta $d02f
-    lda #$53
-    sta $d02f
     lda #$a5
     jsr ld_probe
     bne ld_no_attic
     lda #$5a
     jsr ld_probe
-    bne ld_no_attic
+    beq !+
+ld_no_attic:
+    LdPrint(ld_msg_attic)
+    sec
+    rts
+!:
+    // Preserve the pristine image for X, RUN and failed reads. Use the
+    // gap between ACTORS and AMIRRB, untouched by every data stream.
+    LdRun(backupJob)
     LdPrint(ld_msg_ready)
 
     // Load everything before reading anything back. This also exposes
@@ -118,10 +139,6 @@ ld_copies:
     sta currentLevel
     clc
     rts
-ld_no_attic:
-    LdPrint(ld_msg_attic)
-    sec
-    rts
 ld_wrong_sum:
     LdPrint(ld_msg_sum)
     jmp ld_error_name
@@ -139,6 +156,7 @@ ld_bad_file:
     LdPrint(ld_msg_invalid)
 ld_error_name:
     jsr ld_print_name
+    jsr restoreLoader
     sec
     rts
 
@@ -364,6 +382,7 @@ ld_char:
     jmp ld_char
 !:  rts
 
+backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-ACTOR_WORK)
 ld_probe_out: LdJob(ld_buf, $8000000, 1)
 ld_probe_in:  LdJob($8000000, ld_buf, 1)
 ld_write:     LdJob(ld_buf, 0, 256)
@@ -429,17 +448,21 @@ ld_table_end:
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
 .if (ld_level_table-ld_table != 9*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
-.if (* > COLLISION) { .error "Loader overlaps collision" }
+loaderEnd:
+}
+prgEnd:
+.if (prgEnd > ACTOR_WORK || loaderEnd > WZ_BASE || load_stage2 != ACTOR_WORK) { .error "Loader image or overlay overlaps WZ" }
+.if (LOADER_SPARE < $8300000+CW_LEN_ACTORS || LOADER_SPARE+loaderEnd-ACTOR_WORK > $8302000) { .error "Loader backup overlaps CORE" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
-// space before SYS 8448. Keep live code and descriptors below COLLISION.
+// space before SYS 8448.
 *=$2010
 .encoding "petscii_upper"
 ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4D14 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4D15 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

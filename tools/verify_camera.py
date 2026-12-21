@@ -1,4 +1,4 @@
-"""Run from build/ after tools/build.py. Check the Stage 4d14 camera and PAL blend."""
+"""Run from build/ after tools/build.py. Check the Stage 4d15 camera and PAL blend."""
 from pathlib import Path
 from struct import pack
 

@@ -115,7 +115,7 @@ def verify():
             tick(key)
             assert not get('climbing') and not get('grounded')
             assert word('feet') == 693 and get('vy') == 246
-        print(f'Quarter {q+1} cartons, spring lids, van, pipe, line and upper sill OK')
+        print(f'Quarter {q+1} cartons, spring lids, tea stall, pipe, line and upper sill OK')
 
 
 if __name__ == '__main__':

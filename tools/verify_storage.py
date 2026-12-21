@@ -101,6 +101,8 @@ def verify():
     members = disk_members(image, symbols())
     raw = {name: unpack(data) for name,data in members.items()}
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
+    labels = symbols()
+    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000)])
     cursor, used = 0x8000000, 0
     for start,end in spans:
         assert cursor <= start < end <= 0x8800000
@@ -135,10 +137,22 @@ def verify():
 
     common = streets[0] & streets[1]
     art = raw['L1GFX'][4096:] + raw['L1GFX2'] + raw['L1GFX3']
-    for bank, expected in [(art, common), *zip(locals_by_level, (s-common for s in streets))]:
+    library = {art[i:i+64] for i in range(0, len(art), 64)}
+    assert common <= library <= streets[0] | streets[1]
+    assert len(art) == 64*len(library)
+    for bank, street in zip(locals_by_level, streets):
+        expected = street - library
         assert len(bank) == 64*len(expected)
         assert {bank[i:i+64] for i in range(0, len(bank), 64)} == expected
-    print(f'{len(common)} street glyphs stored once, both local banks disjoint')
+    # All three shared banks include the 64 HUD cells in their combined total.
+    shared = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3')]
+    peak = max(len(bank)//64 for bank in shared+locals_by_level)
+    assert peak < 1024
+    # One fewer slot per bank cannot fit all the art, even after promotion.
+    overflow = sum(max(0, len(tiles-common)-(peak-1)) for tiles in streets)
+    assert 64+len(common)+overflow > 3*(peak-1)
+    print(f'{len(common)} common glyphs, {len(library)-len(common)} promoted, '
+          f'peak {peak} cells, both local banks disjoint')
 
 
 if __name__ == '__main__':
