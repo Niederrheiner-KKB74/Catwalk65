@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 4d7](stage4d7.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4d10](stage4d10.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -45,7 +45,7 @@ the two data files and the revised game rules.
 | [4d7](stage4d7.md) | Animated street life, shop details and residential facades. Confirmed on hardware |
 | [4d8](stage4d8.md) | Eight falling hazards and twelve swattable pots hiding five biscuits per level. Hardware test |
 | [4d9](stage4d9.md) | One 8192-pixel street, more birds and ten points per pot. Earlier test |
-| [4d10](stage4d10.md) | Compact collision data and loader, 3,668 bytes available for code. Hardware test |
+| [4d10](stage4d10.md) | Compact collision data and loader, 3,668 bytes available for code. Confirmed on hardware |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

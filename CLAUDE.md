@@ -1,6 +1,6 @@
-# Stage 4d10 hardware test
+# Stage 4d10 stable
 
-Stage 4d7 remains the hardware baseline. See docs/stage4d10.md and
+Stage 4d10 is confirmed on a physical MEGA65. See docs/stage4d10.md and
 docs/memory_map.md. The program has 3,668 free bytes below $6700.
 Keep the CWLV v4 header outside the $7000-$AFFF WZ ring. Expand
 patrols only after the last stream. The strip directory uses relative

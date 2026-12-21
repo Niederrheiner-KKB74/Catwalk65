@@ -1,6 +1,8 @@
 # Stage 4d10 - Space for new game logic
 
-[Test disk](../releases/stage4d10/CATWALK65.D81) | [Build and controls](../releases/stage4d10/README.md) | [Memory map](memory_map.md)
+Confirmed on a physical MEGA65 on 2026-12-21 at `7e0dfa13c80309b2b06b04e1bc356ea9f857ef97`.
+
+[Stable disk](../releases/stage4d10/CATWALK65.D81) | [Build and controls](../releases/stage4d10/README.md) | [Memory map](memory_map.md)
 
 The street, artwork, controls and rules are unchanged from [4d9](stage4d9.md).
 Use the complete 4d10 disk. The program and LEVEL1 use CWLV v4.
@@ -51,7 +53,7 @@ Overlapping matches and the full 16 KiB decompression window passed.
 
 All eight PAL Xemu runs passed. They covered the title, a second RUN,
 pigeons, the roof, the district boundary, the basket, the exit to BASIC
-and the door at X=8144 with nine hearts. Physical testing is pending.
+and the door at X=8144 with nine hearts.
 
 ## Physical MEGA65 checklist
 
