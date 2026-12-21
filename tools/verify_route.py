@@ -111,7 +111,9 @@ class Street:
         assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
         assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
-        assert word('timeLeft') == 191 and word('points') == 3360
+        # This route takes all four awnings above the rack crows.
+        # Only the two dogs on the pavement award 50-point stuns.
+        assert word('timeLeft') == 191 and word('points') == 3160
         assert sum(bool(get('spent', i)) for i in range(16)) == 14
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')

@@ -48,6 +48,7 @@ the two data files and the revised game rules.
 | [4d10](stage4d10.md) | Compact collision data and loader, 3,668 bytes available for code. Confirmed on hardware |
 | [4d11](stage4d11.md) | Cartons, spring lids, drainpipes, laundry lines, delivery vans, rat holes and a bonus cellar. Confirmed on hardware |
 | [4d12](stage4d12.md) | Animated fish, biscuits and toy coils, upper cellar window, smaller rat holes and higher crow perches. Confirmed on hardware |
+| [4d13](stage4d13.md) | Toffi demonstrates the climbs. Bicycle rack crows return and EIS dives give Ami more time to duck. Hardware test |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

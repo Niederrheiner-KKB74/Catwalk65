@@ -168,7 +168,7 @@ def validate_records(records, collision=None):
                 and (mast or 336 <= y <= 744) and y % 8 == 0 and y % 256 == home
                 and kind <= 2 and supported(x+12, y+48 if mast else y)
                 and (kind != 1 or (x-base, y) == (120, 744))
-                and (kind != 2 or mast or (x-base, y) in ((416, 640), (432, 448)))):
+                and (kind != 2 or mast or (x-base, y) in ((416, 696), (432, 448)))):
             raise ValueError(f'Invalid enemy {i}')
 
 

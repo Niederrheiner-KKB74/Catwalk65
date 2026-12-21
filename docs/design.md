@@ -1,3 +1,25 @@
+# Stage 4d13 - Following Toffi
+
+[Play notes and checks](stage4d13.md). Give Toffi two readable jumps at
+each of four stops. The first is triggered by distance. The second waits
+for Ami to get high enough nearby. Hold the backward glance until the
+destination comes into view. Advance only during street play. Keep the
+per-site timers out of the pickup, collision and patrol tables.
+
+Toffi uses the existing 48 colours and 16 original 34 by 26 poses. The
+five by four tile compositor borrows enemy scratch before the patrol pass.
+It publishes the result in two unused FCM ranges. Clip against the first
+visible street row and the 41 street columns before touching any screen
+words. Repainting the clean page erases the previous image. Keep the
+four-column RRB and the last empty AMISNEAK glyph intact for Ami.
+
+Reuse the 48px roof trajectory on the restored bicycle racks. The EIS
+dive travels 136px. Insert half steps in the approach and prolong the
+warning with the recovery counter while it is idle. Reset that counter
+both on alert and on recovery after a stun. Compare the height of the
+bird relative to Ami's feet when she ducks. Defer the look-down survey
+through the EIS attack so holding DOWN never freezes the bird.
+
 # Stage 4d12 - Animated rewards and elevated ambushes
 
 [Controls, examples and test plan](stage4d12.md). Give every pickup a

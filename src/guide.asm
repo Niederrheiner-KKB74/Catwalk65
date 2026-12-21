@@ -1,0 +1,433 @@
+// Stage 4d13. Toffi is scenery, independent of patrols and pickups.
+// Four encounters on one street. Each jump rises one 56px storey.
+// Give Ami time to follow onto the first step before showing the next.
+.const GUIDE_BYTES = 34*26
+.const GUIDE_SRC = $8320000+44*1024+64
+.const GUIDE_A = $5a480
+.const GUIDE_B = $1f640
+.const GUIDE_IMAGE = $7500
+.if (WORLD+32*PROJ_BYTES > GUIDE_A || GUIDE_A+14*64 > BACKDROP || AMI_BASE+CW_LEN_RRB > GUIDE_B || GUIDE_B+6*64 > $1f800) { .error "Guide FCM overlap" }
+.if (GUIDE_IMAGE != WZ_BASE+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (GUIDE_SRC & $ffff)+16*GUIDE_BYTES > $ffff) { .error "Guide buffer overflow" }
+// 0 seated, 1..15 prepare, 16..44 hop, 45..63 rest (hold at 60).
+// Repeat at offset 64. After the second landing, turn back at 114,
+// hold at 116 if the sill is still hidden, then leave by tick 176.
+// No route crosses an X page, all foot heights stay on Y page 2.
+guideTime: .fill 4,0
+guideStart: .byte 64,128,104,128
+guideMid: .byte 120,184,120,184
+guidePage: .byte 0,14,16,30
+guideShown: .byte 0
+guidePose: .byte 0
+guideX: .word 0
+guideFeet: .word 0
+guideRow: .byte 0
+guideCol: .byte 0
+
+stepGuide:
+ ldx #3
+!site:
+ lda guideTime,x
+ cmp #176
+ bcs !next+
+ cmp #0
+ beq !near+
+ cmp #116
+ bne !middle+
+ // On the eastern shopfront the normal landing view can still
+ // hide the top of the sill. Wait for Ami to bring it into view.
+ lda cameraY+1
+ cmp #2
+ bcc !step+
+ lda cameraY
+ cmp #<552
+ bcs !next+
+ bcc !step+
+!middle:
+ cmp #60
+ bne !step+
+ // Stay on the awning if Ami passes below or climbs elsewhere.
+ lda worldX+1
+ cmp guidePage,x
+ bne !next+
+ lda feet+1
+ cmp #2
+ bcc !step+
+ bne !next+
+ lda feet
+ cmp #<648
+ bcs !next+
+ bcc !step+
+!near:
+ // Trigger between 54 pixels before and 28 pixels after his seat.
+ lda worldX
+ sec
+ sbc guideStart,x
+ tay
+ lda worldX+1
+ sbc guidePage,x
+ beq !right+
+ cmp #$ff
+ bne !next+
+ cpy #202
+ bcc !next+
+ bcs !start+
+!right:
+ cpy #29
+ bcs !next+
+!start:
+ lda feet+1
+ cmp #2
+ bne !next+
+ lda feet
+ cmp #<584
+ bcc !next+
+!step:
+ inc guideTime,x
+!next:
+ dex
+ bpl !site-
+ rts
+
+// The first arc has less horizontal travel after the basket so that
+// the seated pose clears the fish. All paws and offsets stay even.
+guideLift: .fill 29, 2*round(i+14*i*(28-i)/196)
+guideShort: .fill 29, 2*round(8*i/28)
+guideLong: .fill 29, 2*round(44*i/28)
+guideIdle: .byte 0,1,2,3,2,1,0,4,0,1,2,3,2,1,0,0
+
+drawGuide:
+ ldx #3
+!site:
+ lda guideTime,x
+ cmp #176
+ bcc !+
+ jmp !next+
+!:
+ // Before the first jump, and on the awning, wait facing the player.
+ cmp #114
+ bcc !leg+
+ sec
+ sbc #114
+ lsr
+ lsr
+ lsr
+ tay
+ lda guideLeave,y
+ sta guidePose
+ ldy #28
+ jmp !second+
+!leg:
+ and #63
+ beq !sit+
+ cmp #50
+ bcs !sit+
+ cmp #44
+ bcc !launch+
+ lda #10
+ sta guidePose
+ ldy #28
+ bne !which+
+!sit:
+ lda timer
+ lsr
+ lsr
+ lsr
+ and #15
+ tay
+ lda guideIdle,y
+ sta guidePose
+ lda guideTime,x
+ beq !zero+
+ cmp #64
+ bcs !zero+
+ ldy #28
+ bne !first+
+!zero:
+ ldy #0
+ beq !which+
+!launch:
+ ldy #0
+ cmp #12
+ bcc !look+
+ cmp #16
+ bcc !ready+
+ sec
+ sbc #16
+ tay
+ cmp #8
+ bcc !up+
+ cmp #20
+ bcc !air+
+ lda #9
+ bne !save+
+!air:
+ lda #8
+ bne !save+
+!up:
+ lda #7
+ bne !save+
+!look:
+ lda #5
+ bne !save+
+!ready:
+ lda #6
+!save:
+ sta guidePose
+!which:
+ lda guideTime,x
+ cmp #64
+ bcs !second+
+!first:
+ lda #<696
+ sec
+ sbc guideLift,y
+ sta guideFeet
+ tya
+ asl
+ cpx #2
+ bne !from+
+ lda guideShort,y
+!from:
+ clc
+ adc guideStart,x
+ jmp !place+
+!next:
+ dex
+ bmi !done+
+ jmp !site-
+!done:
+ rts
+!second:
+ lda #<640
+ sec
+ sbc guideLift,y
+ sta guideFeet
+ txa
+ and #1
+ beq !far+
+ tya
+ asl
+ jmp !add+
+!far:
+ lda guideLong,y
+!add:
+ clc
+ adc guideMid,x
+!place:
+ sta guideX
+ ldy guidePage,x
+ sty guideX+1
+ // A 34px pose can still show its nose with 32 pixels offscreen.
+ // Use one extra column of virtual padding in the projection only.
+ clc
+ adc #8
+ bcc !+
+ iny
+!:
+ sec
+ sbc paddedX
+ sta xx
+ tya
+ sbc paddedX+1
+ cmp #2
+ bcs !next-
+ lsr
+ ror xx
+ lda xx
+ cmp #180
+ bcs !next-
+ lda #2
+ sta guideFeet+1
+ // First tile row may lie under the HUD. Bias by two rows for
+ // signed clipping and never touch the GOTOX or the HUD itself.
+ lda guideFeet
+ sec
+ sbc #10
+ sec
+ sbc coarseY
+ sta yy
+ lda #2
+ sbc coarseY+1
+ bne !next-
+ lda yy
+ cmp #216
+ bcs !next-
+ lsr
+ lsr
+ lsr
+ sec
+ sbc #2
+ sta guideRow
+ inc guideShown
+
+ // The twenty tile copies and the raw pose borrow enemy scratch only
+ // until the final DMA. Later enemies read the completed composite.
+ lda #0
+ sta cell
+ sta tileDst
+ lda #$70
+ sta tileDst+1
+!row:
+ lda guideRow
+ beq !skip+
+ cmp #26
+ bcs !skip+
+ tax
+ lda xx
+ lsr
+ lsr
+ sec
+ sbc #4
+ sta guideCol
+ clc
+ adc #STREET_SLOT
+ asl
+ clc
+ adc rowLo,x
+ sta $fa
+ lda rowHi,x
+ adc #0
+ sta $fb
+ ldy #0
+!tile:
+ // Do not touch the backdrop, pot or Ami tokens at either edge.
+ lda guideCol
+ cmp #CACHE_COLS
+ bcc !visible+
+ iny
+ jmp !advanceCell+
+!visible:
+ lda ($fa),y
+ sta tileSrc+1
+ ror
+ ror
+ ror
+ and #$c0
+ sta tileSrc
+ ldx cell
+ lda guideLo,x
+ sta ($fa),y
+ iny
+ lda ($fa),y
+ lsr
+ ror tileSrc+1
+ lsr
+ ror tileSrc+1
+ sta tileSrc+2
+ lda guideHi,x
+ sta ($fa),y
+ CacheRun(tileJob)
+!advanceCell:
+ inc guideCol
+ iny
+ jsr guideNext
+ cpy #10
+ bne !tile-
+ beq !advance+
+!skip:
+ ldy #5
+!blank:
+ jsr guideNext
+ dey
+ bne !blank-
+!advance:
+ inc guideRow
+ lda cell
+ cmp #20
+ bcs !+
+ jmp !row-
+!:
+ ldx guidePose
+ lda guideSrcLo,x
+ sta guideJob+9
+ lda guideSrcHi,x
+ sta guideJob+10
+ CacheRun(guideJob)
+ lda #<GUIDE_IMAGE
+ sta guideRead+1
+ lda #>GUIDE_IMAGE
+ sta guideRead+2
+ lda xx
+ and #3
+ asl
+ sta shift
+ lda yy
+ and #7
+ sta line
+ clc
+ adc #26
+ sta limit
+!scan:
+ ldx line
+ lda guideDestLo,x
+ sta guidePaint+1
+ lda guideDestHi,x
+ sta guidePaint+2
+ ldx shift
+ ldy #0
+guideRead:
+ lda GUIDE_IMAGE,y
+ beq !clear+
+ sty temp
+ ldy guideColumn,x
+guidePaint:
+ sta $7000,y
+ ldy temp
+!clear:
+ inx
+ cpx #32
+ bne !+
+ inc guidePaint+2
+!:
+ iny
+ cpy #34
+ bne guideRead
+ clc
+ lda guideRead+1
+ adc #34
+ sta guideRead+1
+ bcc !+
+ inc guideRead+2
+!:
+ inc line
+ lda line
+ cmp limit
+ bne !scan-
+ CacheRun(guideHead)
+ CacheRun(guideTail)
+ rts
+guideNext:
+ inc cell
+ clc
+ lda tileDst
+ adc #64
+ sta tileDst
+ bcc !+
+ inc tileDst+1
+!:
+ rts
+guideLeave: .byte 11,11,11,11,12,13,14,15
+guideColumn: .fill 40, <(floor(i/8)*64+mod(i,8))
+guideDestLo: .fill 32, <($7000+floor(i/8)*320+mod(i,8)*8)
+guideDestHi: .fill 32, >($7000+floor(i/8)*320+mod(i,8)*8)
+guideLo: .fill 14, <((GUIDE_A>>6)+i)
+ .fill 6, <((GUIDE_B>>6)+i)
+guideHi: .fill 14, >(GUIDE_A>>6)
+ .fill 6, >(GUIDE_B>>6)
+guideSrcLo: .fill 16, <(GUIDE_SRC+i*GUIDE_BYTES)
+guideSrcHi: .fill 16, >(GUIDE_SRC+i*GUIDE_BYTES)
+guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)
+guideHead:
+ .byte $0a,0,0
+ .word 14*64,$7000
+ .byte 0
+ .word GUIDE_A & $ffff
+ .byte GUIDE_A >> 16
+ .word 0
+guideTail:
+ .byte $0a,0,0
+ .word 6*64,$7380
+ .byte 0
+ .word GUIDE_B & $ffff
+ .byte GUIDE_B >> 16
+ .word 0

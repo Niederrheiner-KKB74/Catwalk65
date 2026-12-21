@@ -293,6 +293,11 @@ spawn:
  lda #0
  sta hurt
  sta napTicks
+ ldx #3
+!guides:
+ sta guideTime,x
+ dex
+ bpl !guides-
  ldx #15
 !birds:
  sta birdTime,x
@@ -471,6 +476,7 @@ play:
  lda inCellar
  bne !step+
  jsr stepProps
+ jsr stepGuide
  jsr lookDown
  bcc !step+
  rts
@@ -674,6 +680,8 @@ readMsg:
  sta maskData+1
  CacheRun(maskJob)
 !unchanged:
+ lda #0
+ sta guideShown
  lda inCellar
  beq !street+
  jsr streetTokens
@@ -681,6 +689,7 @@ readMsg:
 !street:
  jsr drawScene
  jsr drawStreetActions
+ jsr drawGuide
  lda firstSection
  sta section
  jsr drawSection
@@ -911,6 +920,7 @@ tileDst: .word 0
 #import "loot_motion.asm"
 #import "ambience.asm"
 #import "enemies.asm"
+#import "guide.asm"
 #import "ami_rrb.asm"
 #import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg

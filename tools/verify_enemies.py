@@ -7,7 +7,7 @@ from verify_loader import assets, install_level, symbols
 
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
-GROUND, PERCH = 744, 640
+GROUND, PERCH = 744, 696
 CROWS = (1, 9, 17, 25)
 HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
 
@@ -15,12 +15,9 @@ HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
 def check_flight(path):
     """Positions relative to the perch, reflected to face right on departure."""
     assert len(path) == 73
-    # The awning attack overlays a smooth 56px descent on the original arc.
     # The bird keeps travelling at 2 px/tick even at the bottom of the dive.
     for t, (dx, dy) in enumerate(path[:31]):
-        u = min(1, t/8, (30-t)/8)
-        offset = 56*u*u*(3-2*u)
-        assert dx == 2*t and dy == round(30+offset-(2*t-30)**2/30), (t, dx, dy)
+        assert dx == 2*t and dy == round(30-(2*t-30)**2/30), (t, dx, dy)
     # A single bank beyond the end of the dive. As horizontal speed
     # drops to zero, the crow must still be climbing, with no hover.
     for t in range(31, 43):
@@ -117,6 +114,37 @@ def verify(level, dogs, rat_x):
     for i in HIGH:
         x, y = home[i]
         surface = 584 if y == 448 else y+48
+        low, land = (57, 129) if y == 448 else (26, 83)
+        if y == 448:
+            # EIS. After the visible warning, even a late DOWN can duck
+            # the attack. Holding it does not freeze the encounter.
+            for dodge in (False, True):
+                setup(x-30, surface)
+                put('cameraY', surface-72)
+                tick(count=28)
+                assert word('cameraY') == 424 and pos(i) == home[i]
+                tick(count=21)
+                assert get('hp') == 9
+                key = DOWN if dodge else 0
+                tick(key)
+                assert get('hp') == (9 if dodge else 8)
+                tick(key, 38)
+                assert get('foePhase', i) == 42 and not get('looking')
+                assert get('hp') == (9 if dodge else 8)
+                if dodge:
+                    tick(DOWN, 21)
+                    assert get('looking') and word('cameraY') > 512
+            # Even after stopping at the right end, walking off the
+            # sill must reveal the whole awning before Ami drops.
+            setup(x, surface)
+            put('cameraY', surface-72)
+            tick(count=28)
+            for _ in range(8):
+                top = word('cameraY')
+                tick(RIGHT)
+                if not get('grounded'):
+                    break
+            assert not get('grounded') and 640-top <= 192
         for sign in (-1,1):
             setup(x+sign*40,744)
             cpu.x = i
@@ -131,11 +159,14 @@ def verify(level, dogs, rat_x):
             call('noticeFoe')
             assert get('foePhase', i) == 1
             flight = []
-            for _ in range(83):
+            for _ in range(land):
                 call('updateFoes')
                 flight.append(pos(i))
             assert all(y-38 <= v <= surface-18 and 0 <= sign*(u-x) <= 68 for u,v in flight)
-            assert flight[25] == (x+sign*30, surface-18)
+            assert flight[low-1] == (x+sign*30, surface-18)
+            if y == 448:
+                assert flight[:27] == [home[i]]*27 and flight[27][1] > y
+                assert max(abs(a[1]-b[1]) for a,b in zip(flight, flight[1:])) <= 8
             assert (x+sign*60, y-35) in flight and pos(i) == home[i]
             # Stun at the low point. Check Y across a page transition
             # in both directions and on a retry mid-dive.
@@ -143,9 +174,9 @@ def verify(level, dogs, rat_x):
                 setup(x+sign*40, surface)
                 cpu.x = i
                 call('noticeFoe')
-                for _ in range(26):
+                for _ in range(low):
                     call('updateFoes')
-                assert pos(i) == flight[25]
+                assert pos(i) == flight[low-1]
                 if retry:
                     call('spawn')
                     assert pos(i) == home[i]
@@ -163,7 +194,7 @@ def verify(level, dogs, rat_x):
             if surface == 584:
                 # A mid-air hit beyond either edge must settle on the
                 # lower sill, even at the widest point of the turn.
-                for count in (41, 48):
+                for count in (87, 94):
                     setup(x+sign*40, surface)
                     cpu.x = i
                     call('noticeFoe')

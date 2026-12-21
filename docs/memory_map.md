@@ -1,3 +1,35 @@
+# Stage 4d13 memory map
+
+[Stage 4d13](stage4d13.md) uses 828,352 bytes in the same 17 Attic streams.
+7,560,256 bytes are free, including the contiguous 4,922,240-byte tail.
+Toffi adds 14,144 bytes after the last guard of AMISNEAK. The 24 new
+shared facade glyphs use another 1,536 bytes. CWLV v6 and the three
+filenames stay the same. Use the matching program, CORE and LEVEL1.
+
+| Address | Purpose |
+|---|---|
+| $2100-$64DD | Game and loader, including descriptors at $6401-$64CC |
+| $3FEA | Window crow check shared by the camera and look-down control |
+| $5276-$52F5 | Two 64-byte paths for the 48px and 136px height differences |
+| $52F6-$5313 | 30 half steps for the longer window attack |
+| $5471-$5474 | Four independent guide timers |
+| $5475-$5488 | Start and awning coordinates, pose, position and clipping state |
+| $5489, $5562 | Move and draw Toffi |
+| $5872-$589C | Pose fetch and two FCM copy descriptors |
+| $64DE-$66FF | 546 bytes remaining below collision data |
+| $7000-$74FF | Temporary 5 by 4 tile composite before drawing enemies |
+| $7500-$7873 | One unpacked 34 by 26 guide pose during composition |
+| $1F640-$1F7BF | Six guide glyphs $07D9-$07DE after Ami's guard |
+| $5A480-$5A7FF | Fourteen guide glyphs $1692-$169F after the 32 projection rows |
+| $8320000-$832B03F | Existing 44 Ami poses and final 64-byte guard |
+| $832B040-$832E77F | Sixteen guide poses, 884 bytes each |
+
+The two temporary ranges overlap the enemy buffers by design. On a
+street frame, the guide reads the current background and writes both
+glyph ranges before patrols use $7000. Enemy tiles can then sample the
+finished guide. The clean page restores all cells on the next frame.
+No guide data reaches the reserved $1F800 region or a ROM bank.
+
 # Stage 4d12 memory map
 
 [Stage 4d12](stage4d12.md) uses 812,672 bytes in 17 Attic streams.

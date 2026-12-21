@@ -619,6 +619,18 @@ def draw_street(level):
     draw_mouseholes(world, level)
     if level == 1:
         cellar.draw_window(world, 1032)
+    # Toffi slips through a raised sash or the open half of the balcony
+    # doors. Retain the stone sill and the rail in front of the recess.
+    for u, bottom in ((216, 582), (2048+1776, 572)):
+        box(u, 536, 24, bottom-536, 1)
+        box(u+2, 538, 20, bottom-538, 2)
+        box(u+2, bottom-6, 20, 6, 13)
+        box(u, 535, 24, 2, 12)
+        box(u+2, 536, 20, 1, 26)
+        box(u+2, 538, 2, bottom-538, 12)
+        for k in range(5):
+            box(u+4, 538+k*3, 10-2*k, 3, 25)
+            box(u+4, 538+k*3, 9-2*k, 2, 22)
     for base in (0, 2048):
         # Rain pipe on the outside of the wall, terminating at the
         # laundry anchor. Brass straps signal the climbable section.

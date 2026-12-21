@@ -74,7 +74,7 @@ def verify():
     assert labels['patrolData']+320 == 0x9c00
     assert 0x40000+288*64 < 0x54800
     assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
-    print('4d12 directory bounds, header, patrols and cellar layout OK')
+    print('4d13 directory bounds, header, patrols and cellar layout OK')
     free = 0x6700 - (0x2001+len(files['CATWALK'])-2)
     assert free >= 0
     print(f'Contiguous program space {free} bytes')

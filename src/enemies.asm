@@ -82,8 +82,8 @@ stunnedFoe:
 !done:
  rts
 !release:
- // Only the return reads these three fields. Initialise all of them
- // here, even after an interrupted return and a warm RUN.
+ // Reinitialise all three fields, even after an interrupted return
+ // or a dive that borrowed riseTick for the window approach.
  lda #0
  sta riseSlope,x
  ldy #RISE_TICKS
@@ -146,13 +146,13 @@ returnHome:
  sta foePhase,x
  rts
 
-// Stage 4d12. Lure a crow off the awning, TV aerial or upstairs
+// Stage 4d13. Lure a crow off the bike rack, TV aerial or upstairs
 // window only when Ami approaches the surface below. Preserve Y.
 crowFloor:
  lda #1
  sta delta
  lda homeY,x
- cmp #<640
+ cmp #<696
  beq !street+
  cmp #<448
  beq !sill+
@@ -170,17 +170,13 @@ crowFloor:
  sta gap
  rts
 
-// 64 bytes per perch type. Select by home height, never by the
-// moving high byte. Offsets are 0..136 down and at most 38 up.
+// Racks and aerials share the same 48px arc. Select by home height,
+// never by the moving high byte as the window crow crosses Y=512.
 crowArc:
  ldy homeY,x
- cpy #<640
- bne !+
- ora #64
-!:
  cpy #<448
  bne !+
- ora #128
+ ora #64
 !:
  tay
  rts
@@ -264,12 +260,14 @@ noticeFoe:
 !start:
  tya
  sta dir,x
+ lda #0
+ sta riseTick,x
  inc foePhase,x
 !out:
  rts
 
-// 40 Hz, regardless of camera position. Both attacks telegraph for
-// 12 ticks and rest for 32 ticks after returning home.
+// 40 Hz. Rack and roof crows warn for 12 ticks, window crows for 28.
+// All actors rest for 32 ticks after returning home.
 updateFoes:
  ldx #(2*CW_ROOMS-1)
 !slot:
@@ -282,6 +280,28 @@ updateFoes:
 !active:
  lda ratHi,x
  bmi !skip+
+ // Above EIS, extend the warning by 16 ticks. Use a half-step in Y
+ // between each pair of even X positions for the whole 136px swoop.
+ // Keep the normal phase numbers for the bank, cooldown and stun.
+ lda homeY,x
+ cmp #<448
+ bne !step+
+ lda foePhase,x
+ cmp #42
+ bcs !step+
+ tay
+ inc riseTick,x
+ lda riseTick,x
+ cmp #17
+ bcc !skip+
+ cpy #12
+ bcc !step+
+ and #1
+ bne !step+
+ lda windowHalves-12,y
+ jsr setCrowY
+ jmp !skip+
+!step:
  inc foePhase,x
  lda foePhase,x
  cmp #13
@@ -368,19 +388,20 @@ moveCrow:
 }
 .function crowDrop(t, height) {
  .var k = min(t,30-t)
- .var ramp = min(1.0, k / (height == 136 ? 12.0 : 8.0))
+ .var ramp = min(1.0, k / 12.0)
  .return floor(30.5 - (2*k-30)*(2*k-30)/30.0 + (height-48)*smooth(ramp))
 }
 crowPaths:
- .for (var h=0; h<3; h++) {
-    .var height = h == 0 ? 48 : (h == 1 ? 104 : 136)
+ .for (var h=0; h<2; h++) {
+    .var height = h == 0 ? 48 : 136
     .fill 30, crowDrop(i+1, height)
     .for (var t=1; t<=RISE_TICKS; t++) {
         .var u = t / (1.0*RISE_TICKS)
         .byte floor(height*(1-smooth(u)) - 330*u*u*(1-u)*(1-u) + 0.5)
     }
  }
-.if (*-crowPaths != 3*64) { .error "Crow arc stride" }
+.if (*-crowPaths != 2*64) { .error "Crow arc stride" }
+windowHalves: .fill 30, crowDrop(i+0.5, 136)
 
 // One rounded turn above the perch, shared by all three approaches.
 bankStep: .byte 1,1,1,0,1,0,0,1,0,1,1,1
@@ -408,9 +429,15 @@ dangerous:
 !bird:
  lda ducked
  beq !hit+
+ // The full height check already established a gap of -12..23.
+ // Duck under a passing bird on every ledge, including the EIS sill.
  lda feet
- cmp #<GROUND
- bne !hit+
+ sec
+ sbc ratY,x
+ cmp #16
+ bcc !hit+
+ cmp #24
+ bcs !hit+
 !safe:
  clc
  rts

@@ -143,9 +143,26 @@ followY:
  cmp #<472
  bne !normal+
 !roof:
+ // Show the warning above a stationary Ami on the lower EIS sill.
+ // Keep the normal drop view when walking through or near the edge.
+ lda worldX
+ cmp prevX
+ bne !ordinary+
+ cmp #<1416
+ bcc !ordinary+
+ cmp #<1457
+ bcs !ordinary+
+ jsr windowDive
+ bcc !ordinary+
+ lda relative
+ sec
+ sbc #160
+ jmp !check+
+!ordinary:
  lda relative
  sec
  sbc #72
+!check:
  bcs !lower+
  cmp #$fa
  bcc !above+
@@ -283,6 +300,32 @@ pan: .byte 0
 relative: .word 0
 distance: .byte 0
 
+// Carry set only on the lower EIS sill during a warning or swoop.
+// Each section's second actor is its only possible window crow.
+windowDive:
+ lda feet
+ cmp #<584
+ bne !no+
+ lda feet+1
+ cmp #>584
+ bne !no+
+ lda room
+ asl
+ ora #1
+ tay
+ lda homeY,y
+ cmp #<448
+ bne !no+
+ lda foePhase,y
+ beq !no+
+ cmp #43
+ bcs !no+
+ sec
+ rts
+!no:
+ clc
+ rts
+
 // Hold DOWN alone on a high platform to scan all the way to the
 // pavement. Freeze actors, not the clock. Return before accepting any
 // movement, so a change of direction cannot walk Ami off a hidden edge.
@@ -308,6 +351,9 @@ lookDown:
  cmp #<640
  lda feet+1
  sbc #>640
+ bcs !cancel+
+ // A held dodge must not freeze the approaching bird in survey mode.
+ jsr windowDive
  bcs !cancel+
  inc lookDelay
  lda lookDelay

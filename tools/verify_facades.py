@@ -82,6 +82,10 @@ def check(level):
             for v in range(GROUND-136*height, roof, 8):
                 support(neighbour, v, SOLID)
     for origin in (0, 2048):
+        # Every street crow rests on the metal rail of a bicycle rack.
+        for u in range(origin+416, origin+440):
+            colour(u, 696, 9)
+            support(u, 696)
         for left in (320, 528, 1344, 1856):
             for u in range(origin+left, origin+left+24):
                 colour(u, GROUND, 14)

@@ -1,4 +1,4 @@
-"""Run Stage 4d12 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d13 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
@@ -41,7 +41,11 @@ assert len(terrain) == 256*48
 approved = (root/'releases/stage3i/CATWALK65.D81').read_bytes()
 streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
 for name in ('L1BACK', 'AMIRRB', 'AMIWALL', 'AMISNEAK'):
-    assert files[name] == decode_wz(d81.read_file(approved, name)), name
+    original = decode_wz(d81.read_file(approved, name))
+    if name == 'AMISNEAK':
+        assert files[name][:-16*34*26] == original
+    else:
+        assert files[name] == original, name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
 for name in ('AMIRRB', 'L1BACK'):
     assert files[name] == d81.read_file(previous, name), name
@@ -80,7 +84,7 @@ assert files['AMIRRB'] == expected_rrb, 'Wrong RRB strip order, padding or glyph
 wall_words = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
 wall_data = b''.join(bytes(64)+im.crop((x, 0, x+8, 24)).tobytes()
                      for im in ami_frames[84:] for x in range(0, 32, 8)) + bytes(64)
-assert wall_data == files['AMIWALL'][:-64]+files['AMISNEAK']
+assert wall_data == files['AMIWALL'][:-64]+files['AMISNEAK'][:44*1024+64]
 for first in (132, 150):
     for i in range(9):
         im = ami_frames[first+i]
@@ -114,7 +118,8 @@ hud_words = {c: 0x1600+(2*i or 1) for i, c in enumerate(' AMIHEWGFURZST*.4!NOL')
 hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:170])})
 hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
-dynamic = set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
+guide_words = list(range(0x1692,0x16a0)) + list(range(0x7d9,0x7df))
+dynamic = set(guide_words) | set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x8500, 0x9f00, 192
 COLLISION = slice(0x6700, 0x6700+len(files['L1COL']))
@@ -169,7 +174,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -187,6 +192,10 @@ class Ram(list):
             padding = j == s['stampJob'] and 31 <= pose < 66 and off in (384, 448)
             assert (padding or 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64) and src % 64 == 0
             assert n == 64 and dst == (0x9e00 if j == s['listJob'] else 0x9e40)
+        elif j == s['guideJob']:
+            pose = self[s['guidePose']]
+            assert 0 <= pose < 16
+            assert (src, dst, n) == (0x832b040+pose*884, 0x7500, 884)
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
@@ -248,7 +257,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -272,7 +281,7 @@ class Ram(list):
             assert self.word(j+7) == count and self[j+9] == colour
             self.colour[dst:dst+count] = bytes([colour])*count
             return
-        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob'], s['underJob'], s['sceneJob']), hex(j)
+        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob'], s['underJob'], s['sceneJob'], s['guideHead'], s['guideTail']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
@@ -305,6 +314,10 @@ class Ram(list):
             assert n == (80 if left == RIGHT//8 else 82)
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
+        if j == s['guideHead']:
+            assert (src, dst, n) == (0x7000, 0x5a480, 14*64)
+        if j == s['guideTail']:
+            assert (src, dst, n) == (0x7380, 0x1f640, 6*64)
         if j == s['underJob']:
             assert n == 64 and dst == 0x9e80 and 0x40000 <= src < 0x55a00 and src % 64 == 0
         if j == s['sceneJob']:
@@ -1178,7 +1191,7 @@ def crow_trip(preview):
         warning, landed = (23, 16) if sign < 0 else (17, 22)
         assert {warning, *range(18, 22), *range(24, 31)} <= shown, shown
         assert pose == landed
-        assert 84 <= phase < 116 and rat_x(slot) == home and coord('ratY', slot) == 640
+        assert 84 <= phase < 116 and rat_x(slot) == home and coord('ratY', slot) == 696
     if preview:
         frames[0].save('stage3d1.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
@@ -1257,7 +1270,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d12-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d13-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1288,7 +1301,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d12-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d13-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1336,7 +1349,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d12-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d13-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1429,11 +1442,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d12-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d13-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d12-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d13-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d12.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d13.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1573,6 +1586,114 @@ if '--cellar' in sys.argv:
     sys.exit(0)
 
 
+def guide_trip():
+    """Exercise all encounters and reconstruct Toffi from physical FCM words."""
+    game_start()
+    raw = files['AMISNEAK'][44*1024+64:]
+    art = [raw[i:i+884] for i in range(0, len(raw), 884)]
+    assert len(set(art)) == 16 and all(len(a) == 884 for a in art)
+    seen = set()
+    for site, (start, mid, end) in enumerate(((64,120,208), (3712,3768,3824),
+                                              (4200,4216,4304), (7808,7864,7920))):
+        left = max(0, start-48)
+        setup(start-55, left, 528)
+        call('stepGuide')
+        assert not any(get('guideTime', i) for i in range(4))
+        set_word('worldX', start-54)
+        if not site:
+            for timer in range(0, 64, 8):
+                m[s['timer']] = timer
+                call('render')
+                seen.add(get('guidePose'))
+        previous = start, 696
+        # Reconstruct the cat from screen words, including fifth column
+        # and bank transition. Other layers can later obscure those tiles.
+        for t in range(177):
+            if t == 116:
+                set_word('cameraY', 568)
+                call('stepGuide')
+                assert get('guideTime', site) == 116
+                set_word('cameraY', 528)
+            if t == 60:
+                for _ in range(24):
+                    call('stepGuide')
+                assert get('guideTime', site) == 60
+                set_word('worldX', mid-30+256)
+                set_word('feet', 640)
+                call('stepGuide')
+                assert get('guideTime', site) == 60
+                set_word('worldX', mid-30)
+            if site == 0 or t in (0, 16, 23, 30, 39, 44, 60, 75, 90, 101, 108, 114, 115, 117, 150, 158, 166, 173, 176):
+                call('render')
+                assert bool(get('guideShown')) == (t < 176), (site, t)
+                if t < 176:
+                    pose = get('guidePose')
+                    seen.add(pose)
+                    x, y = value16('guideX'), value16('guideFeet')
+                    if site == 0:
+                        assert 0 <= x-previous[0] <= 4 and abs(y-previous[1]) <= 6, (t, x, y)
+                        previous = x, y
+                    if t <= 16 or 44 <= t <= 80 or t >= 108:
+                        assert (x, y) == ((start,696) if t <= 16 else
+                                          (mid,640) if t < 108 else (end,584)), (site,t,x,y)
+                    for i, pixel in enumerate(art[pose]):
+                        if not pixel:
+                            continue
+                        u, v = (x % 8)+i%34, (y-26)%8+i//34
+                        glyph = guide_words[(v//8)*5+u//8]
+                        actual = m[64*glyph+(v%8)*8+u%8]
+                        assert pixel == actual, (site,t,i,x,y,pose,actual,pixel)
+            assert get('guideTime', site) == t
+            call('stepGuide')
+        assert sum(get('guideTime', i) for i in range(4)) == 176
+        assert get('hp') == 9 and value16('points') == 0
+    call('spawn')
+    assert all(get('guideTime',i) == 0 for i in range(4))
+    print('Four Toffi routes, two landings per visit, waiting, exit and retry OK')
+
+    # Scroll past the van seat at both edges. Compare every visible
+    # opaque pixel and check the boundary tokens after clipping.
+    for offset in (-33, -32, -27, -24, -16, -5, 0, 290, 300, 312, 315, 319, 320):
+        left = 3712-offset
+        setup(left+100, left, BOTTOM)
+        m[s['timer']] = 16
+        image = snap()
+        for i, pixel in enumerate(art[2]):
+            x = offset+i%34
+            if pixel and 0 <= x < 320:
+                assert image.getpixel((x, 670-BOTTOM+i//34)) == pixel, (offset, x, i)
+    print('Toffi at both edges and adjacent RRB tokens OK')
+
+    # Play a real approach using PAL controls. Pause once at the table.
+    game_start()
+    frame(239, 255)
+    reel = []
+    for f in range(340):
+        t = 4*(f//5)+min(3, f%5)
+        step = t-40
+        keys = 8 if 0 <= step < 39 or 75 <= step < 104 else 0
+        if step in (20, 75, 123):
+            keys |= 1
+        if 16 <= step <= 40 and step%10 < 4:
+            keys |= 16
+        frame(255-keys, 255)
+        if get('guideShown'):
+            seen.add(get('guidePose'))
+        if f%4 == 0:
+            reel.append(colour(snap(False)).resize((640,400), Image.Resampling.NEAREST))
+        if 0 < get('guideTime') < 176:
+            assert get('guideShown'), (t, get('guideTime'), value16('viewY'))
+    reel[0].save('stage4d13-toffi.gif', save_all=True, append_images=reel[1:],
+                 duration=80, loop=0)
+    assert seen == set(range(16)) and get('guideTime') == 176 and get('hp') == 9
+    print('16 guide poses, whole PAL approach and return to the window OK')
+
+
+if '--toffi' in sys.argv:
+    guide_trip()
+    sys.exit(0)
+
+
 def perch_trip():
     """Check the actual FCM pixels before and after each flight."""
     game_start()
@@ -1581,7 +1702,7 @@ def perch_trip():
         if get('foeKind',slot) != 2:
             continue
         x, y = coord('ratStart',slot), coord('ratY',slot)
-        surface = {640:GROUND, 448:584, 424:472, 288:336}[y]
+        surface = {696:GROUND, 448:584, 424:472, 288:336}[y]
         left, top = x-144, min(BOTTOM, surface-176)
         setup(x-40, left, top)
         set_word('feet',surface)
@@ -1590,7 +1711,8 @@ def perch_trip():
                 if t == 27:
                     cpu.x = slot
                     call('noticeFoe')
-                for _ in range(26 if t == 27 else 57):
+                approach, bank = (57, 72) if y == 448 else (26, 57)
+                for _ in range(approach if t == 27 else bank):
                     call('updateFoes')
             assert get('foePhase',slot) == t
             im = snap()
@@ -1610,7 +1732,7 @@ def perch_trip():
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
-    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d12-perches.png')
+    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d13-perches.png')
     print('All 12 crow poses rendered on their perches before and after a dive OK')
 
 
@@ -1664,7 +1786,7 @@ def loot_trip():
         call('render')
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
-    frames[0].save('stage4d12-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
+    frames[0].save('stage4d13-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
     print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
 
 
@@ -1732,7 +1854,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d12-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d13-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1765,7 +1887,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d12-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d13-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 

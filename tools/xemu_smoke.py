@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4d12 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d13 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
@@ -204,7 +204,7 @@ def nap_keys(t, mode):
 
 
 STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
-                'cellar': 632, 'cellar-back': 980, 'line': 932,
+                'cellar': 632, 'cellar-back': 980, 'line': 932, 'eis': 1057,
                 'carton': 388, 'spring': 626, 'van': 918, 'mousehole': 1122,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
@@ -225,6 +225,16 @@ def street_keys(t, mode):
         return 9 if t < 854 else 8 if t < 877 else 0
     if mode == 'mousehole':
         return route_keys(t) if t < 950 else 0
+    if mode == 'eis':
+        # Follow the laundry line, hop onto the high window, then
+        # deliberately drop through to meet the bird on the lower sill.
+        if t < 912:
+            return street_keys(t, 'line')
+        if t < 973:
+            return 9 if 936 <= t < 940 else 8
+        if 985 <= t <= 987:
+            return 18
+        return 2 if t >= 1040 else 0
     if mode == 'line':
         if t < 576:
             return route_keys(t)
@@ -594,7 +604,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     if mode == 'cellar':
-        banner = b'CATWALK65 4D12'
+        banner = b'CATWALK65 4D13'
         start = labels['ld_msg_ready']
         assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
@@ -675,6 +685,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking, files):
     # the fish started using Ami's brilliant whites and blues.
     foes, loot = files['FOES'], files['LOOT']
     art = foes[:71*512] + foes[71*512+167*64:] + loot[:452*64] + loot[0x7880:]
+    art += files['AMISNEAK'][44*1024+64:]
     shared = set(art) & set(ink.values())
     assert len(ink)-len(shared) >= 8
     pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
@@ -700,7 +711,7 @@ def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
     # These routes end with the camera still and no overlap with Ami.
     # In each case the actor is aligned to the foreground tile grid.
     if mode in ('settle', 'duck-crow'):
-        slot, kind, x, feet, poses = 1, 2, 416, 640, (16, 22)
+        slot, kind, x, feet, poses = 1, 2, 416, 696, (16, 22)
     else:
         slot, kind, x, feet, poses = 2, 1, 632, GROUND, (8, 9)
 
@@ -714,7 +725,7 @@ def check_resting_foe(mode, ram, labels, frames, camera, top, matches):
         assert 84 <= field('foePhase') <= 115, ('Missed the return', field('foePhase'))
         assert field('dir') == 1
         poses = (16,)
-        print('Crow back on the awning at phase', field('foePhase'))
+        print('Crow back on the bicycle rack at phase', field('foePhase'))
     else:
         assert field('foePhase') == 0, 'Expected a resting enemy'
     assert field('rats') + 256*field('ratHi') == x and field('ratY') + 256*field('ratYHi') == feet
@@ -753,7 +764,7 @@ def check_stun(mode, ram, labels, frames, camera, top, matches):
     # The route stops well past the actor. Check position, pose, orientation
     # and the full set of coloured pixels, including the moving stars.
     crow = mode.endswith('crow')
-    slot, home_x, home_y = (1, 416, 640) if crow else (2, 632, GROUND)
+    slot, home_x, home_y = (1, 416, 696) if crow else (2, 632, GROUND)
 
     def field(name):
         return ram[labels[name]+slot]
@@ -791,7 +802,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
     shown = check_ami_pixels(image, colors, frames, ami, blinking, files)
-    if mode in ('duck', 'sneak', 'duck-crow', 'empty-spot'):
+    if mode in ('duck', 'sneak', 'duck-crow', 'eis', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
         assert FIRST_NAP <= shown < POSES and FIRST_NAP <= ami[2] < POSES, ('Nap poses', shown, ami[2])
@@ -821,6 +832,20 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     def matches(x, y, index):
         rgb = image.getpixel((80+2*x, 88+2*y))
         return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
+
+    if mode in ('title','bakery'):
+        # The screen and the RAM dump can be a tail beat apart.
+        # Require one whole sitting pose, including eyes, paws and tail.
+        guide = files['AMISNEAK'][44*1024+64:]
+        x, y = (64, 670) if mode == 'title' else (120, 614)
+        assert ram[labels['guideShown']]
+        for pose in range(5):
+            if all(matches(x-camera+i%34, y-top+i//34, ink)
+                   for i, ink in enumerate(guide[884*pose:884*(pose+1)]) if ink):
+                print('Complete Toffi pose', pose, 'at', x, y)
+                break
+        else:
+            raise AssertionError('No complete sitting pose for Toffi')
 
     if mode in ('settle', 'quiet', 'alarm', 'duck-crow'):
         check_resting_foe(mode, ram, labels, files['FOES'], camera, top, matches)
@@ -913,6 +938,8 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     overlay = idle[(y-ay)*32+x-ax]
                 cell = STREET + STRIDE*(v//8) + 2*(u//8)
                 glyph = struct.unpack_from('<H', ram, cell)[0]
+                if not overlay and (0x1692 <= glyph < 0x16a0 or 0x7d9 <= glyph < 0x7df):
+                    continue  # Toffi is checked separately, including his moving tail.
                 if not overlay and 0x1c0 <= glyph < 0x1f0:
                     continue  # An enemy may have advanced since the screenshot.
                 index = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
@@ -1059,6 +1086,13 @@ def projected_objects(ram, labels, camera, top, data):
             glyph = 4 if step < 3 else 6 if step < 8 else 0
             stamp(x+u*8, 584-v*8, 1, 1, 0x15f8+glyph)
         stamp(x+8, 584, 1, 1, 0x15fd)
+    if ram[labels['guideShown']]:
+        def guide_pos(name):
+            p = labels[name]
+            return ram[p]+256*ram[p+1]
+        x, y = guide_pos('guideX'), guide_pos('guideFeet')-26
+        for n in range(20):
+            cells[x//8+n%5, y//8+n//5] = 0x1692+n if n < 14 else 0x7d9+n-14
     for kind, (start, stop) in enumerate(((0, 20), (20, 30), (30, 46))):
         height = 2 if kind else 1
         for slot in range(start, stop):
@@ -1373,7 +1407,7 @@ def main():
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
-    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'nap', 'empty-spot'))
+    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'eis', 'nap', 'empty-spot'))
     if args.mode == 'nap':
         assert digital == 2 and get('napTicks') >= 32
     else:
@@ -1469,8 +1503,11 @@ def main():
         # The fifth PAL frame samples the physical stick but skips
         # the tick that would press Ami into the west face.
         assert bool(get('grounded')) == (args.mode not in ('grip', 'catch'))
-        assert not get('last') & 31
-        assert digital in ((0, 4) if args.mode == 'grip' else (0,))
+        if args.mode == 'eis':
+            assert digital == 2 and not get('looking')
+        else:
+            assert not get('last') & 31
+            assert digital in ((0, 4) if args.mode == 'grip' else (0,))
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
         if args.mode == 'pigeons':
             assert 0 < get('birdTime') < 60 and get('hp') == 9
@@ -1523,6 +1560,11 @@ def main():
             assert feet == 696 and 1600 <= world_x+12 < 1696
         elif args.mode == 'mousehole':
             assert 0x80 <= ram[labels['ratHi']+7] < 0xff and feet == GROUND
+        elif args.mode == 'eis':
+            phase = ram[labels['foePhase']+5]
+            assert 1416 <= world_x <= 1456 and feet == 584 and top == 424
+            assert 21 <= phase <= 34 and get('hp') == 9, (phase, get('hp'))
+            print('EIS window dive phase', phase, 'duck protected Ami')
         elif args.mode == 'line':
             assert 1320 <= world_x <= 1340 and feet == 464 and not get('climbing')
         elif args.mode == 'cellar-back':
@@ -1554,7 +1596,7 @@ def main():
     # its own identical zero guard, so use one continuous pose index.
     wall = files['AMIWALL']
     assert len(wall) == (FIRST_DUCK-RESIDENT_POSES)*1024+64 and wall[-64:] == bytes(64)
-    streamed = wall[:-64] + files['AMISNEAK']
+    streamed = wall[:-64] + files['AMISNEAK'][:44*1024+64]
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
     check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames)
