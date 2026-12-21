@@ -1,8 +1,7 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 4d14](stage4d14.md)
-is the hardware-confirmed baseline. [Stage 4d15](stage4d15.md) is in hardware testing.
-The [memory and disk study](stage3h-memory.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4d15](stage4d15.md)
+is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
 
@@ -51,7 +50,7 @@ the two data files and the revised game rules.
 | [4d12](stage4d12.md) | Animated fish, biscuits and toy coils, upper cellar window, smaller rat holes and higher crow perches. Confirmed on hardware |
 | [4d13](stage4d13.md) | Toffi demonstrates the climbs. Bicycle rack crows return and EIS dives give Ami more time to duck. Confirmed on hardware |
 | [4d14](stage4d14.md) | Toffi demonstrates wall jumps in all four alleys. Centred camera and 6:30 clock. Confirmed on hardware |
-| [4d15](stage4d15.md) | Reclaim 2 KiB for resident code. Add the tea stalls and refine windows, shops and street details. Awaiting hardware confirmation |
+| [4d15](stage4d15.md) | Reclaim 2 KiB for resident code. Add the tea stalls and refine windows, shops and street details. Confirmed on hardware |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

@@ -1,9 +1,8 @@
 # Stage 4d15 - Room for more game code and a stop for tea
 
-[PAL test disk](../releases/stage4d15/CATWALK65.D81) | [Build and controls](../releases/stage4d15/README.md) | [Memory map](memory_map.md)
+[Stable PAL disk](../releases/stage4d15/CATWALK65.D81) | [Build and controls](../releases/stage4d15/README.md) | [Memory map](memory_map.md)
 
-Pending physical MEGA65 confirmation. [Stage 4d14](stage4d14.md)
-remains the hardware-confirmed baseline.
+Confirmed on a physical MEGA65 at `10825106d4306928cf8630e567eef62ebacee832`.
 
 ## The street
 

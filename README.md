@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4d15 hardware test](releases/stage4d15)** | [CATWALK65.D81](releases/stage4d15/CATWALK65.D81) | [More program space and a closer look at the street](docs/stage4d15.md)
+**[Stage 4d15 stable](releases/stage4d15)** | [CATWALK65.D81](releases/stage4d15/CATWALK65.D81) | [More program space and a closer look at the street](docs/stage4d15.md)
 
 **[Stage 4d14 stable](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)
 

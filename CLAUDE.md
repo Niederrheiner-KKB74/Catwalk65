@@ -1,6 +1,6 @@
-# Stage 4d15 hardware test
+# Stage 4d15 stable
 
-Stage 4d14 remains the hardware-confirmed baseline. See docs/stage4d15.md.
+Stage 4d15 is confirmed on a physical MEGA65. See docs/stage4d15.md.
 Keep the resident program below $6700. The PRG tail following loaderImage
 may cross that boundary because it executes at $7000 only during loading.
 Preserve the backup at $8300800 and the WZ ring at $7900-$B8FF. Test
