@@ -53,6 +53,7 @@ def check(level):
     # PAL phase, including a frame which samples but does not simulate.
     for phase in range(5):
         start(112, 448)
+        tick(0, 3)
         g.set('phase', phase)
         normal = word('cameraY')
         steps = 0
@@ -94,6 +95,7 @@ def check(level):
             tick(RIGHT)
             assert word('feet') == roof and get('grounded')
             assert word('worldX') == base+min(1000, 816+2*t)
+        assert roof-word('cameraY') == 116
         tick(DOWN | PAW)
         assert get('attack') and word('feet') == roof
         tick(LEFT, 76)

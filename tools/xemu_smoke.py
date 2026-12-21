@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 4d13 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4d14 smoke test. Run in build/ after tools/build.py.
 
 --seam stops at the single midpoint basket. --finish continues to the door.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
@@ -57,6 +57,7 @@ WALL_WORDS = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
 # Route timings count game ticks. Boot, key holds outside play and BASIC
 # still use wall-clock seconds independently of the gameplay rate.
 GAME_HZ = 40
+LEVEL_SECONDS = 390
 # A screenshot and the final RAM dump can be a frame apart. Ami moves
 # two world pixels per tick and the camera can move four in the other direction.
 MAX_PAN = 4
@@ -208,7 +209,7 @@ STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flower
                 'carton': 388, 'spring': 626, 'van': 918, 'mousehole': 1122,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
-                'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 390, 'grip': 416,
+                'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 443, 'grip': 416,
                 'knot': 694, 'escape': 729}
 
 
@@ -315,6 +316,7 @@ def street_keys(t, mode):
         left = 235 <= t < 253
         jump = 286 <= t < 291
         return 4*left | int(jump) | 8*(308 <= t < 312) | 16*(309 <= t < 315)
+    # Hold still on the deck long enough to check Toffi's waiting pose.
     stops = dict(pot=114, alley=383, grip=406, kick=455, knot=677, escape=701)
     if t >= stops[mode]:
         return 0
@@ -371,7 +373,7 @@ def play(hwnd, mode):
         return
     if mode == 'timeout':
         # Real PAL countdown at the safe starting position.
-        time.sleep(302)
+        time.sleep(LEVEL_SECONDS+2)
         return
     if mode == 'duck':
         key(2, 0x50)
@@ -604,7 +606,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     if mode == 'cellar':
-        banner = b'CATWALK65 4D13'
+        banner = b'CATWALK65 4D14'
         start = labels['ld_msg_ready']
         assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
@@ -685,7 +687,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking, files):
     # the fish started using Ami's brilliant whites and blues.
     foes, loot = files['FOES'], files['LOOT']
     art = foes[:71*512] + foes[71*512+167*64:] + loot[:452*64] + loot[0x7880:]
-    art += files['AMISNEAK'][44*1024+64:]
+    art += files['AMISNEAK'][44*1024+64:44*1024+64+21*34*26]
     shared = set(art) & set(ink.values())
     assert len(ink)-len(shared) >= 8
     pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
@@ -833,19 +835,24 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         rgb = image.getpixel((80+2*x, 88+2*y))
         return all(abs(a-b) <= 1 for a, b in zip(rgb, colors[index]))
 
-    if mode in ('title','bakery'):
+    if mode in ('title', 'bakery', 'alley'):
         # The screen and the RAM dump can be a tail beat apart.
-        # Require one whole sitting pose, including eyes, paws and tail.
+        # Require one whole pose, including eyes, paws and tail.
         guide = files['AMISNEAK'][44*1024+64:]
-        x, y = (64, 670) if mode == 'title' else (120, 614)
+        if mode == 'alley':
+            assert ram[labels['alleyTime']] == 44, ram[labels['alleyTime']]
+            x, y, poses = 736, 560-26, (19, 20)
+        else:
+            x, y = (64, 670) if mode == 'title' else (120, 614)
+            poses = range(5)
         assert ram[labels['guideShown']]
-        for pose in range(5):
+        for pose in poses:
             if all(matches(x-camera+i%34, y-top+i//34, ink)
                    for i, ink in enumerate(guide[884*pose:884*(pose+1)]) if ink):
                 print('Complete Toffi pose', pose, 'at', x, y)
                 break
         else:
-            raise AssertionError('No complete sitting pose for Toffi')
+            raise AssertionError('No complete pose for Toffi')
 
     if mode in ('settle', 'quiet', 'alarm', 'duck-crow'):
         check_resting_foe(mode, ram, labels, files['FOES'], camera, top, matches)
@@ -1228,21 +1235,21 @@ def check_pickups(ram, labels, mode):
     if mode in ('finish', 'score-finish'):
         assert fish >= 10 and coils >= 2
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
-    assert 0 <= remaining <= 300 and 0 <= get('subSecond') < GAME_HZ
+    assert 0 <= remaining <= LEVEL_SECONDS and 0 <= get('subSecond') < GAME_HZ
     if mode in TITLES:
-        assert remaining == 300 and not get('subSecond')
+        assert remaining == LEVEL_SECONDS and not get('subSecond')
     elif mode in ('play', 'restart', 'duck', 'start'):
-        assert remaining == 300
+        assert remaining == LEVEL_SECONDS
     elif mode == 'timeout':
         assert not remaining
     elif mode in ('checkpoint', 'nap-collect', 'nap-third', 'respawn'):
-        assert 240 <= remaining < 280, 'Retry lost the elapsed time'
+        assert LEVEL_SECONDS-60 <= remaining < LEVEL_SECONDS-20, 'Retry lost the elapsed time'
     elif mode in ('finish', 'score-finish'):
-        assert 185 <= remaining <= 195, remaining
+        assert LEVEL_SECONDS-115 <= remaining <= LEVEL_SECONDS-105, remaining
     elif mode == 'nap':
-        assert 241 <= remaining <= 245, remaining
+        assert LEVEL_SECONDS-59 <= remaining <= LEVEL_SECONDS-55, remaining
     elif mode == 'collect':
-        assert remaining == 296
+        assert remaining == LEVEL_SECONDS-4
     else:
         assert remaining > 0
     clock = f'{remaining//60}:{remaining%60:02}'
@@ -1348,7 +1355,7 @@ def main():
     assert 0 < get('hp') <= 9 if expected_state not in (3, 4) else get('hp') == 0
     if args.mode == 'seam':
         assert abs(world_x-4096) <= 16 and camera < 4096 < camera+320
-        assert 243 <= word('timeLeft') <= 247 and word('points') > 0
+        assert LEVEL_SECONDS-57 <= word('timeLeft') <= LEVEL_SECONDS-53 and word('points') > 0
     if args.mode in ('finish', 'score-finish'):
         assert world_x == GOAL and get('room') == 15 and camera == RIGHT and get('hp') > 0
     if args.mode in (*TITLES, 'restart', 'start'):
@@ -1497,7 +1504,7 @@ def main():
             assert 672 <= feet <= 688 and top == BOTTOM, 'Lost grip on the trellis'
             assert get('climbing') == 1 and not get('grounded')
         else:
-            assert feet == 496 and top == feet-80, 'Missed the suspended stage'
+            assert feet == 496 and top == feet-116, 'Missed the suspended stage'
             assert get('grounded') and not get('climbing')
     if args.mode in STREET_STOPS:
         # The fifth PAL frame samples the physical stick but skips
@@ -1529,7 +1536,7 @@ def main():
             assert 110 <= world_x <= 134 and not get('climbing') and not get('attack')
             assert feet == (448 if args.mode == 'launch' else 496)
         elif args.mode == 'roof':
-            assert world_x == 1000 and feet == 472 and 584+8-top <= 200
+            assert world_x == 1000 and feet == 472 and feet-top == 116
         elif args.mode == 'hatch':
             assert 832 <= world_x <= 850 and feet == 472 and 584+8-top <= 200
         elif args.mode == 'garden':
@@ -1548,7 +1555,7 @@ def main():
             assert feet == 496 and get('covered')
         elif args.mode in ('reward', 'biscuit', 'look'):
             if args.mode == 'look':
-                assert not get('looking') and 48 <= feet-top <= 108
+                assert not get('looking') and 56 <= feet-top <= 116
             assert not get('covered') and not get('rewardPhase')
             assert feet == (496 if args.mode == 'biscuit' else 448)
             assert ram[labels['got']+10] == int(args.mode == 'biscuit')

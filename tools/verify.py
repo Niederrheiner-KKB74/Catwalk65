@@ -1,4 +1,4 @@
-"""Run Stage 4d13 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4d14 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
@@ -43,7 +43,7 @@ streets = ('L1GFX', 'L1GFX2', 'L1GFX3', 'L1MAP', 'L1LOW')
 for name in ('L1BACK', 'AMIRRB', 'AMIWALL', 'AMISNEAK'):
     original = decode_wz(d81.read_file(approved, name))
     if name == 'AMISNEAK':
-        assert files[name][:-16*34*26] == original
+        assert files[name][:44*1024+64] == original
     else:
         assert files[name] == original, name
 assert files['ACTORS'][768:] == d81.read_file(previous, 'ACTORS')
@@ -174,7 +174,7 @@ class Ram(list):
 
     def attic_dma(self, j):
         b = self[j:j+17]
-        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
+        mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -192,9 +192,15 @@ class Ram(list):
             padding = j == s['stampJob'] and 31 <= pose < 66 and off in (384, 448)
             assert (padding or 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64) and src % 64 == 0
             assert n == 64 and dst == (0x9e00 if j == s['listJob'] else 0x9e40)
+        elif j == s['alleyJob']:
+            site = self.word(s['worldX'])//2048
+            tick = self[s['alleyTime']+site]
+            assert tick < (128 if site%2 else 96)
+            index = tick + (96 if site%2 else 0)
+            assert (src, dst, n) == (0x832f8c4+index*5, s['guidePose'], 5)
         elif j == s['guideJob']:
             pose = self[s['guidePose']]
-            assert 0 <= pose < 16
+            assert 0 <= pose < 21
             assert (src, dst, n) == (0x832b040+pose*884, 0x7500, 884)
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
@@ -257,7 +263,7 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
-        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
+        if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
         if j == s['maskJob']:
@@ -478,7 +484,7 @@ def expected_hud():
     else:
         assert state in (1, 4)
         assert 0 <= get('hp') <= 9 and 1 <= get('lives') <= 3
-        assert value16('timeLeft') <= 300 and get('subSecond') < 40
+        assert value16('timeLeft') <= 390 and get('subSecond') < 40
         minutes, seconds = divmod(value16('timeLeft'), 60)
         lives = get('lives')
         moon = 'm' if get('rested') else ' '
@@ -827,7 +833,7 @@ def game_start():
     run_until(s['loop'])
     assert get('state') == get('room') == value16('worldX') == camera() == 0
     assert get('timer') == get('sound') == 0 and get('last') == 28
-    assert value16('timeLeft') == 300 and value16('points') == get('rested') == 0
+    assert value16('timeLeft') == 390 and value16('points') == get('rested') == 0
     check_cache()
     assert m.tile_count == 41*24
     assert value16('peakLines') == 0
@@ -877,7 +883,7 @@ def test_hud_edge():
         m[s['state']] = state
         m[s['rested']] = 1
         set_word('points', (0, 12350, 65535, 4300, 4050, 12345)[state])
-        set_word('timeLeft', (300, 299, 128, 0, 59, 250)[state])
+        set_word('timeLeft', (390, 389, 128, 0, 59, 250)[state])
         if state in (3, 4):
             m[s['lives']], m[s['hp']] = (0 if state == 3 else 2), 0
         for fy in range(8):
@@ -891,7 +897,7 @@ def test_hud_edge():
     # Changing a single field must refresh the cached row. Include the
     # low-byte wrap in the clock, the high score byte and the saved moon.
     setup()
-    for seconds in (300, 299, 256, 255, 240, 239, 60, 59, 10, 9, 1, 0):
+    for seconds in (390, 389, 360, 359, 300, 299, 256, 255, 240, 239, 60, 59, 10, 9, 1, 0):
         set_word('timeLeft', seconds)
         call('render')
         check_hud()
@@ -1018,7 +1024,7 @@ def nap_trip(preview):
     step(16)
     assert displayed()[:3] == (BASKET-128, BOTTOM, GROUND)
     assert value16('worldX') == value16('prevX') == BASKET
-    assert get('rested') == 1 and value16('timeLeft') == 300
+    assert get('rested') == 1 and value16('timeLeft') == 390
     assert get('hp') == 9 and get('hurt') == 64
     assert m[0xd011] == 0x1b and not get('resumeDisplay')
     for _ in range(88):
@@ -1270,7 +1276,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d13-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d14-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1301,7 +1307,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d13-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4d14-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1349,7 +1355,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d13-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4d14-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1442,11 +1448,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d13-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4d14-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d13-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4d14-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d13.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4d14.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1551,7 +1557,7 @@ def cellar_trip():
             assert get('inCellar') and get('grounded')
             assert (value16('feet'), value16('points')) == stops[t]
             verify_room()
-    assert value16('points') == 750 and value16('timeLeft') == 293
+    assert value16('points') == 750 and value16('timeLeft') == 383
     assert [get('goldTaken', i) for i in range(3)] == [1,1,1]
     m[s['keys']] = 2
     call('sampleInput')
@@ -1589,7 +1595,7 @@ if '--cellar' in sys.argv:
 def guide_trip():
     """Exercise all encounters and reconstruct Toffi from physical FCM words."""
     game_start()
-    raw = files['AMISNEAK'][44*1024+64:]
+    raw = files['AMISNEAK'][44*1024+64:44*1024+64+16*34*26]
     art = [raw[i:i+884] for i in range(0, len(raw), 884)]
     assert len(set(art)) == 16 and all(len(a) == 884 for a in art)
     seen = set()
@@ -1683,7 +1689,7 @@ def guide_trip():
             reel.append(colour(snap(False)).resize((640,400), Image.Resampling.NEAREST))
         if 0 < get('guideTime') < 176:
             assert get('guideShown'), (t, get('guideTime'), value16('viewY'))
-    reel[0].save('stage4d13-toffi.gif', save_all=True, append_images=reel[1:],
+    reel[0].save('stage4d14-toffi.gif', save_all=True, append_images=reel[1:],
                  duration=80, loop=0)
     assert seen == set(range(16)) and get('guideTime') == 176 and get('hp') == 9
     print('16 guide poses, whole PAL approach and return to the window OK')
@@ -1691,6 +1697,75 @@ def guide_trip():
 
 if '--toffi' in sys.argv:
     guide_trip()
+    sys.exit(0)
+
+
+def alley_trip():
+    """Follow the guide without patching his timers or either actor's pose."""
+    from verify_route import route_keys, HALF
+    art = files['AMISNEAK'][44*1024+64:44*1024+64+21*884]
+    game_start()
+    frame(239, 255)
+    for site in range(4):
+        base = site*2048
+        tall = site%2
+        setup(base+664, base+532, 524)
+        cpu.pc = s['loop']
+        set_word('feet', 640)
+        set_word('old', 640)
+        frames, contacts, visible, poses = [], [], set(), set()
+        end = 128 if tall else 96
+        roof = 336 if tall else 472
+        for f in range(205 if tall else 165):
+            t = 332+4*(f//5)+min(3, f%5)
+            frame(255-route_keys(t+HALF*tall), 255)
+            phase = get('alleyTime', site)
+            if get('guideShown'):
+                pose = get('guidePose')
+                poses.add(pose)
+                x, y = value16('guideX')-base, value16('guideFeet')
+                assert 736 <= x <= 750 or (x <= 790 and y <= roof)
+                if pose in (18, 19, 20):
+                    assert x == (750 if pose == 18 else 736)
+                    if not contacts or contacts[-1] != x:
+                        contacts.append(x)
+                if pose == 11:
+                    assert (x, y) == (790, roof)
+                visible.add(phase)
+                for i, pixel in enumerate(art[884*pose:884*(pose+1)]):
+                    if not pixel:
+                        continue
+                    u, v = x%8+i%34, (y-26)%8+i//34
+                    if 8 <= y-26+i//34-(value16('viewY') & ~7) < 208:
+                        glyph = guide_words[(v//8)*5+u//8]
+                        assert m[64*glyph+(v%8)*8+u%8] == pixel, (phase, pose, x, y)
+            if site < 2 and f%2 == 0:
+                frames.append(colour(snap(False)).resize((640,400), Image.Resampling.NEAREST))
+        print('Alley', site+1, 'contacts', contacts, 'poses', sorted(poses),
+              'hidden phases', sorted(set(range(end))-visible))
+        assert visible == set(range(end))
+        assert contacts == [750, 736]*(1+tall)
+        assert not get('guideShown') and get('alleyTime', site) == end
+        assert sum(get('alleyTime', i) for i in range(4)) == end
+        assert value16('feet') == roof and get('hp') == 9
+        if frames:
+            frames[0].save('stage4d14-guide-%d.gif' % (site+1), save_all=True,
+                           append_images=frames[1:], duration=40, loop=0)
+        call('spawn')
+        assert not any(get('alleyTime', i) for i in range(4))
+        # A player who stops on the deck must not miss the next kick.
+        set_word('worldX', base+724)
+        for feet, expected in ((640, 44), (520, 76 if tall else end),
+                               (500, end), (640, end)):
+            set_word('feet', feet)
+            for _ in range(140):
+                call('stepGuide')
+            assert get('alleyTime', site) == expected
+        call('spawn')
+
+
+if '--guide' in sys.argv:
+    alley_trip()
     sys.exit(0)
 
 
@@ -1732,7 +1807,7 @@ def perch_trip():
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
-    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d13-perches.png')
+    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d14-perches.png')
     print('All 12 crow poses rendered on their perches before and after a dive OK')
 
 
@@ -1786,7 +1861,7 @@ def loot_trip():
         call('render')
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
-    frames[0].save('stage4d13-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
+    frames[0].save('stage4d14-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
     print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
 
 
@@ -1854,7 +1929,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d13-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4d14-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -1887,7 +1962,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d13-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4d14-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 
@@ -1985,7 +2060,7 @@ def restart():
     frame(239, 255)
     assert get('state') == 1 and get('hp') == 9 and get('lives') == 3 and get('score') == 0
     assert not get('treats') and not get('coils') and not value16('points')
-    assert value16('timeLeft') == 300 and not get('rested')
+    assert value16('timeLeft') == 390 and not get('rested')
     assert all(not get('got', i) for i in ITEMS)
     assert all(rat_x(i) == coord('ratStart', i) for i in range(16))
 

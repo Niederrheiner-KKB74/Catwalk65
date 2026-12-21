@@ -1,4 +1,6 @@
 """Stage 4d9. Run from build. Drive the continuous street from disk at PAL pace."""
+from statistics import median
+
 from py65.devices.mpu6502 import MPU
 from verify_loader import assets, install_level, symbols
 from verify_pace import view
@@ -75,6 +77,7 @@ class Street:
 
     def journey(self, level):
         get, word = self.get, self.word
+        centres = []
         drops, kicks, t = [], 0, 0
         # Compare the landing with the last displayed view BEFORE the
         # feet leave the platform. Include the whole 8px landing strip.
@@ -87,6 +90,10 @@ class Street:
             self.call('projectFrame')
             left, top, feet, _ = view(get, word)
             assert 32 <= feet-top <= 189, (level, t, feet, top)
+            # Compare exactly the same elevated frames across camera
+            # revisions, using displayed coordinates rather than CPU ticks.
+            if feet <= 672:
+                centres.append(feet-top-12)
             if get('phase'):
                 t += 1
                 if before and not get('grounded'):
@@ -100,7 +107,7 @@ class Street:
                 kicks += get('kickTicks') == 13
                 if t == HALF+SECOND:
                     assert word('worldX') == 4096 and get('state') == 1
-                    assert get('room') == 8 and word('timeLeft') == 246
+                    assert get('room') == 8 and word('timeLeft') == 336
                 if t == HALF:
                     assert word('worldX') == 2048 and word('feet') == 744
             last_left, last_top = left, top
@@ -111,12 +118,34 @@ class Street:
         assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
         assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
+        high = sum(y < 72 for y in centres)
+        print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')
+        assert 100 <= median(centres) <= 108 and high*10 < len(centres)
         # This route takes all four awnings above the rack crows.
         # Only the two dogs on the pavement award 50-point stuns.
-        assert word('timeLeft') == 191 and word('points') == 3160
+        assert word('timeLeft') == 281 and word('points') == 3160
         assert sum(bool(get('spent', i)) for i in range(16)) == 14
         print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
+
+    def alley_waits(self):
+        # Approach on foot, stop for two seconds before the first jump,
+        # then finish the normal route. Do not fast-forward the guide.
+        for site in range(4):
+            tall = site % 2
+            base = site * 2048
+            self.reset()
+            self.place(base+664, 640)
+            self.put('camera', base+532)
+            for t in range(332, 466+34*tall):
+                if t == 390:
+                    self.tick(0, 80)
+                    assert self.get('alleyTime', site) == 44
+                    assert self.word('feet') == 640
+                self.tick(route_keys(t+HALF*tall, 1+site//2))
+            assert self.get('alleyTime', site) == (128 if tall else 96)
+            assert self.get('grounded') and self.word('feet') == (336 if tall else 472)
+        print('Toffi waits on the wall and leads Ami to all four roofs OK')
 
     def actions(self, level):
         get, word, tick = self.get, self.word, self.tick
@@ -215,16 +244,17 @@ class Street:
         # One uninterrupted survey from a roof. The clock keeps running.
         self.place(2852, 336)
         tick(DOWN, 100)
-        assert word('cameraY') == 568 and get('looking') and word('timeLeft') < 300
+        assert word('cameraY') == 568 and get('looking') and word('timeLeft') < 390
         tick(RIGHT, 8)
         assert word('worldX') == 2852 and get('looking')
         tick(0, 24)
         assert word('worldX') == 2852 and word('feet') == 336 and not get('looking')
-        assert 32 <= word('feet')-word('cameraY') <= 108
+        assert word('feet')-word('cameraY') == 80
         print('Street gates, warning, hit protection, facing, both first-window biscuits, retries, escape and survey OK')
 
 
 if __name__ == '__main__':
     game = Street(1)
     game.journey(1)
+    game.alley_waits()
     game.actions(1)

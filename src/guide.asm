@@ -1,18 +1,20 @@
-// Stage 4d13. Toffi is scenery, independent of patrols and pickups.
-// Four encounters on one street. Each jump rises one 56px storey.
+// Stage 4d14. Toffi is scenery, independent of patrols and pickups.
+// Four storefronts and four wall-jump alleys on one street.
 // Give Ami time to follow onto the first step before showing the next.
 .const GUIDE_BYTES = 34*26
 .const GUIDE_SRC = $8320000+44*1024+64
+.const ALLEY_SRC = GUIDE_SRC+21*GUIDE_BYTES
 .const GUIDE_A = $5a480
 .const GUIDE_B = $1f640
 .const GUIDE_IMAGE = $7500
 .if (WORLD+32*PROJ_BYTES > GUIDE_A || GUIDE_A+14*64 > BACKDROP || AMI_BASE+CW_LEN_RRB > GUIDE_B || GUIDE_B+6*64 > $1f800) { .error "Guide FCM overlap" }
-.if (GUIDE_IMAGE != WZ_BASE+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (GUIDE_SRC & $ffff)+16*GUIDE_BYTES > $ffff) { .error "Guide buffer overflow" }
+.if (GUIDE_IMAGE != WZ_BASE+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (ALLEY_SRC & $ffff)+224*5 > $ffff) { .error "Guide buffer overflow" }
 // 0 seated, 1..15 prepare, 16..44 hop, 45..63 rest (hold at 60).
 // Repeat at offset 64. After the second landing, turn back at 114,
 // hold at 116 if the sill is still hidden, then leave by tick 176.
 // No route crosses an X page, all foot heights stay on Y page 2.
 guideTime: .fill 4,0
+alleyTime: .fill 4,0
 guideStart: .byte 64,128,104,128
 guideMid: .byte 120,184,120,184
 guidePage: .byte 0,14,16,30
@@ -86,6 +88,138 @@ stepGuide:
 !next:
  dex
  bpl !site-
+// The deck is inside page two of each 2048px quarter. Start only
+// when Ami arrives from below. Never play a second time on the way back.
+stepAlley:
+ lda worldX+1
+ lsr
+ lsr
+ lsr
+ tax
+ lda alleyTime,x
+ cmp alleyEnd,x
+ bcs !done+
+ // Brace on the left wall while Ami is still below the next
+ // section. Avoid demonstrating the next kick above the viewport.
+ cmp #44
+ bne !tall+
+ lda feet
+ cmp #<640
+ lda feet+1
+ sbc #>640
+ bcs !done+
+ bcc !advance+
+!tall:
+ cmp #76
+ bne !start+
+ txa
+ and #1
+ beq !advance+
+ lda feet+1
+ cmp #2
+ bcs !done+
+ bcc !advance+
+!start:
+ cmp #0
+ bne !advance+
+ lda worldX+1
+ and #7
+ cmp #2
+ bne !done+
+ lda worldX
+ cmp #<696
+ bcc !done+
+ lda feet+1
+ cmp #2
+ bne !done+
+ lda feet
+ cmp #<584
+ bcc !done+
+!advance:
+ inc alleyTime,x
+!done:
+ rts
+
+// The two wall-jump sequences use five bytes per tick (pose, X, Y).
+// Compose their local X with the current quarter after the DMA. Only
+// a single quarter's alley can be on screen at any one time.
+alleyEnd: .byte 96,128,96,128
+alleyPage: .byte 0,8,16,24
+alleyJob: FromAttic(ALLEY_SRC,guidePose,5)
+alleyFrame:
+ lda worldX+1
+ and #7
+ cmp #1
+ bcc !off+
+ cmp #5
+ bcs !off+
+ lda worldX+1
+ lsr
+ lsr
+ lsr
+ tax
+ lda alleyTime,x
+ cmp alleyEnd,x
+ bcc !+
+!off:
+ clc
+ rts
+!:
+ // The longer sequence follows the first 96 records.
+ txa
+ and #1
+ beq !short+
+ lda #96
+!short:
+ clc
+ adc alleyTime,x
+ tay
+ lda #0
+ sta alleyJob+10
+ tya
+ asl
+ rol alleyJob+10
+ asl
+ rol alleyJob+10
+ sta alleyJob+9
+ clc
+ tya
+ adc alleyJob+9
+ bcc !+
+ inc alleyJob+10
+!:
+ clc
+ adc #<ALLEY_SRC
+ sta alleyJob+9
+ lda alleyJob+10
+ adc #>ALLEY_SRC
+ sta alleyJob+10
+ CacheRun(alleyJob)
+ lda guideX+1
+ clc
+ adc alleyPage,x
+ sta guideX+1
+ lda guidePose
+ cmp #19
+ bne !seated+
+ lda timer
+ and #8
+ beq !ready+
+ inc guidePose
+ bne !ready+
+!seated:
+ lda alleyTime,x
+ bne !ready+
+ lda timer
+ lsr
+ lsr
+ lsr
+ and #15
+ tay
+ lda guideIdle,y
+ sta guidePose
+!ready:
+ sec
  rts
 
 // The first arc has less horizontal travel after the basket so that
@@ -96,6 +230,13 @@ guideLong: .fill 29, 2*round(44*i/28)
 guideIdle: .byte 0,1,2,3,2,1,0,4,0,1,2,3,2,1,0,0
 
 drawGuide:
+ jsr alleyFrame
+ bcc !shops+
+ ldx #4
+ ldy guideX+1
+ lda guideX
+ jmp guideProject
+!shops:
  ldx #3
 !site:
  lda guideTime,x
@@ -215,8 +356,11 @@ drawGuide:
  adc guideMid,x
 !place:
  sta guideX
+ ldy #2
+ sty guideFeet+1
  ldy guidePage,x
  sty guideX+1
+guideProject:
  // A 34px pose can still show its nose with 32 pixels offscreen.
  // Use one extra column of virtual padding in the projection only.
  clc
@@ -236,20 +380,24 @@ drawGuide:
  lda xx
  cmp #180
  bcs !next-
- lda #2
- sta guideFeet+1
  // First tile row may lie under the HUD. Bias by two rows for
  // signed clipping and never touch the GOTOX or the HUD itself.
  lda guideFeet
  sec
  sbc #10
+ tay
+ lda guideFeet+1
+ sbc #0
+ sta yy
+ tya
  sec
  sbc coarseY
- sta yy
- lda #2
+ tay
+ lda yy
  sbc coarseY+1
  bne !next-
- lda yy
+ sty yy
+ tya
  cmp #216
  bcs !next-
  lsr
@@ -414,8 +562,8 @@ guideLo: .fill 14, <((GUIDE_A>>6)+i)
  .fill 6, <((GUIDE_B>>6)+i)
 guideHi: .fill 14, >(GUIDE_A>>6)
  .fill 6, >(GUIDE_B>>6)
-guideSrcLo: .fill 16, <(GUIDE_SRC+i*GUIDE_BYTES)
-guideSrcHi: .fill 16, >(GUIDE_SRC+i*GUIDE_BYTES)
+guideSrcLo: .fill 21, <(GUIDE_SRC+i*GUIDE_BYTES)
+guideSrcHi: .fill 21, >(GUIDE_SRC+i*GUIDE_BYTES)
 guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)
 guideHead:
  .byte $0a,0,0

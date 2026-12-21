@@ -1,3 +1,12 @@
+# Stage 4d14 hardware test
+
+Stage 4d13 is the hardware baseline. See docs/stage4d14.md. Keep the
+21 guide poses followed by 224 five-byte records in the same DMA bank.
+Do not place any more code at $6700 or above. Test --toffi, --guide
+and --perches separately with verify.py. Run verify_camera.py,
+verify_route.py, verify_mobility.py and verify_lives.py from build/.
+In PAL Xemu check --alley, --hatch, --roof, --garden and --trellis-top.
+
 # Stage 4d13 stable
 
 Stage 4d13 is confirmed on a physical MEGA65. See docs/stage4d13.md for the

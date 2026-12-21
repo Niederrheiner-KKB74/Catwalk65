@@ -293,7 +293,7 @@ spawn:
  lda #0
  sta hurt
  sta napTicks
- ldx #3
+ ldx #7
 !guides:
  sta guideTime,x
  dex
@@ -430,7 +430,7 @@ update:
  lda timeLeft
  ora timeLeft+1
  bne !resume+
- jsr startClock             // A timeout grants a fresh five minutes.
+ jsr startClock             // A timeout grants a fresh 6:30.
 !resume:
  jsr spawn
  lda #0

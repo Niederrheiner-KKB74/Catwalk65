@@ -1,3 +1,27 @@
+# Stage 4d14 memory map
+
+[Stage 4d14](stage4d14.md) uses 833,892 bytes in 17 Attic streams.
+7,554,716 bytes remain free, including the contiguous 4,922,240-byte tail.
+AMISNEAK now occupies 64,804 bytes, leaving 732 bytes in that bank.
+The five new poses and two routes add 5,540 bytes. The two guide
+glyph ranges and temporary buffers stay at their 4d13 addresses.
+
+| Address | Purpose |
+|---|---|
+| $2100-$6608 | Game and loader, including descriptors at $652C-$65F7 |
+| $3E6B, $3FEC | Vertical tracking and EIS warning check |
+| $5473-$547A | Four shop and four alley timers |
+| $547B-$548E | Guide coordinates and clipping state |
+| $548F, $5500 | Storefront and alley updates |
+| $5561-$5571 | Five-byte sample fetch descriptor |
+| $5572, $5669 | Select a wall-jump sample and draw the guide |
+| $599D-$59C7 | Pose fetch and two FCM copy descriptors |
+| $6609-$66FF | 247 bytes free before collision data |
+| $8320000-$832B03F | Ami's poses and final guard |
+| $832B040-$832F8C3 | 21 guide poses, 884 bytes each |
+| $832F8C4-$832FAA3 | Low roof, 96 samples |
+| $832FAA4-$832FD23 | High roof, 128 samples |
+
 # Stage 4d13 memory map
 
 [Stage 4d13](stage4d13.md) uses 828,352 bytes in the same 17 Attic streams.

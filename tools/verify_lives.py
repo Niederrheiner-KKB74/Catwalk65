@@ -1,4 +1,4 @@
-"""Replay Stage 3j damage, recovery, three lives and five-minute timer from the D81. Run in build/."""
+"""Replay Stage 3j damage, recovery, three lives and 6:30 timer from the D81. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, install_level, symbols
@@ -7,6 +7,7 @@ from verify_loader import assets, install_level, symbols
 DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 2, 4, 8, 16, 32
 TITLE, PLAY, HOME, LOST, RETRY = range(5)
 SECTION, GROUND = 512, 744
+LEVEL_SECONDS = 390
 
 
 def verify():
@@ -209,7 +210,7 @@ def verify():
     tick(FIRE1)
     check_spawn(3)
     assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'coils'))
-    assert not word('points') and clock() == (300, 0)
+    assert not word('points') and clock() == (LEVEL_SECONDS, 0)
     print('All 46 pickups, ten biscuits, 8300 points, ordinary retries and full reset OK')
 
     from verify_route import route_keys
@@ -238,7 +239,7 @@ def verify():
         frame(FIRE1)
     for _ in range(25):
         frame(FIRE1)
-        assert status() == (TITLE, 3, 9) and clock() == (300, 0)
+        assert status() == (TITLE, 3, 9) and clock() == (LEVEL_SECONDS, 0)
     frame()
     frame(FIRE1)
     check_spawn(3)
@@ -252,16 +253,16 @@ def verify():
         ram[s['state']] = state
         for _ in range(55):
             frame()
-        assert clock() == (300, 0)
+        assert clock() == (LEVEL_SECONDS, 0)
     start()
-    for f in range(1, 15001):
+    for f in range(1, LEVEL_SECONDS*50+1):
         frame()
         steps = (4*f+4)//5
-        assert clock() == (300-steps//40, steps % 40), (f, clock())
-        assert status() == ((PLAY, 3, 9) if steps < 12000 else (RETRY, 2, 0))
+        assert clock() == (LEVEL_SECONDS-steps//40, steps % 40), (f, clock())
+        assert status() == ((PLAY, 3, 9) if steps < LEVEL_SECONDS*40 else (RETRY, 2, 0))
     frame(FIRE1)
     check_spawn(2)
-    assert clock() == (300, 0)
+    assert clock() == (LEVEL_SECONDS, 0)
 
     # On the last tick the timer must take priority over an
     # otherwise fatal puddle tick and a simultaneous step through the door.
@@ -283,9 +284,9 @@ def verify():
             tick()
             tick(FIRE1)
         check_spawn(remaining or 3)
-        assert clock() == (300, 0)
+        assert clock() == (LEVEL_SECONDS, 0)
     assert bytes(ram[terrain]) == files['L1COL']
-    print('15,000 PAL frames, menu pauses, timeout priority and countdown resets OK')
+    print(f'{LEVEL_SECONDS*50:,} PAL frames, menu pauses, timeout priority and countdown resets OK')
 
 
 if __name__ == '__main__':

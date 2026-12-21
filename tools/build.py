@@ -36,7 +36,7 @@ CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
     ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
-    ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64+16*34*26),
+    ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64+21*34*26+(96+128)*5),
     ('FOES', 'foes.bin', 'FOES', None),
     *((name, source, name, None) for name, source in lv.SHARED_ART.items()),
     ('L1BACK', 'backdrop.bin', 'BACK', None),

@@ -49,6 +49,7 @@ the two data files and the revised game rules.
 | [4d11](stage4d11.md) | Cartons, spring lids, drainpipes, laundry lines, delivery vans, rat holes and a bonus cellar. Confirmed on hardware |
 | [4d12](stage4d12.md) | Animated fish, biscuits and toy coils, upper cellar window, smaller rat holes and higher crow perches. Confirmed on hardware |
 | [4d13](stage4d13.md) | Toffi demonstrates the climbs. Bicycle rack crows return and EIS dives give Ami more time to duck. Confirmed on hardware |
+| [4d14](stage4d14.md) | Toffi demonstrates wall jumps in all four alleys. Centred camera and 6:30 clock. Hardware test pending |
 | 4e | Additional worlds |
 | 4f | Memory optimisation and hardware tests |
 

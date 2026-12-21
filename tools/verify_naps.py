@@ -232,8 +232,8 @@ def verify():
             tick(count=100)
             assert get('hp') == 9 and not get('hurt') and word('worldX') == spawn
 
-    # Running out of time while asleep wakes Ami. Retry with five fresh
-    # minutes and the same activated basket, independent of movement.
+    # Running out of time while asleep wakes Ami. Retry with the full
+    # 6:30 and the same activated basket, independent of movement.
     start()
     place(BASKET)
     tick(DOWN, 32)
@@ -243,7 +243,7 @@ def verify():
     assert get('state') == RETRY and not get('napTicks') and not word('timeLeft')
     tick(FIRE1)
     check_spawn(BASKET, 2)
-    assert word('timeLeft') == 300 and not get('subSecond')
+    assert word('timeLeft') == 390 and not get('subSecond')
 
     # Fire after either ending clears the basket.
     for ending in (HOME, LOST):

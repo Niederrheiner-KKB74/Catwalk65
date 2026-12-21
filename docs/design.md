@@ -1,3 +1,18 @@
+# Stage 4d14 - Wall jumps and camera
+
+[Play notes and checks](stage4d14.md). The street clock runs for 390
+seconds at 50 Hz. The camera follows the centre of the 24-pixel body
+on a 192-pixel playfield below the HUD. A 12-pixel band softens short
+airborne changes. Preserve the full landing strip when a long drop
+starts at a grate or a high balcony. Keep the EIS warning and manual
+look-down independent of normal tracking.
+
+In each alley Toffi first shows the two wall contacts from the deck.
+At the left wall he waits for Ami to jump. Repeat on the tall roofs
+and finish on the stone cap. The two paths are sampled at 40 Hz.
+A single five-byte DMA supplies pose and local X/Y for the active
+quarter. Reuse the storefront compositor and its existing glyphs.
+
 # Stage 4d13 - Following Toffi
 
 [Play notes and checks](stage4d13.md). Give Toffi two readable jumps at

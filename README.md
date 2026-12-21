@@ -1,5 +1,7 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4d14 hardware test](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)
+
 **[Stage 4d13 stable](releases/stage4d13)** | [CATWALK65.D81](releases/stage4d13/CATWALK65.D81) | [Follow Toffi and dodge the EIS crow](docs/stage4d13.md)
 
 **[Stage 4d12 stable](releases/stage4d12)** | [CATWALK65.D81](releases/stage4d12/CATWALK65.D81) | [Animated loot, hidden cellar and elevated crows](docs/stage4d12.md)
@@ -70,9 +72,20 @@
 
 **[Stage 3a stable](releases/stage3a)** | [Download CATWALK65.D81](https://raw.githubusercontent.com/Niederrheiner-KKB74/Catwalk65/main/releases/stage3a/CATWALK65.D81) | [Release notes](docs/stage3a.md) | [Tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage3a-stable) | [Roadmap](docs/roadmap.md)
 
-Guide Ami home through two levels at sunset. Follow the
-pavement or climb the awnings to the rooftops. The heart door at the
-far end opens with any number of collectibles.
+Guide Ami home along one continuous street at sunset. Climb the
+awnings, follow Toffi up the alley walls and save at the basket
+halfway home. The heart door opens with any number of collectibles.
+
+## Stage 4d14 - Wall jumps with Toffi
+
+The clock now starts at 6:30. Ami stays near the middle of the
+playfield on ordinary platforms and climbs. At a steep drop the
+camera makes room for the landing. Stop in the first alley to see
+Toffi wait for Ami, then follow his lead to the roof.
+
+![Toffi shows the first two wall kicks](docs/img/stage4d14-guide-1.gif)
+
+[Controls and hardware checklist](docs/stage4d14.md)
 
 ## Stage 4d - Above the street
 

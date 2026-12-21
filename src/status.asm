@@ -1,6 +1,6 @@
 // Stage 3j. The clock advances only on a live simulation tick.
 // The PAL scheduler runs four ticks in five frames, including a crouch.
-.const LEVEL_SECONDS = 300
+.const LEVEL_SECONDS = 6*60+30
 startClock:
  lda #<LEVEL_SECONDS
  sta timeLeft
@@ -102,7 +102,7 @@ digitsLeft: .word 0
 placeIndex: .byte 0
 digitValue: .byte 0
 
-// timeLeft is in 0..300. Emit M:SS at columns 33..36.
+// timeLeft is in 0..LEVEL_SECONDS. Emit M:SS at columns 33..36.
 drawClock:
  inc HUD+69
  ldx #0

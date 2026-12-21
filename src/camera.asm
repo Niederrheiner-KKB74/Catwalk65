@@ -4,8 +4,8 @@
 .const PAN_RIGHT = 192-12
 .const RUN_RIGHT = 144-12
 .const RUN_LEFT = 176-12
-.const EAR_LINE = 80
-.const PAW_LINE = 108
+.const PAW_LINE = 116
+.const EAR_LINE = PAW_LINE-6
 
 follow:
  lda inCellar
@@ -95,8 +95,8 @@ panSpeed:
 !:
  rts
 
-// Small street jumps stay within the vertical band. On a drop the
-// increasing lead brings the pavement into view before touchdown.
+// The playfield spans raster rows 8..199. Put the centre of Ami's
+// 24px body at 104. Keep a little slack on either side while airborne.
 followY:
  lda looking
  beq !+
@@ -109,60 +109,96 @@ followY:
  sta relative
  lda feet+1
  sbc cameraY+1
- bpl !positive+
+ bpl !+
  jmp !above+
-!positive:
- beq !inView+
+!:
+ beq !+
  jmp !below+
-!inView:
- // Ducking and preparing a drop use the ordinary framing. Only
- // lookDown can initiate a deliberate survey after a sustained hold.
- // On the return to street level after each roof, an awning can
- // be 104 pixels above a clear entrance. Before the roof keep the
- // higher view so the pot warning is visible above the first shop.
- lda room
- and #2
- beq !upper+
+!:
+ // Two short steps lead straight off the EIS awning to the pavement.
+ // Start showing the lower landing while passing the right sill edge.
  lda feet+1
  cmp #2
  bne !upper+
  lda feet
  cmp #<584
- bcs !roof+
-!upper:
- // On either roof the first step is off to the right. Directly
- // under the arrow the actual landing is 112px below the grate.
+ bcc !centre+
+ cmp #<640
+ bcs !awning+
+ lda worldX+1
+ and #7
+ cmp #5
+ bne !centre+
+ lda worldX
+ cmp #<1416
+ bcc !centre+
+ cmp #<1457
+ bcs !lead+
+ cmp prevX
+ bne !lead+
+ jsr windowDive
+ bcc !centre+
+ // Only while the upper window crow is attacking a stationary Ami.
+ lda #160
+ bne !aim+
+!lead:
+ lda worldX
+ cmp #<1448
+ bcc !centre+
+ cmp #<1512
+ bcs !centre+
+ bcc !deep+
+!awning:
+ bne !centre+
  lda grounded
- beq !normal+
+ beq !centre+
+ lda room
+ and #2
+ beq !centre+
+ // A clear drop from these awnings is 104px. The final eight
+ // pixels of pavement still fit below the paws at row 88.
+ lda #86
+ bne !aim+
+!upper:
+ lda grounded
+ beq !centre+
  lda feet+1
  cmp #1
- bne !normal+
+ bne !centre+
  lda feet
- cmp #<336
- beq !roof+
- cmp #<472
- bne !normal+
+ cmp #<448
+ bne !roof+
+ lda room
+ and #2
+ beq !centre+
+ // The paired upper balconies are 136px above their landings.
+ // Do not apply this framing on the way up a vine or drainpipe.
+ lda #56
+ bne !aim+
 !roof:
- // Show the warning above a stationary Ami on the lower EIS sill.
- // Keep the normal drop view when walking through or near the edge.
+ cmp #<336
+ beq !grate+
+ cmp #<472
+ bne !centre+
+!grate:
+ // The last drop-through position is 864. Allow eight ticks
+ // to reveal the 112px drop when walking back from the solid end.
  lda worldX
- cmp prevX
- bne !ordinary+
- cmp #<1416
- bcc !ordinary+
- cmp #<1457
- bcs !ordinary+
- jsr windowDive
- bcc !ordinary+
+ cmp #<882
+ bcs !centre+
+!deep:
+ lda #80
+ bne !aim+
+!centre:
+ lda grounded
+ ora climbing
+ beq !air+
+ lda #PAW_LINE
+!aim:
+ sta distance
  lda relative
  sec
- sbc #160
- jmp !check+
-!ordinary:
- lda relative
- sec
- sbc #72
-!check:
+ sbc distance
  bcs !lower+
  cmp #$fa
  bcc !above+
@@ -170,44 +206,7 @@ followY:
  clc
  adc #1
  jmp retreatAxis
-!lower:
- cmp #6
- bcs !below+
- jmp advanceAxis
-!normal:
- // The garden balconies are 136 pixels apart. Frame their trellis
- // from below so both endpoints stay visible when Ami reaches the top.
- lda room
- and #2
- beq !usual+
- lda climbing
- bne !garden+
- lda grounded
- beq !usual+
- lda feet+1
- cmp #>448
- bne !usual+
- lda feet
- cmp #<448
- bne !usual+
-!garden:
- lda relative
- cmp #48
- bcs !gardenDown+
- lda #48
- sec
- sbc relative
- cmp #6
- bcs !above+
- jmp retreatAxis
-!gardenDown:
- sec
- sbc #52
- bcc !done+
- cmp #6
- bcs !below+
- jmp advanceAxis
-!usual:
+!air:
  lda relative
  cmp #EAR_LINE
  bcs !down+
@@ -231,9 +230,10 @@ followY:
  bcs !below+
 !compare:
  sec
- sbc #PAW_LINE
+ sbc #(PAW_LINE+6)
  bcc !done+
  beq !done+
+!lower:
  cmp #6
  bcc advanceAxis
 !below:

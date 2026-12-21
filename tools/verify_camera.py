@@ -1,10 +1,12 @@
-"""Run from build/ after tools/build.py. Check the Stage 2i camera and PAL blend."""
+"""Run from build/ after tools/build.py. Check the Stage 4d14 camera and PAL blend."""
 from pathlib import Path
 from struct import pack
 
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import symbols
+from verify_pace import trellis_keys
+from verify_route import Street
 
 
 def verify():
@@ -45,7 +47,7 @@ def verify():
         return word('cameraY') - before
 
     bounds = slice(s['limits'], s['limits']+4)
-    right, bottom = 4096-320, 768-200
+    right, bottom = 8192-320, 768-200
     assert bytes(ram[bounds]) == pack('<HH', right, bottom)
     for direction, threshold, anchor in ((1, 192, 144), (-1, 112, 176)):
         put('camera', 768)
@@ -63,13 +65,38 @@ def verify():
                 centre += turn*2
                 assert move(centre, turn) == 0
 
-    # Ear line at 56 corresponds to feet at 80. The lower line uses feet.
-    for paws, speed, expected in ((80, -3, 0), (79, -3, -1), (64, -11, -6),
-                                  (108, 7, 0), (109, 7, 1), (108, 8, 5),
+    # The airborne band extends six pixels above and below the centre.
+    for paws, speed, expected in ((110, -3, 0), (109, -3, -1), (64, -11, -6),
+                                  (122, 7, 0), (123, 7, 1), (122, 8, 5),
                                   (176, 13, 6), (175, 14, 6), (176, 14, 10),
                                   (220, 32, 32), (220, 0, 32)):
         put('cameraY', 32)
         assert vertical(paws, speed) == expected, (paws, speed)
+
+    # All heights refer to the paws. Use actual surfaces and actor data.
+    # Row 116 puts the centre of the 24px body on playfield row 104.
+    game = Street(1)
+    for x, y, target in (
+            (124, 640, 116), (224, 584, 116), (136, 448, 116), (152, 496, 116),
+            (910, 472, 116), (1000, 472, 116), (1124, 584, 116), (1768, 584, 116),
+            (512, 744, 176), (1160, 448, 56), (840, 472, 80), (2902, 336, 80),
+            (1734, 640, 86), (1266, 640, 86)):
+        game.reset()
+        game.place(x, y)
+        game.tick(0, 65)
+        assert game.get('grounded') and game.word('feet') == y, (x, y)
+        assert y-game.word('cameraY') == target, (x, y, game.word('cameraY'))
+
+    # Follow the full first trellis with normal joystick input, including
+    # the transition out of the bottom clamp and onto the upper sill.
+    game.reset()
+    for t in range(240):
+        game.tick(trellis_keys(t, hold=False))
+        if 120 <= t <= 195:
+            assert game.get('climbing')
+        if t >= 120:
+            assert game.word('feet')-game.word('cameraY') == 116, t
+    assert game.get('grounded') and game.word('feet') == 496
 
     # Test the limits in the shipping PRG without patching them in RAM.
     put('camera', right-1)
