@@ -1,6 +1,6 @@
-# Stage 4d12 hardware test
+# Stage 4d12 stable
 
-Stage 4d11 is the hardware baseline. See docs/stage4d12.md. Keep the
+Stage 4d12 is confirmed on a physical MEGA65. See docs/stage4d12.md. Keep the
 base art, room atlas and three alternate pickup poses together in
 CWLV v6 LOOT. Preserve the 144-cell stride of the street poses and
 the last eight cells of the room atlas for the golden fish. Run

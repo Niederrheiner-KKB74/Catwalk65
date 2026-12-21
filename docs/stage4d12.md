@@ -1,8 +1,10 @@
 # Stage 4d12 - Toy coils and crow perches
 
-[PAL test disk](../releases/stage4d12/CATWALK65.D81) | [Build and controls](../releases/stage4d12/README.md) | [Memory map](memory_map.md)
+Confirmed on a physical MEGA65 on 2026-12-21 at `4a6e95022280c89995e6990243d60e77613a95fd`.
 
-Stage 4d11 remains the hardware-confirmed baseline. Mount the complete
+[Stable PAL disk](../releases/stage4d12/CATWALK65.D81) | [Build and controls](../releases/stage4d12/README.md) | [Memory map](memory_map.md)
+
+Mount the complete
 4d12 disk in drive 8. The program and the two data files belong together.
 
 ## Moving rewards
