@@ -1,9 +1,8 @@
 # Stage 4d13 - Toffi shows the way
 
-[PAL test disk](../releases/stage4d13/CATWALK65.D81) | [Build and controls](../releases/stage4d13/README.md) | [Memory map](memory_map.md)
+[Stable PAL disk](../releases/stage4d13/CATWALK65.D81) | [Build and controls](../releases/stage4d13/README.md) | [Memory map](memory_map.md)
 
-Stage 4d12 is the hardware-confirmed baseline. This test combines Toffi
-and the two crow changes on one disk.
+Confirmed on a physical MEGA65 at `23193713451a0f2853b61c763111e6e2ba38e97f`.
 
 ## Following Toffi
 

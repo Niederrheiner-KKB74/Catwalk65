@@ -1,6 +1,6 @@
-# Stage 4d13 hardware test
+# Stage 4d13 stable
 
-Stage 4d12 is the confirmed baseline. See docs/stage4d13.md for the
+Stage 4d13 is confirmed on a physical MEGA65. See docs/stage4d13.md for the
 joint Toffi and crow test. Preserve the final 64-byte guard after the
 44 Ami poses in AMISNEAK. Toffi starts at offset $B040 in that stream.
 Run verify.py with --toffi and --perches separately, verify_enemies.py
