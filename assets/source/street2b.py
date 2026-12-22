@@ -1,4 +1,4 @@
-"""Draw the Stage 4e5 districts, bank their FCM tiles and serialize their records."""
+"""Draw the Stage 4e6 street, bank the FCM tiles and serialize the records."""
 from pathlib import Path
 import math
 import struct
@@ -13,7 +13,7 @@ import cellar
 from mousehole import draw_mouseholes
 import pickups
 from street_props import furniture
-from street_layout import (FEATURES, EAST, EAST_STREET, EAST_WIDTH, BED_X, OBSTACLES, STAND, GROUND,
+from street_layout import (FEATURES, EAST_WIDTH, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
                            GRATE_END, ROOF_END,
                            WIDTH, walls, collision_map, compact_collision, patrols)
@@ -326,9 +326,10 @@ def tables(out, level):
         positions(label, coords)
     # Traverse only the local items for both collection and rendering.
     items = pickups.layout(STREET, SECTION, level)
-    if level == 2:
-        # Reward the higher dismount above the passage to the alley.
-        items[1] = (672,480)
+    # Reward the high dismount above the passage to each alley.
+    items[1] = (672,480)
+    if level == 1:
+        items[5] = (2048+672,480)
     first, following = [255]*len(STREET), [255]*len(items)
     for slot in reversed(range(len(items))):
         n = items[slot][0]//SECTION
@@ -454,7 +455,7 @@ def escape_stairs(base):
     # The fire exits are on the two real floors. The intermediate
     # platforms are supported by the stringers, without extra doors.
     flights = (((856, 472, 880, 528), (908, 528, 964, 584)) if base == 0 else
-               ((856, 336, 868, 392), (884, 392, 904, 448),
+               ((856, 336, 868, 392), (876, 392, 904, 448),
                 (908, 448, 922, 512), (936, 512, 966, 584)))
     for x, y, r, bottom in flights:
         iron_flight(base+x, y, base+r, bottom)
@@ -667,12 +668,12 @@ def draw_street(level):
             # room for the clock and worksite in five tile banks.
             style = (6,4,0,5,7,6,1,2,7,6,5,1)[n]
         facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
-                      garden_exit=level == 2 and x+w == EAST_WIDTH,
-                      works=level == 2 and n%6 == 1, clock=level == 2 and n%6 == 4)
+                      garden_exit=x+w == (WIDTH if level == 1 else EAST_WIDTH),
+                      works=n%6 == 1, clock=n == (10 if level == 1 else 4))
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
     neighbourhood.houses(world, level)
-    for n, (_, water) in enumerate(STREET if level == 1 else EAST_STREET):
+    for n, (_, water) in enumerate(STREET):
         base = n*SECTION
         pavement(base, water)
 
@@ -683,7 +684,7 @@ def draw_street(level):
             paint(base+OBSTACLES[n])
         if n % 4 == 1:
             escape_stairs(base-SECTION)
-        for l, r, y, kind in (FEATURES if level == 1 else EAST)[n]:
+        for l, r, y, kind in FEATURES[n]:
             x, w = base+l, r-l
             if kind == 'sill':
                 box(x, y, w, 7, 1)
@@ -703,7 +704,7 @@ def draw_street(level):
             elif kind == 'terrace':
                 roof_hatch(x, y, w)
             elif kind == 'awning':
-                if x % 2048 in (808, 1712) or (level == 2 and x % 2048 in (352, 648)):
+                if x % 2048 in (352, 648, 808, 1712):
                     portico(x, y, w)
                     continue
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
@@ -791,12 +792,15 @@ def draw_street(level):
                 box(u+3-j, v+j, 2+2*j, 2, 1)
                 box(u+3-j, v+j, 2, 1, 23)
                 box(u+3+j, v+j, 2, 1, 23)
+    import floats
+    town_clock(1552+(2048 if level == 1 else 0))
+    floats.pack(world,3,520,648,544)
     if level == 1:
         basket(BED_X)
-    else:
-        town_clock(1552)
-        import floats
-        floats.pack(world,3,520,648,544)
+        floats.pack(world,3,2048+520,2048+648,544)
+        # Both rides use the same precomposited 80 PAL poses.
+        assert world.crop((488,504,680,552)).tobytes() == world.crop(
+            (2048+488,504,2048+680,552)).tobytes()
 
 
 # A seven-pixel gold star with a white glint and an amber lower edge.

@@ -23,11 +23,11 @@ STREET_WORLD = 3
 files = assets(1)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
-from street_layout import STREET, EAST_STREET, SECTION, WIDTH, HEIGHT, GROUND
+from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
-PLAY_WIDTH = 6144
+PLAY_WIDTH = 4096
 WIDTH *= 2  # Padded CWLV row stride
-STREET = STREET + EAST_STREET
+
 RIGHT, BOTTOM = PLAY_WIDTH-320, HEIGHT-200
 BASKET = PLAY_WIDTH//2+12
 FISH, BISCUITS, COILS = range(20), range(20, 30), range(30, 46)
@@ -180,7 +180,8 @@ class Ram(list):
         world = self[s['worldId']]
         ride = self[s['rideId']]
         f = ride_pose(self[s['swingClock']], self[s['phase']], ride == 4)
-        bank = 0x8130000+ride*65536
+        track = (0,1,2,3,0,2,3,4)[ride] if ride < 8 else 0
+        bank = 0x8130000+track*65536
         pose = 0x80f0000+f*4096 if ride==4 else bank+f*128
         base = 0x825c000 + world*65536
         jobs = {
@@ -189,21 +190,21 @@ class Ram(list):
             s['trailTerrain']: (base, 0x6700, 0x900),
             s['trailActors']: (base+0x900, 0x9ac0, 320),
             s['trailColors']: (base+0xa40, 0x7c00, 36),
-            s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57300, 44*64),
+            s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
-            s['webJob']: (0x80e6000+(world-1)*1024, 0x55f00, 1024),
+            s['webJob']: (0x80e6000+(world-1)*1024, 0x56200, 512),
+            s['webEnd']: (0x80e6200+(world-1)*1024, 0x56c00, 512),
             s['homeTiles']: (0x80b2000, 0x40000, 895*64),
-            s['seatJob']: (0x80cf680 if ride == 4 else 0x813fc00+65536*ride,0x8480,128),
-            s['districtJob']: (0x814c000 if self[s['district']] else 0x828c000,0x6700,0x700),
+            s['seatJob']: (0x80cf680 if ride == 4 else bank+0xfc00,0x8480,128),
             s['swingList']: (pose,0x9e00,128),
             s['swingArt']: (pose+128,0x54800,61*64),
         }
         if j == s['swingArt'] and ride != 4:
-            data = files[('POND','REEDS','RAIL','CRADLE')[ride]]
+            data = files[('POND','REEDS','RAIL','CRADLE','FERRY')[track]]
             index = cpu.x
             assert index < 20
-            dst = (0x55a00 if ride == 3 else 0x54800) + 64*index
+            dst = (0x55f00 if track == 3 else 0x54800) + 64*index
             jobs[j] = (bank+ride_tile(data,f,index),dst,64)
         src, dst, size = jobs[j]
         b = self[j:j+17]
@@ -215,7 +216,7 @@ class Ram(list):
             self.attic.update(enumerate(self[src:src+size], dst))
         else:
             self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
-            if j not in (s['swingList'],s['swingArt'],s['seatJob'],s['districtJob']):
+            if j not in (s['swingList'],s['swingArt'],s['seatJob']):
                 self.last_rect = None
 
     def attic_dma(self, j):
@@ -317,7 +318,7 @@ class Ram(list):
         assert self[0xd702] == self[0xd704] == 0
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
-                  s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['districtJob'],
+                  s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt']):
             self.world_dma(j)
             return
@@ -501,23 +502,24 @@ def check_cache():
     m.loaded.clear()
     assert m.word(s['tileLoads']) == m.tile_count % 65536
     assert sorted(m.projected) == list(range(32))
-    assert sorted(m.pinned) == sorted((s['fontJob'], s['lootJob'], s['iconJob']))
+    # initCache pins all three. Street entry restores its eight bridge
+    # tiles along with the pickup bank after the trail overrides.
+    assert m.pinned.count(s['fontJob']) == m.pinned.count(s['iconJob']) == 1
+    assert m.pinned.count(s['lootJob']) >= 2
+    assert set(m.pinned) == {s['fontJob'], s['lootJob'], s['iconJob']}
     assert bytes(m[0x57e00:0x58000]+m[0x5fd00:0x60000]) == files['LOOT'][144*64:164*64]
     for slot in ITEMS:
         off = 128*slot if slot < 20 else 256*(slot-10)
         length = 128 if slot < 20 else 256
         phase = get('lootPhase', slot)
+        if 10 <= slot < 20:
+            # The cradle only occupies unused fish slots in this world.
+            buf = bytes(m[0x55a00+off:0x55a00+off+128])
+            if buf in cradle_pairs(files['CRADLE'],slot-10):
+                assert coord('fishX',slot) >= PLAY_WIDTH
+                continue
         if phase == 255:
-            # The bookshop borrows the ten western fish slots. Until a
-            # fish reappears the last cradle pose may still occupy them.
             assert not get('trailBank')
-            if slot < 10:
-                buf = bytes(m[0x55a00+off:0x55a00+off+128])
-                if buf in cradle_pairs(files['CRADLE'],slot):
-                    u,v = coord('fishX',slot),coord('fishY',slot)
-                    if left*8 <= u < left*8+320 and top*8 <= v < top*8+200:
-                        assert get('got',slot), ('stale fish',slot,x,y,u,v)
-                    continue
             phase = 0
         src = LOOT_FRAMES[phase] + off
         dst = 0x55a00 + off
@@ -702,7 +704,7 @@ def check_cutouts():
                 assert (*divmod(x, SECTION), y) == placed[slot], slot
                 floor = y+len(art)//16
                 assert any(row*8 == floor and left*8 <= x%SECTION <= right*8-16
-                           for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
+                           for left, right, row in STREET[(x//SECTION)%8][0]), (slot, x, y)
                 if x < PLAY_WIDTH and slot not in BISCUITS:
                     contacts = [u for u in range(16)
                                 if art[len(art)-128+64*(u//8)+56+u%8] != key]
@@ -1008,7 +1010,7 @@ def cradle_trip():
     from journey import TRACKS
     game_start()
     _,left,_,top = TRACKS[3]
-    x = 4096+left-12
+    x = left-12
     setup(x,x-144,top-116)
     set_word('feet',top)
     m[s['swingClock']] = m[s['swingFrame']] = 0
@@ -1566,7 +1568,7 @@ def street_trip(preview):
     frames = []
     motion = []
     roof = []
-    for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 810)):
+    for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 1011)):
         game_start()
         phases = set()
         dust = set()
@@ -1586,7 +1588,7 @@ def street_trip(preview):
             pot_rrb()
             if mode == 'gate':
                 phases.add(get('escapeStep'))
-                if preview and 426 <= t < 525 and f % 2 == 0:
+                if preview and 627 <= t < 726 and f % 2 == 0:
                     roof.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
             elif mode == 'biscuit':
                 phases.add(get('rewardPhase'))
@@ -1595,9 +1597,9 @@ def street_trip(preview):
                 phases.add(get('potPhase'))
             if preview and mode == 'miss' and 65 <= t and f % 5 != 4:
                 motion.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
-            if t % 8 and not (120 <= t <= 134 or 674 <= t <= 690 or 305 <= t <= 325):
+            if t % 8 and not (120 <= t <= 134 or 875 <= t <= 891 or 305 <= t <= 325):
                 continue
-            overlays = projected_objects(m, s, left, top, files['FOES'])
+            overlays = projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
             for row in range(1, 25 if top == BOTTOM else 26):
                 addr = row*STRIDE+FG
                 for col in range(41):
@@ -1652,7 +1654,7 @@ def pot_trip():
             set_word('cameraY', min(BOTTOM, y-64))
             call('render')
             x0, y0, _, _ = displayed()
-            overlays = projected_objects(m, s, x0, y0, files['FOES'])
+            overlays = projected_objects(m, s, x0, y0, files['FOES'], files['CRADLE'])
             for row in range(1, 25 if y0 == BOTTOM else 26):
                 for col in range(41):
                     pos = (x0//8+col, y0//8+row)
@@ -1770,8 +1772,7 @@ def guide_trip():
     art = [raw[i:i+884] for i in range(0, len(raw), 884)]
     assert len(set(art)) == 16 and all(len(a) == 884 for a in art)
     seen = set()
-    for site, (start, mid, end) in enumerate(((64,120,208), (3712,3768,3824),
-                                              (4200,4216,4304))):
+    for site, (start, mid, end) in enumerate(((64,120,208), (3712,3768,3824))):
         left = max(0, start-48)
         setup(start-55, left, 528)
         call('stepGuide')
@@ -1826,7 +1827,7 @@ def guide_trip():
         assert get('hp') == 9 and value16('points') == 0
     call('spawn')
     assert all(get('guideTime',i) == 0 for i in range(4))
-    print('Four Toffi routes, two landings per visit, waiting, exit and retry OK')
+    print('Two Toffi routes, two landings per visit, waiting, exit and retry OK')
 
     # Scroll past the tea stall at both edges. Compare every visible
     # opaque pixel and check the boundary tokens after clipping.
@@ -1875,7 +1876,7 @@ def alley_trip():
     from verify_route import route_keys, HALF
     art = files['AMISNEAK'][44*1024+64:44*1024+64+21*884]
     game_start()
-    for site in range(3):
+    for site in range(PLAY_WIDTH//2048):
         base = site*2048
         tall = site%2
         setup(base+664, base+532, 524)
@@ -1886,7 +1887,7 @@ def alley_trip():
         end = 128 if tall else 96
         roof = 336 if tall else 472
         for f in range(205 if tall else 165):
-            t = 332+4*(f//5)+min(3, f%5)
+            t = 533+4*(f//5)+min(3, f%5)
             frame(255-route_keys(t+HALF*tall), 255)
             phase = get('alleyTime', site)
             if get('guideShown'):
@@ -2007,12 +2008,12 @@ def perch_trip():
             for i, pixel in enumerate(stamp):
                 if pixel:
                     assert im.getpixel((x-left+i%24, y-top-16+i//24)) == pixel, (slot, t, i)
-    assert len(examples) == 9
+    assert len(examples) == 6
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
     colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4e-perches.png')
-    print('All nine crows rendered on their perches before and after a dive OK')
+    print('All six crows rendered on their perches before and after a dive OK')
 
 
 if '--perches' in sys.argv:
@@ -2026,7 +2027,7 @@ def loot_trip():
     examples = (0, 30, 20)
     reel = [Image.new('L', (3*48, 36)) for _ in range(4)]
     active = [slot for slot in ITEMS if coord('fishX',slot) < PLAY_WIDTH]
-    assert len(active) == 35
+    assert len(active) == 23
     for slot in active:
         x, y = coord('fishX', slot), coord('fishY', slot)
         left = min(RIGHT, max(0, x-144))
@@ -2068,7 +2069,7 @@ def loot_trip():
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
     frames[0].save('stage4e-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
-    print('Four poses, selective DMA, stationary removal and wraparound in all 35 playable slots OK')
+    print('Four poses, selective DMA, stationary removal and wraparound in all 23 playable slots OK')
 
 
 if '--loot' in sys.argv:
@@ -2081,7 +2082,7 @@ def prop_trip():
     from xemu_smoke import projected_objects
 
     game_start()
-    for quarter in range(3):
+    for quarter in range(PLAY_WIDTH//2048):
         for i, (offset, y, width, height) in enumerate(((616, 672, 32, 24),
                                                        (984, 688, 40, 8),
                                                        (1880, 688, 72, 8))):
@@ -2095,7 +2096,7 @@ def prop_trip():
                 m[addr] = t
                 call('render')
                 left, top, _, _ = displayed()
-                overlays = projected_objects(m, s, left, top, files['FOES'])
+                overlays = projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
                 pixels = bytearray()
                 for v in range(y//8, (y+height)//8):
                     for u in range(x//8, (x+width)//8):
@@ -2106,7 +2107,7 @@ def prop_trip():
                 pose = (0, 1, 1, 2, 2, 3, 3, 3, 3, 2, 1)[t] if i else t
                 assert samples.setdefault(pose, bytes(pixels)) == pixels, (x, t, pose)
             assert len(set(samples.values())) == 4, (x, y)
-    print('Three cartons and six lids, all frame transitions and restoration OK')
+    print('Two cartons and four lids, all frame transitions and restoration OK')
 
 
 if '--props' in sys.argv:
@@ -2152,7 +2153,7 @@ def resident_trip():
         for t in range(7, 23):  # Open the looping preview in mid-wave.
             m[s['timer']] = ((t-delay) & 15)*16
             call('render')
-            projected_objects(m, s, left, top, files['FOES'])
+            projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
             panel.append(snap(False).crop((104, 48, 200, 160)))
         panels.append(panel)
     frames = []
@@ -2178,7 +2179,7 @@ def ambience_trip():
 
     def capture():
         left, top, _, _ = displayed()
-        projected_objects(m, s, left, top, files['FOES'])
+        projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
         return colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST)
 
     game_start()

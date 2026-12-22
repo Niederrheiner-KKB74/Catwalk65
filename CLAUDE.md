@@ -1,3 +1,19 @@
+# Stage 4e6 PAL hardware test
+
+Stage 4e5 is the hardware baseline. See docs/stage4e6.md and the first
+section of docs/memory_map.md. Both 4e6 disk images must match. Every
+world has 4,096 playable pixels, a basket near the midpoint, two rides
+and two independently released bridges. The street uses one collision
+bank. Its second legacy bank is outside the playable area. Check the
+upper map banks on the other three routes and restore the street art
+when reusing the pickup cells. Keep the loader below $7A00.
+
+From build/ run verify_trails.py, verify_route.py, verify_pickups.py,
+verify_trail_actions.py, verify_fruit.py, verify_floats.py, verify_swing.py,
+verify_storage.py, verify_loader.py and verify.py --quick --cradle.
+In Xemu check --chestnut, --chestnut-hit, --yard-return, --garden-rail,
+--cradle, --forest-end, --yard-end, --nap, --finish and --home.
+
 # Stage 4e5 stable
 
 Stage 4e5 is confirmed on a physical MEGA65. See docs/stage4e5.md and the

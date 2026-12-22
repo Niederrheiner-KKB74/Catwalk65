@@ -6,34 +6,32 @@ from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
-HALF, SECOND = 1079, 1113  # Short alley and high alley on the western map.
-BASKET_TICK = 1686
-STREET_TICKS = HALF + SECOND + 1079 - 24 + 175
+HALF, SECOND = 1280, 1314
+BASKET_TICK = HALF + 6
+STREET_TICKS = HALF + SECOND - 24
 
 
 def route_keys(t, level=1):
-    """Continuous simulation ticks, including both different roof heights."""
-    if level == 2:
-        # Wait on the loading dock until the cradle approaches, ride it
-        # across the scaffold and descend via the shop's lower platforms.
-        if 232 <= t < 346 or 365 <= t < 428:
-            return 0
-        if 346 <= t < 365 or 428 <= t < 449:
-            return RIGHT | UP*(t < 350 or 428 <= t < 432)
-        if 449 <= t < 511:
-            return DOWN | PAW*(3 <= (t-449) % 22 < 9)
-        if t >= 511:
-            t -= 175
-    if t >= HALF:
+    """Two crossings, a short climb and a taller second alley."""
+    tall = t >= HALF
+    if tall:
         t -= HALF
-    elif t >= 434:
+    # Wait through one full sweep on each dock to test both reversals.
+    if 232 <= t < 364 or 383 <= t < 446:
+        return 0
+    if 364 <= t < 383 or 446 <= t < 467:
+        return RIGHT | UP*(t < 368 or 446 <= t < 450)
+    if 467 <= t < 537:
+        return DOWN | PAW*(3 <= (t-467) % 22 < 9 and t < 529)
+    if t >= 537:
+        t -= 201
+    if not tall and t >= 434:
         t += 34  # Skip the two extra kicks on the introductory climb.
     if 504 <= t < 510:
         return DOWN | PAW*(t >= 506)
     if t >= 510:
         t -= 6
-    jumps = (22, 68, 106, 253, 278, 313, 390, 400, 417, 434, 451, 614, 661, 710, 748)
-    jumps += (998,) if level == 1 else (873, 920, 975)
+    jumps = (22, 68, 106, 390, 400, 417, 434, 451, 614, 661, 710, 748, 873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
 
@@ -47,7 +45,9 @@ class JourneyRam(list):
                       0x829: files['GROVE'], 0x80b: files['HOME'],
                       0x80c: files['DENS'], 0x80d: files['EXTRAS'], 0x80e: files['TRICKS']}
         self.banks.update({0x80f+i: files['SWING'+c] for i,c in enumerate('ABCD')})
-        self.banks.update({0x813+i: files[k] for i,k in enumerate(('POND','REEDS','RAIL','CRADLE'))})
+        self.banks.update({0x813+i: files[k] for i,k in enumerate(('POND','REEDS','RAIL','CRADLE','FERRY'))})
+        self.banks.update({0x82a: files['TREE'], 0x82b: files['LOFT'],
+                           0x82d: files['ROSE'], 0x834: files['LOOT']})
         self.banks[0x828] = bytearray(65536)
 
     def __setitem__(self, key, value):
@@ -69,7 +69,7 @@ class JourneyRam(list):
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'cellarRows', 'motionJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
-                                           'tablesJob', 'webJob', 'fruitJob', 'seatJob', 'districtJob', 'swingList', 'swingArt')]
+                                           'tablesJob', 'webJob', 'fruitJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)
@@ -131,32 +131,30 @@ class Street:
             self.call('tick')
 
     def districts(self):
-        # Distinguish probe X from Ami's position. A straddling player can
-        # touch both maps in one tick, including after a turn at the basket.
+        # Both rides share a single terrain bank with the basket between them.
         self.cpu.a = 3
         self.call('startWorld')
         original = bytes(self.ram[0x6e00:0x7000])
-        for x,y in ((4095,744),(4096,744),(4768,488),(672,488),
-                    (5800,584),(4095,744),(4096,744),(0,744)):
+        m = self.terrain
+        for x,y in ((4095,744),(2720,488),(2048,744),(2047,744),(672,488),
+                    (544,552),(2592,552),(0,744)):
             self.put('probeX',x)
             self.put('probeY',y)
             self.cpu.x = 37
             hit = self.call('material')
-            eastern = x >= 4096
-            assert self.cpu.x == 37 and self.get('district') == (16 if eastern else 0)
-            m = self.files['REEDS'][0xc000:0xc700] if eastern else self.terrain
+            assert self.cpu.x == 37 and self.get('district') == 0
             assert bytes(self.ram[0x6700:0x6e00]) == m
             assert bytes(self.ram[0x6e00:0x7000]) == original
-            row = m[-384 + (y//16)*8 + (x//512)%8]
+            row = m[-384 + (y//16)*8 + x//512]
             cell = m[row*32+(x//16)%32]
             assert hit == (cell >> ((y//8%2)*4+(x//8%2)*2) & 3)
-            if y == 488:
-                assert hit == int(eastern)
-        print('Street collision in both directions, bookshop ledge and header intact')
+            assert hit == (1 if y == 488 else 2)
+        print('Street collision at both works and the basket, header intact')
 
     def journey(self, level):
         get, word = self.get, self.word
         centres = []
+        rides, bridges = set(), set()
         drops, kicks, t = [], 0, 0
         # Compare the landing with the last displayed view BEFORE the
         # feet leave the platform. Include the whole 8px landing strip.
@@ -164,7 +162,9 @@ class Street:
         for f in range(6000):
             before = get('grounded')
             old_y = word('feet')
-            self.set('keys', route_keys(t % (HALF+SECOND), 1+t//(HALF+SECOND)))
+            old_x = word('worldX')
+            keys = route_keys(t)
+            self.set('keys', keys)
             self.call('palFrame')
             self.call('projectFrame')
             left, top, feet, _ = view(get, word)
@@ -184,52 +184,55 @@ class Street:
                     assert 0 <= x and x+24 <= 320, (level, t, x)
                     drops.append(height)
                 kicks += get('kickTicks') == 13
-                if t == HALF+SECOND:
-                    assert word('worldX') == 4096 and get('state') == 1
-                    assert get('room') == 8 and word('timeLeft') == 336
+                if not keys and before and word('worldX') != old_x:
+                    assert old_y == 544 and get('grounded')
+                    rides.add(old_x//2048)
+                if 1304 <= old_x%2048 <= 1352 and before:
+                    assert old_y == 584 and get('escapeStep', old_x//2048) == 10
+                    bridges.add(old_x//2048)
                 if t == HALF:
                     assert word('worldX') == 2048 and word('feet') == 744
             last_left, last_top = left, top
             assert get('state') == 1 and get('worldId') == 3
             # The last step immediately replaces the street and its flags.
-            if word('worldX') == 6094 and word('feet') == 744:
+            if word('worldX') == 4046 and word('feet') == 744:
                 break
-        assert t == STREET_TICKS-1 and get('lives') == 3 and kicks == 8, (t, kicks, word('worldX'), word('feet'), get('hp'))
-        assert all(get('escapeStep',i)==10 for i in range(3)) and len(drops) >= 36
-        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == (self.files['REEDS'][0xc000:0xc700] if get('district') else self.terrain)
+        assert t == STREET_TICKS-1 and get('lives') == 3 and kicks == 6, (t, kicks, word('worldX'), word('feet'), get('hp'))
+        assert rides == bridges == {0, 1} and len(drops) >= 28
+        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
         high = sum(y < 72 for y in centres)
         print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')
         assert 100 <= median(centres) <= 108 and high*10 < len(centres)
         assert (word('timeLeft'), get('subSecond')) == (390-t//40, t%40)
-        assert word('points') == 2420, (word('points'),get('hp'))
-        assert sum(bool(get('spent', i)) for i in range(16)) == 10, [get('spent', i) for i in range(16)]
-        self.set('keys', route_keys(t % (HALF+SECOND), 2))
+        assert word('points') == 1790, (word('points'),get('hp'))
+        assert sum(bool(get('spent', i)) for i in range(16)) == 8, [get('spent', i) for i in range(16)]
+        self.set('keys', route_keys(t))
         self.call('palFrame')
         assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
         assert word('worldX') == 0 and word('feet') == 744 and word('timeLeft') == 390
-        assert word('points') == 2420 and get('hp') == 9 and get('lives') == 3
+        assert word('points') == 1790 and get('hp') == 9 and get('lives') == 3
         print(f'World 3: gardens in {t+1} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
     def alley_waits(self):
         # Approach on foot, stop for two seconds before the first jump,
         # then finish the normal route. Do not fast-forward the guide.
-        for site in range(3):
+        for site in range(2):
             tall = site % 2
             base = site * 2048
             self.reset()
-            self.place(base+664, 640)
-            self.put('camera', base+532)
-            for t in range(332, 466+34*tall):
+            self.place(base+672, 640)
+            self.put('camera', base+540)
+            for t in range(336, 466+34*tall):
                 if t == 390:
                     self.tick(0, 80)
                     assert self.get('alleyTime', site) == 44
                     assert self.word('feet') == 640
-                self.tick(route_keys(t+HALF*tall))
+                self.tick(route_keys(t+201+HALF*tall))
             assert self.get('alleyTime', site) == (128 if tall else 96)
             assert self.get('grounded') and self.word('feet') == (336 if tall else 472)
-        print('Toffi waits on the wall and leads Ami to all three roofs OK')
+        print('Toffi waits on the wall and leads Ami to both roofs OK')
 
     def actions(self, level):
         get, word, tick = self.get, self.word, self.tick

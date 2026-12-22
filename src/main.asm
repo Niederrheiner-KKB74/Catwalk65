@@ -20,7 +20,7 @@
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
 .const COLLISION = $6700
 .const ACTOR_WORK = $7000
-.const WZ_BASE = $7900
+.const WZ_BASE = $7a00
 .const LOADER_SPARE = $8300800
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
@@ -52,10 +52,10 @@
 .const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
 // CWLV keeps the original fixed row stride and patrol directories.
-// Play stops at the third block. The fourth is outside the viewport.
-.const CITY_WIDTH = 6144
-.const TRAIL_WIDTH = 3072
-.const TRAIL_START_ROW = 32
+// Only the first 4096 pixels are playable. All worlds use the same camera limits.
+.const CITY_WIDTH = 4096
+.const TRAIL_WIDTH = CITY_WIDTH
+.const TRAIL_START_ROW = 48
 .const TRAIL_ROOMS = TRAIL_WIDTH/512
 .const TRAIL_PATROLS = 2*TRAIL_ROOMS
 .const TRAIL_REST = TRAIL_WIDTH/2-12

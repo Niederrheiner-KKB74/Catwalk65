@@ -20,10 +20,11 @@ clayFall: .byte 0,0,0,1,2,3,4,5,7,9,10,12,14,17,20,24,28,32,36,41,46,51,57,63
 
 resetStreet:
  lda #0
- ldx #2
+ ldx #5
 !fruit:
  sta fruitState,x
  sta fruitFrame,x
+ sta fruitDanger,x
  dex
  bpl !fruit-
  sta escapeStep
@@ -459,7 +460,7 @@ drawTrail:
  sta actionPage
  ldx #144
  ldy #184
- lda #244                       // slot 132 relative to action slot 144
+ lda #252                       // slot 140 relative to action slot 144
  jmp trailRow
 !stack:
  cmp #3
@@ -471,7 +472,7 @@ drawTrail:
  asl
  asl
  clc
- adc #212                       // slot 100 relative to action slot 144
+ adc #220                       // slot 108 relative to action slot 144
  ldx #104
  ldy #160
  jsr trailRow
@@ -583,21 +584,13 @@ ropeY: .byte 72,80,88,96,104,112,120
 
 // The moving arm spans Y=392..640, with the low row crossing $0200.
 bridgePiece:
- // Trail bridges use the eight free cells just below the iron escape.
+ // Both bridge styles share slots 144..151, refreshed on world entry.
  pha
  tya
  sec
  sbc bridgeRise
  tay
- lda trailBank
- beq !iron+
  pla
- sec
- sbc #8
- jmp !height+
-!iron:
- pla
-!height:
  cpy #136
  bcc drawPiece
  sta actionPose

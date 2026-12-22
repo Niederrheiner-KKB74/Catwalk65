@@ -1,10 +1,10 @@
-"""Exercise Stage 3j sleep and the single midpoint checkpoint from the D81. Run in build/."""
-from verify_route import Street, JourneyRam, route_keys, HALF, SECOND, BASKET_TICK, STREET_TICKS
+"""Exercise sleep and the single midpoint checkpoint from the D81. Run in build/."""
+from verify_route import Street, JourneyRam, route_keys, HALF, BASKET_TICK, STREET_TICKS
 
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
 PLAY, HOME, LOST, RETRY = 1, 2, 3, 4
-SECTION, GROUND, BASKET, GOAL = 512, 744, 3084, 6096
+SECTION, GROUND, BASKET, GOAL = 512, 744, 2060, 4048
 
 
 def verify():
@@ -57,8 +57,7 @@ def verify():
         assert not get('napTicks') and not get('rested')
     print('Basket edges, elevated crouch and exact 32-tick hold OK')
 
-    # The bookshop puddle crosses a former basket probe. Isolate
-    # nap input and sound from contact damage at those positions.
+    # Reject positions with the right low byte in any other map page.
     for base in range(0, 4096, 256):
         if base == BASKET-12:
             continue
@@ -67,8 +66,6 @@ def verify():
                 continue
             start()
             place(x)
-            if x % 2048 == 524:
-                ram[s['hurt']] = 64
             ram[0xd401] = 0
             for _ in range(40):
                 tick(DOWN)
@@ -180,7 +177,7 @@ def verify():
 
     # Retry after losing a life anywhere in the level, including after
     # backtracking past the activated basket. Only that one save matters.
-    for room in range(12):
+    for room in range(8):
         for saved in (False, True):
             start()
             if saved:
@@ -189,9 +186,15 @@ def verify():
                 assert word('worldX') == BASKET-11
                 tick(RIGHT)  # Wake before moving the fixture to the hazard.
                 assert not get('napTicks')
-            place(room*SECTION+(16 if room % 4 == 1 else 320))
+            # The scaffold has a dry retry area. Wait for the falling
+            # pot on the far awning, or land in the other streets' puddles.
             ram[s['hp']] = 1
-            tick()
+            if room % 4 == 1:
+                place(room*SECTION+156, 640)
+                tick(repeat=46)
+            else:
+                place(room*SECTION+320)
+                tick()
             assert get('state') == RETRY and not get('napTicks')
             tick(FIRE1)
             spawn = BASKET if saved else 0
@@ -243,10 +246,10 @@ def verify():
             place(GOAL-2)
             tick(RIGHT)
             check_gardens(3)
-            place(1524)
+            place(2036)
             tick(DOWN, 32)
             assert get('rested')
-            place(3024-2)
+            place(GOAL-2)
             tick(RIGHT)
             assert get('homeMode') == 3
         else:
@@ -270,19 +273,18 @@ def verify():
     # A pause at the basket changes the phase at the bookshop.
     # Only advance the joystick schedule once the cradle returns.
     start()
-    length = HALF+SECOND
     for t in range(STREET_TICKS):
         if t == BASKET_TICK:
             assert word('worldX') == BASKET
             tick(repeat=12)
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
-        if t == length+232:
-            assert word('worldX') == 4560
+        if t == HALF+232:
+            assert word('worldX') == 2048+464
             tick(repeat=84)  # 12 + 32 + 84 = one full return
         if word('worldX') == GOAL-2:
-            assert get('rested') and bytes(ram[terrain]) == game.files['REEDS'][0xc000:0xc700]
-        tick(route_keys(t%length,1+t//length))
+            assert get('rested') and bytes(ram[terrain]) == game.terrain
+        tick(route_keys(t))
         if get('worldId') == 4:
             break
     assert t == STREET_TICKS - 1
@@ -295,23 +297,29 @@ def verify():
     # Collect a fish, retry at the start, then save, retry and finish.
     def travel(ticks, start=0):
         for t in range(start, start+ticks):
-            if t == length+346:
-                assert word('worldX') == 4560
+            if t % HALF == 364:
+                assert word('worldX') == (t//HALF)*2048+464
                 for _ in range(162):
-                    if get('swingClock') == 106:
+                    if get('swingClock') == 108:
                         break
                     frame()
-                assert get('swingClock') == 106
-            keys = route_keys(t%length,1+t//length)
+                assert get('swingClock') == 108
+            keys = route_keys(t)
             if get('phase') == 4:
                 frame(keys)
             frame(keys)
 
-    def puddle():
-        travel(248)
-        for _ in range(130):
-            frame(LEFT)
-        assert get('surface') == 3
+    # Drop through the decking directly over the puddle.
+    def puddle(offset=0):
+        travel(160-offset%HALF, offset)
+        assert word('worldX') == (offset//HALF)*2048+320, (word('worldX'),word('feet'))
+        for _ in range(10):
+            frame(DOWN)
+        for _ in range(5):
+            frame(DOWN | FIRE1)
+        for _ in range(35):
+            frame()
+        assert get('surface') == 3, (word('worldX'),word('feet'),get('surface'),get('attack'))
 
     def retry_at(spawn, lives):
         score = word('points')
@@ -337,16 +345,13 @@ def verify():
         frame(DOWN)
         assert get('napTicks') == (4*f+4)//5
         assert get('rested') == int(f >= 39)
-    # Walk to the puddle before the next bridge, staying on the pavement.
-    for _ in range(240):
-        if get('surface') == 3:
-            break
-        frame(RIGHT)
+    # Cross the first barrier after the basket and return to the water.
+    puddle(BASKET_TICK)
     assert get('surface') == 3 and not get('napTicks'), (word('worldX'),word('feet'))
     retry_at(BASKET, 1)
     travel(STREET_TICKS-BASKET_TICK-1, BASKET_TICK)
-    assert get('worldId') == 3 and get('rested') and get('score') >= 10
-    assert bytes(ram[terrain]) == game.files['REEDS'][0xc000:0xc700]
+    assert get('worldId') == 3 and get('rested') and get('score') == 10
+    assert bytes(ram[terrain]) == game.terrain
     points = word('points')
     travel(1, STREET_TICKS-1)
     check_gardens(1)

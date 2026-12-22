@@ -143,9 +143,9 @@ def centres(left, right, steps):
 
 def pack(image, n, left, right, y):
     """Add the fixed scenery and return 80 PAL poses on the half cycle.
-    Positions are world pixels in the input map. The street uses east-local X.
+    Positions are world pixels in the input map. The street and courtyard repeat their rail after 2048 pixels.
     """
-    assert image.mode == 'L' and n in (1,2,3) and left < right
+    assert image.mode == 'L' and n in (1,2,3,4) and left < right
     assert (left | right | y) % 8 == 0
     start, stop = left-32, right+32
     assert 0 <= start < stop <= image.width

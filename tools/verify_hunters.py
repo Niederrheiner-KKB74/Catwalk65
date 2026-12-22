@@ -67,8 +67,8 @@ def encounter(a, n, i, side, swat, offset):
 
 def hunters(a, n):
     start(a, n, 0, 744)
-    slots = [i for i in range(12) if a.get('foeKind', i) == 1]
-    assert len(slots) == 2
+    slots = [i for i in range(16) if a.get('foeKind', i) == 1]
+    assert len(slots) == 3
     poses = {}
     for trial, i in enumerate(slots):
         for side in (-1, 1):
@@ -76,27 +76,28 @@ def hunters(a, n):
                 poses.update(encounter(a, n, i, side, swat, trial*16))
     assert set(poses) == set(range(16)) | set(range(31, 39)), sorted(poses)
     assert len(set(poses.values())) == 24
-    print(f'{n}: two hunters, both directions, alarm, contact, swat, recovery, 24 poses OK')
+    print(f'{n}: three hunters, both directions, alarm, contact, swat, recovery, 24 poses OK')
 
 
-def route(a, n):
+def route(a, n, half):
+    dx = half*2048
     y = {1:584, 2:472, 4:528}[n]
-    start(a, n, 1256, y+56)
+    start(a, n, 1256+dx, y+56)
     off = 0x6000 + (n-1)*1024
-    assert bytes(a.ram[0x55f00:0x56300]) == a.files['TRICKS'][off:off+1024]
+    assert bytes(a.ram[0x56200:0x56400]+a.ram[0x56c00:0x56e00]) == a.files['TRICKS'][off:off+1024]
     expected = {}
     if n != 2:
         x, top, width = (1256, 584, 4) if n == 1 else (1296, 464, 2)
-        expected = {(x+8*(i % width), top+8*(i//width)): 20+i for i in range(16)}
+        expected = {(dx+x+8*(i % width), top+8*(i//width)): 32+i+32*(i>=8) for i in range(16)}
     for t in range(11):
         a.tick(PAW if t == 1 else 0)
-        assert a.get('escapeStep') == t
-        cell = project(a, 1120, y-112, 'drawStreetActions')
+        assert a.get('escapeStep',half) == t
+        cell = project(a, dx+1120, y-112, 'drawStreetActions')
         a.call('drawWeb')
-        actual = {(u,v): cell(u,v) for u in range(1120,1440,8) for v in range(y-112,y+80,8)
-                  if 20 <= cell(u,v) < 36}
+        actual = {(u,v): cell(u,v) for u in range(dx+1120,dx+1440,8) for v in range(y-112,y+80,8)
+                  if 32 <= cell(u,v) < 40 or 72 <= cell(u,v) < 80}
         assert actual == (expected if t == 0 else {}), (n, t, actual)
-    print(f'{n}: raised route tiles, projection and release OK')
+    print(f'{n}, bridge {half+1}: raised route tiles, projection and release OK')
 
 
 if __name__ == '__main__':
@@ -105,4 +106,5 @@ if __name__ == '__main__':
     game.ram.banks[0x833] = game.files['FOES']
     for world in (1, 2, 4):
         hunters(game, world)
-        route(game, world)
+        for half in (0,1):
+            route(game, world, half)

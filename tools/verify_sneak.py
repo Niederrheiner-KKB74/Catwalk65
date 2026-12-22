@@ -1,10 +1,10 @@
-"""Replay Stage 3c on the assembled PRG and disk terrain. Run in build/."""
+"""Replay stealth movement on the assembled PRG and disk terrain. Run in build/."""
 from verify_route import Street
 from verify_pace import view
 
 
 UP, DOWN, LEFT, RIGHT, SWAT, FIRE2 = 1, 2, 4, 8, 16, 32
-GROUND, GOAL = 744, 6096
+GROUND, GOAL = 744, 4048
 
 
 def verify():
@@ -31,7 +31,9 @@ def verify():
     # Cross the X page in both directions. The first regular step off an
     # odd pixel restores alignment without an extra snap or a lost tick.
     for key, dx, still in ((RIGHT, 1, 132), (LEFT, -1, 141)):
-        start = 3*512+256-16*dx
+        # Clear pavement between the shop and the cafe. The old crossing
+        # at X=1792 now ends at the raised masonry of the next shop.
+        start = 1024-16*dx
         setup(start)
         poses = set()
         for i in range(1, 34):

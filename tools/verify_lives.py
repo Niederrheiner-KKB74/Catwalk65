@@ -205,11 +205,12 @@ def verify():
     start()
     for lives in range(3, 0, -1):
         check_spawn(lives)
-        # Cross the first gate, then return to the water on its east side.
-        for f in range(310):
+        # Drop from the first gate onto the puddle by the near pier.
+        for f in range(200):
             frame(route_keys(4*(f//5)+min(3, f % 5)))
-        for _ in range(130):
-            frame(LEFT)
+        for keys,frames in ((DOWN,10), (DOWN | FIRE1,5), (0,35)):
+            for _ in range(frames):
+                frame(keys)
         assert word('worldX') == 320 and get('surface') == 3
         for _ in range(920):
             frame(FIRE1)

@@ -103,7 +103,7 @@ def pack(image):
     replaces only cells that changed, including the actual garden under the
     moving pixels so a rope can pass in front of foliage or a distant cloud.
     """
-    assert image.mode == 'L' and image.size == (3072, 768)
+    assert image.mode == 'L' and image.size == (4096, 768)
     _frame(image)
     base = image.crop(_WINDOW)
     tiles = []

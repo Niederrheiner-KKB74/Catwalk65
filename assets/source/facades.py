@@ -816,9 +816,11 @@ def paint(world, n, x, w, ground, floors, style, title, garden_exit=False, works
             if kind in 'be':
                 french_door(d, cx, v+112, kind == 'e')
             elif kind in 'ws':
-                lit = kind == 's' or (n+story+2*j) % 4 < 2
+                # The two cradle tracks share one strip of window artwork.
+                panel = index if works and story == floors-2 else n
+                lit = kind == 's' or (panel+story+2*j) % 4 < 2
                 garden = not works and kind == 'w' and (n+story+j) % 3 == 0
-                cat = kind == 'w' and lit and not garden and (n+story+j) % 5 == 2
+                cat = kind == 'w' and lit and not garden and (panel+story+j) % 5 == 2
                 lamp = kind == 'w' and lit and not cat and not garden
                 sash(d, cx-32, v+32, lit, garden, cat, story == 0, lamp)
     cornice(d, x, ground-136, w)

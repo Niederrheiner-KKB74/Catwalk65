@@ -67,7 +67,7 @@ def verify():
                 return
         raise AssertionError((name, hex(cpu.pc)))
 
-    camera_max = 6144-320
+    camera_max = 4096-320
 
     def sweep():
         for x in range(camera_max+1):

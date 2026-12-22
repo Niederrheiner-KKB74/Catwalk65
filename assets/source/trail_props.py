@@ -345,6 +345,12 @@ def decorate(image, n):
         crumble(frame,n,phase)
         frames.extend(cells(frame))
     frames.extend(cells(recoil))
+    # The second bridge shares the first bridge's 16 foreground
+    # characters and cord cels. Keep the same fork or trellis behind
+    # the hanging parts when the player opens either crossing.
     anchors(d,n)
+    if n in (1,4):
+        x,y,w,h = (1240,552,80,88) if n==1 else (1264,464,48,120)
+        image.paste(image.crop((x,y,x+w,y+h)),(x+2048,y))
     frames.extend(crossing(image,n))
     return bytes(frames)

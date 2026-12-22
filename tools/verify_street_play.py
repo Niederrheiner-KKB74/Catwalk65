@@ -1,4 +1,4 @@
-"""Exercise Stage 4d11 street interactions in the assembled game from build/."""
+"""Exercise both sets of street interactions in the assembled game from build/."""
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP
 
 
@@ -27,7 +27,7 @@ def verify():
             tick(direction)
             assert word('worldX') == x+step and word('feet') == 464 and get('grounded')
 
-    for q in range(3):
+    for q in range(2):
         base = 2048*q
         # The carton only compresses under Ami's weight. The first
         # contact must catch a downward sweep even between two frames.
@@ -47,7 +47,7 @@ def verify():
         # bookshop the short recovery awning catches it above the bin.
         tick(JUMP)
         tick(repeat=26)
-        assert word('feet') == (640 if q == 2 else 696) and get('grounded') and get('cartonFrame', q) == 3
+        assert word('feet') == 640 and get('grounded') and get('cartonFrame', q) == 3
         game.call('spawn')
         assert not get('cartonFrame', q)
 

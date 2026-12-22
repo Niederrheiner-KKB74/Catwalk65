@@ -33,14 +33,14 @@ def check(level):
             break
         half, house = divmod(i, len(STOREFRONTS))
         origin = 2048*half
-        bays = BOOKSHOP if level == 2 and house == 1 else STOREFRONTS[house]
+        bays = BOOKSHOP if house == 1 else STOREFRONTS[house]
         for left, right, kind, covered in bays:
             l, r = origin+left, origin+right
             assert start <= l < r <= start+width
             if kind == 'door':
                 cx = (l+r)//2
                 assert l+8 <= cx-32 and cx+32 <= r-8
-                if level == 2 and r == EAST_WIDTH:
+                if r == length:
                     colour(cx, 645, 9)       # sun through the arch
                     colour(cx-16, 675, 17)   # hedge
                     colour(cx, 703, 8)       # open path between the posts
@@ -52,7 +52,7 @@ def check(level):
                     support(u, 696, AIR)
                     support(u, 720, AIR)
             if covered:
-                stone = left in (808,1712) or (level == 2 and left in (352,648))
+                stone = left in (352,648,808,1712)
                 awnings += not stone
                 porticos += stone
                 for x in range(l, r, 8):
@@ -93,7 +93,7 @@ def check(level):
                 support(u, roof, SOLID)
             neighbour, _, height, _ = HOUSES[i+1]
             assert neighbour == start+width and height > floors
-            outlet = 8 if level == 2 else 0
+            outlet = 0 if half else 8
             for v in range(GROUND-136*height, roof-outlet, 8):
                 support(neighbour, v, SOLID)
     for origin in range(0,length,2048):
@@ -105,11 +105,11 @@ def check(level):
         for u in range(origin+416, origin+440):
             colour(u, 696, 9)
             support(u, 696)
-        for left in ((320, 528, 1344, 1856) if level == 1 else (320,1344,1856)):
+        for left in (320, 1344, 1856):
             for u in range(origin+left, origin+left+24):
                 colour(u, GROUND, 14)
                 support(u, GROUND, WATER)
-        for left in (288, 736) + ((1824,) if level == 2 else ()):
+        for left in (288, 736, 1824):
             for top in (696, 715):
                 colour(origin+left+2, top+1, 9)
                 colour(origin+left+9, top+1, 21)
@@ -123,30 +123,31 @@ def check(level):
             support(origin+left-1, 696, SOLID if left == 1400 else AIR)
             support(origin+right, 696, AIR)
     if level == 1:
-        assert BED_X == 3072 and (awnings,porticos,balconies,exits) == (18,4,6,3)
+        assert BED_X == 2048 and (awnings,porticos,balconies,exits) == (18,8,6,3)
         colour(BED_X+24,GROUND-7,19)
     else:
         assert (awnings,porticos,balconies,exits) == (9,4,3,1)
-        for x in range(368,480,8):
+    for base in range(0,length,2048):
+        for x in range(base+368,base+480,8):
             support(x,584)
             colour(x,584,9)
-        for x in range(648,712,8):
+        for x in range(base+648,base+712,8):
             for y in (488,552):
                 support(x,y)
                 colour(x,y,9)
-        for x in range(544,568,8):
+        for x in range(base+544,base+568,8):
             for y in range(552,744,8):
                 support(x,y,SOLID)
-        for x in range(480,544,8):
+        for x in range(base+480,base+544,8):
             support(x,GROUND,SOLID)
             support(x,640)
-        for x in range(480,648,8):
+        for x in range(base+480,base+648,8):
             support(x,544,AIR)
     print(f'District {level} OK - awnings {awnings}, stone lintels {porticos}, '
           f'balconies {balconies}, fire exits {exits}, roofs {length//2048}')
 
 
-def scaffold():
+def scaffold(base):
     """Miss the moving stage, turn around on the canopy and retry."""
     a = Street(1, campaign=True)
 
@@ -154,15 +155,15 @@ def scaffold():
         a.reset()
         a.cpu.a = 3
         a.call('startWorld')
-        a.place(4096+centre-12,feet)
-        a.put('camera',4096+centre-144)
+        a.place(base+centre-12,feet)
+        a.put('camera',base+centre-144)
         a.call('selectRide')
-        assert a.get('rideId') == 3
+        assert a.get('rideId') == (6 if base else 3)
         # Park the cradle beyond the scaffold to isolate static geometry.
         a.ram[a.s['seatX']:a.s['seatX']+64] = [648 & 255]*64
 
     def position():
-        return a.word('worldX')+12-4096, a.word('feet')
+        return a.word('worldX')+12-base, a.word('feet')
 
     # Full run-off from both last pixels of the dock. The cat clears
     # neither the 64px gap nor the barrier and lands above the pavement.
@@ -184,10 +185,11 @@ def scaffold():
             a.tick(RIGHT | UP*(t in (0,kick)))
             x,y = position()
             assert x <= 532 and (not a.get('grounded') or y >= 584)
-    print('Bookshop scaffold blocks a running leap and wall kicks. Safe retry via canopy OK')
+    print(f'Scaffold at {base+544} blocks a running leap and wall kicks. Safe retry via canopy OK')
 
 
 if __name__ == '__main__':
     for level in (1, 2):
         check(level)
-    scaffold()
+    for base in (0,2048):
+        scaffold(base)

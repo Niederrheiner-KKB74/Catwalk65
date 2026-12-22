@@ -11,7 +11,7 @@ def start(a, n, x, y, keep=-1):
     a.cpu.a = n
     a.call('startWorld')
     a.place(x, y)
-    for i in range(18):
+    for i in range(24):
         if i != keep:
             a.ram[a.s['ratHi']+i] = 255
     a.set('hurt', 0)
@@ -42,7 +42,7 @@ def props(a, n):
         a.tick(jump)
         assert a.word('feet') == 680 and a.get('lidTicks') == 10
         cell = project(a, 0, 568, 'drawTrail')
-        assert [cell(x, 696) for x in range(144,176,8)] == list(range(132,136))
+        assert [cell(x, 696) for x in range(144,176,8)] == list(range(140,144))
         a.tick(repeat=12)
         assert not a.get('lidTicks') and a.word('feet') <= 576
     for centre in (143,176):
@@ -52,7 +52,7 @@ def props(a, n):
     start(a, n, 616, 672)
     raw = a.files['EXTRAS']
     off = 0x9000+(n-1)*4096
-    assert bytes(a.ram[0x57300:0x57e00]) == raw[off:off+2816]
+    assert bytes(a.ram[0x57500:0x58000]) == raw[off:off+2816]
     frames = set()
     for _ in range(40):
         a.tick()
@@ -60,34 +60,37 @@ def props(a, n):
         frames.add(state)
         assert material(a,630,672) == int(state < 2)
         cell = project(a,448,568,'drawTrail')
-        first = 100+8*state
+        first = 108+8*state
         assert [cell(616+8*x,672+8*y) for y in range(2) for x in range(4)] == list(range(first,first+8))
     assert frames == set(range(4)) and a.word('feet') > 672 and a.get('grounded')
 
     y = {1:584, 2:472, 4:528}[n]
     start(a, n, 1256, y+56)
-    a.tick()
-    assert a.get('grounded') and not a.get('escapeStep')
-    cell = project(a, 1120, y-112, 'drawStreetActions')
-    assert cell(1280,y+48) == 143 and cell(1288,y) == 141
-    for t in range(1,11):
-        a.tick(PAW if t == 1 else 0)
-        assert a.get('escapeStep') == t
-        assert all(material(a,x,y) == (t == 10) for x in range(1288,1368))
-        assert not material(a,1328,y-8)
-    cell = project(a,1120,y-112,'drawStreetActions')
-    assert [cell(x,y) for x in range(1288,1368,8)] == [141]+[136]*9
-    a.tick(RIGHT | JUMP)
-    a.tick(RIGHT,22)
-    assert a.get('grounded') and a.word('feet') == y and 1288 <= a.word('worldX') < 1368
-    print(f'{n}: launch, recoil, broken top, 10 bridge positions and landing OK')
+    for half, dx in enumerate((0,2048)):
+        a.place(1256+dx,y+56)
+        a.tick()
+        assert a.get('grounded') and not a.get('escapeStep',half)
+        cell = project(a, 1120+dx, y-112, 'drawStreetActions')
+        assert cell(1280+dx,y+48) == 151 and cell(1288+dx,y) == 149
+        for t in range(1,11):
+            a.tick(PAW if t == 1 else 0)
+            assert a.get('escapeStep',half) == t
+            assert a.get('escapeStep',1-half) == 10*half
+            assert all(material(a,x+dx,y) == (t == 10) for x in range(1288,1368))
+            assert not material(a,1328+dx,y-8)
+        cell = project(a,1120+dx,y-112,'drawStreetActions')
+        assert [cell(x+dx,y) for x in range(1288,1368,8)] == [149]+[144]*9
+        a.tick(RIGHT | JUMP)
+        a.tick(RIGHT,22)
+        assert a.get('grounded') and a.word('feet') == y and 1288 <= a.word('worldX')-dx < 1368
+    print(f'{n}: launch, recoil, broken top and both bridges opened independently OK')
 
 
 def birds(a, n):
     extras = a.files['EXTRAS']
     bank = (1,2,4).index(n)*0x3000
     perches = 0
-    for i in range(12,18):
+    for i in range(16,24):
         start(a,n,0,744,i)
         if a.get('ratHi', i) == 255:
             # Empty sections protect the queue on both banks.
@@ -96,7 +99,7 @@ def birds(a, n):
         perches += 1
         x = a.get('rats',i) + 256*a.get('ratHi',i)
         y = a.get('ratY',i) + 256*a.get('ratYHi',i)
-        assert x//512 == i-12 and a.get('foeKind',i) == 2 and material(a,x+12,y)
+        assert x//512 == i-16 and a.get('foeKind',i) == 2 and material(a,x+12,y)
         for k,pose in enumerate((*range(16,31),*range(39,47))):
             a.cpu.a = pose
             a.call('fetchPose')
@@ -121,7 +124,7 @@ def birds(a, n):
         a.set('attack', 10)
         a.call('enemies')
         assert a.get('foePhase',i) >= 120 and a.word('points') == 50, (n,i,x,y,a.get('foePhase',i),a.word('points'))
-    assert perches == {1:4,2:5,4:4}[n]
+    assert perches == {1:5,2:6,4:4}[n]
     print(f'{n}: {perches} perches, warning, dive, dodge, contact, swat and 23 bird poses OK')
 
 

@@ -1,5 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e6 PAL hardware test](releases/stage4e6)** | [CW65-4E6.D81](releases/stage4e6/CW65-4E6.D81) | [Screenshots and route tests](docs/stage4e6.md)
+
+Each of the four worlds spans 4,096 pixels. Ride two moving platforms
+and open two paths with Ami's paw in each world. Watch for chestnuts,
+flowerpots and apples shaking overhead. Stage 4e5 remains the latest
+hardware-confirmed build.
+
 **[Stage 4e5 stable](releases/stage4e5)** | [CW65-4E5.D81](releases/stage4e5/CW65-4E5.D81) | [Screenshots and route tests](docs/stage4e5.md)
 
 Catch the lilies on both ponds, cross the flooded yard and use the

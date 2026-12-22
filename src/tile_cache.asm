@@ -218,18 +218,25 @@ fillRow:
  lda trailBank
  beq !street+
  sta indexSrc+2
- // Each trail keeps rows 32..95 in 48 KiB. Higher rows contain
- // the same sky as row 32. Three pages per row, X already in bytes.
+ // Rows 48..95 share the gameplay bank. For the upper 16 rows
+ // switch to its companion four banks higher. All sky uses row 32.
  lda worldRow
  sec
  sbc #TRAIL_START_ROW
- bcc !read+
- tax
+ bcs !row+
+ ldx trailBank
+ inx
+ inx
+ inx
+ inx
+ stx indexSrc+2
+ adc #16
+ bcs !row+
+ lda #0
+!row:
  asl
- adc indexSrc+1
- sta indexSrc+1
- txa
- adc indexSrc+1
+ asl
+ ora indexSrc+1
  sta indexSrc+1
  jmp !read+
 !street:

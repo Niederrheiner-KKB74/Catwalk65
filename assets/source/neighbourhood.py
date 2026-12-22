@@ -90,7 +90,7 @@ def houses(world, level):
         for cx, y, style in ((56, 368, 0), (400, 504, 1), (672, 368, 2),
                              (496, 232, 0), (1232, 368, 1), (1552, 504, 0),
                              (1904, 368, 2)):
-            if level == 2 and cx == 1552:
+            if cx == 1552 and origin == (2048 if level == 1 else 0):
                 continue
             u = origin+cx-26
             if style == 0:
@@ -196,7 +196,7 @@ def street(world, level):
             d.ellipse((x, 753, x+24, 763), 1, outline=11)
             for dx in (5, 9, 13, 17):
                 b(x+dx, 756, 2, 5, 3)
-        lights = (272, 1488) if level == 2 else (272, 560, 1488)
+        lights = (272, 1488)
         for x in (o+u for u in lights):
             b(x-4, 662, 8, 82, 1)
             b(x-2, 663, 4, 78, 16)
@@ -214,13 +214,6 @@ def street(world, level):
             b(x-10, 668, 20, 3, 1)
             b(x-9, 668, 18, 1, 26)
             b(x-1, 648, 2, 2, 23)
-            if x == o+560:
-                b(x-13, 678, 26, 13, 1)
-                b(x-12, 679, 24, 11, 9)
-                b(x-11, 680, 22, 9, 15)
-                b(x-8, 683, 14, 3, 9)
-                for j in range(4):
-                    b(x+4+j, 681+j, 2, 7-2*j, 9)
         for cx, name in ((104, SHOPS[level][6*half]), (1136, SHOPS[level][6*half+3])):
             if name in ('CAFE', 'BACKSTUBE'):
                 u = o+cx

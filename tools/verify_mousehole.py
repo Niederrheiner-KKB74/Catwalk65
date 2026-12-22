@@ -1,4 +1,4 @@
-"""Exercise three mouse holes in the assembled street from build/."""
+"""Exercise both mouse holes in the assembled street from build/."""
 from verify_loader import assets
 from verify_route import Street, PAW
 from verify_storage import street_tiles
@@ -8,7 +8,7 @@ def check_plinths(tiles):
     def colour(x, y):
         return tiles[y//8*1024+x//8][y%8*8+x%8]
 
-    for quarter in range(3):
+    for quarter in range(2):
         x = 2048*quarter+1944
         # The opening must fit under the upright, use its paint and
         # meet the pavement directly beneath the hiding rat.
@@ -30,7 +30,7 @@ def verify():
     def pos(slot):
         return get('rats', slot) + 256*get('ratHi', slot)
 
-    for quarter in range(3):
+    for quarter in range(2):
         slot = 7+8*quarter
         x = 2048*quarter+1944
         game.reset()
@@ -40,12 +40,12 @@ def verify():
         tick(repeat=2)
         assert get('ratHi', slot) == 0x80+24
         # A paw cannot clear a hidden rat. An occupied exit stays safe
-        # even after the timer expires. The other two holes still open.
+        # even after the timer expires. The other hole still opens.
         game.place(x, 744)
         tick(PAW)
         tick(repeat=49)
         assert get('ratHi', slot) == 0x80 and get('hp') == 9
-        for i in range(3):
+        for i in range(2):
             if i != quarter:
                 assert pos(7+8*i) == 2048*i+1942
         for dx in (-40, 40):
@@ -70,7 +70,7 @@ def verify():
         game.place(x-2, 744)
         tick()
         assert get('hp') == 8
-    print('Three mouse holes, independent hiding, safe exit, contact, swats and reset OK')
+    print('Two mouse holes, independent hiding, safe exit, contact, swats and reset OK')
 
 
 if __name__ == '__main__':

@@ -6,7 +6,7 @@ goalPage: .byte >GOAL_X
 cacheLast: .byte >(CAMERA_MAX/4)
 restLo: .byte <CHECKPOINT_X,<TRAIL_REST
 restHi: .byte >CHECKPOINT_X,>TRAIL_REST
-trailLootHi: .byte $cc,$d8,$e4,$f0
+trailLootHi: .byte $40,$51,$62,$73
 homeMode: .byte 0       // 1 sleeping/title, 2 departure, 3 back home
 homePose: .byte 0
 selectWorld: .byte 0
@@ -17,7 +17,7 @@ homeLight: .byte 0
 .const TRAIL_BASE = $826c000
 .const STREET_COPY = $828c000
 .if (HOME_MAP+8*1920 > $813fc00 || CW_LEN_HOME != $ffc0 || ATLAS+895*64 > LOOT) { .error "Home atlas overflow" }
-.if (CW_LEN_WOOD != $fc00 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
+.if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400 || CW_LEN_LOFT != $8400 || CW_LEN_ROSE != $8400 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
 .if (levelSum+2 > COLLISION+$900 || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
 
 // Save the trusted expanded street once. All subsequent changes, including
@@ -32,11 +32,13 @@ streetActors: LdJob(patrolData,STREET_COPY+$900,320)
 trailTerrain: FromAttic(TRAIL_BASE,COLLISION,$900)
 trailActors: FromAttic(TRAIL_BASE+$900,patrolData,320)
 trailColors: FromAttic(TRAIL_BASE+$a40,SCRATCH,36)
-// Trail pickups stop at slot 99. Slots 100..143 hold the four break
+// Trail pickups stop at slot 107. Slots 108..151 hold the four break
 // poses, a recoiling spring and the local folding bridge. Street re-entry invalidates all pickup cels.
-trailTiles: FromAttic($80d9000, LOOT+100*64, 44*64)
-.if (CW_LEN_DENS != $f700 || CW_LEN_EXTRAS != $cc00) { .error "Trail supplements" }
-webJob: FromAttic($80e6000, LOOT+20*64, 16*64)
+trailTiles: FromAttic($80d9000, LOOT+108*64, 44*64)
+.if (CW_LEN_DENS != $f700 || CW_LEN_EXTRAS != $fd00) { .error "Trail supplements" }
+// Use both gaps between the expanded trail pickups and fruit cells.
+webJob: FromAttic($80e6000, LOOT+32*64, 8*64)
+webEnd: FromAttic($80e6200, LOOT+72*64, 8*64)
 tablesJob: FromAttic($80cf200, $8000, $500)
 flightJob: FromAttic($80cf000, $9c00, 500)
 homeTiles: FromAttic(HOME_ART,ATLAS,895*64)
@@ -101,7 +103,10 @@ startWorld:
  clc
  adc #$5c
  sta webJob+10
+ adc #2
+ sta webEnd+10
  CacheRun(webJob)
+ CacheRun(webEnd)
  CacheRun(trailColors)
  ldx #11
 !colour:
@@ -113,22 +118,11 @@ startWorld:
  bpl !colour-
  lda trailTerrain+11
  sta trailBank
- lda #>(TRAIL_WIDTH-48)
- sta goalPage
- lda #>(TRAIL_WIDTH-320)
- sta limits+1
- lda #>((TRAIL_WIDTH-320)/4)
- sta cacheLast
  bne !ready+
 !street:
  lda #0
  sta trailBank
- lda #>GOAL_X
- sta goalPage
- lda #>CAMERA_MAX
- sta limits+1
- lda #>(CAMERA_MAX/4)
- sta cacheLast
+ CacheRun(lootJob)
 !ready:
  // The same pinned loot slots now have different scenery behind them.
  ldx #ITEM_COUNT-1

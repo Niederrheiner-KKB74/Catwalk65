@@ -170,7 +170,7 @@ def visit(game, world, offset):
     assert get('state') == 4 and get('lives') == 2
     tick(PAW)
     assert not get('inCellar') and get('worldId') == world
-    assert word('worldX') == 1524 and word('points') == 850
+    assert word('worldX') == 2036 and word('points') == 850
     assert all(get('goldTaken', i) for i in range(3))
     game.cpu.a = 2 if world == 1 else 1
     game.call('startWorld')

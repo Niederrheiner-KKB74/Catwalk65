@@ -1,3 +1,42 @@
+# Stage 4e6 memory map
+
+[Routes and rides](stage4e6.md) | [Hardware baseline](stage4e5.md)
+
+The resident game leaves **230 bytes** before collision data. Moving
+the history buffer up one page leaves **215 bytes** after the boot
+overlay. The 42 six-byte descriptors occupy 252 bytes. CORE supplies
+34 members and LEVEL1 supplies eight. All worlds load at startup.
+
+| Range | Use in Stage 4e6 |
+|---|---|
+| $20A4-$20F4 | Trusted profiles |
+| $2100-$6619 | Resident game and installer |
+| $661A-$6F42 | Cold loader image in the PRG |
+| $6700-$6DFF | Street collision for the playable half of the original map |
+| $7000-$7928 | Boot overlay, reused for actors |
+| $7A00-$B9FF | WZ history during boot |
+| $8480-$84FF | Active motion table after boot |
+| $55A00 | Shared pickup, hazard and bridge cells |
+| $8130000-$817FFFF | POND, REEDS, RAIL, CRADLE and FERRY banks |
+| $8260000, $8270000, $8290000 | WOOD, COURT, GROVE. Rows 48-95 occupy offsets $0000-$BFFF. Metadata starts at $C000 |
+| $82A0000, $82B0000, $82D0000 | TREE, LOFT, ROSE. Rows 32-47 occupy offsets $0000-$3FFF. Four pickup frames start at $4000, $5100, $6200 and $7300 |
+
+Each trail row has 512 two-byte cells. Rows 0-31 share the sky at row
+32. The forest uses 2,041 unique tiles, the courtyards 1,292 and the
+gardens 2,024. The street keeps the original CWLV container layout.
+Only its western 4,096 pixels are playable. Both work cradles borrow
+the retired eastern fish slots 20-39. The street refreshes the pickup
+and bridge cells when switching back from a trail.
+
+On trails, the shared cells hold fish at 0-31, web pieces at 32-39 and
+72-79, biscuits at 40-47, falling objects at 48-71, coils at 80-107 and
+props at 108-151. The six object sites use 75 bytes of level header
+space. Their animation and hit state stay separate from the artwork.
+
+The D81 uses 1,860 data blocks and leaves 1,300 free. Attic RAM uses
+2,258,765 bytes and leaves 6,129,843 free, including 4,922,240 contiguous
+bytes at the end.
+
 # Stage 4e5 memory map
 
 [Routes and rides](stage4e5.md) | [Hardware baseline](stage4e4.md)

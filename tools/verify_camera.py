@@ -47,7 +47,7 @@ def verify():
         return word('cameraY') - before
 
     bounds = slice(s['limits'], s['limits']+4)
-    right, bottom = 6144-320, 768-200
+    right, bottom = 4096-320, 768-200
     assert bytes(ram[bounds]) == pack('<HH', right, bottom)
     for direction, threshold, anchor in ((1, 192, 144), (-1, 112, 176)):
         put('camera', 768)

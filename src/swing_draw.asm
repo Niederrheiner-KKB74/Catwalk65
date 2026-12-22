@@ -1,8 +1,7 @@
 // Each frame lists the changed cells over a copy of the clean background.
-// In the east the 72 ambience cells are busy. Borrow just the ten western
-// fish images and force their normal refresh before they can return.
-rideBuffer: .byte >SCENE_BUFFER,>SCENE_BUFFER,>SCENE_BUFFER,>LOOT,>SCENE_BUFFER
-rideSlot: .byte 40,40,40,112,40      // relative to the action tiles at LOOT+144*64
+// Both cradles borrow the 20 cells of the retired east district's fish.
+rideBuffer: .byte >SCENE_BUFFER,>SCENE_BUFFER,>SCENE_BUFFER,>(LOOT+20*64),>SCENE_BUFFER,>SCENE_BUFFER,>(LOOT+20*64),>SCENE_BUFFER
+rideSlot: .byte 40,40,40,132,40,40,132,40
 swingList: FromAttic($80f0000,LIST,128)
 swingArt:  FromAttic($80f0080,SCENE_BUFFER,61*64)
 swingCell: .byte 0
@@ -30,20 +29,6 @@ drawSwing:
  cpy #4
  beq !garden+
  // The carrier overlays share a tile dictionary within each bank.
- cpy #3
- bne !other+
- lda viewX+1
- cmp #16
- bcs !east+
- rts
-!east:
- lda #$ff
- ldx #9
-!expire:
- sta lootPhase,x
- dex
- bpl !expire-
-!other:
  lda #0
  sta swingArt+8
  // At PAL phase p the displayed tick is clock - p/5. Round to
@@ -71,9 +56,7 @@ drawSwing:
  lda #0
  ror
  sta swingList+9
- tya
- clc
- adc #3
+ lda rideBank,y
  ldy #$81
  bne !read+
 !garden:

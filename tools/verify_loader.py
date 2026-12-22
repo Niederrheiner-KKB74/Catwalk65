@@ -42,6 +42,10 @@ SLOTS = {
     'REEDS': (0x8140000, None, 'reeds.bin'),
     'RAIL': (0x8150000, None, 'rail.bin'),
     'CRADLE': (0x8160000, None, 'cradle.bin'),
+    'FERRY': (0x8170000, None, 'ferry.bin'),
+    'TREE': (0x82a0000, None, 'tree.bin'),
+    'LOFT': (0x82b0000, None, 'loft.bin'),
+    'ROSE': (0x82d0000, None, 'rose.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'EAST': (0x8040000, None, 'level2/local.bin'),
     'L1MAP':  (0x8200000, None, 'map0.bin'),
@@ -185,7 +189,7 @@ def assets(level=1):
     assert len(terrain) == 48*256
     for i in range(8):
         water = 1 if i % 4 == 1 else 20
-        assert terrain[46*256+i*32+water] & 0xf0 == 0xf0
+        assert terrain[46*256+i*32+water] & 0xf0 == (0xa0 if i%4 == 1 else 0xf0)
     assert 0x1b00+128 <= len(files['L1BACK']) <= 0x5800 and len(files['L1BACK']) % 64 == 0
     return files
 
@@ -244,7 +248,7 @@ class StartupRam(list):
                 # permit a transfer to an adjacent file or a stale page.
                 offset = self.emitted
                 assert dst == SLOTS[self.stream][0]+offset
-                assert src == 0x7900 + offset % 0x4000 and src % 256 == 0
+                assert src == 0x7a00 + offset % 0x4000 and src % 256 == 0
                 assert n == min(256, len(self.expected[self.stream])-offset)
                 self.emitted += n
             if self.fault != 'no attic':
@@ -307,7 +311,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         program = files['CATWALK']
         assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
         assert 0x2001+len(program)-2 == labels['prgEnd'] <= 0x7000
-        assert labels['load_stage2'] == 0x7000 and labels['loaderEnd'] <= 0x7900
+        assert labels['load_stage2'] == 0x7000 and labels['loaderEnd'] <= 0x7a00
         assert labels['loaderImage'] <= 0x6700
         for i, name in enumerate(CORE):
             p = member_offset(labels, i)
@@ -430,7 +434,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4E5 - ATTIC OK' in text
+        assert 'CATWALK65 4E6 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -659,4 +663,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4e5 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4e6 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

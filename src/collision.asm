@@ -12,7 +12,6 @@
 .label collisionIndex = COLLISION + CW_LEN_COL - 384
 .if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 44) { .error "Invalid collision strip layout" }
 district: .byte 0
-districtJob: FromAttic($828c000,COLLISION,$700)
 stripColumn: .byte 0
 probeX: .word 0
 probeY: .word 0
@@ -103,30 +102,7 @@ material:
  lda #ONE_WAY
  rts
 !map:
- // Swap just the seven collision pages on a probe across the basket.
- // A paw may be on either side even when the camera is stationary.
- lda probeX+1
- cmp #32
- bcs !base+
- and #16
- cmp district
- beq !base+
- sta district
- ldy #$82
- txa
- pha
- ldx #8                         // original west map saved at $828c000
- lda district
- beq !load+
- dey
- ldx #4                         // east map at $814c000, after the pads
-!load:
- sty districtJob+2
- stx districtJob+11
- CacheRun(districtJob)
- pla
- tax
-!base:
+ // The entire playable street now fits in one collision bank.
  MetaIndex(probeY)
  php
  // Directory index = row * 8 + local section. ASL leaves bit 8

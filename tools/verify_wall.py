@@ -1,4 +1,4 @@
-"""Replay Stage 4d1 wall jumps on the assembled PRG and L1COL. Run in build/."""
+"""Replay street wall jumps on the assembled PRG and L1COL. Run in build/."""
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, install_level, symbols
@@ -175,15 +175,16 @@ def verify():
     print('Alternating between opposing walls without landing OK')
 
     ram[terrain] = files['L1COL']
-    from verify_route import route_keys
+    from verify_route import HALF, route_keys
     for wait in (0, 10, 18):
-        setup(2048, 744)
+        # Start on the short sill just beyond the second cradle.
+        setup(2048+664, 640)
         launches = []
-        for t in range(490+4*wait):
-            if t < 400:
-                tick(route_keys(t))
+        for t in range(533,691+4*wait):
+            if t < 601:
+                tick(route_keys(HALF+t))
             else:
-                jump = t in [400+wait+i*(17+wait) for i in range(4)]
+                jump = t in [601+wait+i*(17+wait) for i in range(4)]
                 tick(RIGHT | FIRE2*jump)
                 if jump:
                     assert get('kickTicks') == 13
@@ -192,7 +193,7 @@ def verify():
         assert word('feet') == 336 and get('hp') == 9
         assert get('grounded') and get('room') == 5 and not get('grip')
     assert bytes(ram[terrain]) == files['L1COL']
-    print('Tall alley from the checkpoint, four alternating kicks to the terrace at three tempos OK')
+    print('Tall alley from the bookshop sill, four alternating kicks to the terrace at three tempos OK')
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
-"""Three playable blocks in two fixed-width CWLV district banks."""
+"""Two playable blocks and the reserved second CWLV bank."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
 EAST_WIDTH = 2048
-BED_X = (WIDTH + EAST_WIDTH)//2
+BED_X = WIDTH//2
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
 STAND = 2  # Street 3 has a raised planter instead of a solid bin.
@@ -13,7 +13,7 @@ OBSTACLES = {STAND: 448, 5: 448}
 FRONTS = [(0, 288, 4), (352, 384, 4), (784, 240, 3),
           (1024, 264, 4), (1368, 456, 3), (1856, 192, 3)]
 HOUSES = [(base+x, w, 2 if base+x == 784 else floors, style)
-          for base, styles in ((0, (4, 2, 6, 3, 5, 1)), (2048, (7, 0, 5, 4, 2, 6)))
+          for base, styles in ((0, (4, 2, 6, 3, 5, 1)), (2048, (7, 2, 5, 4, 2, 1)))
           for (x, w, floors), style in zip(FRONTS, styles)]
 EDGES = [(288, 584, 320, GROUND), (712, 200, 736, 608),
          (736, 696, 784, GROUND), (784, 336, 808, GROUND), (1368, 528, 1400, GROUND)]
@@ -109,12 +109,14 @@ STRUCTURES = [
 ]
 # First introduce a two-kick alley. After the basket the same
 # movement spans one extra storey, with twice as many contacts.
+# End the higher stair rest at 880 to give the camera a full view
+# of the next descent before Ami runs out of the landing below.
 # Grating over the fire escape, then a solid roof to the next house.
 ROOF_END = 1024
 GRATE_END = 888
 TOWERS = [
     [(808, GRATE_END, 472, 'terrace'), (864, 912, 528, 'rest')],
-    [(808, GRATE_END, 336, 'terrace'), (864, 888, 392, 'rest'),
+    [(808, GRATE_END, 336, 'terrace'), (864, 880, 392, 'rest'),
      (808, 912, 448, 'landing'), (904, 944, 512, 'rest')],
 ]
 SURFACES = list(openings()) + STRUCTURES + [(808, 976, 584, 'landing')]
@@ -163,11 +165,10 @@ CROW_PERCHES = {0: (416, 696), 1: (912, 424), 2: (1456, 448),
 # The launch deck ends 64 px before the scaffold. A running jump reaches
 # 46 px at most on level ground, even less when landing 32 px higher.
 # The two staggered decks at the far end lead safely down to the alley.
-EAST = [list(row) for row in FEATURES]
 for half in (0,1):
-    EAST[4*half+2].remove((376,384,528,'deck'))
-    EAST[4*half+2].remove((80,168,448,'balcony'))
-    EAST[4*half+2].remove((392,456,448,'sill'))
+    FEATURES[4*half+2].remove((376,384,528,'deck'))
+    FEATURES[4*half+2].remove((80,168,448,'balcony'))
+    FEATURES[4*half+2].remove((392,456,448,'sill'))
     for l,r,y,kind in ((368,480,584,'dock'), (648,712,488,'dock'),
                        (648,712,552,'dock'), (648,712,584,'sill'),
                        (440,512,640,'shelter'), (512,544,640,'shelter'),
@@ -175,19 +176,18 @@ for half in (0,1):
                        (1400,1480,448,'sill')):
         col = l//SECTION
         assert (r-1)//SECTION == col
-        EAST[4*half+col].append((l%SECTION,r-col*SECTION,y,kind))
+        FEATURES[4*half+col].append((l%SECTION,r-col*SECTION,y,kind))
 
 
 def route(n, features=FEATURES):
     return [(l//8, r//8, y//8) for l, r, y, _ in features[n]]
 
 
-# Rain collects in the alleys and beside the bookshop drain.
-# All extents use the same half-open pixel intervals as the painter.
-PUDDLES = (320, 528, 1344, 1856)
-STREET = [(route(n), PUDDLES[n % 4] % SECTION) for n in range(WIDTH//SECTION)]
-EAST_STREET = [(route(n,EAST), None if n%4 == 1 else puddle)
-               for n,(_,puddle) in enumerate(STREET)]
+# Keep the bookshop dry for a retry from the awning. Rain collects
+# beside the other works and drains in each block.
+PUDDLES = (320, 1344, 1856)
+STREET = [(route(n), next((u % SECTION for u in PUDDLES if u//SECTION == n%4), None))
+          for n in range(WIDTH//SECTION)]
 for bays in STOREFRONTS:
     for l, r, kind, _ in bays:
         if kind == 'door':
@@ -203,8 +203,8 @@ def patrols(level):
         x = n*SECTION
         kind = dog if n in kennels else rat
         start = 132 if level == 2 and kind == rat else 120
-        # Leave space for a sleeping cat and keep the rat beyond the scaffold.
-        lo = 88 if (level,n) in ((1,6),(2,1)) else 50
+        # Leave a clear approach to the basket and stay beyond each scaffold.
+        lo = 88 if n % 4 == 1 or (level,n) == (1,4) else 50
         yield x+start, x+lo, x+144, GROUND, kind
         if n in CROW_PERCHES:
             local, perch_y = CROW_PERCHES[n]
@@ -235,7 +235,7 @@ def compact_collision(data):
 
 
 def walls(level):
-    edges = EDGES + ([(544, 552, 568, GROUND), (1824, 592, 1856, GROUND)] if level == 2 else [])
+    edges = EDGES + [(544, 552, 568, GROUND), (1824, 592, 1856, GROUND)]
     returns = []
     for half, tower in enumerate(TOWERS):
         base, roof = half*2048, tower[0][2]
@@ -243,7 +243,7 @@ def walls(level):
         assert neighbour == base+ROOF_END
         # On the bookshop block, leave one cell under the downspout
         # for the outlet. Even crouched Ami needs two rows to pass.
-        outlet = 8 if level == 2 and half == 0 else 0
+        outlet = 8 if half == 0 else 0
         returns.extend([(base+GRATE_END, roof, neighbour, roof+8),
                         (neighbour, GROUND-136*floors, neighbour+8, roof-outlet)])
     def height(x, y):
@@ -270,7 +270,7 @@ def collision_map(level=1):
             raise ValueError(f'Overlapping terrain at {x},{y}')
         data[cell] |= kind << shift
 
-    for n, (platforms, puddle) in enumerate(STREET if level == 1 else EAST_STREET):
+    for n, (platforms, puddle) in enumerate(STREET):
         base = n*SECTION
         for x in range(0, SECTION, 8):
             wet = puddle is not None and puddle <= x < puddle+24

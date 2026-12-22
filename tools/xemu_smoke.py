@@ -38,7 +38,7 @@ from verify_loader import SLOTS, assets, expand_collision, symbols
 from verify_route import HALF, SECOND, BASKET_TICK, STREET_TICKS, route_keys
 from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
 
-WIDTH, HEIGHT = 6144, 768
+WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 GROUND = HEIGHT-24
 GOAL = WIDTH-48
@@ -344,7 +344,8 @@ def street_keys(t, mode):
 
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
-STORY = {**DENS, **TIES, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'yard-return':2, 'garden-rail':4}
+STORY = {**DENS, **TIES, **CROSSINGS, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
@@ -375,13 +376,13 @@ def story_play(hwnd, mode):
         send_key(hwnd, ord('M'), 0x32, True)
         time.sleep(.35)
         return
-    if mode in (*DENS,*TIES,'lily','yard-rail','garden-swing','garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
+    if mode in (*DENS,*TIES,*CROSSINGS,'lily','yard-rail','garden-swing','garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
         from verify_trails import trail_keys, FINISH
         level = {'forest-end':1, 'yard-end':2}.get(mode,STORY[mode])
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = {'lily':158, 'yard-rail':276, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':1632, 'forest-deck':700,
+        ticks = {'chestnut':76, 'chestnut-hit':86, 'yard-return':1565, 'garden-rail':1565, 'lily':158, 'yard-rail':276, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':FINISH[4]-56, 'forest-deck':700,
                  'forest-den':585, 'yard-den':693, 'garden-den':663,'garden-clear':663}.get(mode,FINISH[level]+12)
         # Separate the two joystick axes at the first trellis. Xemu can
         # sample a diagonal when two key events share a single frame.
@@ -391,8 +392,15 @@ def story_play(hwnd, mode):
         if level == 1:
             if ticks > 1121:
                 schedule[1041:1121] = [None]*3 + [1041]*84 + [None]*3
-            schedule[110:110] = [None]*113
+            if ticks > 110 or mode == 'chestnut-hit':
+                # The hit test waits under the branch. Capture the warning
+                # before the bank wait in the shorter chestnut test.
+                schedule[110:110] = [None]*113
         if level == 2:
+            if ticks > 2022:
+                schedule[1966:2022] = [None]*3 + [1966]*60 + [None]*3
+            # Reclaim the extra 40 wall and ten vine ticks on the bank.
+            schedule[1410:1460] = []
             if ticks > 807:
                 schedule[751:807] = [None]*3 + [751]*60 + [None]*3
             if ticks > 535:
@@ -401,6 +409,9 @@ def story_play(hwnd, mode):
                 schedule[447:535] = [446]*28 + [447+i%20 for i in range(100)]
             schedule[190:205] = []
         if level == 4:
+            if ticks > 1714:
+                schedule[1657:1714] = [None]*3 + [1657]*61 + [None]*3
+            schedule[1400:1410] = []
             if ticks > 1219:
                 schedule[1162:1219] = [None]*3 + [1162]*61 + [None]*3
             schedule[455:480] = []
@@ -439,7 +450,7 @@ def story_play(hwnd, mode):
                 send_key(hwnd,0x64,0x4b)
                 time.sleep(123/GAME_HZ)
                 send_key(hwnd,0x64,0x4b,True)
-        time.sleep(.50)
+        time.sleep(.12 if mode == 'chestnut' else .50)
         return
     select_leg(hwnd, STORY[mode])
 
@@ -475,33 +486,29 @@ def play(hwnd, mode):
         start = time.monotonic()
         old = 8
         schedule = list(range(duration))
-        if level == 2:
+        if duration > 281:
             # Number key and initial paw press advanced the trolley.
             # Shorten the wait, retaining every movement and dismount.
             schedule[260:281] = []
         for elapsed,t in enumerate(schedule):
             time.sleep(max(0, start+elapsed/GAME_HZ-time.monotonic()))
             new = route_keys(t, level) if t <= HALF+SECOND-66 else 8
-            # On the first roof, hammering fire can hit either pot
-            # depending on PAL input sampling. Target the middle pot
-            # explicitly, or leave both alone for the no-biscuit runs.
-            if level == 1 and 425 <= t < 470:
-                new &= ~16
-                if t >= 466:
-                    new |= 16
             for bit, number, scan in ((8, 6, 0x4d), (2, 2, 0x50), (16, 5, 0x4c), (1, 8, 0x48)):
                 if (old ^ new) & bit:
                     key(number, scan, not (new & bit))
             old = new
 
     def lose_life():
-        # Reach the east side of the pier, then walk back into the water.
+        # Drop onto the puddle at the first gate.
         key(6, 0x4d)
-        run_street(248)
+        run_street(160)
         key(6, 0x4d, True)
-        key(4, 0x4b)
-        time.sleep(120/GAME_HZ)
-        key(4, 0x4b, True)
+        key(2, 0x50)
+        time.sleep(8/GAME_HZ)
+        key(5, 0x4c)
+        time.sleep(4/GAME_HZ)
+        key(5, 0x4c, True)
+        key(2, 0x50, True)
         time.sleep(780/GAME_HZ)
 
     if mode == 'start':
@@ -549,8 +556,11 @@ def play(hwnd, mode):
         # with the street 3 awning on screen at a nonzero fine Y.
         start = time.monotonic()
         old = 8
-        for t in range(duration):
-            time.sleep(max(0, start + t/GAME_HZ - time.monotonic()))
+        schedule = list(range(duration))
+        if mode in NAP_ROUTES:
+            schedule[260:281] = []
+        for elapsed,t in enumerate(schedule):
+            time.sleep(max(0, start + elapsed/GAME_HZ - time.monotonic()))
             # Keep pressing left instead of triggering the rebound at tick 69.
             new = 4 if mode == 'slide' and t >= 69 else route(t, option)
             for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c),
@@ -586,11 +596,9 @@ def play(hwnd, mode):
                 key(8, 0x48, True)
         return
     if mode in ('seam', 'finish', 'score-finish', 'passage', 'cradle', 'market'):
-        run_street(HALF+SECOND)
-        if mode != 'seam':
-            east = STREET_TICKS - HALF - SECOND
-            stop = {'passage': east-50, 'market': 1016, 'cradle': 393}
-            run_street(stop.get(mode, east+24), 2)
+        stop = {'passage': STREET_TICKS-48, 'market': HALF+1024,
+                'cradle': 393, 'seam': HALF+22}
+        run_street(stop.get(mode, STREET_TICKS+24))
         key(5, 0x4c, True)
         key(6, 0x4d, True)
         return
@@ -738,7 +746,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E5'
+    banner = b'CATWALK65 4E6'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1187,7 +1195,7 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
                 yield (x, y), data[start:start+64]
 
 
-def projected_objects(ram, labels, camera, top, data):
+def projected_objects(ram, labels, camera, top, data, cradle):
     # Derive all permitted changes to the clean page from 16-bit object
     # positions. This catches stale pickup or enemy cells after a long fall.
     def coord(lo, hi, i):
@@ -1210,7 +1218,26 @@ def projected_objects(ram, labels, camera, top, data):
         cells[xy] = glyph
         count += 1
     assert count <= 72 and count == ram[labels['sceneSlot']], ('Stamp count', count)
-    for half in range(4):
+    # Each horizontal carrier has the same 80-frame palette and tile
+    # dictionary, indexed by time but placed on its own building.
+    from verify_pace import ride_pose, ride_tile
+    ride = ram[labels['rideId']]
+    if ride in (3,6):
+        base = 488 + (2048 if ride == 6 else 0)
+        f = ride_pose(ram[labels['swingClock']],ram[labels['phase']])
+        for k in range(20):
+            offset = 128*f+k
+            v = cradle[offset+64]
+            if v == 255:
+                break
+            u = base+(cradle[offset]-base)%256
+            v = 504+(v-504)%256
+            glyph = 0x157c+k
+            if -24 <= u-(camera & ~7) < 328 and 0 <= v-(top & ~7) < 208:
+                addr = ride_tile(cradle,f,k)
+                assert bytes(ram[glyph*64:glyph*64+64]) == cradle[addr:addr+64]
+                stamp(u,v,1,1,glyph)
+    for half in range(WIDTH//2048):
         origin = 2048*half
         step = ram[labels['escapeStep']+half]
         x = origin+1280
@@ -1287,7 +1314,7 @@ def check_cache(ram, files, labels, camera, top):
     count = 40 if camera == RIGHT else 41
     banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
     maps = [files[name] for name in ('L1MAP', 'L1LOW','L1E','L1SE')]
-    overlays = projected_objects(ram, labels, camera, top, files['FOES'])
+    overlays = projected_objects(ram, labels, camera, top, files['FOES'], files['CRADLE'])
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
         y = top//8 + row
@@ -1371,7 +1398,7 @@ def check_pickups(ram, labels, mode):
     if mode in FOE_ROUTES:
         assert bonus == (50 if mode.endswith('crow') else 100), ('Stun score', bonus)
     if mode in ('nap', 'wake', 'short-nap'):
-        assert fish >= 7 and coils >= 2
+        assert fish == 5 and coils >= 1
     if mode in ('finish', 'score-finish'):
         assert fish >= 10 and coils >= 2
     remaining, = struct.unpack_from('<H', ram, labels['timeLeft'])
@@ -1385,9 +1412,9 @@ def check_pickups(ram, labels, mode):
     elif mode in ('checkpoint', 'nap-collect', 'nap-third', 'respawn'):
         assert LEVEL_SECONDS-60 <= remaining < LEVEL_SECONDS-20, 'Retry lost the elapsed time'
     elif mode in ('finish', 'score-finish'):
-        assert LEVEL_SECONDS-115 <= remaining <= LEVEL_SECONDS-105, remaining
+        assert LEVEL_SECONDS-67 <= remaining <= LEVEL_SECONDS-62, remaining
     elif mode == 'nap':
-        assert LEVEL_SECONDS-46 <= remaining <= LEVEL_SECONDS-42, remaining
+        assert LEVEL_SECONDS-36 <= remaining <= LEVEL_SECONDS-32, remaining
     elif mode == 'collect':
         assert remaining == LEVEL_SECONDS-4
     else:
@@ -1470,14 +1497,24 @@ def scene_check(mode, ram, labels, files):
             else:
                 assert (word('worldX'),word('feet')) == (268,608)
             check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
+        if mode == 'chestnut':
+            assert 144 <= word('worldX') <= 160 and get('hp') == 9
+            assert ram[labels['fruitState']+3] >= 128
+        if mode == 'chestnut-hit':
+            assert 168 <= word('worldX') <= 180 and get('hp') == 8
+            assert ram[labels['fruitState']+3] == 9
+        if mode in ('yard-return', 'garden-rail'):
+            assert get('grounded') and get('rideId') == (5 if leg==2 else 7)
+            assert word('feet') == 696
+            assert abs(word('worldX')+12-2304-ram[labels['seatX']+get('swingFrame')]) <= 24
         if mode == 'market':
-            assert 5590 < word('worldX') < 5710 and get('district') == 16
+            assert 3500 < word('worldX') < 3700 and get('district') == 0
         if mode == 'cradle':
             assert get('grounded') and get('rideId') == 3 and word('feet') == 544
-            cx = 4608 + ram[labels['seatX']+get('swingFrame')]
+            cx = 512 + ram[labels['seatX']+get('swingFrame')]
             assert -24 <= word('worldX')+12-cx < 24
         if mode == 'passage':
-            assert 5850 < word('worldX') < 6096
+            assert 3800 < word('worldX') < 4048
         if mode == 'lily':
             f = get('swingFrame')
             assert get('grounded') and get('rideId') == 0 and word('feet') == 736
@@ -1492,7 +1529,7 @@ def scene_check(mode, ram, labels, files):
             assert word('feet') == 512+ram[labels['seatY']+f]
             assert -24 <= word('worldX')+12-(720+(ram[labels['seatX']+f]-720)%256) < 24
         if mode == 'garden-flap':
-            assert 2850 <= word('worldX') <= 3022
+            assert 3850 <= word('worldX') <= 4048
         if mode in TIES:
             assert not get('escapeStep') and 1140 <= word('worldX') <= 1240
         if mode == 'forest-deck':
@@ -1602,9 +1639,9 @@ def main():
         src = starts[0 if phase == 255 else phase]+pos
         dest = 0x55a00+pos
         actual = ram[dest:dest+length]
-        if phase == 255 and slot < 10 and actual != files['LOOT'][src:src+length]:
+        if 10 <= slot < 20 and actual != files['LOOT'][src:src+length]:
             from verify_pace import cradle_pairs
-            assert actual in cradle_pairs(files['CRADLE'],slot), slot
+            assert actual in cradle_pairs(files['CRADLE'],slot-10), slot
         else:
             assert actual == files['LOOT'][src:src+length], (slot, phase)
     assert ram[0x57e00:0x58000] == files['LOOT'][144*64:PICKUP_BYTES]

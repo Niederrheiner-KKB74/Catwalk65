@@ -6,15 +6,24 @@ swingClock: .byte 0
 swingFrame: .byte 0
 swingFromY: .byte <641
 rideId: .byte $ff
-rideLo: .byte <240,<1648,<368,<4584,<728
-ridePage: .byte >240,>1648,>368,>4584,>728
-rideWidth: .byte 184,208,160,192,224
+rideLo: .byte <240,<1648,<368,<488,<728,<2416,<2536,<2416
+ridePage: .byte >240,>1648,>368,>488,>728,>2416,>2536,>2416
+rideWidth: .byte 184,208,160,192,224,160,192,160
+rideBank: .byte 3,4,5,6,12,5,6,7
 seatJob: FromAttic($813fc00,seatX,128)
 
 selectRide:
  ldx worldId
  cpx #1
+ beq !forest+
+ lda worldX+1
+ cmp #8
+ bcc !pick+
+ inx
+ inx
+ inx
  bne !pick+
+!forest:
  lda worldX+1
  cmp #4
  bcs !pick+
@@ -23,14 +32,11 @@ selectRide:
  cpx rideId
  beq !same+
  stx rideId
- txa
- clc
- adc #3
+ lda rideBank,x
  ldy #$81
  cpx #4
  bne !+
  dey
- lda #12                        // garden path follows the street tables
 !:
  sta seatJob+11
  sty seatJob+2
@@ -180,10 +186,10 @@ seatContact:
 // Deep pools send Ami back to a safe launch point even during damage
 // immunity. The street cradle sits over dry ground. The garden approach
 // is on the raised deck, the others are level with the bank.
-bankLo: .byte <206,<1614,<338,0,<684
-bankHi: .byte >206,>1614,>338,0,>684
+bankLo: .byte <206,<1614,<338,0,<684,<2386,0,<2386
+bankHi: .byte >206,>1614,>338,0,>684,>2386,0,>2386
 poolRecovery:
- lda rideId
+ lda worldId
  cmp #3
  beq !done+
  jsr overPool

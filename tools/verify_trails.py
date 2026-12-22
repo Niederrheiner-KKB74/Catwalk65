@@ -6,21 +6,24 @@ model handles level and room copies. Physics and transitions use real code.
 from copy import copy
 
 from verify_pace import view
-from verify_route import Street, UP, DOWN, LEFT, RIGHT, PAW, HALF, SECOND, STREET_TICKS, route_keys
+from verify_route import Street, UP, DOWN, LEFT, RIGHT, PAW, STREET_TICKS, route_keys
 
 
 JUMPS = {
     1: (110, 192, 317, 367, 390, 407, 569, 609, 669, 874, 960, 1143, 1233,
-        1398, 1420, 1450, 1480),
+        1398, 1420, 1450, 1480, 1680, 1720, 1786, 1957, 2009, 2042),
     2: (36, 79, 234, 320, 369, 447, 464, 481, 498, 515, 716, 829, 1044,
-        1082, 1200, 1244, 1276, 1307, 1342, 1520, 1587),
-    4: (28, 172, 216, 493, 564, 642, 688, 723, 752, 804, 1018, 1128, 1237,
-        1409, 1444, 1478),
+        1082, 1222, 1248, 1275, 1303, 1514, 1600, 1638, 1663, 1881,
+        1915, 2044, 2275, 2310),
+    4: (28, 172, 216, 493, 564, 642, 688, 723, 752, 804, 1018, 1136, 1237,
+        1514, 1600, 1940, 1978, 2010, 2048, 2104, 2277),
 }
-CLIMBS = {1: ((1041,1121),), 2: ((751,807),), 4: ((88,148),(1162,1219))}
+CLIMBS = {1: ((1041,1121),), 2: ((751,807),(1966,2022)),
+          4: ((88,148),(1162,1219),(1657,1714))}
 WAITS = {1: ((131,192),(853,874),(895,960)),
-         2: ((174,234),(255,320)), 4: ((413,493),(510,564))}
-FINISH = {1: 1645, 2: 1718, 4: 1687}
+         2: ((174,234),(255,320),(1397,1514),(1535,1600)),
+         4: ((413,493),(510,564),(1370,1514),(1535,1600))}
+FINISH = {1: 2157, 2: 2418, 4: 2418}
 
 
 # Explore alternate lines from the actual route, before resuming the
@@ -41,11 +44,11 @@ DETOURS = {
         109: (20, ((LEFT,8),(PAW,1),(0,16),(DROP,1),(0,20))),
         1082: (6, ((RIGHT,8),)),
         1130: (21, ((RIGHT,2),(PAW,1),(0,16),(DROP,1),(0,15))),
+        2243: (14, ((LEFT,8),)),
     },
     4: {
         158: (20, ((RIGHT,1),(PAW,1),(0,16),(DROP,1),(0,24))),
         1218: (21, ((RIGHT,1),(PAW,1),(0,16),(DROP,1),(0,20))),
-        1392: (8, ((LEFT,6),)),
     },
 }
 
@@ -78,11 +81,10 @@ def visit(a, n):
     assert word('worldX') == 0 and word('feet') == 744
     assert word('timeLeft') == 390 and get('lives') == 3 and not get('rested')
     assert get('trailBank') == (0 if n == 3 else n+5)
-    crossed = False
+    crossed = set()
     rides, reached = set(), set()
-    pickups = {*range(10), 20, 21, *range(30,35)}
+    pickups = {*range(16), 20, 21, *range(30,37)}
     kicks = climb = t = 0
-    section = HALF + SECOND
     drops = []
     left, top = 0, 568
     for _ in range(6000):
@@ -92,11 +94,12 @@ def visit(a, n):
                 reached.add(detour(a, n, t))
             if t == FINISH[n]-1:
                 reached.update(i for i in pickups if get('got', i))
-        keys = route_keys(t % section, 1+t//section) if n == 3 else trail_keys(n, t)
+        keys = route_keys(t) if n == 3 else trail_keys(n, t)
         a.set('keys', keys)
-        if n in CLIMBS and 1304 <= word('worldX') <= 1352 and get('grounded'):
-            assert get('escapeStep') == 10 and y == {1:584, 2:472, 4:528}[n]
-            crossed = True
+        half, local_x = divmod(x,2048)
+        if n in CLIMBS and 1304 <= local_x <= 1352 and get('grounded'):
+            assert get('escapeStep',half) == 10 and y == {1:584, 2:472, 4:528}[n]
+            crossed.add(half)
         a.call('palFrame')
         if get('worldId') != n or get('homeMode'):
             t += 1
@@ -105,6 +108,7 @@ def visit(a, n):
             takeoff = (left, top, y)
         if not before and get('grounded') and word('feet') > takeoff[2]:
             drops.append(word('feet')-takeoff[1])
+            assert 8 <= drops[-1] <= 192, (n, t, word('worldX'), drops[-1])
             assert 0 <= word('worldX')-takeoff[0] <= 296
         a.call('projectFrame')
         left, top, feet, dx = view(get, word)
@@ -121,15 +125,15 @@ def visit(a, n):
     else:
         raise AssertionError((n, t, word('worldX'), word('feet')))
     if n in CLIMBS:
-        assert crossed, (n, 'bridge skipped')
+        assert crossed == {0,1}, (n, 'bridge skipped', crossed)
         assert reached == pickups, (n, 'unreachable', pickups-reached)
     # Each landing needs the full eight-pixel strip on the last grounded frame.
     assert drops and min(drops) >= 8 and max(drops) <= 192, (n, drops)
     assert t == FINISH.get(n, STREET_TICKS), (n, t)
-    assert kicks == (2, 4, 8, 0)[n-1], (n, kicks)
-    assert rides == {1:{0,1}, 2:{2}, 3:{3}, 4:{4}}[n], (n, rides)
+    assert kicks == (2, 4, 6, 0)[n-1], (n, kicks)
+    assert rides == {1:{0,1}, 2:{2,5}, 3:{3,6}, 4:{4,7}}[n], (n, rides)
     if n in CLIMBS:
-        assert climb == {1:79, 2:55, 4:114}[n], (n, climb)
+        assert climb == {1:79, 2:110, 4:169}[n], (n, climb)
     print(f'World {n}: {t} ticks, {kicks} kicks, {climb} climbing ticks, '
           f'{len(drops)} visible descents, {word("points")} points, {get("hp")} hearts')
 
@@ -139,7 +143,7 @@ def retry_baskets(a):
         a.reset()
         a.cpu.a = n
         a.call('startWorld')
-        a.place(1524, 744)
+        a.place(2036, 744)
         a.tick(DOWN, 31)
         assert not a.get('rested')
         a.tick(DOWN)
@@ -150,27 +154,35 @@ def retry_baskets(a):
         assert a.get('state') == 4 and a.get('lives') == 2
         a.tick(PAW)
         assert a.get('state') == 1 and a.get('worldId') == n
-        assert (a.word('worldX'), a.word('feet')) == (1524, 744)
-        assert a.word('camera') == 1396 and a.get('room') == 2
+        assert (a.word('worldX'), a.word('feet')) == (2036, 744)
+        assert a.word('camera') == 1908 and a.get('room') == 3
         assert a.get('hp') == 9 and a.word('timeLeft') == 390
-        # Restart on the ground, below the path taken on the main replay.
-        # Reach the far side of the next pool without entering the water.
-        if n == 1:
-            a.tick(RIGHT, 52)
-            a.tick(0, (106 - a.get('swingClock')) % 128)
-            a.tick(UP | RIGHT)
-            a.tick(RIGHT, 20)
-            a.tick(0, 65)
-            assert a.word('feet') == 736 and a.get('grounded')
-        jumps, duration, destination = {
-            1: ((0,), 70, 1954),
-            2: ((40,80,118), 205, 1934),
-            4: ((6,46,74), 165, 1854),
-        }[n]
+        # On a retry Ami starts at ground level. Reach the next dry bank
+        # on foot or on the rail, regardless of its phase after the nap.
+        approach = {
+            1: ((12,167), (42,126), 287),
+            2: ((4,30,57,85), (0,0), 180),
+            4: ((1,101), (26,83), 237),
+        }
+        jumps, (start,stop), duration = approach[n]
         for t in range(duration):
-            a.tick(RIGHT | PAW*(t % 10 < 4) | UP*(t in jumps))
-            assert a.get('hp') == 9 and a.get('surface') != 3, (n,t)
-        assert a.get('grounded') and a.word('worldX') == destination
+            key = UP if start<=t<stop else RIGHT | PAW*(t%10<4) | UP*(t in jumps)
+            a.tick(key)
+            assert a.get('hp') == 9 and a.get('surface') != 3, (n,t,a.word('worldX'),a.word('feet'))
+        if n == 1:
+            assert a.word('worldX') >= 2410 and a.get('grounded'), (a.word('worldX'),a.word('feet'))
+        else:
+            a.tick(0,20)
+            assert 2390 <= a.word('worldX') <= 2400 and a.get('grounded'), (n,a.word('worldX'),a.word('feet'))
+            a.tick(0, (106-a.get('swingClock')) % 128)
+            a.tick(UP | RIGHT)
+            a.tick(RIGHT,20)
+            a.tick(0,65)
+            assert a.word('feet') == 696 and a.get('grounded')
+            a.tick(UP | RIGHT)
+            a.tick(RIGHT,27)
+            assert 2576 <= a.word('worldX') < 2672 and a.get('grounded')
+        assert a.get('hp') == 9
     print('Three trail naps, retries and dry routes from the basket to the next bank OK')
 
 
@@ -197,21 +209,21 @@ def courtyard_wall(a):
 def trail_items(a):
     # Exercise the compact source -> sparse chip slot mapping even for
     # alternate paths missed by the through route. Take each reward twice.
-    for n, bank in ((1, 'WOOD'), (2, 'COURT'), (4, 'GROVE')):
+    for n, bank in ((1, 'TREE'), (2, 'LOFT'), (4, 'ROSE')):
         a.reset()
         a.cpu.a = n
         a.call('startWorld')
         a.set('hp', 7)
         a.set('hurt', 64)
         offset = 0
-        for slot in (*range(10), 20, 21, *range(30, 35)):
+        for slot in (*range(16), 20, 21, *range(30, 37)):
             size = 128 if slot < 20 else 256
             dst = 0x55a00 + (128*slot if slot < 20 else 256*(slot-10))
             for phase in range(4):
                 a.set('timer', phase*8)
                 a.cpu.x = slot
                 a.call('animateLoot')
-                src = 0xcc00 + 3072*phase + offset
+                src = 0x4000 + 0x1100*phase + offset
                 actual = bytes(a.ram[dst:dst+size])
                 assert actual == a.files[bank][src:src+size], (n, slot, phase)
             offset += size
@@ -227,8 +239,8 @@ def trail_items(a):
             a.call('collect')
             value = 100 if slot < 20 else 300 if slot < 30 else 200
             assert a.word('points') == before+value and a.get('got', slot) == 1, (n, slot)
-        assert offset == 3072 and a.word('points') == 2600 and a.get('hp') == 9
-    print('51 trail pickups, 204 animated poses, two hearts per world and no repeat awards OK')
+        assert offset == 0x1100 and a.word('points') == 3600 and a.get('hp') == 9
+    print('75 trail pickups, 300 animated poses, two hearts per world and no repeat awards OK')
 
 
 def verify():

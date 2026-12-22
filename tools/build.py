@@ -30,7 +30,7 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 4E5'
+DISK_TITLE = 'CATWALK65 4E6'
 # Only the CORE member descriptors and fixed CWLV v6 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
@@ -167,12 +167,12 @@ def main():
     end = 0x2001 + len(data) - 2
     resident = symbols['loaderImage']
     if not (resident <= 0x6700 and resident < end == symbols['prgEnd'] <= 0x7000
-            and end-resident == symbols['loaderEnd']-0x7000 <= 0x900):
+            and end-resident == symbols['loaderEnd']-0x7000 <= 0xa00):
         sys.exit('Invalid packed loader or resident program size')
     print(f'Program headroom before collision data: {0x6700-resident:,} bytes')
     print(f'Cold loader in actor workspace: {end-resident:,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
-    image = d81.build_disk(files, title=DISK_TITLE, disk_id='E5')
+    image = d81.build_disk(files, title=DISK_TITLE, disk_id='E6')
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:
             sys.exit(f'D81 verification failed: {fname}')

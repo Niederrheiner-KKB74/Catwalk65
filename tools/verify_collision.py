@@ -16,7 +16,7 @@ from verify_pace import view
 
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
-SECTION, GROUND, GOAL = 512, 744, 6096
+SECTION, GROUND, GOAL = 512, 744, 4048
 COLLISION = 0x6700
 
 
@@ -41,16 +41,15 @@ def verify():
                 ram[s[name]:s[name]+16] = [255]*16
 
     # Each byte describes four 8x8 squares. Include both sides of
-    # every strip boundary and the two extra eastern barriers.
-    east = collision_map(2)
+    # every strip boundary across both halves of the street.
     rows = []
     for y in range(96):
         row = []
         start = 256*(y//2)
-        for cell in original[start:start+256]+east[start:start+256]:
+        for cell in original[start:start+256]:
             pair = cell >> (4*(y % 2))
             row.extend((pair & 3, (pair >> 2) & 3))
-        rows.append(row[:512])
+        rows.append(row)
         for x, expected in enumerate(row):
             for offset in (0, 7):
                 put('probeX', x*8+offset)
@@ -59,7 +58,7 @@ def verify():
                 actual = call('material')
                 assert cpu.x == 0xa5, 'Row lookup clobbered the caller index'
                 assert actual == expected, (x, y, offset, expected, actual)
-    print('All 98,304 collision squares match the uncompressed layout at both corners, X preserved')
+    print('All 49,152 collision squares match the uncompressed layout at both corners, X preserved')
 
     ledges, puddles = [], []
     for y, row in enumerate(rows):
@@ -72,10 +71,11 @@ def verify():
                 assert y*8 == GROUND and right-left == 24
                 puddles.append(left)
             left = right
-    assert puddles == [base+x for base in (0, 2048) for x in (320, 528, 1344, 1856)]
+    assert puddles == [base+x for base in (0, 2048) for x in (320, 1344, 1856)]
     assert set(rows[GROUND//8]) == {SOLID, WATER}
-    landings = {(96, 192, 496), (112, 176, 448), (808, 888, 472), (2856, 2936, 336), (648, 784, 640)}
-    assert len(ledges) == 76 and landings.issubset(ledges)
+    landings = {(96, 192, 496), (112, 176, 448), (808, 888, 472), (2856, 2936, 336), (568, 784, 640),
+                (320, 480, 584), (648, 712, 488), (2368, 2528, 584), (2696, 2760, 488)}
+    assert len(ledges) == 80 and landings.issubset(ledges)
     assert min(y for _, _, y in ledges) == 336
 
     # One-way support depends on the centre, even when both paws span
@@ -108,11 +108,11 @@ def verify():
             tick()
             assert word('feet') == GROUND and get('grounded')
             assert get('hp') == 9-int(left <= centre < left+24), centre
-    print(f'{len(ledges)} one-way spans, upward passage, fast falls and 8 puddle edges OK')
+    print(f'{len(ledges)} one-way spans, upward passage, fast falls and {len(puddles)*2} puddle edges OK')
 
     # Start above the new roofs to retain the terminal-speed stress
     # test. Real terrace descents are covered by verify_route.py.
-    for edge, hold, target in ((80, 3, 640), (456, 36, GROUND)):
+    for edge, hold, target in ((80, 3, 640), (1520, 20, GROUND)):
         start = edge-14
         setup(start, 104)
         put('camera', max(0, start-132))
@@ -275,8 +275,8 @@ def verify():
         setup(GOAL-2, feet)
         tick(RIGHT)
         assert word('worldX') == GOAL-2 and get('state') == 1 and get('worldId') == 3
-    assert get('district') == 16
-    assert bytes(ram[terrain]) == game.files['REEDS'][0xc000:0xc700]
+    assert get('district') == 0
+    assert bytes(ram[terrain]) == collision
     setup(GOAL-2)
     tick(RIGHT)
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9

@@ -1,4 +1,4 @@
-"""Replay encounters from both districts against the same PRG. Run in build/."""
+"""Replay encounters from both playable street blocks. Run in build/."""
 from math import pi, sin
 
 from verify_route import Street
@@ -6,8 +6,8 @@ from verify_route import Street
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
 GROUND, PERCH = 744, 696
-CROWS = (1, 9, 17)
-HIGH = (3, 5, 11, 13, 19, 21)
+CROWS = (1, 9)
+HIGH = (3, 5, 11, 13)
 
 
 def check_flight(path):
@@ -38,7 +38,6 @@ def check_flight(path):
 
 def verify(level, dogs, rat_x):
     print(f'LEVEL{level}')
-    # A probe in the third block must use the bookshop collision bank.
     street = Street(level, campaign=True)
     cpu, ram, s = street.cpu, street.ram, street.s
 
@@ -86,13 +85,13 @@ def verify(level, dogs, rat_x):
             call('tick')
 
     setup(0)
-    home = [pos(i) for i in range(24)]
+    home = [pos(i) for i in range(16)]
     tick(count=2)
     for i, (x, y) in enumerate(home):
         if i in HIGH:
             assert get('foeKind', i) == 2 and pos(i) == (x,y)
-            assert (x%4096, y) == {3:(912,424), 5:(1456,448),
-                                   11:(2960,288), 13:(3504,448)}[i%16]
+            assert (x, y) == {3:(912,424), 5:(1456,448),
+                              11:(2960,288), 13:(3504,448)}[i]
             continue
         kind = 1 if i in dogs else 2 if i in CROWS else 0
         assert get('foeKind', i) == kind and not get('foePhase', i)
@@ -101,14 +100,16 @@ def verify(level, dogs, rat_x):
                                         GROUND if i in dogs else PERCH)
         else:
             if i % 2 == 0:
-                assert (x, y) == (512*(i//2)+(rat_x if i < 16 else 132), GROUND)
+                assert (x, y) == (512*(i//2)+rat_x, GROUND)
             assert pos(i) == (x+(2 if i % 2 else -2), y)
-    # The nearest rat must never walk over the cushion or through the
-    # scaffold. Its complete patrol is more than one body length away.
-    for i,edge in ((12,3120),(18,4664)):
-        assert get('foeKind', i) == 0
+    # Keep a body length clear of the midpoint basket and both scaffolds.
+    # Dogs lunge up to 48px from home, beyond the ordinary patrol limit.
+    for i,edge in ((8,2096),(2,568),(10,2616)):
+        assert get('foeKind', i) == int(i in dogs)
         assert get('minXHi',i)*256 + get('minX',i) >= edge+24
-    print('Nine rats, six dogs and nine crows across three blocks OK')
+        if i in dogs:
+            assert home[i][0]-48 >= edge+16
+    print('Six rats, four dogs and six crows across two blocks OK')
     for i in HIGH:
         x, y = home[i]
         surface = 584 if y == 448 else y+48
@@ -441,4 +442,4 @@ def verify(level, dogs, rat_x):
 
 
 if __name__ == '__main__':
-    verify(1, (2, 6, 10, 14, 20, 22), 120)
+    verify(1, (2, 6, 10, 14), 120)

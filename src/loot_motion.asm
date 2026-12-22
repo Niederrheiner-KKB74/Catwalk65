@@ -26,7 +26,9 @@ animateLoot:
  lsr
  and #3
  cmp lootPhase,x
- beq !ready+
+ bne !+
+ rts
+!:
  sta lootPhase,x
  tay
  // Fish span two tiles. A biscuit or a coil spans four.
@@ -57,6 +59,8 @@ animateLoot:
  sta motionJob+10
  lda trailBank
  beq !street+
+ clc
+ adc #4                       // upper map bank, directly after the street snapshot range
  sta motionJob+11
  lda motionJob+12
  sta motionJob+9
@@ -65,7 +69,7 @@ animateLoot:
  lda motionJob+13
  cpx #20
  bcc !offset+
- sbc #5
+ sbc #2
  cpx #30
  bcc !offset+
  sbc #8
@@ -85,5 +89,4 @@ animateLoot:
  adc #>LOOT
  sta motionJob+13
  CacheRun(motionJob)
-!ready:
  rts

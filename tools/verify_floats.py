@@ -1,4 +1,4 @@
-"""Run from build/. Test all four new carriers on the assembled campaign.
+"""Run from build/. Test all seven horizontal carriers on the assembled campaign.
 
 Compare screen words and DMA contents with the individual FCM poses, then
 use joystick jumps from each bank to the opposite side, in both directions.
@@ -16,6 +16,11 @@ from PIL import Image
 import floats
 from journey import TRACKS, CARRIERS
 
+# Expand the two pairs of identical tracks to test both world positions.
+TRACKS += ((2,2448,2544,696),(3,2568,2696,544))
+CARRIERS += ('upper rail','second cradle')
+RIDE = (0,1,2,3,7,5,6)
+
 
 # Foot centre and the actual supporting ledge. Each row describes the
 # left and right approaches, then the two expected landings (east, west).
@@ -23,20 +28,21 @@ ROUTES = (
     (((232,744),(432,744)), ((432,696),(222,744))),
     (((1640,744),(1864,744)), ((1862,688),(1630,744))),
     (((360,744),(536,744)), ((536,696),(362,744))),
-    (((4568,584),(4760,488)), ((4766,488),(4558,584))),
+    (((472,584),(664,488)), ((670,488),(462,584))),
+    (((2408,744),(2584,744)), ((2584,696),(2410,744))),
+    (((2408,744),(2584,744)), ((2584,696),(2410,744))),
+    (((2520,584),(2712,488)), ((2718,488),(2510,584))),
 )
 
 
 def source(track):
     n,left,right,y = TRACKS[track]
-    filename = {1:'wood.pixels', 2:'court.pixels', 3:'level2/street.bin'}[n]
+    filename = {1:'wood.pixels', 2:'court.pixels', 3:'street.bin',4:'grove.pixels'}[n]
     raw = (Path('gen')/filename).read_bytes()
     image = Image.frombytes('L', (len(raw)//768,768), raw)
     poses = floats.pack(image,n,left,right,y)
     assert image.tobytes() == raw and len(poses) == 80
-    # The bookshop lies on the east sheet, 4,096 pixels after the start.
-    base = 4096 if n == 3 else 0
-    return [(cx+base,top,[(x+base,v,t) for x,v,t in cells]) for cx,top,cells in poses]
+    return poses
 
 
 def start(a, track, centre, height, clock=0):
@@ -46,7 +52,7 @@ def start(a, track, centre, height, clock=0):
     a.place(centre-12,height)
     a.put('camera',centre-12-144)
     a.call('selectRide')
-    assert a.get('rideId') == track
+    assert a.get('rideId') == RIDE[track]
     a.set('swingClock',clock)
     a.set('swingFrame',frame(clock))
 
@@ -56,12 +62,12 @@ def actual_tiles(a, left, top):
     a.put('paddedX',(left-24) & 65535)
     a.put('coarseY',top)
     a.ram[0x8500:0x9ac0] = [0]*0x15c0
-    street = a.get('rideId') == 3
-    base = 0x55a00 if street else 0x54800
+    street = a.get('rideId') in (3,6)
+    base = 0x55f00 if street else 0x54800
     limit = base+20*64
     if street:
-        # The cradle reuses ten pairs of western fish tiles. The first
-        # eastern fish, the street scenery buffer and its allocator survive.
+        # The cradle reuses ten unused pairs. Test the first biscuit,
+        # the street scenery buffer and its allocator for overwrites.
         a.ram[0x54800:0x55a00] = [41]*0x1200
         a.ram[limit:limit+128] = [83]*128
         a.ram[a.s['lootPhase']:a.s['lootPhase']+20] = [2]*20
@@ -70,7 +76,7 @@ def actual_tiles(a, left, top):
     if street:
         assert a.get('sceneSlot') == 5
         assert bytes(a.ram[0x54800:0x55a00]) == bytes([41])*0x1200
-        assert bytes(a.ram[0x55f00:0x55f80]) == bytes([83])*128
+        assert bytes(a.ram[limit:limit+128]) == bytes([83])*128
         assert [a.get('lootPhase',k) for k in range(10,20)] == [2]*10
     words = struct.unpack('<2784H',bytes(a.ram[0x8500:0x9ac0]))
     result = {}
@@ -81,7 +87,7 @@ def actual_tiles(a, left, top):
             row,col = divmod(j,96)
             result[left+8*(col-45),top+8*row] = bytes(a.ram[addr:addr+64])
     if street and result:
-        assert [a.get('lootPhase',k) for k in range(10)] == [255]*10
+        assert [a.get('lootPhase',k) for k in range(10)] == [2]*10
     return result
 
 
@@ -109,10 +115,9 @@ def artwork(a, track, poses):
             assert actual == expected, (track,i,left,v)
             if (left,v) == (middle,top):
                 assert len(actual) == len(cells)
-    if track == 3:
-        # The matching low X byte at the western bookshop must not
-        # project the lift or reserve any street ambience slots.
-        for left in (middle-4096,4088):
+    if track in (3,6):
+        # An inactive track must not project onto its twin.
+        for left in (middle ^ 2048,3768):
             assert not actual_tiles(a,left,top)
             assert [a.get('lootPhase',k) for k in range(10)] == [2]*10
 
@@ -133,7 +138,7 @@ def crossing(a, track, poses, side):
     start(a,track,u,v,(106+64*side)%128)
     assert material(a,u,v) in (1,2)
     # From the upper window, release LEFT early to avoid overshooting.
-    x,y = jump(a,direction,12 if track == 3 and side else 21)
+    x,y = jump(a,direction,12 if track in (3,6) and side else 21)
     centres = list(floats.centres(poses[0][0],poses[-1][0],64))
     top = poses[0][1]
     cx = centres[a.get('swingFrame')]
@@ -159,14 +164,14 @@ def crossing(a, track, poses, side):
         assert a.get('surface') == 1 and a.get('grounded') and not a.get('vy')
         a.tick()
     # Release LEFT just short of the courtyard wall to avoid a wall slide.
-    x,y = jump(a,direction,22 if track == 2 and side else 32)
+    x,y = jump(a,direction,22 if track in (2,4,5) and side else 32)
     assert (x,y) == landings[side] and material(a,x,y) in (1,2), (track,side,x,y)
     assert a.get('hp') == 9 and a.get('lives') == 3
 
 
 def recovery(a, track, poses):
     """Every forced crossing has a bank clear of hazards for a retry."""
-    origin = (206,1614,338)[track]
+    origin = (206,1614,338,None,2386,2386)[track]
     start(a,track,*poses[0][:2])
     for cx,_,_ in (poses[0],poses[-1]):
         a.place(cx-12,742)
@@ -192,6 +197,6 @@ if __name__ == '__main__':
         steady_ride(game,images,*images[0][:2],garden=False)
         for side in (0,1):
             crossing(game,i,images,side)
-        if i != 3:
+        if i not in (3,6):
             recovery(game,i,images)
         print(f'{name}: 80 PAL poses, DMA, clipping, round trips, camera and both landings OK')

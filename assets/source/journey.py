@@ -22,28 +22,36 @@ from trail_layout import TRAILS, WIDTH
 PLACES = {
     1: (
         [(112,584),(480,696),(752,640),(936,648),(1120,696),
-         (1448,584),(1984,584),(2256,584),(2576,696),(2808,640)],
+         (1448,584),(1984,584),(2256,584),(2576,696),(2808,640),
+         (704,696),(1552,696),(3144,696),(3488,584),(3696,696),(3952,640)],
         [(464,696),(2344,640)],
-        [(592,584),(832,528),(1928,640),(2088,528),(2720,528)],
+        [(592,584),(832,528),(1928,640),(2088,528),(2720,528),
+         (3280,640),(3904,584)],
         [(72,104,744), None, (544,616,744), (840,912,744),
-         None, (1400,1440,584), None, (1976,2008,744),
-         (2072,2120,528), None, (2592,2640,744), None]),
+         None, (1400,1440,584), None, (1952,1992,744),
+         None, None, (2592,2640,744), (2944,3040,744),
+         None, (3424,3456,584), (3592,3632,744), None]),
     2: (
         [(128,696),(224,640),(608,640),(752,640),(1080,696),
-         (1480,528),(1784,640),(2136,640),(2424,528),(2816,584)],
+         (1480,528),(1784,640),(2136,640),(2352,640),(2840,584),
+         (1024,656),(2608,696),(3128,696),(3440,472),(3680,696),(3968,640)],
         [(200,744),(1864,640)],
-        [(264,640),(840,472),(1432,472),(2312,472),(2704,640)],
+        [(264,640),(840,472),(1432,472),(2256,528),(2704,584),
+         (3296,528),(3896,584)],
         [None, None, (600,640,744), (832,912,744), None, (1376,1400,472),
-         None, (1936,1992,744), None, (2456,2480,584),
-         (2584,2624,696), (2896,2952,744)]),
+         None, (1896,1992,744), None, None, (2696,2736,584), (2944,3040,744),
+         (3112,3152,744), (3464,3480,472), (3624,3656,640), None]),
     4: (
         [(112,696),(224,576),(352,480),(528,592),(1152,696),
-         (1552,528),(1800,696),(2160,528),(2416,696),(2824,640)],
+         (1552,528),(1800,696),(2160,528),(2336,640),(2824,640),
+         (1208,640),(2600,696),(3136,696),(3472,472),(3664,584),(3912,696)],
         [(208,744),(2096,696)],
-        [(448,536),(968,672),(1392,528),(1928,696),(2664,528)],
+        [(448,536),(968,672),(1392,528),(1928,696),(2664,584),
+         (3312,584),(3832,640)],
         [(80,136,744),(256,304,528),(520,544,592), None,
          (1136,1192,744),(1368,1392,528), None, (1856,1944,744),
-         (2160,2192,528), None, (2592,2640,584), None]),
+         (2160,2192,528), None, (2744,2784,584), (2944,3040,744),
+         None,(3472,3504,472),(3608,3640,744), None]),
 }
 
 
@@ -51,14 +59,14 @@ PLACES = {
 # disembarkation zones, the entrance to the den and the basket quiet.
 # Both directions of a 76px dive must stay in the same 8-bit X page.
 PERCHES = {
-    1: [None, (668,696), (1152,696), None, (2136,696), (2904,696)],
-    2: [(96,696), (664,696), (1128,696), (1648,696), (2128,696), None],
-    4: [None, (592,600), None, (1680,592), (2456,696), (2896,696)],
+    1: [None, (668,696), (1152,696), None, (2160,696), (2904,696), (3192,696), None],
+    2: [(96,696), (664,696), (1128,696), (1648,696), (2160,696), None, (3176,696), None],
+    4: [None, (592,600), None, (1680,592), None, (2896,696), (3176,696), None],
 }
 
 
 # Per-page hunter centre, in world pixels. Runs follow the dog's 48px limits.
-HUNTERS = {1:{2:600,10:2624}, 2:{2:632,7:1968}, 4:{0:160,7:1888}}
+HUNTERS = {1:{2:600,10:2624,11:2992}, 2:{2:648,7:1944,11:2992}, 4:{0:160,7:1888,11:2992}}
 # Left edge, ledge, first supporting surface below the ledge.
 SITES = {1:[(464,640,696),(2344,584,640),(960,648,744)],
          2:[(200,640,744),(1864,584,640),(960,592,744)],
@@ -90,7 +98,7 @@ def terrain(layout):
 def records(n):
     layout = TRAILS[n]
     fish, biscuits, coils, patrol = PLACES[n]
-    assert (len(fish), len(biscuits), len(coils), len(patrol)) == (10,2,5,12)
+    assert (len(fish), len(biscuits), len(coils), len(patrol)) == (16,2,7,16)
     def supported(x, y, w):
         if y == 744:
             return all(x+w <= l or x >= r for l,r in layout['water'])
@@ -102,11 +110,11 @@ def records(n):
         assert j == 2 or biscuits[j] == (x,lower)
     raw = bytearray()
     for field in zip(*layout['vines']):
-        vals = list(field)+[0]*10
+        vals = list(field)+[0]*8
         raw.extend(v & 255 for v in vals)
         raw.extend(v >> 8 for v in vals)
     assert all(x//512 == i for i,(x,_,_) in enumerate(layout['vines']))
-    anchors = fish + [None]*10 + biscuits + [None]*8 + coils + [None]*11
+    anchors = fish + [None]*4 + biscuits + [None]*8 + coils + [None]*9
     first, link, items = [255]*16, [255]*46, []
     for i, site in enumerate(anchors):
         if site is None:
@@ -152,7 +160,7 @@ def records(n):
     # Keep moving crossings useful and leave room to watch each cycle.
     # No solid wall, branch or trellis runs through the central channel.
     quiet = [(WIDTH//2-32, WIDTH//2+32)]
-    for left,right in {1:((240,424),(1648,1856)), 2:((368,528),), 4:((728,952),)}[n]:
+    for left,right in {1:((240,424),(1648,1856)), 2:((368,528),(2416,2576)), 4:((728,952),(2416,2576))}[n]:
         assert (left,right) in layout['water'] and right-left >= 160
         for l,r,*_ in layout['platforms'] + layout['walls']:
             assert r <= left+16 or l >= right-16, (n,l,r,'blocked crossing')
@@ -166,8 +174,8 @@ def records(n):
     # four buffers. Test even the combinations never seen on the replay.
     for left in range(-24, WIDTH-320, 8):
         assert sum(r >= left and l < left+352 for l,r in ranges) <= 4, (n,left)
-    assert len(actors) == 18
-    actors.extend([vacant]*14)
+    assert len(actors) == 24
+    actors.extend([vacant]*8)
     # A retry looks up the high byte of homeY in the shared street profiles.
     raw.extend(0 if a[7]==2 else 3 for a in actors)
     foes = b''.join(map(bytes,zip(*actors)))
@@ -201,25 +209,22 @@ def pack_swing(gen, image):
 
 
 def pack_objects(image, n, tricks):
-    base = 0x7000 + (1,2,4).index(n)*0x3000
-    headers, positions, debris = [], bytearray(), []
-    for site,(x,upper,lower) in enumerate(SITES[n]):
-        off = base+site*4096
-        headers.append((x&255,x>>8,upper&255,off>>8))
-        for f in range(11):
-            y = upper-16+8*round((lower-upper)/8*(min(f,9)/9)**2)
-            assert 512<=y<=728 and not (x|y)&7
-            positions.append(y&255)
-            bg = image.crop((x,y,x+16,y+16))
-            obj = breakables.pose(n,site,f)
-            bg.paste(obj,mask=obj.point(lambda p: 255 if p else 0))
-            tiles = trail_props.cells(bg)
-            tricks[off:off+256] = tiles
-            off += 256
-        positions.extend(bytes(5))
-        debris.append(tiles)
-    header = b''.join(map(bytes,zip(*headers)))+positions
-    assert len(header) == 60
+    headers, positions, debris, banks = [], bytearray(), [], bytearray()
+    for site,(x,upper,lower) in enumerate(SITES[n]+breakables.AUTO[n]):
+        bank,page = breakables.address(n,site)
+        headers.append((x&255,x>>8,upper&255,page))
+        # Frames 0 and 1 sit on the upper ledge, while frame 10 shares
+        # its landing with frame 9. Eight heights per site suffice.
+        positions.extend(breakables.height(site,upper,lower,f)&255 for f in range(2,10))
+        if site >= 3:
+            assert 56 <= x%256 <= 200 and 528 <= upper < lower <= 744
+            banks.append(bank)
+        if bank == 14:
+            tiles = breakables.composite(tricks,image,n,site,(x,upper,lower))
+            if site < 3:
+                debris.append(tiles)
+    header = b''.join(map(bytes,zip(*headers)))+positions+banks
+    assert len(header) == 75
     return header.ljust(76,bytes([0])),debris
 
 
@@ -234,21 +239,23 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     assert len(web)==1024
     tricks[off:off+1024] = web
     header,debris = pack_objects(image,n,tricks)
-    # The upper sky is a solid colour, so the first stored row
-    # supplies the sky above it. Keep the 48 KiB map bank unchanged.
+    # Each 512-column row occupies 1 KiB. Store rows 32..47 with the
+    # pickups and rows 48..95 with collision and gameplay records.
     low, high = image.crop((0,0,WIDTH,264)).getextrema()
     assert low == high
     words = art_cells(image.crop((0,256,WIDTH,768)),ids)
     bank = {1:5,2:7,4:9}[n]
     cells = list(ids)
     half = (len(cells)+1)//2
-    assert 0 < half < 1024 and len(words)==384*64
+    assert 0 < half < 1024 and len(words)==512*64, (n,len(ids))
     for suffix,data in [('a',cells[:half]),('b',cells[half:])]:
         (gen/(prefix+suffix+'.bin')).write_bytes(b''.join(data))
     raw = bytearray()
     for index in words:
         logical = 0x1000 + (bank+index//half)*1024 + index%half
         raw.extend(struct.pack('<H',logical))
+    upper, raw = raw[:0x4000], raw[0x4000:]
+    assert len(raw) == 0xc000
     data, foes, items = records(n)
     raw.extend(terrain(TRAILS[n]))
     raw.extend(header+data)
@@ -256,11 +263,11 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     assert len(raw)==0xca40 and len(colors)==12
     raw.extend(((v&15)<<4)|(v>>4) for component in zip(*colors) for v in component)
     raw = raw.ljust(0xcc00,b'\0')
-    # Compact visible pickup cels into 12 pages per phase. Preserve the
+    # Compact visible pickup cels into 17 pages per phase. Preserve the
     # established slot numbers in chip RAM for hit tests and animation.
     for phase in range(4):
         shapes = pickups.shapes(phase)
-        for i in [*range(10),20,21,*range(30,35)]:
+        for i in [*range(16),20,21,*range(30,37)]:
             x,y = items[i]
             frame = shapes[(i>=20)+(i>=30)]
             for j in range(0,len(frame),64):
@@ -268,11 +275,12 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
                 bg = image.crop((u,v,u+8,v+8)).tobytes()
                 if i in (20,21):
                     bg = debris[i-20][j:j+64]
-                raw.extend(a or b for a,b in zip(frame[j:j+64],bg))
-    assert len(raw)==0xfc00
+                upper.extend(a or b for a,b in zip(frame[j:j+64],bg))
+    assert len(raw)==0xcc00 and len(upper)==0x8400
+    (gen/({1:'tree',2:'loft',4:'rose'}[n]+'.bin')).write_bytes(upper)
     (gen/(name+'.bin')).write_bytes(raw)
     (gen/(name+'.pixels')).write_bytes(image.tobytes())
-    print(f'{name}: {len(ids)} unique cells, 17 items, {sum(map(bool,PLACES[n][3]))} patrols, {sum(map(bool,PERCHES[n]))} perches')
+    print(f'{name}: {len(ids)} unique cells, 25 items, {sum(map(bool,PLACES[n][3]))} patrols, {sum(map(bool,PERCHES[n]))} perches')
     return props,seat
 
 
@@ -307,8 +315,8 @@ def prologue():
     return b''.join(map(bytes,zip(*positions)))
 
 
-TRACKS = ((1,272,392,736), (1,1680,1824,736), (2,400,496,696), (3,520,648,544))
-CARRIERS = ('pond', 'reeds', 'rail', 'cradle')
+TRACKS = ((1,272,392,736), (1,1680,1824,736), (2,400,496,696), (3,520,648,544), (4,2448,2544,696))
+CARRIERS = ('pond', 'reeds', 'rail', 'cradle', 'ferry')
 
 
 def pack_tracks(gen, n, image, pages):
@@ -326,11 +334,12 @@ def build(gen):
     assert len(blob)==0xffc0
     (gen/'home.bin').write_bytes(blob)
     print(f'Home: eight scenes, {len(ids)} unique cells')
-    east = Image.frombytes('L',(4096,768),(gen/'level2'/'street.bin').read_bytes())
-    original = east.tobytes()
-    pack_tracks(gen,3,east,pages)
-    assert east.tobytes() == original, 'Paint the fixed rail before compiling the street'
-    dens, extras = bytearray(), bytearray(0xcc00)
+    street = Image.frombytes('L',(4096,768),(gen/'street.bin').read_bytes())
+    original = street.tobytes()
+    pack_tracks(gen,3,street,pages)
+    assert street.tobytes() == original, 'Paint the fixed rail before compiling the street'
+    assert street.crop((488,504,680,552)).tobytes() == street.crop((2536,504,2728,552)).tobytes()
+    dens, extras = bytearray(), bytearray(0xfd00)
     tricks = bytearray(predators.pack(1)+predators.pack(4))
     assert len(tricks)==0x6000
     tricks.extend(bytes(0xa000-64))
@@ -340,7 +349,11 @@ def build(gen):
         (4,'garden','grove',yards.draw(TRAILS[4],garden=True),yards.RGB_GARDEN),
     )):
         pack_tracks(gen,n,image,pages)
+        if n == 2:
+            floats.pack(image,2,2448,2544,696)
+            assert image.crop((368,656,528,704)).tobytes() == image.crop((2416,656,2576,704)).tobytes()
         props,seat = pack_trail(gen,n,prefix,name,image,colors,tricks)
+        breakables.add_drops(extras,n,image)
         room = hideouts.pack(n)
         assert len(room) == 288*64+1920
         dens.extend(room.ljust(0x5000,b'\0'))

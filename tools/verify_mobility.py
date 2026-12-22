@@ -1,4 +1,4 @@
-"""Stage 4d9. Exercise the assembled movement code on the merged street."""
+"""Exercise the assembled movement code in both halves of the street."""
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP, PAW, route_keys
 
 
@@ -80,13 +80,14 @@ def check(level):
     assert get('attack') and get('grounded') and word('feet') == 744
     start(1120, 448)
     drop(1120, 448, 584)
-    start(1256, 640)
-    tick(PAW)
-    tick(0, 10)
-    assert get('escapeStep') == 10
-    g.place(1310, 584)
-    tick()
-    drop(1310, 584, 744)
+    for half, dx in enumerate((0, 2048)):
+        start(dx+1256, 640)
+        tick(PAW)
+        tick(0, 10)
+        assert get('escapeStep', half) == 10 and not get('escapeStep', 1-half)
+        g.place(dx+1310, 584)
+        tick()
+        drop(dx+1310, 584, 744)
 
     for half, roof in enumerate((472, 336)):
         base = 2048*half
@@ -155,7 +156,7 @@ def check(level):
 
     # Both directions on every lane. A fresh UP catches during ascent
     # or descent. Fire 2 launches directly, even with UP still held.
-    for room in range(12):
+    for room in range(8):
         def coord(label):
             return get(label, room) + 256*get(label+'Hi', room)
         x, y = coord('vineX'), coord('vineTop')+38
