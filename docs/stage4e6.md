@@ -2,7 +2,8 @@
 
 [CW65-4E6.D81](../releases/stage4e6/CW65-4E6.D81) | [Hardware checklist](../releases/stage4e6/README.md) | [Memory map](memory_map.md)
 
-PAL hardware test. Stage 4e5 is the latest build confirmed on a physical MEGA65.
+Confirmed on a physical PAL MEGA65. The tester reported that the four
+worlds felt noticeably better balanced than in Stage 4e5.
 
 ## Following the route
 

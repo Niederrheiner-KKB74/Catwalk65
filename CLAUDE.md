@@ -1,6 +1,6 @@
-# Stage 4e6 PAL hardware test
+# Stage 4e6 stable
 
-Stage 4e5 is the hardware baseline. See docs/stage4e6.md and the first
+Stage 4e6 is the hardware baseline. See docs/stage4e6.md and the first
 section of docs/memory_map.md. Both 4e6 disk images must match. Every
 world has 4,096 playable pixels, a basket near the midpoint, two rides
 and two independently released bridges. The street uses one collision
