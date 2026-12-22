@@ -5,7 +5,7 @@ import struct
 from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack
-from verify_loader import HEADER, LEVEL, assets, symbols
+from verify_loader import HEADER, assets, symbols
 
 
 def check_directory(files, labels):
@@ -14,8 +14,8 @@ def check_directory(files, labels):
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
-    ram[0x7000:labels['loaderEnd']] = prg[labels['loaderImage']-0x2001:]
-    ram[0x6700:0x6e00] = files['L1COL']
+    ram[0x7300:labels['loaderEnd']] = prg[labels['loaderImage']-0x2001:]
+    ram[0x6a00:0x6e00] = files['L1COL']
     for i in (0, 255, 256, 383):
         pos = labels['collisionIndex']+i
         original = ram[pos]
@@ -23,7 +23,7 @@ def check_directory(files, labels):
             ram[pos] = tag
             cpu.pc = labels['checkCollisionStrips']
             cpu.stPushWord(0xffe)
-            for _ in range(2500):
+            for _ in range(5000):
                 cpu.step()
                 if cpu.pc == 0xfff:
                     break
@@ -40,17 +40,19 @@ def verify():
     a, b = [d81.read_file(disk, 'LEVEL1') for disk in (old, archived)]
     # Only the version, collision entry and header checksum changed in 4d10.
     assert (a[4], b[4]) == (3, 4)
-    slot = 16+7*LEVEL.index('L1COL')
-    assert a[:4]+a[5:slot]+a[slot+7:HEADER-2] == b[:4]+b[5:slot]+b[slot+7:HEADER-2]
+    members = ('LOCAL', 'EAST', 'L1MAP', 'L1LOW', 'L1E', 'L1SE', 'L1COL', 'LOOT')
+    old_header = 452
+    slot = 16+7*members.index('L1COL')
+    assert a[:4]+a[5:slot]+a[slot+7:old_header-2] == b[:4]+b[5:slot]+b[slot+7:old_header-2]
     packed = {}
-    pos = HEADER
-    for i, name in enumerate(LEVEL):
+    pos = old_header
+    for i, name in enumerate(members):
         size, = struct.unpack_from('<H', b, 16+7*i+5)
         packed[name] = b[pos:pos+size]
         pos += size
     assert pos == len(b)
-    pos = HEADER
-    for i, name in enumerate(LEVEL):
+    pos = old_header
+    for i, name in enumerate(members):
         size, = struct.unpack_from('<H', a, 16+7*i+5)
         stream = a[pos:pos+size]
         pos += size
@@ -67,20 +69,22 @@ def verify():
     assert pos == len(a)
     print('Archived 4d10 art, gameplay records and terrain match 4d9')
     check_directory(files, labels)
-    assert files['HEADER'][4] == 6
-    assert labels['collisionIndex'] == 0x6700+44*32
-    assert labels['levelHeader'] == 0x6700+len(files['L1COL']) == 0x6e00
+    assert files['HEADER'][4] == 7 and HEADER == 431
+    assert labels['collisionIndex'] == 0x6a00+0x280
+    assert 0x6a00+len(files['L1COL']) == 0x6e00
+    assert labels['levelHeader'] == 0x6e15
+    assert labels['levelRecords'] == 0x6e4c and labels['fruitX'] == 0x6e00
     assert labels['levelHeader']+HEADER <= 0x7000
     assert labels['patrolData'] == 0x8500+29*192 == 0x9ac0
     assert labels['patrolData']+320 == 0x9c00
     assert 0x40000+288*64 < 0x54800
     assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
-    print('4d15 directory bounds, header, patrols and cellar layout OK')
+    print('4f directory bounds, header, patrols and cellar layout OK')
     assert labels['prgEnd'] == 0x2001 + len(files['CATWALK']) - 2
     length = labels['prgEnd'] - labels['loaderImage']
-    assert 0 < length == labels['loaderEnd'] - 0x7000 <= 0x900
-    assert labels['prgEnd'] <= 0x7000 and 0x8300800+length <= 0x8302000
-    free = 0x6700 - labels['loaderImage']
+    assert 0 < length == labels['loaderEnd'] - 0x7300 <= 0xa00
+    assert labels['prgEnd'] <= 0x7300 and 0x8300800+length <= 0x8302000
+    free = min(0x6a00-labels['loaderImage'], 0x7300-labels['prgEnd'])
     assert free >= 0
     print(f'Contiguous program space {free} bytes')
 

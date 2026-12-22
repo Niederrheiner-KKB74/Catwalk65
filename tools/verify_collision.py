@@ -8,7 +8,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"assets/source"))
-from street_layout import collision_map
+from street_layout import collision_map, compact_collision
 from verify_loader import expand_collision
 from verify_route import Street
 from verify_pace import view
@@ -17,7 +17,7 @@ from verify_pace import view
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
 SECTION, GROUND, GOAL = 512, 744, 4048
-COLLISION = 0x6700
+COLLISION = 0x6a00
 
 
 def verify():
@@ -138,20 +138,20 @@ def verify():
     # Inject two ledges near the end of the map. Cross X and Y pages in
     # one step and sweep both tops. Remove the upper one to cause a fall.
     x, y = 3840, 512
-    # The empty strip is shared with the rows above and below. Give
-    # this synthetic obstacle a private strip in unused test screen RAM.
-    entry = COLLISION+len(collision)-384+(y//16)*8+x//512
-    saved = ram[entry]
-    src = COLLISION+32*saved
-    ram[entry] = 240
-    dst = COLLISION+32*ram[entry]
-    ram[dst:dst+32] = ram[src:src+32]
-    cell = dst+(x//16)%32
-    ram[cell] = LEDGE | (LEDGE << 4)
+    # Rebuild an isolated fixture at the real coordinate. Every other
+    # cell is air, so shared entries cannot create a second obstacle.
+    fixture = bytearray(len(original))
+    cell = (y//16)*256+x//16
+
+    def obstacle(value):
+        fixture[cell] = value
+        ram[terrain] = compact_collision(fixture)
+
+    obstacle(LEDGE | (LEDGE << 4))
     setup(x-14, y-5, 20)
     tick(RIGHT)
     assert word('worldX') == x-12 and word('feet') == y and get('grounded')
-    ram[cell] = LEDGE << 4
+    obstacle(LEDGE << 4)
     for _ in range(6):
         tick()
     assert word('feet') == y+8 and get('grounded')
@@ -159,7 +159,7 @@ def verify():
     # Replace the ledges with a single suspended solid.
     # Check its underside at zero and two pixels of horizontal overlap,
     # then its left wall at the top and bottom extremes of Ami's box.
-    ram[cell] = SOLID
+    obstacle(SOLID)
     for overlap in (0, 2):
         setup(x-24+overlap, y+39, -11)
         tick()
@@ -169,7 +169,7 @@ def verify():
         setup(x-24, feet)
         tick(RIGHT)
         assert word('worldX') == x-(24 if y < feet < y+32 else 22)
-    ram[entry] = saved
+    ram[terrain] = collision
     print('Synthetic stacked ledges, ceiling and single-pixel side contacts at X=3840, Y=512 OK')
 
     for room in (2, 5):
@@ -281,7 +281,7 @@ def verify():
     tick(RIGHT)
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
     assert word('worldX') == 0 and word('feet') == GROUND
-    assert bytes(ram[COLLISION:COLLISION+0x900]) == game.files['GROVE'][0xc000:0xc900]
+    assert bytes(ram[COLLISION:COLLISION+0x600]) == game.files['GROVE'][0xc300:0xc900]
     print('Fish and garden passage check full world heights, street intact until gardens load')
 
 

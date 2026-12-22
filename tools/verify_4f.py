@@ -70,7 +70,11 @@ def replay():
     names = ('phase', 'viewDX', 'room', 'grounded', 'vy', 'face', 'ducked', 'climbing',
              'attack', 'hurt', 'score', 'coils', 'treats', 'subSecond', 'timer',
              'swingClock', 'swingFrame', 'rideId')
+    # Relative py65 cost of the same simulation and projection calls.
+    # This excludes pixel rendering and real DMA or PAL bus timing.
+    cycles = {}
     for n, world in enumerate(WORLDS, 1):
+        start_cycles = a.cpu.processorCycles
         assert (get('worldId'), get('state'), word('timeLeft')) == (n, 1, 390)
         ticks = TICKS[n-1]
         frames = ticks + (ticks-1)//4
@@ -101,6 +105,8 @@ def replay():
                 t += bool(get('phase'))
             if (f+1) % 250 == 0 or f == frames-1:
                 result[f'{world} PAL frames {f-f%250+1}-{f+1}'] = state.hexdigest()
+        cycles[world] = a.cpu.processorCycles - start_cycles
+    result['cycles'] = cycles
     assert (get('state'), get('homeMode')) == (2, 3)
     a.set('keys', 0)
     a.call('palFrame')
@@ -121,6 +127,10 @@ def compare(reference):
         if baseline.returncode:
             raise SystemExit('4e6 reference run failed')
         expected = json.loads(raw)
+    old, new = expected.pop('cycles'), actual.pop('cycles')
+    for world in WORLDS:
+        print(f'{world}: {old[world]} -> {new[world]} py65 cycles '
+              f'({(new[world]/old[world]-1)*100:+.2f}%)')
     assert actual.keys() == expected.keys()
     for key, digest in actual.items():
         assert digest == expected[key], f'Difference from 4e6 in {key}'

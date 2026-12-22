@@ -37,6 +37,7 @@ jobs:
           export PYTHONUNBUFFERED=1
           export KICKASS_JAR=$PWD/KickAss65CE02-5.25.jar
           python3 tools/build.py
+          (cd build && sha256sum CATWALK.PRG CATWALK65.D81)
           git fetch --no-tags --depth=1 origin 496c0fe1f76297ad39f206fcd730bcedba4fa17f
           mkdir -p "$RUNNER_TEMP/ref"
           git archive FETCH_HEAD assets src tools | tar -xf - -C "$RUNNER_TEMP/ref"
@@ -49,14 +50,23 @@ jobs:
               if k=='comparison':
                   subprocess.run([sys.executable,'tools/build.py'],cwd=ref,check=True,stdout=subprocess.DEVNULL)
                   cmd=['../tools/verify_4f.py',str(ref/'build')]
+              elif k=='cold':
+                  cmd=['-c',"""import sys
+          sys.path.insert(0,'../tools')
+          import verify_loader as v
+          files,labels = v.assets(),v.symbols()
+          ram=v.boot(files,labels)
+          print('Cold startup OK', ram.chrin, len(v.SLOTS))
+          v.test_metadata(files,labels,ram)
+          """]
               elif k.startswith('+'):
                   cmd=['../tools/verify.py','--quick','--'+k[1:]]
               else:
                   cmd=['../tools/verify_'+k+'.py']
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-              print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 500):])
+              print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 1090):])
               return result.returncode
-          jobs='comparison storage fruit +guide +cellar +toffi +cradle +props route mousehole facades trails naps pickups'.split()
+          jobs='cold comparison collision wall exit memory +street +perches +loot +home +dodge camera climb dodge enemies floats fruit hideouts hunters lives mobility mousehole naps pace parallax pickups pots progression route sneak street_play swing trail_actions trails +cradle +props +guide +cellar +toffi storage facades'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")

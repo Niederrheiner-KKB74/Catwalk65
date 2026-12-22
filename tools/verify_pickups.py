@@ -101,7 +101,7 @@ def verify(level, slots):
         tick(RIGHT)
         assert get('state') == 1 and get('worldId') == 4 and word('worldX') == 0
         assert (get('lives'), get('hp'), word('points')) == run
-        assert bytes(ram[terrain]) == files['GROVE'][0xc000:0xc000+len(files['L1COL'])]
+        assert bytes(ram[terrain]) == files['GROVE'][0xc300:0xc300+len(files['L1COL'])]
         assert not any(get('got', i) for i in range(46))
         assert not any(get(name) for name in COUNTERS)
 

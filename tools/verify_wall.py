@@ -1,5 +1,10 @@
 """Replay street wall jumps on the assembled PRG and L1COL. Run in build/."""
+from pathlib import Path
+import sys
 from py65.devices.mpu6502 import MPU
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
+from street_layout import collision_map, compact_collision
 
 from verify_loader import assets, install_level, symbols
 
@@ -14,7 +19,8 @@ def verify():
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
     install_level(ram, files, s)
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
+    terrain = slice(0x6a00, 0x6e00)
+    assert len(files['L1COL']) == terrain.stop-terrain.start
     ram[terrain] = files['L1COL']
 
     def get(name):
@@ -57,19 +63,19 @@ def verify():
 
     # Keep the original open-wall tests as a small synthetic fixture.
     # This wall and its landing no longer stand in front of the bakery.
-    # Give the first section private strips in unused test screen RAM.
-    directory = 0x6700+len(files['L1COL'])-384
-    for row in range(29, 41):
-        entry = directory+row*8
-        src = 0x6700+32*ram[entry]
-        ram[entry] = 240+row-29
-        dst = 0x6700+32*ram[entry]
-        ram[dst:dst+32] = ram[src:src+32]
+    # Repack the two sections exercised by this fixture. New wall shapes
+    # must not overwrite dictionary entries shared with the landing.
+    original = collision_map()
+    fixture = bytearray(len(original))
+    for row in range(48):
+        for section in (0, 2):
+            pos = row*256 + section*32
+            fixture[pos:pos+32] = original[pos:pos+32]
 
     def patch(x, y, kind):
-        index = 0x6700+32*ram[directory+8*(y//16)]+x//16
+        index = 256*(y//16)+x//16
         shift = 4*((y//8) % 2)+2*((x//8) % 2)
-        ram[index] = (ram[index] & ~(3 << shift)) | (kind << shift)
+        fixture[index] = (fixture[index] & ~(3 << shift)) | (kind << shift)
 
     for x in range(8, 152, 8):
         patch(x, 640, 0)  # Original wall fixture has no shop canopy.
@@ -78,6 +84,7 @@ def verify():
             patch(x, y, 2)
     for x in range(88, 160, 8):
         patch(x, 584, 1)
+    ram[terrain] = compact_collision(fixture)
     for stop, step, into, away, jump, left, right in (
             (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (56, 2, LEFT, RIGHT, UP, 88, 160)):
         height = 696
@@ -162,7 +169,8 @@ def verify():
     # Add an opposing face at x=120 to test a second kick in the same
     # flight. The two right quadrants of each metatile become solid.
     for row in range(29, 35):
-        ram[0x6700+32*ram[directory+row*8]+7] = 0x88
+        fixture[256*row+7] = 0x88
+    ram[terrain] = compact_collision(fixture)
     setup(56, 548, airborne=True)
     tick(LEFT)
     tick(FIRE2)
