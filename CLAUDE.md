@@ -1,6 +1,6 @@
-# Stage 4e hardware test
+# Stage 4e stable
 
-Stage 4d15 remains the hardware baseline. See docs/stage4e.md.
+Stage 4e is confirmed on a physical MEGA65. See docs/stage4e.md.
 Use worldId for story order and keep the CWLV v6 street ID and filename.
 Preserve the 27 pairs of six-byte loader records in the same order.
 The boot overlay has 10 bytes free, the resident game has 869.

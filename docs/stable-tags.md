@@ -22,7 +22,7 @@ main retries the recorded approvals without accepting a tag or SHA as input.
 A failed job can also be rerun. No personal token is needed. The job uses
 the repository's temporary GitHub token with contents write permission.
 
-All targets must be ancestors of the checked-out commit. Both binaries and
+All targets must be ancestors of the checked-out commit. All release binaries and
 their checksum manifest must still match the approved tree. The check uses
 Git blobs to avoid platform-specific line endings. Existing lightweight or
 annotated tags for the same commit are accepted. A conflict or failed check

@@ -2,7 +2,7 @@
 
 [CW65-4E.D81](../releases/stage4e/CW65-4E.D81) · [Controls](../releases/stage4e/README.md) · [Memory map](memory_map.md)
 
-**Awaiting a physical MEGA65 test.** [Stage 4d15](stage4d15.md) remains the confirmed version.
+Confirmed on a physical MEGA65 at `a118eb4494768322c36d29903bc850ee57829a3b` with `CW65-4E.D81`.
 
 ![Ami wakes and approaches the glowing cat flap](img/stage4e-prologue.gif)
 

@@ -17,11 +17,15 @@ def require(ok, message):
 def verify_release(stage, target):
     base = f'releases/{stage}/'
     names = {'CATWALK.PRG', 'CATWALK65.D81'}
+    # Stage 4e was tested on the additional, explicitly labelled image.
+    # Require and verify both disk images in that release.
+    if stage == 'stage4e':
+        names.add('CW65-4E.D81')
     lines = git('show', f'{target}:{base}SHA256SUMS').decode('ascii').splitlines()
     digests = {}
     for line in lines:
-        match = re.fullmatch(r'([a-f0-9]{64}) [ *](CATWALK\.PRG|CATWALK65\.D81)', line)
-        require(match and match[2] not in digests, f'{stage}: malformed SHA256SUMS')
+        match = re.fullmatch(r'([a-f0-9]{64}) [ *]([A-Z0-9.-]+)', line)
+        require(match and match[2] in names and match[2] not in digests, f'{stage}: malformed SHA256SUMS')
         digests[match[2]] = match[1]
     require(digests.keys() == names, f'{stage}: incomplete SHA256SUMS')
     for name in sorted(names):
