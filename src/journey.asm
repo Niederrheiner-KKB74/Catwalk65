@@ -1,4 +1,4 @@
-// Stage 4e. Street assets keep the v6 disk ABI. Story numbers are
+// Stage 4e. Street assets use the v7 disk ABI. Story numbers are
 // independent of the legacy LEVEL1 filename and its on-disk ID.
 worldId: .byte 3
 trailBank: .byte 0

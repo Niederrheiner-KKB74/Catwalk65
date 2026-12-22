@@ -32,8 +32,32 @@ jobs:
               jar = next(data for data in lookup(archive) if hashlib.sha256(data).hexdigest() == '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847')
           Path('KickAss65CE02-5.25.jar').write_bytes(jar)
           PY
-      - name: Verify the hardware baseline
+      - name: Assemble and verify Stage 4f
         run: |
+          export PYTHONUNBUFFERED=1
+          export KICKASS_JAR=$PWD/KickAss65CE02-5.25.jar
           python3 tools/build.py
-          cmp build/CATWALK.PRG releases/stage4e6/CATWALK.PRG
-          cmp build/CATWALK65.D81 releases/stage4e6/CATWALK65.D81
+          git fetch --no-tags --depth=1 origin 496c0fe1f76297ad39f206fcd730bcedba4fa17f
+          mkdir -p "$RUNNER_TEMP/ref"
+          git archive FETCH_HEAD assets src tools | tar -xf - -C "$RUNNER_TEMP/ref"
+          cd build
+          python3 - <<'PY'
+          import os, sys, subprocess, concurrent.futures
+          from pathlib import Path
+          ref = Path(os.environ["RUNNER_TEMP"])/'ref'
+          def run(k):
+              if k=='comparison':
+                  subprocess.run([sys.executable,'tools/build.py'],cwd=ref,check=True,stdout=subprocess.DEVNULL)
+                  cmd=['../tools/verify_4f.py',str(ref/'build')]
+              elif k.startswith('+'):
+                  cmd=['../tools/verify.py','--quick','--'+k[1:]]
+              else:
+                  cmd=['../tools/verify_'+k+'.py']
+              result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+              print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 500):])
+              return result.returncode
+          jobs='comparison storage fruit +guide +cellar +toffi +cradle +props route mousehole facades trails'.split()
+          with concurrent.futures.ThreadPoolExecutor(4) as pool:
+              failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
+          if failed: sys.exit(f"Failed {failed}")
+          PY

@@ -54,12 +54,14 @@ cellarDoor:
  rts
 !enter:
  jsr cellarSwitch
- .for (var j=0; j<2; j++) {
- lda worldX+j
- sta outsideX+j
- lda camera+j
- sta outsideCamera+j
- }
+ ldx #1
+!save:
+ lda worldX,x
+ sta outsideX,x
+ lda camera,x
+ sta outsideCamera,x
+ dex
+ bpl !save-
  lda #0
  sta camera
  sta camera+1
@@ -93,12 +95,14 @@ cellarDoor:
  lda #<GROUND
  sta feet
  dec inCellar
- .for (var j=0; j<2; j++) {
- lda outsideX+j
- sta worldX+j
- lda outsideCamera+j
- sta camera+j
- }
+ ldx #1
+!restore:
+ lda outsideX,x
+ sta worldX,x
+ lda outsideCamera,x
+ sta camera,x
+ dex
+ bpl !restore-
  lda worldX+1
  lsr
  sta room
@@ -123,16 +127,9 @@ cellarSwitch:
  sta $d011
  sta phase
  sta pan
- sta jumping
- sta attack
- sta landing
- sta vy
- sta ducked
- sta lookDelay
+ jsr clearAir
  sta dropRequest
- sta vineLock
  sta hurt
- sta edge
  sta lineSide
  lda #$1b
  sta resumeDisplay

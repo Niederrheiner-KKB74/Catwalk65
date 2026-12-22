@@ -1,7 +1,7 @@
-"""Run Stage 4e from build/ with py65 and an independent pixel reference.
+"""Run Stage 4f from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
-crops the 8192 x 768 raw artwork, without using the game's page or
+crops the 4096 x 768 raw artwork, without using the game's page or
 actor buffers. Xemu and hardware tests cover the actual VIC-IV and timing.
 """
 from pathlib import Path
@@ -18,15 +18,15 @@ from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
 
 s = symbols()
-# The two joined street districts retain their CWLV id. Story ids drive the HUD.
+# The street retains CWLV id 1. Story ids drive the HUD.
 STREET_WORLD = 3
 files = assets(1)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
 
-PLAY_WIDTH = 4096
-WIDTH *= 2  # Padded CWLV row stride
+PLAY_WIDTH = WIDTH
+assert PLAY_WIDTH == 4096
 
 RIGHT, BOTTOM = PLAY_WIDTH-320, HEIGHT-200
 BASKET = PLAY_WIDTH//2+12
@@ -135,19 +135,17 @@ projection = [pack(f'<{2*CACHE_COLS}H', *(0x1000 + (x % CACHE_COLS)*32 + y for x
 
 
 def street_reference(data, folder):
-    """Reconstruct each complete map from three shared banks, two local banks and four bands."""
-    words = unpack('<98304H', data['L1MAP'] + data['L1LOW'] + data['L1E'] + data['L1SE'])
-    banks = [data[name] for name in (*streets[:3], 'LOCAL', 'EAST')]
+    """Reconstruct all 96 rows from the four live banks and both map bands."""
+    words = unpack('<49152H', data['L1MAP'] + data['L1LOW'])
+    banks = [data[name] for name in (*streets[:3], 'LOCAL')]
     atlas = {0x1000+i*1024+j//64: bank[j:j+64]
              for i, bank in enumerate(banks) for j in range(0, len(bank), 64)}
     assert set(words) <= atlas.keys()
-    raw = Image.new('L', (WIDTH, HEIGHT))
-    for side,path in enumerate((folder,folder/'level2')):
-        raw.paste(Image.frombytes('L', (4096,HEIGHT), (path/'street.bin').read_bytes()),(4096*side,0))
+    raw = Image.frombytes('L', (WIDTH, HEIGHT), (folder/'street.bin').read_bytes())
     decoded = Image.new('L', raw.size)
     glyphs = {n: Image.frombytes('L', (8, 8), b) for n, b in atlas.items()}
     for k, word in enumerate(words):
-        decoded.paste(glyphs[word], (8*(k % 1024), 8*(k//1024)))
+        decoded.paste(glyphs[word], (8*(k % 512), 8*(k//512)))
     assert ImageChops.difference(raw, decoded).getbbox() is None
     return banks[0], words, atlas, raw
 
@@ -230,11 +228,11 @@ class Ram(list):
         dst = self.word(j+12) + (b[14] << 16)
         if j == s['indexJob']:
             bank, offset = divmod(src-0x8200000,65536)
-            row, col = divmod(offset, 2048)
-            assert row < 24
-            row += (0,1,4,5).index(bank)*24
+            row, col = divmod(offset, 1024)
+            assert bank in (0, 1) and row < 48
+            row += bank*48
             assert n in (2, 80, 82) and dst == 0x7c00
-            assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 2048
+            assert 1 <= row <= 95 and col % 2 == 0 and col+n <= 1024
             self.indexed.extend((x, row) for x in range(col//2, (col+n)//2))
         elif j in (s['listJob'], s['stampJob']):
             pose, off = divmod(src-0x8330000, 512)
@@ -486,7 +484,7 @@ def check_cache():
         # before retiring each incoming cell.
         assert len(m.loaded) == len(m.indexed)
         for (u, v), (slot, word) in zip(m.indexed, m.loaded):
-            assert (slot, word) == (32*(u % CACHE_COLS)+v % 32, map_words[v*1024+u]), (
+            assert (slot, word) == (32*(u % CACHE_COLS)+v % 32, map_words[v*512+u]), (
                 u, v, slot, hex(word))
             addr = 0x40000+64*slot
             assert bytes(m[addr:addr+64]) == pixels[word]
@@ -693,6 +691,9 @@ def check_cutouts():
 
     # Compare every phase against the unmasked source at its actual
     # position. A moving edge may reveal the sky as well as shop art.
+    # Reserved pickup indices still have cutouts, even though their source
+    # district is only an editor reference and has no tile bank on disk.
+    reserved = Image.frombytes('L', street.size, Path('gen/level2/street.bin').read_bytes())
     masked = sky_pixels = 0
     placed = [(n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
               for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b]]
@@ -710,9 +711,10 @@ def check_cutouts():
                                 if art[len(art)-128+64*(u//8)+56+u%8] != key]
                     assert contacts and all(street.getpixel((x+u, floor)) in (8,9)
                                             for u in contacts), (slot, phase, contacts)
+                source = street if x < WIDTH else reserved
                 for i, pixel in enumerate(art):
                     tile, p = divmod(i, 64)
-                    bg = street.getpixel((x+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
+                    bg = source.getpixel((x%WIDTH+8*(tile % 2)+p % 8, y+8*(tile//2)+p//8))
                     expected = bg if pixel == key else pixel
                     assert files['LOOT'][offset] == expected, (phase, slot, i)
                     offset += 1
@@ -769,14 +771,13 @@ def backdrop_rows(left, top):
     return image
 
 
-print('98,304 world cells decoded, 2h1 art for Ami, rats, sky and town preserved')
+print('49,152 street cells decoded, 2h1 art for Ami, rats, sky and town preserved')
 
 
 def pot_rrb(image=None):
     """Check all three words, including clipped rows and the wrapped HUD."""
     left, top, _, _ = displayed()
     centres = [x+o for x in (240, 680, 1448, 1912) for o in (0, 2048)]
-    centres += [x+4096 for x in centres]
     site = min(range(len(centres)), key=lambda i: abs(centres[i]-left-160))
     phase = get('potPhase') if get('dangerIndex') == site else 0
     broken = phase == 48 or (not phase and get('spent', site))

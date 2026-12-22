@@ -1,0 +1,138 @@
+"""Run from build/ with python ../tools/verify_4f.py PATH_TO_4E6/build.
+
+Build stage4e6-stable in a separate checkout with its own tools/build.py.
+Each D81 is read by its matching loader and symbols. Use the same joystick
+inputs in both runs. Compare decoded scenery and projected player positions
+independently of executable addresses, tile indices and disk packing.
+"""
+import hashlib
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+
+REFERENCE = '7dd3e91d2b8897c9aed5b6c2053cd4e2237c850ea4585ad9acdb9d33054fae69'
+WORLDS = ('forest', 'courtyards', 'street', 'gardens')
+TICKS = (2157, 2418, 2570, 2418)
+SCORES = (2620, 5680, 7470, 10760)
+
+
+def scenery(files):
+    """Expand all 512 x 96 playable cells in each world, including the sky."""
+    atlas = {}
+    banks = ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL', 'EAST',
+             'FORESTA', 'FORESTB', 'YARDA', 'YARDB', 'GARDENA', 'GARDENB')
+    for bank, name in enumerate(banks):
+        data = files.get(name, b'')
+        assert len(data) % 64 == 0
+        for offset in range(0, len(data), 64):
+            atlas[0x1000 + bank*1024 + offset//64] = data[offset:offset+64]
+
+    street = files['L1MAP'] + files['L1LOW']
+    if 'L1E' in files:
+        # The original 4e6 maps store 512 extra columns after every row.
+        full = street + files['L1E'] + files['L1SE']
+        street = b''.join(full[p:p+1024] for p in range(0, len(full), 2048))
+    maps = {'street': street}
+    for world, top, bottom in (('forest','TREE','WOOD'), ('courtyards','LOFT','COURT'),
+                               ('gardens','ROSE','GROVE')):
+        maps[world] = files[top][:1024]*32 + files[top][:0x4000] + files[bottom][:0xc000]
+    for world, data in maps.items():
+        assert len(data) == 96*1024
+        pixels = hashlib.sha256()
+        for (cell,) in struct.iter_unpack('<H', data):
+            pixels.update(atlas[cell])
+        yield world + ' map', pixels.hexdigest()
+
+
+def replay():
+    # The reference subprocess must import its own loader and CPU harness.
+    sys.path.insert(0, str(Path.cwd().parent / 'tools'))
+    from verify_route import Street, PAW, route_keys
+    from verify_trails import trail_keys
+
+    a = Street(1, campaign=True)
+    get, word = a.get, a.word
+    result = dict(scenery(a.files))
+    a.call('beginRound')
+    intro = hashlib.sha256()
+    for f in range(300):
+        a.set('keys', PAW if f == 2 else 0)
+        a.call('palFrame')
+        intro.update(struct.pack('<HHBBB', word('worldX'), word('feet'),
+                                 get('homeMode'), get('homeLight'), get('homePose')))
+        if not get('homeMode'):
+            break
+    result['intro'] = intro.hexdigest()
+
+    names = ('phase', 'viewDX', 'room', 'grounded', 'vy', 'face', 'ducked', 'climbing',
+             'attack', 'hurt', 'score', 'coils', 'treats', 'subSecond', 'timer',
+             'swingClock', 'swingFrame', 'rideId')
+    for n, world in enumerate(WORLDS, 1):
+        assert (get('worldId'), get('state'), word('timeLeft')) == (n, 1, 390)
+        ticks = TICKS[n-1]
+        frames = ticks + (ticks-1)//4
+        t = 0
+        for f in range(frames):
+            if f % 250 == 0:
+                state = hashlib.sha256()
+            key = route_keys(t) if n == 3 else trail_keys(n, t)
+            a.set('keys', key)
+            a.call('palFrame')
+            assert (get('hp'), get('lives')) == (9, 3), (world, f)
+            if f == frames-1:
+                assert t + 1 == ticks and word('points') == SCORES[n-1], (world, t)
+                state.update(struct.pack('<4BH', key, get('state'), get('worldId'),
+                                         get('homeMode'), word('points')))
+            else:
+                assert (get('worldId'), get('state'), get('homeMode')) == (n, 1, 0), (world, f)
+                a.call('projectFrame')
+                pose = get('fromPose') if get('phase') >= 3 else a.call('choosePose')
+                state.update(struct.pack('<7HBB', word('worldX'), word('feet'), word('viewX'),
+                                         word('viewY'), word('viewFeet'), word('points'),
+                                         word('timeLeft'), key, pose))
+                state.update(bytes(get(k) for k in names))
+                state.update(bytes((get('escapeStep'), get('escapeStep', 1))))
+                for k in ('rats', 'ratHi', 'ratY', 'ratYHi', 'dir', 'foePhase', 'foeFrame'):
+                    start = a.s[k]
+                    state.update(bytes(a.ram[start:start+16]))
+                t += bool(get('phase'))
+            if (f+1) % 250 == 0 or f == frames-1:
+                result[f'{world} PAL frames {f-f%250+1}-{f+1}'] = state.hexdigest()
+    assert (get('state'), get('homeMode')) == (2, 3)
+    a.set('keys', 0)
+    a.call('palFrame')
+    assert (get('homeLight'), word('worldX')) == (5, 58)
+    a.set('keys', PAW)
+    a.call('palFrame')
+    assert (get('state'), get('homeMode'), word('points')) == (0, 1, 0)
+    return result
+
+
+def compare(reference):
+    assert hashlib.sha256((reference/'CATWALK65.D81').read_bytes()).hexdigest() == REFERENCE
+    # Run both versions together and compare five-second windows of gameplay.
+    command = [sys.executable, '-B', str(Path(__file__).resolve()), '--trace']
+    with subprocess.Popen(command, cwd=reference, stdout=subprocess.PIPE) as baseline:
+        actual = replay()
+        raw, _ = baseline.communicate()
+        if baseline.returncode:
+            raise SystemExit('4e6 reference run failed')
+        expected = json.loads(raw)
+    assert actual.keys() == expected.keys()
+    for key, digest in actual.items():
+        assert digest == expected[key], f'Difference from 4e6 in {key}'
+    frames = sum(t+(t-1)//4 for t in TICKS)
+    print(f'4e6 match: 196,608 map cells, {frames} PAL frames including four transitions, '
+          'intro, homecoming and fresh title OK')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage from build/: python ../tools/verify_4f.py PATH_TO_4E6/build')
+    if sys.argv[1] == '--trace':
+        print(json.dumps(replay()))
+    else:
+        compare(Path(sys.argv[1]).resolve())

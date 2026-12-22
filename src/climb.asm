@@ -46,14 +46,7 @@ dropStep:
 !fall:
  jsr clearWall
  sta climbing
- sta vineLock
- sta jumping
- sta attack
- sta landing
- sta ducked
- sta vy
- sta lookDelay
- sta edge
+ jsr clearAir
  inc feet
  bne !skip+
  inc feet+1
@@ -62,6 +55,19 @@ dropStep:
  rts
 !no:
  clc
+ rts
+
+// A drop and a side-room transition both cancel the airborne inputs.
+// Enter with A = 0 from clearWall. The caller owns the climbing state.
+clearAir:
+ sta vineLock
+ sta jumping
+ sta attack
+ sta landing
+ sta ducked
+ sta vy
+ sta lookDelay
+ sta edge
  rts
 
 // Keep the trellis and rain pipe in the same section. Use a
@@ -101,19 +107,21 @@ selectLane:
  sta laneBottomHi
  rts
 !vine:
+ // Gather the low and high bytes of X, top and bottom from the
+ // six parallel room tables into three adjacent 16-bit words.
+ ldy #0
+!field:
  lda vineX,x
- sta laneX
- lda vineXHi,x
- sta laneXHi
- lda vineTop,x
- sta laneTop
- lda vineTopHi,x
- sta laneTopHi
- lda vineBottom,x
- sta laneBottom
- lda vineBottomHi,x
- sta laneBottomHi
+ sta laneX,y
+ txa
+ clc
+ adc #CW_ROOMS
+ tax
+ iny
+ cpy #6
+ bne !field-
  rts
+.if (vineXHi != vineX+CW_ROOMS || vineTop != vineX+2*CW_ROOMS || vineTopHi != vineX+3*CW_ROOMS || vineBottom != vineX+4*CW_ROOMS || vineBottomHi != vineX+5*CW_ROOMS) { .error "Climbing lane layout" }
 
 climbStep:
  jsr selectLane

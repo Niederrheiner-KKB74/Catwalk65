@@ -206,10 +206,6 @@ def pack_tracks(gen, n, image, pages, tracks, names):
         bank = bank.ljust(0xc000,b'\0')
         if k == 0:
             bank.extend(pages)
-        if k == 1:
-            east = (gen/'level2'/'collision.bin').read_bytes()
-            assert len(east)==0x700
-            bank.extend(east)
         bank = bank.ljust(0xfc00,b'\0')
         bank.extend(cx&255 for cx in centres(left,right,64))
         bank.extend(bytes([y&255])*64)

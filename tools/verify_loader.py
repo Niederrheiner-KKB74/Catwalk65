@@ -47,18 +47,15 @@ SLOTS = {
     'LOFT': (0x82b0000, None, 'loft.bin'),
     'ROSE': (0x82d0000, None, 'rose.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
-    'EAST': (0x8040000, None, 'level2/local.bin'),
-    'L1MAP':  (0x8200000, None, 'map0.bin'),
-    'L1LOW':  (0x8210000, None, 'map1.bin'),
-    'L1E': (0x8240000, None, 'map2.bin'),
-    'L1SE': (0x8250000, None, 'map3.bin'),
+    'L1MAP':  (0x8200000, None, 'maps.bin'),
+    'L1LOW':  (0x8210000, None, 'lower.bin'),
     'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:len(SLOTS)-8], tuple(SLOTS)[-8:]
+CORE, LEVEL = tuple(SLOTS)[:-5], tuple(SLOTS)[-5:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
-HEADER = 452
-RECORDS = 76
+HEADER = 431
+RECORDS = 55
 STRIDE = 6
 
 
@@ -73,7 +70,7 @@ def disk_members(disk, labels, level=1):
     """Split CORE using the PRG and the selected level using only its header."""
     program = d81.read_file(disk, 'CATWALK')
     data = d81.read_file(disk, f'LEVEL{level}')
-    expected = (b'CWLV', 6, level, 8, 3, 8192, 768, 16, 32, 46, 1)
+    expected = (b'CWLV', 7, level, 5, 3, 4096, 768, 16, 32, 46, 1)
     assert struct.unpack_from('<4sBBBBHHBBBB', data) == expected
     assert sum(data[:HEADER-2]) & 0xffff == struct.unpack_from('<H', data, HEADER-2)[0]
     streams = {}
@@ -152,12 +149,12 @@ def assets(level=1):
         directory = gen if name in CORE else source
         assert files[name] == (directory/SLOTS[name][2]).read_bytes(), name
     valid = set()
-    for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')):
+    for i, name in enumerate(('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')):
         n = len(files[name])
         assert 0 < n < 65536 and n % 64 == 0
         start = 0x1000 + 1024*i
         valid.update(range(start, start+n//64))
-    for name in ('L1MAP', 'L1LOW','L1E','L1SE'):
+    for name in ('L1MAP', 'L1LOW'):
         assert len(files[name]) == 48 * 1024
         assert set(struct.unpack('<24576H', files[name])) <= valid, name
     # The checkpoint moon fills the last guarded pair of the HUD font.
@@ -582,9 +579,9 @@ def test_metadata(files, labels, ram):
             data = bytearray(metadata)
             data[RECORDS+342+slot] = value
             bad[f'profile {slot} value {value}'] = seal(data)
-    for name, i, value in (('off-grid tile', 0, 65), ('short map', 2, 0xbfff),
-                           ('large map', 3, 0xc001), ('large collision', 6, 0x701),
-                           ('short items', 7, 5824)):
+    for name, i, value in (('off-grid tile', 0, 65), ('short map', 1, 0xbfff),
+                           ('large map', 2, 0xc001), ('large collision', 3, 0x701),
+                           ('short items', 4, 5824)):
         data = bytearray(metadata)
         struct.pack_into('<H', data, 17+7*i, value)
         bad[name] = seal(data)
@@ -629,7 +626,6 @@ if __name__ == '__main__':
     # match decoding. Honour fixed raw lengths and collision index bytes.
     for name in CORE:
         files[name] = files[name][:512+len(files[name]) % 256]
-    files['EAST'] = files['EAST'][:64]
     files['LOCAL'] = files['LOCAL'][:64]
     files['L1BACK'] = files['L1BACK'][:0x1b80]
     streams = {name: header(len(files[name]))+b'\xf0'+ext(len(files[name])-15)
@@ -663,4 +659,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4e6 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4f loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

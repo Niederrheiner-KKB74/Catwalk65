@@ -155,7 +155,7 @@ ld_copies:
     jsr ld_verify
     bcs ld_wrong_sum
     ldx ld_index
-    cpx #(ld_level_table-ld_table+6*LD_STRIDE)
+    cpx #(ld_col_slot-ld_table)
     bne !+
     jsr checkCollisionStrips
     bcs ld_invalid
@@ -211,7 +211,7 @@ ld_next:
     rts
 
 // Addresses always come from the program. Lengths and checksums for
-// the last eight members are replaced after checking the level header.
+// the last five members are replaced after checking the level header.
 ld_prepare:
     ldx ld_index
     // All members of a bundle share one filename.
@@ -273,7 +273,7 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Each LEVEL file has a 452-byte header followed by eight WZ members.
+// Each LEVEL file has a 431-byte header followed by five WZ members.
 // Counts restart for each member so the file may exceed 64 KiB.
 ld_seq:
     lda #0
@@ -405,7 +405,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 42 descriptors addressable by one byte.
+// Two parallel tables keep all 39 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -465,11 +465,9 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $82d0000, CW_LEN_ROSE, CW_SUM_ROSE, CW_PACK_ROSE)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8200000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8210000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8240000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8250000, 0, 0, 0)
+ld_col_slot:
     LdFile(COLLISION, $8230000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
@@ -496,7 +494,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4E6 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4F - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

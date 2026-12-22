@@ -746,7 +746,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E6'
+    banner = b'CATWALK65 4F'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1312,8 +1312,8 @@ def check_cache(ram, files, labels, camera, top):
     # At the two final stops the spare column or row would be outside
     # the world. Else check all 41 x 25 cells, even the clipped edges.
     count = 40 if camera == RIGHT else 41
-    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
-    maps = [files[name] for name in ('L1MAP', 'L1LOW','L1E','L1SE')]
+    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    maps = [files[name] for name in ('L1MAP', 'L1LOW')]
     overlays = projected_objects(ram, labels, camera, top, files['FOES'], files['CRADLE'])
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
@@ -1327,7 +1327,7 @@ def check_cache(ram, files, labels, camera, top):
             used.add(slot)
             # Map data is split at row 48. A logical ID selects one
             # of the four tile banks and one 64-byte glyph within it.
-            logical, = struct.unpack_from('<H', maps[y//24], (y % 24)*2048 + 2*x)
+            logical, = struct.unpack_from('<H', maps[y//48], (y % 48)*1024 + 2*x)
             bank, glyph = divmod(logical-0x1000, 1024)
             assert 0 <= bank < len(banks) and glyph*64 < len(banks[bank])
             start = 0x40000 + slot*64
@@ -1484,7 +1484,7 @@ def scene_check(mode, ram, labels, files):
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
         if leg==3:
-            assert ram[0x6700:0x6e00]==(files['REEDS'][0xc000:0xc700] if get('district') else files['L1COL'])
+            assert not get('district') and ram[0x6700:0x6e00] == files['L1COL']
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
             assert ram[0x6700:0x7000]==data[0xc000:0xc900]

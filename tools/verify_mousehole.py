@@ -6,7 +6,7 @@ from verify_storage import street_tiles
 
 def check_plinths(tiles):
     def colour(x, y):
-        return tiles[y//8*1024+x//8][y%8*8+x%8]
+        return tiles[y//8*512+x//8][y%8*8+x%8]
 
     for quarter in range(2):
         x = 2048*quarter+1944
@@ -24,8 +24,8 @@ def verify():
     game = Street(1, campaign=True)
     get, tick = game.get, game.tick
     files = assets()
-    banks = [files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL', 'EAST')]
-    check_plinths(list(street_tiles(banks, files['L1MAP']+files['L1LOW']+files['L1E']+files['L1SE'])))
+    banks = [files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    check_plinths(list(street_tiles(banks, files['L1MAP']+files['L1LOW'])))
 
     def pos(slot):
         return get('rats', slot) + 256*get('ratHi', slot)

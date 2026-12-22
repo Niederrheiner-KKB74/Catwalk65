@@ -7,25 +7,26 @@ from verify_route import LEFT, RIGHT, UP, Street
 from verify_storage import street_tiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
-from street_layout import (AIR, BED_X, BOOKSHOP, COLUMNS, EAST_WIDTH, GROUND,
+from street_layout import (AIR, BED_X, BOOKSHOP, COLUMNS, GROUND,
                            HOUSES, LEDGE, SOLID, STOREFRONTS, TOWERS, WATER, WIDTH)
 
 
-def check(level):
+def check():
     files = assets()
-    tiles = list(street_tiles([files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')],
-                              files['L1MAP']+files['L1LOW']+files['L1E']+files['L1SE']))
-    terrain = expand_collision(files['L1COL'] if level == 1 else files['REEDS'][0xc000:0xc700])
-    length = WIDTH if level == 1 else EAST_WIDTH
+    tiles = list(street_tiles([files[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')],
+                              files['L1MAP']+files['L1LOW']))
+    terrain = expand_collision(files['L1COL'])
+    length = WIDTH
+    assert len(tiles) == 96*512
 
     def colour(x, y, expected):
-        value = tiles[y//8*1024+512*(level-1)+x//8][y%8*8+x%8]
-        assert value == expected, (level, x, y, value, expected)
+        value = tiles[y//8*512+x//8][y%8*8+x%8]
+        assert value == expected, (x, y, value, expected)
 
     def support(x, y, expected=LEDGE):
         packed = terrain[y//16*256+x//16]
         offset = 4*((y//8)%2)+2*((x//8)%2)
-        assert (packed >> offset) & 3 == expected, (level, x, y, packed)
+        assert (packed >> offset) & 3 == expected, (x, y, packed)
 
     awnings = porticos = balconies = exits = 0
     for i, (start, width, floors, _) in enumerate(HOUSES):
@@ -122,11 +123,8 @@ def check(level):
                 support(x, 696)
             support(origin+left-1, 696, SOLID if left == 1400 else AIR)
             support(origin+right, 696, AIR)
-    if level == 1:
-        assert BED_X == 2048 and (awnings,porticos,balconies,exits) == (18,8,6,3)
-        colour(BED_X+24,GROUND-7,19)
-    else:
-        assert (awnings,porticos,balconies,exits) == (9,4,3,1)
+    assert BED_X == 2048 and (awnings,porticos,balconies,exits) == (18,8,6,3)
+    colour(BED_X+24,GROUND-7,19)
     for base in range(0,length,2048):
         for x in range(base+368,base+480,8):
             support(x,584)
@@ -143,7 +141,7 @@ def check(level):
             support(x,640)
         for x in range(base+480,base+648,8):
             support(x,544,AIR)
-    print(f'District {level} OK - awnings {awnings}, stone lintels {porticos}, '
+    print(f'Street OK - awnings {awnings}, stone lintels {porticos}, '
           f'balconies {balconies}, fire exits {exits}, roofs {length//2048}')
 
 
@@ -189,7 +187,6 @@ def scaffold(base):
 
 
 if __name__ == '__main__':
-    for level in (1, 2):
-        check(level)
+    check()
     for base in (0,2048):
         scaffold(base)

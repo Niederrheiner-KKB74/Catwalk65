@@ -27,10 +27,11 @@ resetStreet:
  sta fruitDanger,x
  dex
  bpl !fruit-
- sta escapeStep
- sta escapeStep+1
- sta escapeStep+2
- sta escapeStep+3
+ ldx #3
+!bridge:
+ sta escapeStep,x
+ dex
+ bpl !bridge-
  sta rewardPhase
  ldx #N_DANGER-1
 !danger:
@@ -325,6 +326,8 @@ swatHazard:
  sta spent,x
  lda #36
  sta potPhase
+// The trail drops and street window pots share the same score and sound.
+rewardStrike:
  jsr awardPot
  lda #54
  jmp beep
