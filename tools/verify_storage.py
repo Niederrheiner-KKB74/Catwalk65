@@ -81,6 +81,18 @@ def compare_4b1(previous, raw, records):
     return set(after)
 
 
+def verify_collision(data, name):
+    assert len(data) == 1024
+    slots = set(data[640:])
+    assert slots == set(range(max(slots)+1)) and len(slots) <= 44
+    offsets = data[256:256+8*len(slots)]
+    assert not any(data[256+len(offsets):640])
+    assert set(offsets) == set(range(0, max(offsets)+1, 4))
+    groups = {data[i:i+4] for i in offsets}
+    assert len(groups) == len(set(offsets))
+    print(f'{name} collision: {len(slots)} strips, {len(groups)} groups, 1024 bytes')
+
+
 def verify():
     root = Path(__file__).resolve().parents[1]
     image = Path('CATWALK65.D81').read_bytes()
@@ -101,10 +113,11 @@ def verify():
     raw = {name: unpack(data) for name,data in members.items()}
     assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
     assert raw['REEDS'][0xc000:0xfc00] == bytes(0x3c00)
+    verify_collision(raw['L1COL'], 'Street')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
-    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000),
-                            (0x828c000, 0x828ca40)])
+    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7300),
+                            (0x828c300, 0x828ca40)])
     cursor, used = 0x8000000, 0
     for start,end in spans:
         assert cursor <= start < end <= 0x8800000
@@ -117,6 +130,8 @@ def verify():
     for name in ('WOOD', 'COURT', 'GROVE'):
         data = raw[name]
         assert len(data) == 0xcc00
+        assert data[0xc000:0xc300] == bytes(0x300)
+        verify_collision(data[0xc300:0xc700], name)
         top = raw[{'WOOD':'TREE','COURT':'LOFT','GROVE':'ROSE'}[name]]
         assert len(top)==0x8400
         source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()

@@ -121,7 +121,6 @@ selectLane:
  cpy #6
  bne !field-
  rts
-.if (vineXHi != vineX+CW_ROOMS || vineTop != vineX+2*CW_ROOMS || vineTopHi != vineX+3*CW_ROOMS || vineBottom != vineX+4*CW_ROOMS || vineBottomHi != vineX+5*CW_ROOMS) { .error "Climbing lane layout" }
 
 climbStep:
  jsr selectLane

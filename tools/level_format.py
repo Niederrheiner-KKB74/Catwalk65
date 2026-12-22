@@ -26,7 +26,7 @@ BAND_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
 # All worlds share the same record slots and animation offsets. Retain
 # the reserved lanes, pickup indices and patrol IDs beyond the last room.
 ROOMS = 16
-COLLISION_BYTES = 44*32 + 384
+COLLISION_BYTES = 256 + 384 + 384
 CELLAR_BYTES = 288*64 + 24*40*2
 MOTION_OFFSET = 164*64 + CELLAR_BYTES
 LOOT_BYTES = MOTION_OFFSET + 3*144*64
@@ -46,8 +46,7 @@ def join_street(gen):
     folders = gen, gen/'level2'
     # The editor still validates both sets of records against source geometry.
     east = (folders[1]/'collision.bin').read_bytes()
-    if len(east) != COLLISION_BYTES or max(east[-384:]) >= 44:
-        raise ValueError('Invalid eastern collision directory')
+    check_collision(east)
     layout = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
     districts = [layout.unpack((d/'records.bin').read_bytes()) for d in folders]
     # Keep type-major pickup order in the chains, flags and masked glyphs.
@@ -99,10 +98,20 @@ def _prefix(level_id):
                        ROOMS, 32, 46, 1)
 
 
+def check_collision(data):
+    if (len(data) != COLLISION_BYTES or max(data[-384:]) >= 44
+            or any(offset & 3 for offset in data[256:608]) or any(data[608:640])):
+        raise ValueError('Invalid collision dictionary or strip directory')
+
+
 def validate_records(records, collision=None, east=None):
     """Check all coordinates and every index before writing the disk."""
     if len(records) != RECORDS.size:
         raise ValueError('Invalid gameplay record length')
+    if collision is not None:
+        check_collision(collision)
+    if east is not None:
+        check_collision(east)
     fields = iter(RECORDS.unpack(records))
 
     def words():
@@ -113,7 +122,8 @@ def validate_records(records, collision=None, east=None):
             return True
         district = east if x >= 4096 and east is not None else collision
         strip = district[-384 + (y//16)*8 + (x//512)%8]
-        cell = district[32*strip + (x//16)%32]
+        group = district[256+8*strip+(x//64)%8]
+        cell = district[group+(x//16)%4]
         shift = 4*((y//8) % 2) + 2*((x//8) % 2)
         return ((cell >> shift) & 3) in (1, 2)
 
@@ -227,7 +237,8 @@ def _validate_members(raw):
                 row, col = divmod(i, MAP_COLS)
                 raise ValueError(f'{name}: invalid FCM word ${word:04x} at ({col}, {row})')
     col = raw['L1COL']
-    if len(col) != COLLISION_BYTES or set(col[-384:]) != set(range(44)):
+    check_collision(col)
+    if set(col[-384:]) != set(range(44)):
         raise ValueError('Invalid L1COL strip directory or collision buffer size')
     back = raw['L1BACK']
     # The 27 row-directory pages precede pairs of FCM glyphs. Bank 5

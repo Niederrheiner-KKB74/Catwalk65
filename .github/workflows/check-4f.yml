@@ -56,7 +56,7 @@ jobs:
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
               print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 500):])
               return result.returncode
-          jobs='comparison storage fruit +guide +cellar +toffi +cradle +props route mousehole facades trails'.split()
+          jobs='comparison storage fruit +guide +cellar +toffi +cradle +props route mousehole facades trails naps pickups'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")

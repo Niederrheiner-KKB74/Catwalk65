@@ -12,7 +12,7 @@ def verify():
     ram, s = game.ram, game.s
     get, word, call = game.get, game.word, game.call
     start, tick = game.reset, game.tick
-    terrain = slice(0x6700, 0x6700+len(game.terrain))
+    terrain = slice(0x6a00, 0x6a00+len(game.terrain))
 
     def place(x, y=GROUND):
         game.place(x, y)
@@ -225,7 +225,7 @@ def verify():
         assert word('worldX') == 0 and word('feet') == GROUND
         assert get('hp') and get('lives') == lives and not get('rested')
         assert not get('napTicks') and not get('score') and word('timeLeft') == 390
-        assert bytes(ram[0x6700:0x7000]) == game.files['GROVE'][0xc000:0xc900]
+        assert bytes(ram[0x6a00:0x7000]) == game.files['GROVE'][0xc300:0xc900]
 
     def select_street():
         assert get('state') == 0 and get('homeMode') == 1 and not get('rested')

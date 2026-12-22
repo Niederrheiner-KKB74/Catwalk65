@@ -223,7 +223,12 @@ def patrols(level):
 
 
 def compact_collision(data):
-    """Store unique 512-pixel strips followed by 48 rows of eight IDs."""
+    """Encode 48 rows of eight strips with a per-map metatile dictionary.
+
+    A strip is eight offsets into page zero of the collision buffer.
+    Each offset selects four consecutive metatiles (64 horizontal pixels).
+    The last 384 bytes still index strips, one per 512-pixel section.
+    """
     if len(data) != 48*256:
         raise ValueError('L1COL needs 48 rows of 256 metatiles')
     strips = {}
@@ -231,7 +236,29 @@ def compact_collision(data):
     for i in range(0, len(data), 32):
         key = bytes(data[i:i+32])
         index.append(strips.setdefault(key, len(strips)))
-    return b''.join(strips) + index
+    if len(strips) > 44:
+        raise ValueError(f'Collision directory exceeds 44 strips ({len(strips)})')
+    groups = {}
+    offsets = bytearray()
+    for strip in strips:
+        for i in range(0, 32, 4):
+            group = strip[i:i+4]
+            if group not in groups:
+                if len(groups) == 64:
+                    raise ValueError('Collision dictionary exceeds 64 groups')
+                groups[group] = 4*len(groups)
+            offsets.append(groups[group])
+    table = b''.join(groups).ljust(256, b'\0')
+    packed = table + offsets.ljust(384, b'\0') + index
+    # Round-trip all metatiles, including repeats at row boundaries.
+    expanded = bytearray()
+    for slot in packed[640:]:
+        start = 256+8*slot
+        for offset in packed[start:start+8]:
+            expanded.extend(packed[offset:offset+4])
+    if len(packed) != 1024 or bytes(expanded) != bytes(data):
+        raise ValueError('Collision round trip failed')
+    return packed
 
 
 def walls(level):

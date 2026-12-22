@@ -18,8 +18,9 @@ homeLight: .byte 0
 .const STREET_COPY = $828c000
 .if (HOME_MAP+8*1920 > $813fc00 || CW_LEN_HOME != $ffc0 || ATLAS+895*64 > LOOT) { .error "Home atlas overflow" }
 .if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400 || CW_LEN_LOFT != $8400 || CW_LEN_ROSE != $8400 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
-.if (levelSum+2 > COLLISION+$900 || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
+.if (levelSum+2 > ACTOR_WORK || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
 
+// Skip the former first three pages of each terrain snapshot.
 // Save the trusted expanded street once. All subsequent changes, including
 // a direct start and a second run from the title, use exactly two transfers.
 saveStreet:
@@ -27,9 +28,9 @@ saveStreet:
  CacheRun(streetActors)
  CacheRun(tablesJob)
  rts
-streetTerrain: LdJob(COLLISION,STREET_COPY,$900)
+streetTerrain: LdJob(COLLISION,STREET_COPY+$300,$600)
 streetActors: LdJob(patrolData,STREET_COPY+$900,320)
-trailTerrain: FromAttic(TRAIL_BASE,COLLISION,$900)
+trailTerrain: FromAttic(TRAIL_BASE+$300,COLLISION,$600)
 trailActors: FromAttic(TRAIL_BASE+$900,patrolData,320)
 trailColors: FromAttic(TRAIL_BASE+$a40,SCRATCH,36)
 // Trail pickups stop at slot 107. Slots 108..151 hold the four break

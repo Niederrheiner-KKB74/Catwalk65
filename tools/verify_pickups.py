@@ -30,10 +30,10 @@ def verify(level, slots):
     print('World 3 (street)')
     game = Street(level, campaign=True)
     s, files, cpu, ram = game.s, game.files, game.cpu, game.ram
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
+    terrain = slice(0x6a00, 0x6a00+len(files['L1COL']))
 
     street = files['L1COL']
-    assert len(street) == 0x700
+    assert len(street) == 0x400
 
     stuns = pushes = 0
 

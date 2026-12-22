@@ -18,9 +18,10 @@
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
-.const COLLISION = $6700
+.const COLLISION = $6a00
 .const ACTOR_WORK = $7000
-.const WZ_BASE = $7a00
+.const BOOT_BASE = $7300
+.const WZ_BASE = $8000
 .const LOADER_SPARE = $8300800
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
@@ -960,11 +961,11 @@ tileDst: .word 0
 // The header must survive the WZ ring and all retries.
 // The shorter directory ends at the original records. The three
 // trail worlds use all 76 preceding bytes for falling objects.
-.label levelHeader = COLLISION+$700+21
+.label levelHeader = COLLISION+CW_LEN_COL+21
 .label levelDirectory = levelHeader+16
 .label levelLibrary = levelDirectory+LEVEL_SLOTS*LEVEL_ENTRY
 .label levelRecords = levelLibrary+4
-.if (levelRecords != COLLISION+$74c) { .error "Mismatched trail records" }
+.if (levelRecords != $6e4c) { .error "Mismatched trail records" }
 .label patrolIDs = levelRecords+342
 .label levelSum = patrolIDs+32
 .if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > ACTOR_WORK) { .error "Header buffer overlap" }
@@ -976,6 +977,7 @@ tileDst: .word 0
 .if (* > $2100) { .error "Profiles overlap SYS" }
 *=afterProfiles "Game data and loader"
 #import "../build/gen/hud.asm"
+.if (vineXHi != vineX+CW_ROOMS || vineTop != vineX+2*CW_ROOMS || vineTopHi != vineX+3*CW_ROOMS || vineBottom != vineX+4*CW_ROOMS || vineBottomHi != vineX+5*CW_ROOMS) { .error "Climbing lane layout" }
 #import "tile_cache.asm"
 #import "loot_motion.asm"
 #import "ambience.asm"

@@ -124,7 +124,7 @@ guide_words = list(range(0x1692,0x16a0)) + list(range(0x7d9,0x7df))
 dynamic = set(guide_words) | set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
 PROJECTION = 0x59000
 SCREEN, PAGE, STRIDE = 0x8500, 0x9f00, 192
-COLLISION = slice(0x6700, 0x6700+len(files['L1COL']))
+COLLISION = slice(0x6a00, 0x6a00+len(files['L1COL']))
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
@@ -183,9 +183,9 @@ class Ram(list):
         pose = 0x80f0000+f*4096 if ride==4 else bank+f*128
         base = 0x825c000 + world*65536
         jobs = {
-            s['streetTerrain']: (0x6700, 0x828c000, 0x900),
+            s['streetTerrain']: (0x6a00, 0x828c300, 0x600),
             s['streetActors']: (0x9ac0, 0x828c900, 320),
-            s['trailTerrain']: (base, 0x6700, 0x900),
+            s['trailTerrain']: (base+0x300, 0x6a00, 0x600),
             s['trailActors']: (base+0x900, 0x9ac0, 320),
             s['trailColors']: (base+0xa40, 0x7c00, 36),
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),

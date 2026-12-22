@@ -11,7 +11,7 @@ LEVEL_SECONDS = 390
 def verify():
     game = Street(1, campaign=True)
     s, ram, call, get, word = game.s, game.ram, game.call, game.get, game.word
-    terrain = slice(0x6700, 0x6700+len(game.terrain))
+    terrain = slice(0x6a00, 0x6a00+len(game.terrain))
 
     def block(name, size):
         return bytes(ram[s[name]:s[name]+size])

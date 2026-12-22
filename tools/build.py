@@ -166,11 +166,12 @@ def main():
         r'\.label (\w+)=\$([0-9a-fA-F]+)', (out/'main.sym').read_text()))
     end = 0x2001 + len(data) - 2
     resident = symbols['loaderImage']
-    if not (resident <= 0x6700 and resident < end == symbols['prgEnd'] <= 0x7000
-            and end-resident == symbols['loaderEnd']-0x7000 <= 0xa00):
+    if not (resident <= 0x6a00 and resident < end == symbols['prgEnd'] <= 0x7300
+            and end-resident == symbols['loaderEnd']-0x7300 <= 0xa00):
         sys.exit('Invalid packed loader or resident program size')
-    print(f'Program headroom before collision data: {0x6700-resident:,} bytes')
+    print(f'Program headroom before collision data: {0x6a00-resident:,} bytes')
     print(f'Cold loader in actor workspace: {end-resident:,} bytes')
+    print(f'Effective program headroom with loader: {min(0x6a00-resident, 0x7300-end):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
     image = d81.build_disk(files, title=DISK_TITLE, disk_id='4F')
     for fname, payload, _ in files:

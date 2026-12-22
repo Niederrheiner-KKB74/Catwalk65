@@ -1484,10 +1484,10 @@ def scene_check(mode, ram, labels, files):
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
         if leg==3:
-            assert not get('district') and ram[0x6700:0x6e00] == files['L1COL']
+            assert not get('district') and ram[0x6a00:0x6e00] == files['L1COL']
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
-            assert ram[0x6700:0x7000]==data[0xc000:0xc900]
+            assert ram[0x6a00:0x7000]==data[0xc300:0xc900]
         if mode in DENS:
             cleared = mode == 'garden-clear'
             assert get('inCellar')
@@ -1577,8 +1577,6 @@ def main():
                 # active ride. Check their live sources as well as the HUD.
                 data = data[:768] + files['DENS'][0xf200:0xf680]
                 assert ram[0x8480:0x8500] == files['CRADLE'][0xfc00:0xfc80]
-            if name == 'L1COL' and ram[labels['district']]:
-                data = files['REEDS'][0xc000:0xc700]
             assert ram[chip:chip+len(data)] == data, name + ' differs in Xemu RAM'
     assert ram[labels['currentLevel']] == level, 'Unexpected level'
     if args.mode in (*TITLES, 'start'):
@@ -1603,7 +1601,7 @@ def main():
         assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 268, 608)
         assert feet == 608 and get('grounded') and get('face') == 5
     else:
-        district = files['REEDS'][0xc000:0xc700] if world_x >= 4096 else files['L1COL']
+        district = files['L1COL']
         check_collision(expand_collision(district), world_x, word('feet'),
                         get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
     assert get('pan') in (0, 1, 255)

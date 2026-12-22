@@ -83,7 +83,7 @@ class Street:
         self.files = files = assets(level)
         code, self.terrain = files['CATWALK'][2:], files['L1COL']
         self.ram[0x2001:0x2001+len(code)] = code
-        self.ram[0x6700:0x6700+len(self.terrain)] = self.terrain
+        self.ram[0x6a00:0x6a00+len(self.terrain)] = self.terrain
         install_level(self.ram, files, self.s, level)
         if campaign:
             self.cpu.memory = self.ram = JourneyRam(self, files)
@@ -143,10 +143,11 @@ class Street:
             self.cpu.x = 37
             hit = self.call('material')
             assert self.cpu.x == 37 and self.get('district') == 0
-            assert bytes(self.ram[0x6700:0x6e00]) == m
+            assert bytes(self.ram[0x6a00:0x6e00]) == m
             assert bytes(self.ram[0x6e00:0x7000]) == original
             row = m[-384 + (y//16)*8 + x//512]
-            cell = m[row*32+(x//16)%32]
+            offset = m[256+row*8+(x//64)%8]
+            cell = m[offset+(x//16)%4]
             assert hit == (cell >> ((y//8%2)*4+(x//8%2)*2) & 3)
             assert hit == (1 if y == 488 else 2)
         print('Street collision at both works and the basket, header intact')
@@ -199,7 +200,7 @@ class Street:
                 break
         assert t == STREET_TICKS-1 and get('lives') == 3 and kicks == 6, (t, kicks, word('worldX'), word('feet'), get('hp'))
         assert rides == bridges == {0, 1} and len(drops) >= 28
-        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
+        assert bytes(self.ram[0x6a00:0x6a00+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
         high = sum(y < 72 for y in centres)
         print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')

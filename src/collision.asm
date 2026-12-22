@@ -8,7 +8,9 @@
 .const META_WIDTH = CW_COLS/2
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
-.const STRIP_COUNT = (CW_LEN_COL-384)/32
+.const STRIP_COUNT = 44
+.const QUADS = COLLISION+$100
+.if (CW_LEN_COL != $400 || 8*STRIP_COUNT > CW_LEN_COL-384-256) { .error "Invalid terrain dictionary" }
 .label collisionIndex = COLLISION + CW_LEN_COL - 384
 .if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 44) { .error "Invalid collision strip layout" }
 district: .byte 0
@@ -124,25 +126,31 @@ material:
 !tail:
  lda collisionIndex+256,y
 !id:
- // Each aligned page holds eight strips of 32 metatiles.
- tay
- lsr
- lsr
- lsr
- clc
- adc #>COLLISION
- sta $fb
- tya
- asl
- asl
+ // Each strip indexes eight groups of four metatiles. Carry from
+ // the third shift selects the second page for strip IDs 32..43.
  asl
  asl
  asl
  sta $fa
+ lda #>QUADS
+ adc #0
+ sta $fb
  MetaIndex(probeX)
+ php                          // Keep the X quadrant above the saved Y bit.
  and #31
  tay
+ and #3
+ sta stripColumn
+ tya
+ lsr
+ lsr
+ tay
  lda ($fa),y
+ and #$fc
+ ora stripColumn
+ tay
+ lda COLLISION,y
+ plp
  bcc !left+
  lsr
  lsr
