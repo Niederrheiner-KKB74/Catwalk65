@@ -1,6 +1,6 @@
-# Stage 4e3 hardware test
+# Stage 4e3 stable
 
-See docs/stage4e3.md and docs/memory_map.md. Stage 4e2 remains stable.
+See docs/stage4e3.md and docs/memory_map.md. Stage 4e3 is confirmed on a physical MEGA65.
 Run verify_swing.py, verify_hunters.py, verify_fruit.py, verify_hideouts.py,
 verify_trail_actions.py and verify_trails.py in build/ after changing the
 trails. Check Xemu --garden-swing, --garden-den and --home. Keep both

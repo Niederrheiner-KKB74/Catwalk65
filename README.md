@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4e3 PAL hardware test](releases/stage4e3)** | [CW65-4E3.D81](releases/stage4e3/CW65-4E3.D81) | [The garden swing](docs/stage4e3.md)
+**[Stage 4e3 stable](releases/stage4e3)** | [CW65-4E3.D81](releases/stage4e3/CW65-4E3.D81) | [The garden swing](docs/stage4e3.md)
 
 Ride the swing across the garden pool. Cut the web in the forest and
 the cord on the garden trellis. Watch for foxes, dogs and martens.

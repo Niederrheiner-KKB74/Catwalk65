@@ -2,7 +2,7 @@
 
 [CW65-4E3.D81](../releases/stage4e3/CW65-4E3.D81) · [Hardware checklist](../releases/stage4e3/README.md) · [Memory map](memory_map.md)
 
-PAL test build based on the hardware-confirmed Stage 4e2.
+Confirmed on a physical MEGA65 at `1cbf499117ffef0de54212d294678f5fe422e731`.
 
 ## The swing
 
