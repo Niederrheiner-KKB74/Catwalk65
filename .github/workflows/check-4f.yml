@@ -84,7 +84,7 @@ jobs:
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
               print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 1090):])
               return result.returncode
-          jobs='comparison storage +cradle +residents +pots +ambience +toffi +guide pickups'.split()
+          jobs='cold boot-home comparison collision wall exit memory +street +perches +loot +dodge camera climb dodge enemies floats fruit hideouts hunters lives mobility mousehole naps pace parallax pickups pots progression route sneak street_play swing trail_actions trails +cradle +props +guide +cellar +toffi storage facades +pots +ambience +residents errors'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")
