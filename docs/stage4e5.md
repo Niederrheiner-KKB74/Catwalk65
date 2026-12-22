@@ -2,7 +2,7 @@
 
 [CW65-4E5.D81](../releases/stage4e5/CW65-4E5.D81) | [Hardware checklist](../releases/stage4e5/README.md) | [Memory map](memory_map.md)
 
-PAL hardware test. Stage 4e4 is the last confirmed build.
+Confirmed on a physical PAL MEGA65.
 
 ## Route lengths
 
@@ -69,8 +69,7 @@ displayed time. The 40 Hz simulation and 50 Hz input rate are unchanged.
 With the joystick centred, Ami's screen X stayed fixed for all 160 PAL
 frames on each ride. The displayed support differed from her position by
 at most one horizontal pixel on the four straight paths. The swing was
-within two pixels horizontally and one vertically. Physical MEGA65
-testing is still needed to judge the scrolling in motion.
+within two pixels horizontally and one vertically. The owner confirmed the rides on a physical MEGA65.
 
 ## Verification
 

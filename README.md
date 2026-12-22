@@ -1,11 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4e5 PAL hardware test](releases/stage4e5)** | [CW65-4E5.D81](releases/stage4e5/CW65-4E5.D81) | [Screenshots and route tests](docs/stage4e5.md)
+**[Stage 4e5 stable](releases/stage4e5)** | [CW65-4E5.D81](releases/stage4e5/CW65-4E5.D81) | [Screenshots and route tests](docs/stage4e5.md)
 
 Catch the lilies on both ponds, cross the flooded yard and use the
 bookshop cradle to reach the next alley. The three shorter worlds grow
 by half. The street loses a quarter of its length. Ami and the camera
-now move together on each PAL frame. Physical MEGA65 testing is pending.
+now move together on each PAL frame. Confirmed on a physical MEGA65.
 
 **[Stage 4e4 stable](releases/stage4e4)** | [CW65-4E4.D81](releases/stage4e4/CW65-4E4.D81) | [Toffi and the new crossings](docs/stage4e4.md)
 

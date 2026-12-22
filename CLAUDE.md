@@ -1,6 +1,6 @@
-# Stage 4e5 PAL hardware test
+# Stage 4e5 stable
 
-Stage 4e4 is the last hardware approval. See docs/stage4e5.md and the
+Stage 4e5 is confirmed on a physical MEGA65. See docs/stage4e5.md and the
 first section of docs/memory_map.md. Keep the two 4e5 disk images identical.
 Run verify_trails.py, verify_route.py, verify_pickups.py, verify_floats.py,
 verify_swing.py, verify_facades.py, verify_storage.py and verify.py --quick
