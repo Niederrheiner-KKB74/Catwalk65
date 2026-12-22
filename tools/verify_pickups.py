@@ -18,7 +18,7 @@ LEVEL1 = [(n, 192, 632) for n in range(8)] + [
     (0, 104, 480), (1, 304, 456), (2, 112, 568), (3, 216, 568),
     (4, 104, 480), (5, 304, 320), (6, 112, 568), (7, 216, 568),
 ]
-LEVEL2 = [(n, 88, 688) for n in range(8)] + [
+LEVEL2 = [(n, 160, 480) if n==1 else (n, 88, 688) for n in range(8)] + [
     (1, 200, 632), (5, 200, 632),
     (0, 136, 480), (1, 424, 568), (4, 136, 480), (5, 328, 432), (2, 216, 624),
     (0, 104, 480), (1, 304, 456), (2, 120, 568), (3, 224, 568),
@@ -31,6 +31,9 @@ def verify(level, slots):
     game = Street(level, campaign=True)
     s, files, cpu, ram = game.s, game.files, game.cpu, game.ram
     terrain = slice(0x6700, 0x6700+len(files['L1COL']))
+
+    west, east = files['L1COL'], files['REEDS'][0xc000:0xc700]
+    assert len(east) == len(west) == 0x700 and east != west
 
     stuns = pushes = 0
 
@@ -93,7 +96,9 @@ def verify(level, slots):
         # Inspect the old counters before the last step. The new map owns
         # fresh pickup flags but keeps Ami's health, lives and score.
         assert get('worldId') == 3 and word('worldX') == GOAL-2
-        assert bytes(ram[terrain]) == files['L1COL']
+        # A manual placement above does not probe the terrain. The real
+        # joystick replay will have loaded the eastern collision strips.
+        assert bytes(ram[terrain]) == (east if get('district') else west)
         run = get('lives'), get('hp'), word('points')
         tick(RIGHT)
         assert get('state') == 1 and get('worldId') == 4 and word('worldX') == 0
@@ -116,7 +121,9 @@ def verify(level, slots):
 
     # Check every score up to the pickup total in 10-point increments and
     # every decimal carry. High-byte sentinels detect stray glyph writes.
-    ram[0x7d00:0x7d00+len(files['ACTORS'])] = files['ACTORS']
+    # After loading, the scenery tables and moving paths occupy the
+    # two legacy rat poses. Only install the original HUD and strips.
+    ram[0x7d00:0x8000] = files['ACTORS'][:768]
     digits = bytes(ram[s['msg4']:s['msg4']+10])
     hud = 0x9f02
     totals = [*range(0, 8601, 10), 9, 10, 99, 100, 255, 256, 999, 1000,
@@ -251,13 +258,51 @@ def verify(level, slots):
             tick(2)
         assert word('feet') == 584
 
+    def cradle():
+        # Enter the bookshop from the high sill on the left. Both jumps
+        # and the full 128px crossing use ordinary joystick input.
+        assert (word('worldX'), word('feet')) == (base-48, 584)
+        for _ in range((108-get('swingClock')) % 128):
+            tick()
+        for t in range(20):
+            tick(RIGHT | FIRE2*(t == 0))
+        assert get('grounded') and word('feet') == 544
+        on_board = word('worldX')
+        for _ in range(62):
+            tick()
+            assert get('grounded') and word('feet') == 544
+        assert word('worldX') == on_board+128 and not get('got', 11)
+        for t in range(18):
+            tick(RIGHT | FIRE2*(t == 0))
+        assert get('grounded') and word('feet') == 488 and get('got', 11)
+        # Drop to the shop awning for the second fish and the alley.
+        tick(2)
+        tick(2 | SWAT)
+        for _ in range(22):
+            tick()
+        assert get('grounded') and word('feet') == 640
+
     for room in range(16):
         level = 1+room//8
         base = room*SECTION
-        if room % 4 == 1:
-            leap(0, 744)
-        leap(48, 696)
-        leap(112 if room % 4 == 1 else 138, 640)
+        if room == 9:
+            cradle()
+        else:
+            if room % 4 == 1:
+                leap(0, 744)
+            if room in (11, 15):
+                # The eastern market canopy now bridges the street. Drop
+                # onto the furniture below for the fish near its left end.
+                assert word('feet') == 640
+                walk(80)
+                tick(2)
+                tick(2 | SWAT)
+                for _ in range(16):
+                    tick()
+                assert get('grounded') and word('feet') == 696
+            else:
+                leap(48, 696)
+            leap(112 if room % 4 == 1 else 138, 640)
         kind = room % 4
         if kind == 0:
             walk(192)
@@ -277,6 +322,9 @@ def verify(level, slots):
                 tick()
             assert word('feet') == 496
             walk(146)
+            if room == 12:
+                # The second eastern worksite has a taller barrier.
+                leap(250, 528)
         elif kind == 1:
             walk(248)
             for i in range(56 if room%8 == 1 else 90):
@@ -338,7 +386,14 @@ def verify(level, slots):
                     tick(2 | SWAT)
                     for _ in range(18):
                         tick()
-        walk(min(512, GOAL-2-base))
+        if room == 8:
+            leap(352, 584)
+            walk(464)
+        else:
+            walk(min(512, GOAL-2-base))
+        # Confirm both live maps, including the first probe across the basket.
+        assert get('district') == (16 if room >= 7 else 0)
+        assert bytes(ram[terrain]) == (east if room >= 7 else west)
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
     enter_gardens()

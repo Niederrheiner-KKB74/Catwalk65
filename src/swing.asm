@@ -1,17 +1,54 @@
-// The garden stores the low bytes of the 64 seat centres and top edges.
-// The pendulum crosses X=$300 but adjacent samples are at most 5 px apart.
+// One active platform per viewport. Both forest pools are more than
+// three screens apart. On a change, fetch 64 centres and heights in one DMA.
 .label seatX = $8480
 .label seatY = $84c0
 swingClock: .byte 0
 swingFrame: .byte 0
 swingFromY: .byte <641
+rideId: .byte $ff
+rideLo: .byte <240,<1648,<368,<4584,<728
+ridePage: .byte >240,>1648,>368,>4584,>728
+rideWidth: .byte 184,208,160,192,224
+seatJob: FromAttic($813fc00,seatX,128)
+
+selectRide:
+ ldx worldId
+ cpx #1
+ bne !pick+
+ lda worldX+1
+ cmp #4
+ bcs !pick+
+ dex
+!pick:
+ cpx rideId
+ beq !same+
+ stx rideId
+ txa
+ clc
+ adc #3
+ ldy #$81
+ cpx #4
+ bne !+
+ dey
+ lda #12                        // garden path follows the street tables
+!:
+ sta seatJob+11
+ sty seatJob+2
+ lda #$fc
+ ldy #0
+ cpx #4
+ bne !+
+ lda #$f6
+ ldy #$80
+!:
+ sta seatJob+10
+ sty seatJob+9
+ CacheRun(seatJob)
+!same:
+ rts
 
 stepSwing:
- lda worldId
- cmp #4
- beq !+
- rts
-!:
+ jsr selectRide
  ldx swingFrame
  lda seatY,x
  sta swingFromY
@@ -73,26 +110,36 @@ stepSwing:
 !done:
  rts
 
-// C clear when the foot centre is in [728,952). Check both bytes
-// before using the smaller signed distances to either end of the seat.
+// Bound the foot centre on both sides before comparing low bytes.
 overPool:
- lda worldId
- cmp #4
- bne !out+
+ ldy rideId
  sec
  lda worldX
- sbc #<(728-12)
- tay
+ sbc rideLo,y
+ tax
  lda worldX+1
- sbc #>(728-12)
+ sbc ridePage,y
+ sta delta
+ txa
+ clc
+ adc #12
+ pha
+ lda delta
+ adc #0
  bne !out+
- cpy #(952-728)
+ pla
+ cmp rideWidth,y
  rts
 !out:
+ pla
  sec
  rts
 overSeat:
+ txa
+ pha
  jsr overPool
+ pla
+ tax
  bcs !done+
  lda worldX
  clc
@@ -133,6 +180,9 @@ seatContact:
 // Even during damage immunity Ami cannot wade through the deep pool.
 // Snap the interpolation origins as this displacement can exceed 255 px.
 poolRecovery:
+ lda worldId
+ cmp #4
+ bne !done+
  jsr overPool
  bcs !done+
  lda #<684

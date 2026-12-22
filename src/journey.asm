@@ -14,10 +14,10 @@ selectWorld: .byte 0
 homeClock: .byte 0
 homeLight: .byte 0
 .const HOME_ART = $80b2000
-.const HOME_MAP = HOME_ART+715*64
+.const HOME_MAP = $813c000
 .const TRAIL_BASE = $826c000
 .const STREET_COPY = $828c000
-.if (HOME_MAP+6*1920 > $80c0000 || CW_LEN_HOME != $ffc0 || ATLAS+715*64 > LOOT) { .error "Home atlas overflow" }
+.if (HOME_MAP+8*1920 > $813fc00 || CW_LEN_HOME != $ffc0 || ATLAS+895*64 > LOOT) { .error "Home atlas overflow" }
 .if (CW_LEN_WOOD != $fc00 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
 .if (levelSum+2 > COLLISION+$900 || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
 
@@ -40,7 +40,7 @@ trailTiles: FromAttic($80d9000, LOOT+100*64, 44*64)
 webJob: FromAttic($80e6000, LOOT+20*64, 16*64)
 tablesJob: FromAttic($80cf200, $8000, $500)
 flightJob: FromAttic($80cf000, $9c00, 500)
-homeTiles: FromAttic(HOME_ART,ATLAS,715*64)
+homeTiles: FromAttic(HOME_ART,ATLAS,895*64)
 
 nextWorld:
  lda worldId
@@ -66,6 +66,9 @@ startWorld:
  lda #0
  sta swingClock
  sta swingFrame
+ sta district
+ lda #$ff
+ sta rideId
  lda bridgeOffsets-1,x
  sta bridgeRise
  lda hp
@@ -140,6 +143,7 @@ startWorld:
  dex
  bpl !invalidate-
  jsr resetLevel
+ jsr selectRide
  pla
  sta hp
  lda #0
@@ -147,7 +151,7 @@ startWorld:
  sta lastHud
  rts
 
-// The title and ending share the empty chair and use the cellar's row
+// The title and ending share the room and use the cellar's row
 // copier. Game time and enemies are frozen throughout the two visits.
 enterHome:
  jsr cellarSwitch
@@ -217,6 +221,11 @@ homeTick:
 
 homeRest:
  lda #68
+ ldx homeMode
+ cpx #3
+ bne !+
+ lda #58                       // room for Toffi on the cushion
+!:
  sta worldX
  sta prevX
  lda #195                  // floor 576 + cushion 128 + three guard rows
@@ -241,9 +250,9 @@ homePhase:
  beq !done+
  sta homeLight
  tax
- lda #$80
+ lda #$81
  sta cellarRows+2
- lda #11
+ lda #3
  sta cellarRows+11
  lda homeLo,x
  sta cellarRows+9
@@ -252,8 +261,8 @@ homePhase:
  jmp copyRoomRows
 !done:
  rts
-homeLo: .fill 6, <(HOME_MAP+i*1920)
-homeHi: .fill 6, >(HOME_MAP+i*1920)
+homeLo: .fill 8, <(HOME_MAP+i*1920)
+homeHi: .fill 8, >(HOME_MAP+i*1920)
 // Pot columns are idle throughout the prologue.
 .label flightX = $9c00
 .label flightY = flightX+125

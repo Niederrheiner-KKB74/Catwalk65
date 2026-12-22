@@ -144,6 +144,7 @@ def verify():
     a.call('beginRound')
     assert a.get('homeMode') == 1 and a.get('homeLight') == 0
     assert a.word('worldX') == 68 and a.word('feet') == 707 and 168 <= a.get('homePose') <= 171
+    watched = []
     lights, waking, walking, gone = set(), False, False, False
     for i in range(300):
         a.set('keys', PAW if i == 2 else 0)
@@ -153,6 +154,11 @@ def verify():
         lights.add(a.get('homeLight'))
         assert a.word('timeLeft') == 390
         x, pose = a.word('worldX'), a.get('homePose')
+        phase = a.get('homeLight')
+        if phase in (6,7,4):
+            assert x == 236 and a.get('homeClock') >= 206
+            if phase not in watched:
+                watched.append(phase)
         if x == 68 and pose == 0:
             assert len(lights) > 1
             waking = True
@@ -162,7 +168,7 @@ def verify():
         if pose == 255:
             assert walking and x == 236 and 4 in lights
             gone = True
-    assert lights == set(range(5)) and gone, lights
+    assert lights == set(range(5)) | {6,7} and watched == [6,7,4] and gone, lights
     for n in range(1, 5):
         score = a.word('points')
         visit(a, n)
@@ -170,7 +176,7 @@ def verify():
     assert a.get('state') == 2 and a.get('homeMode') == 3
     a.set('keys', 0)
     a.call('palFrame')
-    assert a.get('worldId') == 4 and a.get('homeLight') == 5
+    assert a.get('worldId') == 4 and a.get('homeLight') == 5 and a.word('worldX') == 58
     a.set('keys', PAW)
     a.call('palFrame')
     assert a.get('state') == 0 and a.get('homeMode') == 1

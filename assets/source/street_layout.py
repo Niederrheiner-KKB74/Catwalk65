@@ -154,14 +154,30 @@ CROW_PERCHES = {0: (416, 696), 1: (912, 424), 2: (1456, 448),
                 4: (416, 696), 5: (912, 288), 6: (1456, 448)}
 
 
-def route(n):
-    return [(l//8, r//8, y//8) for l, r, y, _ in FEATURES[n]]
+# The eastern shops have an elevated bookshop worksite, a high route
+# to the laundry wire and a covered market. Keep the two shopfront
+# sides of the doorway in separate 512px collision sections.
+EAST = [list(row) for row in FEATURES]
+for half in (0,1):
+    EAST[4*half+2].remove((376,384,528,'deck'))
+    for l,r,y,kind in ((400,480,584,'sill'), (1192,1288,448,'gallery'),
+                       (1400,1416,448,'gallery'), (1408,1480,504,'visor'),
+                       (1504,1536,640,'market'), (1536,1592,640,'market')):
+        col = l//SECTION
+        assert (r-1)//SECTION == col
+        EAST[4*half+col].append((l%SECTION,r-col*SECTION,y,kind))
+EAST[1].append((136,200,488,'sill'))
+
+
+def route(n, features=FEATURES):
+    return [(l//8, r//8, y//8) for l, r, y, _ in features[n]]
 
 
 # Rain collects in the alleys and beside the bookshop drain.
 # All extents use the same half-open pixel intervals as the painter.
 PUDDLES = (320, 528, 1344, 1856)
 STREET = [(route(n), PUDDLES[n % 4] % SECTION) for n in range(WIDTH//SECTION)]
+EAST_STREET = [(route(n,EAST), puddle) for n,(_,puddle) in enumerate(STREET)]
 for bays in STOREFRONTS:
     for l, r, kind, _ in bays:
         if kind == 'door':
@@ -216,9 +232,19 @@ def walls(level):
         base, roof = half*2048, tower[0][2]
         neighbour, _, floors, _ = HOUSES[6*half+3]
         assert neighbour == base+ROOF_END
+        # On the bookshop block, leave one cell under the downspout
+        # for the outlet. Even crouched Ami needs two rows to pass.
+        outlet = 8 if level == 2 and half == 0 else 0
         returns.extend([(base+GRATE_END, roof, neighbour, roof+8),
-                        (neighbour, GROUND-136*floors, neighbour+8, roof)])
-    return returns + [(x+base, 472 if x+base == 784 else y, r+base, b)
+                        (neighbour, GROUND-136*floors, neighbour+8, roof-outlet)])
+    def height(x, y):
+        if x == 784:
+            return 472
+        if level == 2 and x == 2336:
+            return 528
+        return y
+
+    return returns + [(x+base, height(x+base, y), r+base, b)
             for base in (0, 2048) for x, y, r, b in edges]
 
 
@@ -237,7 +263,7 @@ def collision_map(level=1):
             raise ValueError(f'Overlapping terrain at {x},{y}')
         data[cell] |= kind << shift
 
-    for n, (platforms, puddle) in enumerate(STREET):
+    for n, (platforms, puddle) in enumerate(STREET if level == 1 else EAST_STREET):
         base = n*SECTION
         for x in range(0, SECTION, 8):
             put(base+x, GROUND, WATER if puddle <= x < puddle+24 else SOLID)

@@ -90,7 +90,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 4E3', disk_id='E3')
+    assert image == d81.build_disk(entries, title='CATWALK65 4E4', disk_id='E4')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -100,6 +100,8 @@ def verify():
     old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
     raw = {name: unpack(data) for name,data in members.items()}
+    assert raw['REEDS'][0xc000:0xc700] == Path('gen/level2/collision.bin').read_bytes()
+    assert raw['REEDS'][0xc000:0xc700] != raw['L1COL']
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
     spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000),

@@ -1,3 +1,32 @@
+# Stage 4e4 memory map
+
+[Toffi and the crossings](stage4e4.md) | [Hardware baseline](stage4e3.md)
+
+The resident game leaves **611 bytes** before collision data. The loader
+has **7 bytes** before WZ history. Its write descriptor now lives in
+resident memory. The two tables hold 30 CORE and eight LEVEL1 entries.
+
+| Range | Use in Stage 4e4 |
+|---|---|
+| $2100–$649C | Resident game and installer |
+| $649D–$6D95 | Cold loader image in the PRG |
+| $7000–$78F8 | Boot overlay, reused for actors |
+| $7731–$7814 and $7815–$78F8 | Sizes and checksums, then DMA destinations |
+| $6700–$6DFF | Active collision strips and directory. A street probe beyond the basket selects the matching half |
+| $8480–$84FF | Active ride, 64 centre X bytes and 64 top Y bytes |
+| $54800–$559FF | Street ambience, or moving cells for ponds, courtyard and swing |
+| $55A00–$55EFF | Ten western fish images, reused for the eastern cradle and invalidated on use |
+| $80B2000–$80BFFBF | HOME atlas with room for 895 cells, 767 used |
+| $8130000, $8140000, $8150000, $8160000 | POND, REEDS, RAIL and CRADLE. Each stores 32 frames at stride $600 |
+| $813C000–$813FBFF | Eight room maps, 960 words per map |
+| $814C000–$814C6FF | Eastern street collision map. The original west map is in the snapshot at $828C000 |
+| $FC00–$FC7F in each new bank | Motion table, two ticks per pose on the half cycle |
+
+The disk uses 1,720 blocks and leaves 1,440 free. Attic RAM uses
+2,119,069 bytes including the street snapshot and the loader backup.
+6,269,539 bytes remain free, including 4,922,240 contiguous bytes at
+the end. No extra reads are needed during play.
+
 # Stage 4e3 memory map
 
 [Garden swing](stage4e3.md) | [Hardware baseline](stage4e2.md)

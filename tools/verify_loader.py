@@ -38,6 +38,10 @@ SLOTS = {
     'SWINGB': (0x8100000, None, 'swingb.bin'),
     'SWINGC': (0x8110000, None, 'swingc.bin'),
     'SWINGD': (0x8120000, None, 'swingd.bin'),
+    'POND': (0x8130000, None, 'pond.bin'),
+    'REEDS': (0x8140000, None, 'reeds.bin'),
+    'RAIL': (0x8150000, None, 'rail.bin'),
+    'CRADLE': (0x8160000, None, 'cradle.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'EAST': (0x8040000, None, 'level2/local.bin'),
     'L1MAP':  (0x8200000, None, 'map0.bin'),
@@ -47,7 +51,7 @@ SLOTS = {
     'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:26], tuple(SLOTS)[26:]
+CORE, LEVEL = tuple(SLOTS)[:len(SLOTS)-8], tuple(SLOTS)[-8:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 452
 RECORDS = 76
@@ -208,7 +212,7 @@ class StartupRam(list):
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
         sym = self.overlay
-        resident = ('installJob','restoreJob','backupJob','ld_probe_out','ld_probe_in')
+        resident = ('installJob','restoreJob','backupJob','ld_probe_out','ld_probe_in','ld_write')
         assert j in (sym[k] for k in resident) or 0x7000 <= j <= sym['loaderEnd']-17
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
@@ -426,7 +430,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4E3 - ATTIC OK' in text
+        assert 'CATWALK65 4E4 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -655,4 +659,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4e3 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4e4 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

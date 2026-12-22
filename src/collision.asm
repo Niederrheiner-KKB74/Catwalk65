@@ -11,6 +11,8 @@
 .const STRIP_COUNT = (CW_LEN_COL-384)/32
 .label collisionIndex = COLLISION + CW_LEN_COL - 384
 .if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 44) { .error "Invalid collision strip layout" }
+district: .byte 0
+districtJob: FromAttic($828c000,COLLISION,$700)
 stripColumn: .byte 0
 probeX: .word 0
 probeY: .word 0
@@ -101,29 +103,29 @@ material:
  lda #ONE_WAY
  rts
 !map:
- // Both districts share the indexed map except for the two extra
- // eastern works barriers. The build compares all 24,576 bytes.
+ // Swap just the seven collision pages on a probe across the basket.
+ // A paw may be on either side even when the camera is stationary.
  lda probeX+1
- cmp #16
- bcc !base+
- and #7
- cmp #7
- bne !base+
- lda probeX
- sec
- sbc #32
  cmp #32
  bcs !base+
- lda probeY+1
- cmp #2
- bne !base+
- lda probeY
- sec
- sbc #80
- cmp #152
- bcs !base+
- lda #SOLID
- rts
+ and #16
+ cmp district
+ beq !base+
+ sta district
+ ldy #$82
+ txa
+ pha
+ ldx #8                         // original west map saved at $828c000
+ lda district
+ beq !load+
+ dey
+ ldx #4                         // east map at $814c000, after the pads
+!load:
+ sty districtJob+2
+ stx districtJob+11
+ CacheRun(districtJob)
+ pla
+ tax
 !base:
  MetaIndex(probeY)
  php

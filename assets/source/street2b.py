@@ -13,7 +13,7 @@ import cellar
 from mousehole import draw_mouseholes
 import pickups
 from street_props import furniture
-from street_layout import (FEATURES, BED_X, OBSTACLES, STAND, GROUND,
+from street_layout import (FEATURES, EAST, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
                            GRATE_END, ROOF_END,
                            WIDTH, walls, collision_map, compact_collision, patrols)
@@ -324,6 +324,9 @@ def tables(out, level):
         positions(label, coords)
     # Traverse only the local items for both collection and rendering.
     items = pickups.layout(STREET, SECTION, level)
+    if level == 2:
+        # A visible goal for the travelling painter's cradle.
+        items[1] = (672,480)
     first, following = [255]*len(STREET), [255]*len(items)
     for slot in reversed(range(len(items))):
         n = items[slot][0]//SECTION
@@ -549,10 +552,98 @@ def basket(x):
                 world.putpixel((edge+sign*(inset+u), y+dy), colour)
 
 
+def gantry(x):
+    """High extension above the final excavation, with a striped cap."""
+    # The independent warning lights sit below this part at Y=680.
+    box(x,672,32,8,1)
+    box(x+1,673,30,4,11)
+    box(x+2,673,28,1,10)
+    for y in range(544,672,16):
+        box(x,y,32,16,1)
+        for u in (x,x+24):
+            box(u+1,y,6,16,24)
+            box(u+1,y,2,16,23)
+            box(u+3,y,2,16,26)
+            box(u+1,y+1,6,4,11)
+            box(u+3,y+1,2,2,9)
+        for i in range(16):
+            box(x+8+i,y+i,1,1,11)
+            box(x+23-i,y+i,1,1,10)
+    deck(x,528,32)
+    for i in range(32):
+        for j in range(8):
+            ink = 23 if ((i+j)//4)%2 else 1
+            box(x+i,536+j,1,1,ink)
+    # Pair of climb markers in the same style as the wall-jump cues.
+    for v in (580,628):
+        for d in (-1,1):
+            pen.line((x+15,v-5,x+15+5*d,v),1,5)
+            pen.line((x+15,v-5,x+15+5*d,v),9,2)
+
+
+def town_clock(cx):
+    """The clock occupies the old shutter recess above the arcade door."""
+    y = 536
+    for radius, ink in ((24,1),(23,11),(22,16),(21,17),(19,1),(18,26),(17,23),(16,8)):
+        pen.ellipse((cx-radius,y-radius,cx+radius-1,y+radius-1),ink)
+    for h in range(12):
+        a = h*math.pi/6
+        u,v = math.sin(a), -math.cos(a)
+        length = 11 if h%3 == 0 else 13
+        pen.line((cx+round(u*15),y+round(v*15),cx+round(u*length),y+round(v*length)),13,2)
+    for end in ((cx-8,y-5),(cx+5,y-11)):
+        pen.line((cx,y,*end),1,2)
+    pen.ellipse((cx-2,y-2,cx+2,y+2),20)
+    box(cx-1,y-1,2,2,9)
+
+
+def arcade(x, garden):
+    """A continuous market roof with an illuminated frieze above the shops."""
+    # The green arcade precedes the garden arch. Use interchangeable
+    # 16px motifs so that 400px of shopfront fit in a few characters.
+    edge,bright,light = (16,18,19) if garden else (20,21,22)
+    for u in range(x,x+400,16):
+        for v,h,ink in ((600,16,1),(601,14,edge),(602,1,bright),(613,2,26)):
+            box(u,v,16,h,ink)
+        if garden:
+            for i in range(16):
+                v = 605+min(i,15-i)//2
+                box(u+i,v,1,2,17)
+                box(u+i,v,1,1,18)
+            for i,j in ((2,5),(9,2)):
+                box(u+i,601+j,5,3,18)
+                box(u+i+1,601+j,3,1,19)
+                box(u+i+2,601+j,1,4,19)
+            box(u+7,608,4,4,29)
+            box(u+8,609,2,2,8)
+        else:
+            # Alternating pennants with a lit bulb at each point.
+            for i in range(6):
+                box(u+2+i,603+i,12-2*i,1,23 if (u-x)%32 else 29)
+                box(u+2+i,603+i,1,1,9)
+            box(u+6,609,4,3,22)
+            box(u+7,609,2,2,9)
+    # A lit cream edge marks the walkable seam, with scallops hanging
+    # over the opening. The lamps alternate with bays and never hide a sign.
+    for u in range(x,x+400,8):
+        d,e,l = (edge,bright,light) if (u-x)%16 else (25,23,8)
+        box(u,640,8,16,1)
+        box(u,640,8,1,9)
+        box(u,641,8,6,e)
+        box(u+1,641,5,1,l)
+        box(u,646,8,2,d)
+        box(u+2,648,4,2,e)
+        box(u,651,8,1,12)
+        box(u+2,652,4,3,26)
+        box(u+3,652,2,2,9)
+
+
 def draw_street(level):
     for n, (x, w, floors, style) in enumerate(HOUSES):
         if level == 2:
-            style = (style+2) % len(facades.BRICK)
+            # Reuse the slate and lilac gables across districts, leaving
+            # room for the market, clock and worksite in five tile banks.
+            style = (6,4,0,5,7,6,1,2,7,6,5,1)[n]
         facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
                       garden_exit=level == 2 and n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
@@ -569,7 +660,7 @@ def draw_street(level):
             paint(base+OBSTACLES[n])
         if n % 4 == 1:
             escape_stairs(base-SECTION)
-        for l, r, y, kind in FEATURES[n]:
+        for l, r, y, kind in (FEATURES if level == 1 else EAST)[n]:
             x, w = base+l, r-l
             if kind == 'sill':
                 box(x, y, w, 7, 1)
@@ -578,6 +669,14 @@ def draw_street(level):
                 for u in (x+4, x+w-10):
                     box(u, y+6, 6, 5, 13)
                     box(u+1, y+6, 4, 3, 23)
+            elif kind == 'gallery':
+                balcony(x, y, w)
+                deck(x, y, w)
+            elif kind == 'visor':
+                canopy(x,y,w,(21,20,22))
+            elif kind == 'market':
+                # The two collision strips meet over a single doorway.
+                pass
             elif kind == 'balcony':
                 balcony(x, y, w)
             elif kind == 'terrace':
@@ -668,6 +767,12 @@ def draw_street(level):
                 box(u+3+j, v+j, 2, 1, 23)
     if level == 2:
         basket(0)
+        arcade(1400,False)
+        arcade(2048+1400,True)
+        town_clock(1552)
+        gantry(2048+288)
+        import floats
+        floats.pack(world,3,520,648,544)
 
 
 # A seven-pixel gold star with a white glint and an amber lower edge.

@@ -3,6 +3,8 @@
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
+--cradle rides the eastern platform. --market stops by the clock.
+--watch shows Toffi facing the flap just before the flash. --lily rides a pad.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
 --seam stops at the street basket. --finish continues into the gardens.
@@ -342,7 +344,7 @@ def street_keys(t, mode):
 
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
-STORY = {**DENS, **TIES, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+STORY = {**DENS, **TIES, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
@@ -359,12 +361,12 @@ def story_play(hwnd, mode):
         send_key(hwnd, 0x65, 0x4c)
         time.sleep(.12)
         send_key(hwnd, 0x65, 0x4c, True)
-    if mode in ('intro','skip','forest'):
+    if mode in ('intro','watch','skip','forest'):
         fire()
         if mode == 'skip':
             time.sleep(.45)
             fire()
-        time.sleep({'intro': 2.92, 'forest': 5.55, 'skip': .6}[mode])
+        time.sleep({'intro': 2.92, 'watch': 4.29, 'forest': 5.55, 'skip': .6}[mode])
         return
     if mode == 'menu':
         select_leg(hwnd, 4)
@@ -373,13 +375,13 @@ def story_play(hwnd, mode):
         send_key(hwnd, ord('M'), 0x32, True)
         time.sleep(.35)
         return
-    if mode in (*DENS,*TIES,'garden-swing','garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
+    if mode in (*DENS,*TIES,'lily','yard-rail','garden-swing','garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
         from verify_trails import trail_keys, FINISH
         level = {'forest-end':1, 'yard-end':2}.get(mode,STORY[mode])
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = {'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':1068, 'forest-deck':700,
+        ticks = {'lily':248, 'yard-rail':248, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':1068, 'forest-deck':700,
                  'forest-den':585, 'yard-den':618, 'garden-den':663,'garden-clear':663}.get(mode,FINISH[level]+12)
         # Separate the two joystick axes at the first trellis. Xemu can
         # sample a diagonal when two key events share a single frame.
@@ -395,9 +397,24 @@ def story_play(hwnd, mode):
                 new = 0
             else:
                 new = trail_keys(level,t) if t < FINISH[level] else 8
+            if mode == 'lily':
+                # Meet the first pad on its return to the left bank.
+                if t < 111:
+                    new = 8 | 16*(t%10<4)
+                elif 219 <= t < 240:
+                    new = 8 | int(t < 223)
+                else:
+                    new = 0
+            if mode == 'yard-rail' and t >= 173:
+                if 177 <= t < 184:
+                    new = 2 | 16*(t >= 180)  # drop onto the narrow bank
+                elif 219 <= t < 240:
+                    new = 8 | int(t < 223)
+                else:
+                    new = 0
             if t is not None and mode in DENS and ticks-22 <= t < ticks:
                 new = 8 | (new & 16)  # walk the last stretch at ground level
-            for bit,num,scan in ((8,6,0x4d),(16,5,0x4c),(1,8,0x48)):
+            for bit,num,scan in ((8,6,0x4d),(16,5,0x4c),(1,8,0x48),(2,2,0x50)):
                 if (old ^ new) & bit:
                     send_key(hwnd,0x60+num,scan,not(new & bit))
             old = new
@@ -558,6 +575,29 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
+    if mode in ('cradle', 'market'):
+        run_street(HALF+SECOND)
+        if mode == 'market':
+            run_street(841,2)
+            key(5,0x4c,True)
+            key(6,0x4d,True)
+            return
+        run_street(202,2)
+        key(5,0x4c,True)
+        key(8,0x48)
+        time.sleep(4/GAME_HZ)
+        key(8,0x48,True)
+        time.sleep(26/GAME_HZ)
+        key(6,0x4d,True)
+        time.sleep(95/GAME_HZ)
+        key(6,0x4d)
+        key(8,0x48)
+        time.sleep(4/GAME_HZ)
+        key(8,0x48,True)
+        time.sleep(16/GAME_HZ)
+        key(6,0x4d,True)
+        time.sleep(30/GAME_HZ)
+        return
     if mode in ('seam', 'finish', 'score-finish', 'passage'):
         run_street(HALF+SECOND)
         if mode != 'seam':
@@ -708,7 +748,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E3'
+    banner = b'CATWALK65 4E4'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1292,8 +1332,6 @@ def check_collision(data, x, feet, grounded, ducked, steps):
         assert 0 <= u < WIDTH and 0 <= v < HEIGHT
         if 1288 <= u % 2048 < 1368 and 584 <= v < 592 and steps[u//2048] == 10:
             return 1
-        if u >= 4096 and 1824 <= u%2048 < 1856 and 592 <= v < 744:
-            return 2
         cell = data[(v//16)*256 + (u%4096)//16]
         shift = 2*((u//8) % 2 + 2*((v//8) % 2))
         return (cell >> shift) & 3
@@ -1411,15 +1449,17 @@ def scene_check(mode, ram, labels, files):
     if mode.startswith('exit-'):
         check_basic(ram, labels, mode, screen)
         return
-    leg = 3 if mode == 'passage' else 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
+    leg = 3 if mode in ('passage','cradle','market') else 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
     if mode == 'home' or not leg:
-        assert get('homeMode') == (3 if mode=='home' else 2 if mode=='intro' else 1)
+        assert get('homeMode') == (3 if mode=='home' else 2 if mode in ('intro','watch') else 1)
         assert get('state') == (2 if mode=='home' else 0)
-        assert ram[0x40000:0x40000+715*64] == files['HOME'][8192:8192+715*64]
+        assert ram[0x40000:0x40000+895*64] == files['HOME'][8192:8192+895*64]
+        if mode == 'watch':
+            assert word('worldX') == 236 and get('homeLight') == 7 and get('homePose') != 255
         if mode == 'intro':
             assert 68 < word('worldX') <= 236 and get('homeLight') in (1, 2, 3)
         if mode == 'home':
-            assert get('homeLight') == 5 and word('points') > 0
+            assert get('homeLight') == 5 and word('worldX') == 58 and word('points') > 0
         if mode in ('restart', 'loss-title', 'menu'):
             assert not word('points') and get('hp') == 9 and get('lives') == 3
     else:
@@ -1427,7 +1467,7 @@ def scene_check(mode, ram, labels, files):
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
         if leg==3:
-            assert ram[0x6700:0x6e00]==files['L1COL']
+            assert ram[0x6700:0x6e00]==(files['REEDS'][0xc000:0xc700] if get('district') else files['L1COL'])
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
             assert ram[0x6700:0x7000]==data[0xc000:0xc900]
@@ -1440,8 +1480,22 @@ def scene_check(mode, ram, labels, files):
             else:
                 assert (word('worldX'),word('feet')) == (268,608)
             check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
+        if mode == 'market':
+            assert 5590 < word('worldX') < 5710 and get('district') == 16
+        if mode == 'cradle':
+            assert get('grounded') and get('rideId') == 3 and word('feet') == 544
+            cx = 4608 + ram[labels['seatX']+get('swingFrame')]
+            assert -24 <= word('worldX')+12-cx < 24
         if mode == 'passage':
             assert 7900 < word('worldX') < 8144
+        if mode == 'lily':
+            f = get('swingFrame')
+            assert get('grounded') and get('rideId') == 0 and word('feet') == 736
+            assert -24 <= word('worldX')+12-(256+ram[labels['seatX']+f]) < 24
+        if mode == 'yard-rail':
+            f = get('swingFrame')
+            assert get('grounded') and get('rideId') == 2 and word('feet') == 696
+            assert -24 <= word('worldX')+12-(256+ram[labels['seatX']+f]) < 24
         if mode == 'garden-swing':
             f = get('swingFrame')
             assert get('grounded') and 730 <= word('worldX') <= 930
@@ -1467,7 +1521,7 @@ def main():
     parser.set_defaults(mode='title')
     for mode in (*STORY, *STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
-                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'finish', 'score-finish', 'restart', 'loss',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
                  'injured', 'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun',
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
@@ -1485,7 +1539,7 @@ def main():
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
-    if args.mode in (*STORY, *TITLES, 'passage', 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
+    if args.mode in (*STORY, *TITLES, 'passage', 'cradle', 'market', 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
         scene_check(args.mode, ram, labels, files)
         return
     for name, (_, chip, _) in SLOTS.items():
@@ -1514,7 +1568,8 @@ def main():
         assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 268, 608)
         assert feet == 608 and get('grounded') and get('face') == 5
     else:
-        check_collision(expand_collision(files['L1COL']), world_x, word('feet'),
+        district = files['REEDS'][0xc000:0xc700] if world_x >= 4096 else files['L1COL']
+        check_collision(expand_collision(district), world_x, word('feet'),
                         get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
     assert get('pan') in (0, 1, 255)
     expected_state = {**dict.fromkeys(TITLES, 0), 'finish': 2, 'score-finish': 2, 'loss': 3,
@@ -1548,7 +1603,11 @@ def main():
         assert phase in (0, 1, 2, 3, 255), (slot, phase)
         src = starts[0 if phase == 255 else phase]+pos
         dest = 0x55a00+pos
-        assert ram[dest:dest+length] == files['LOOT'][src:src+length], (slot, phase)
+        actual = ram[dest:dest+length]
+        if phase == 255 and slot < 10 and actual != files['LOOT'][src:src+length]:
+            assert any(actual == files['CRADLE'][i+pos:i+pos+length] for i in range(128,0xc000,1536)), slot
+        else:
+            assert actual == files['LOOT'][src:src+length], (slot, phase)
     assert ram[0x57e00:0x58000] == files['LOOT'][144*64:PICKUP_BYTES]
     assert ram[0x5fd00:0x60000] == files['LOOT'][PICKUP_BYTES:164*64]
     check_pickups(ram, labels, args.mode)

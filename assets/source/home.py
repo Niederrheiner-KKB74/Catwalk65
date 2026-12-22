@@ -1,10 +1,10 @@
 """Ami's living room in the native 320 x 192 playfield.
 
-Ami is drawn separately by the RRB actor. Her chair has a seat at (80,128)
-and the glowing passage is centred at (248,146). Only the ten by nine cells
-at (208,104) change between shots.
+Ami is drawn separately by the RRB actor. Toffi and the glowing flap are
+part of the tiled playfield, so his reaction follows Ami's approach.
 """
 from PIL import Image
+import toffi
 from facades import Painter
 from flap import portraits
 
@@ -341,9 +341,106 @@ def passage(d, phase):
         star(d, x+((phase+j) % 3)*2, y-2*phase, radius, 45, 42)
 
 
+# Retain the guide's mask, leaf-green eyes and cream ruff. The sleepy
+# lids replace the three rows containing the two bright irises.
+ASLEEP = toffi.FACE[:8] + (
+    'TMBDDDDDDBDDDDDDBMT',
+    '.MBKDDDKDBDKDDDKBM.',
+    'MBBMKKKMBBBMKKKMBBM',
+) + toffi.FACE[11:]
+WAKING = toffi.FACE[:8] + (
+    'TMBDDDDDDBDDDDDDBMT',
+    '.MBKgKKGDBDKgKKGBM.',
+) + toffi.FACE[10:]
+
+# His spine stays level while he raises his head above the velvet.
+FLANK = (
+    '......MTTCTTTTMTTT......',
+    '....MTTTCCTTTMTTTTTT....',
+    '...MTTTTMTTMTTTTMTTTTT..',
+    '..MTTTMMTTTTTTMTTTTCCTT.',
+    '.MTMMTTTMTTTMTTTCCCTCCT.',
+    '.MMTMTTMTTTTTMTCCTCCCWWT',
+    'MTTMMTMTTTMTTTTCCTCCWWCT',
+    'TMMMTMMTMTTMTTCCTCCWWWCC',
+    'MMTMMMMMTMMTTTCTCCWWWWCT',
+    'MMMBMMMBBMMMTTTCTCWWWCT.',
+    'BMBBMBMBMMBMMTMTTCWCTT..',
+    '.BBMDBBBMBMMTMMTCCCTT...',
+    '..DDBBDBBMBMMMMTTTCT....',
+    '.....DDDBBBMMMTTT.......',
+)
+PLUME = (
+    '......TTM',
+    '....MTMMB',
+    '...MTMMBB',
+    '..MTMBMBD',
+    '..TMMBBBD',
+    '.MTMBMBD.',
+    '.TMMBBBD.',
+    '.MMBMBD..',
+    'TMMBBBD..',
+    'TMBMBD...',
+    'MMBBBD...',
+    'MBBMBD...',
+    'MMBBBD...',
+    'BMBBBD...',
+    'BBMBBBDM.',
+    '.BMMBBBD.',
+    '.DBMMBBD.',
+    '..DBBBD..',
+    '....DD...',
+)
+
+
+def toffi_pose(d, phase):
+    """Toffi hangs his tail over the backrest until the two share the seat."""
+    fur = {}
+
+    def stamp(x, y, rows):
+        for j, row in enumerate(rows):
+            for i, ink in enumerate(row):
+                if ink != '.':
+                    fur[x+i, y+j] = toffi.INK[ink]
+
+    if phase == 5:
+        # Draw him behind Ami. His tucked tail curves round the outside
+        # of the cushion and their paws meet just under the two noses.
+        stamp(86, 111, FLANK)
+        stamp(83, 122, ('...MBTTMTMTTM...', '..MTCCCTMTCCCT..',
+                        '..CWWWWTCWWWCT..', '...TCCCTMTCTT...'))
+        stamp(94, 117, ('...........TMBB.', '..........MTMBD.',
+                        '.........MTMMBD.', '.......MTMMMBB..',
+                        '....MTTTMMBBBD..', '..TTMMMBBBDBD...',
+                        '.TMMBMBBDDDD....', 'MMBBBBBDD.......',
+                        'BBDDDD..........'))
+        stamp(82, 106, ASLEEP)
+    else:
+        stamp(60, 46, FLANK)
+        stamp(54, 51, PLUME)
+        stamp(80, 46, toffi.SIT[:11])
+        stamp(77, 56, ('...BMMMTTMTTMMMBBBMMMM...', '..MTCCCTTTTMMMMBMTCCCTT..',
+                       '..CWWWWCCTTMMBBBBTWWWWC..', '..CWCCWTTTTTMMBBMTWWCWC..',
+                       '...TCCCTT......BMTTCCCT..', '................BMTTTT...'))
+        if phase in (4, 7):
+            stamp(83, 35, toffi.LOOK)
+        elif phase == 6:
+            stamp(81, 39, WAKING)
+        else:
+            stamp(80, 43, ASLEEP)
+
+    # Same one-pixel silhouette as the moving guide.
+    for x, y in fur:
+        for pos in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)):
+            if pos not in fur:
+                d.point(pos, toffi.INK['K'])
+    for pos, ink in fur.items():
+        d.point(pos, ink)
+
+
 def scene(phase):
-    """Render the inactive flap, three pulses, a flash or the return."""
-    if phase not in range(6):
+    """Render the flap, flash, return and two waking poses."""
+    if phase not in range(8):
         raise ValueError(phase)
     world = Image.new('L', (320, 192), 13)
     d = Painter(world)
@@ -353,5 +450,6 @@ def scene(phase):
     chair(d)
     side_table(d)
     door(d)
-    passage(d, phase)
+    toffi_pose(d, phase)
+    passage(d, {6: 2, 7: 3}.get(phase, phase))
     return world

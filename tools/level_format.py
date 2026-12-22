@@ -11,7 +11,8 @@ import lzpack
 SHARED_ART = {'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bin'}
 CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', *SHARED_ART, 'L1BACK')
 JOURNEY = ('FORESTA', 'FORESTB', 'YARDA', 'YARDB', 'GARDENA', 'GARDENB', 'HOME', 'WOOD', 'COURT', 'GROVE', 'DENS', 'EXTRAS',
-           'TRICKS', 'SWINGA', 'SWINGB', 'SWINGC', 'SWINGD')
+           'TRICKS', 'SWINGA', 'SWINGB', 'SWINGC', 'SWINGD',
+           'POND', 'REEDS', 'RAIL', 'CRADLE')
 CORE_MEMBERS += JOURNEY
 LEVEL_IDS = (1,)
 LEVEL_SOURCES = {
@@ -52,19 +53,12 @@ def join_street(gen):
     for i in range(4):
         (gen/f'map{i}.bin').write_bytes(data[i*BAND_BYTES:(i+1)*BAND_BYTES])
 
-    # The eastern works barriers are the only collision differences.
-    # Check every metatile against the overlay in collision.asm.
-    west, east = [(d/'collision.bin').read_bytes() for d in folders]
-    def cell(m, row, x):
-        return m[m[-384+row*8+x//32]*32 + x%32]
-
-    for row in range(48):
-        for x in range(256):
-            mask = 0xff if row < 46 else 0x0f
-            extra = mask if 37 <= row <= 46 and x%128 in (114,115) else 0
-            expected = (cell(west, row, x) & ~extra) | (extra & 0xaa)
-            if cell(east, row, x) != expected:
-                raise ValueError(f'Unsupported east collision change at metatile {x},{row}')
+    # The cold loader retains the eastern collision strips in REEDS.
+    # Check them independently. A probe at either side of the basket may
+    # select the other district, even when the camera is stationary.
+    east = (folders[1]/'collision.bin').read_bytes()
+    if len(east) != COLLISION_BYTES or max(east[-384:]) >= 44:
+        raise ValueError('Invalid eastern collision directory')
     layout = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
     districts = [layout.unpack((d/'records.bin').read_bytes()) for d in folders]
     # Keep type-major pickup order in the chains, flags and masked glyphs.
@@ -116,7 +110,7 @@ def _prefix(level_id):
                        ROOMS, 32, 46, 1)
 
 
-def validate_records(records, collision=None):
+def validate_records(records, collision=None, east=None):
     """Check all coordinates and every index before writing the disk."""
     if len(records) != RECORDS.size:
         raise ValueError('Invalid gameplay record length')
@@ -128,8 +122,9 @@ def validate_records(records, collision=None):
     def supported(x, y):
         if collision is None:
             return True
-        strip = collision[-384 + (y//16)*8 + (x//512)%8]
-        cell = collision[32*strip + (x//16)%32]
+        district = east if x >= 4096 and east is not None else collision
+        strip = district[-384 + (y//16)*8 + (x//512)%8]
+        cell = district[32*strip + (x//16)%32]
         shift = 4*((y//8) % 2) + 2*((x//8) % 2)
         return ((cell >> shift) & 3) in (1, 2)
 
@@ -190,7 +185,8 @@ class Library:
         for level in LEVEL_IDS:
             folder = gen if level == 1 else gen/f'level{level}'
             records = (folder/'street_records.bin').read_bytes()
-            validate_records(records, (folder/'collision.bin').read_bytes())
+            self.east = (gen/'level2'/'collision.bin').read_bytes()
+            validate_records(records, (folder/'collision.bin').read_bytes(), self.east)
             for profile in patrols(records):
                 profiles.setdefault(profile, len(profiles))
         self.profiles = tuple(profiles)
@@ -287,7 +283,7 @@ def decode_level(level_id, payload, library):
     if cursor != len(payload):
         raise ValueError('Trailing bytes after final CWLV member')
     _validate_members({**library.art, **raw})
-    validate_records(records, raw['L1COL'])
+    validate_records(records, raw['L1COL'], library.east)
     return records, raw, packed
 
 

@@ -4,6 +4,8 @@ import struct
 import breakables
 import predators
 import swing
+import floats
+from PIL import Image
 import fliers
 import forest
 import hideouts
@@ -262,27 +264,68 @@ def prologue():
         elif 62 <= t < 114:
             x, y = min(236,120+(t-62)*3), 168
             pose = 10 if t < 64 else 1+(x//4 % 8) if t < 100 else 0
+            # Ami stops at the flap on sample 101. Toffi first lifts
+            # his head two samples later, then watches her disappear.
+            if t >= 103:
+                light = 6 if t < 108 else 7
             if t >= 107:
                 pose = 132
-                light = 3
         elif t >= 114:
             x, y, pose = 236, 164, 132 if t < 117 else 255
-            light = 4 if t < 123 else 3
+            light = 4 if t < 123 else 7
         positions.append((x,y+64,pose,light))
     return b''.join(map(bytes,zip(*positions)))
+
+
+TRACKS = ((1,272,392,736), (1,1680,1824,736), (2,400,496,696), (3,520,648,544))
+CARRIERS = ('pond', 'reeds', 'rail', 'cradle')
+
+
+def pack_tracks(gen, n, image, pages):
+    for k,(world,left,right,y) in enumerate(TRACKS):
+        if world != n:
+            continue
+        bank, motion = bytearray(),bytearray()
+        poses = floats.pack(image,n,left,right,y)
+        assert len(poses) == 32
+        for cx,top,cells in poses:
+            assert 0 < len(cells) <= 20 and top == y
+            assert all(left-32<=x<right+32 and 504<=v<=744 for x,v,_ in cells)
+            # Same list format as the swing. Only the moving pixels and
+            # their backing tiles change. The two sides of the street use
+            # the same local X low byte across the checkpoint.
+            header = bytes(x&255 for x,v,_ in cells).ljust(64,bytes([0]))
+            header += bytes(v&255 for x,v,_ in cells).ljust(64,bytes([255]))
+            bank.extend((header+b''.join(c for _,_,c in cells)).ljust(1536,bytes([0])))
+            motion.extend([cx&255]*2)
+        assert len(bank)==0xc000
+        # The seat table lives at the same address in all four banks.
+        if k == 0:
+            bank.extend(pages)
+        if k == 1:
+            east = (gen/'level2'/'collision.bin').read_bytes()
+            assert len(east)==0x700
+            bank.extend(east)
+        bank = bank.ljust(0xfc00,bytes([0]))
+        bank.extend(motion+bytes([y&255])*64)
+        (gen/(CARRIERS[k]+'.bin')).write_bytes(bank)
 
 
 def build(gen):
     (gen/'prologue.bin').write_bytes(prologue())
     ids, pages = {},bytearray()
-    for phase in range(6):
+    for phase in range(8):
         words = art_cells(home.scene(phase),ids)
         pages.extend(struct.pack('<960H', *(0x1000+i for i in words)))
-    assert len(ids)<=715
-    blob = hedgehog.pack() + b''.join(ids).ljust(715*64,b'\0') + pages
+    assert len(ids)<=895
+    blob = hedgehog.pack() + b''.join(ids).ljust(895*64,b'\0')
     assert len(blob)==0xffc0
     (gen/'home.bin').write_bytes(blob)
-    print(f'Home: six scenes, {len(ids)} unique cells')
+    print(f'Home: eight scenes, {len(ids)} unique cells')
+    east = Image.frombytes('L',(4096,768),(gen/'level2'/'street.bin').read_bytes())
+    original = east.tobytes()
+    pack_tracks(gen,3,east,pages)
+    assert east.tobytes() == original, 'Paint the fixed rail before compiling the street'
     dens, extras = bytearray(), bytearray(0xcc00)
     tricks = bytearray(predators.pack(1)+predators.pack(4))
     assert len(tricks)==0x6000
@@ -292,6 +335,7 @@ def build(gen):
         (2,'yard','court',yards.draw(TRAILS[2]),yards.RGB_YARD),
         (4,'garden','grove',yards.draw(TRAILS[4],garden=True),yards.RGB_GARDEN),
     )):
+        pack_tracks(gen,n,image,pages)
         props,seat = pack_trail(gen,n,prefix,name,image,colors,tricks)
         room = hideouts.pack(n)
         assert len(room) == 288*64+1920

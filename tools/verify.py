@@ -23,10 +23,10 @@ STREET_WORLD = 3
 files = assets(1)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
-from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
+from street_layout import STREET, EAST_STREET, SECTION, WIDTH, HEIGHT, GROUND
 
 WIDTH *= 2
-STREET = STREET*2
+STREET = STREET + EAST_STREET
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
 BASKET = WIDTH//2+12
 FISH, BISCUITS, COILS = range(20), range(20, 30), range(30, 46)
@@ -177,6 +177,8 @@ class Ram(list):
         # The 4e loader leaves the original street in chip RAM. The first
         # two transfers preserve it for subsequent visits through the title.
         world = self[s['worldId']]
+        ride, f = self[s['rideId']], self[s['swingFrame']]
+        pose = 0x80f0000+f*4096 if ride==4 else 0x8130000+ride*65536+f//2*1536
         base = 0x825c000 + world*65536
         jobs = {
             s['streetTerrain']: (0x6700, 0x828c000, 0x900),
@@ -188,7 +190,11 @@ class Ram(list):
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
             s['webJob']: (0x80e6000+(world-1)*1024, 0x55f00, 1024),
-            s['homeTiles']: (0x80b2000, 0x40000, 715*64),
+            s['homeTiles']: (0x80b2000, 0x40000, 895*64),
+            s['seatJob']: (0x80cf680 if ride == 4 else 0x813fc00+65536*ride,0x8480,128),
+            s['districtJob']: (0x814c000 if self[s['district']] else 0x828c000,0x6700,0x700),
+            s['swingList']: (pose,0x9e00,128),
+            s['swingArt']: (pose+128,0x55a00 if ride==3 else 0x54800,64*(61 if ride==4 else 20)),
         }
         src, dst, size = jobs[j]
         b = self[j:j+17]
@@ -200,13 +206,14 @@ class Ram(list):
             self.attic.update(enumerate(self[src:src+size], dst))
         else:
             self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
-            self.last_rect = None
+            if j not in (s['swingList'],s['swingArt'],s['seatJob'],s['districtJob']):
+                self.last_rect = None
 
     def attic_dma(self, j):
         b = self[j:j+17]
         mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
         if j == s['cellarRows'] and self[s['homeMode']]:
-            mb = 0x80
+            mb = 0x81
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -280,7 +287,7 @@ class Ram(list):
             assert 1 <= row <= 24 and off == FG and n == 80
             if self[s['homeMode']]:
                 light = self[s['homeLight']]
-                assert light < 6 and src == 0x80b2000+715*64+light*1920+(row-1)*80
+                assert light < 8 and src == 0x813c000+light*1920+(row-1)*80
             else:
                 assert src == 0x8340000+(164+288)*64+(row-1)*80
         elif j == s['fontJob']:
@@ -301,7 +308,8 @@ class Ram(list):
         assert self[0xd702] == self[0xd704] == 0
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
-                  s['tablesJob'], s['flightJob'], s['webJob']):
+                  s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['districtJob'],
+                  s['swingList'], s['swingArt']):
             self.world_dma(j)
             return
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
@@ -443,10 +451,10 @@ def check_cache():
     """Only newly exposed cells may trigger DMA during normal scrolling."""
     if get('homeMode'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
-        base = 8192+715*64+get('homeLight')*1920
+        base = 0xc000+get('homeLight')*1920
         for row in range(24):
             off = SCREEN+(row+1)*STRIDE+FG
-            assert bytes(m[off:off+80]) == files['HOME'][base+80*row:base+80*(row+1)]
+            assert bytes(m[off:off+80]) == files['POND'][base+80*row:base+80*(row+1)]
         return
     if get('inCellar'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
@@ -491,8 +499,16 @@ def check_cache():
         length = 128 if slot < 20 else 256
         phase = get('lootPhase', slot)
         if phase == 255:
-            # A world change invalidates every sprite until its first appearance.
+            # The bookshop borrows the ten western fish slots. Until a
+            # fish reappears the last cradle pose may still occupy them.
             assert not get('trailBank')
+            if slot < 10:
+                buf = bytes(m[0x55a00+off:0x55a00+off+128])
+                if any(buf == files['CRADLE'][p+off:p+off+128] for p in range(128,0xc000,1536)):
+                    u,v = coord('fishX',slot),coord('fishY',slot)
+                    if left*8 <= u < left*8+320 and top*8 <= v < top*8+200:
+                        assert get('got',slot), ('stale fish',slot,x,y,u,v)
+                    continue
             phase = 0
         src = LOOT_FRAMES[phase] + off
         dst = 0x55a00 + off
@@ -928,7 +944,7 @@ def home_trip():
     """Compare the actual room display and RRB with the original indexed art."""
     import home
 
-    rooms = [home.scene(k) for k in range(6)]
+    rooms = [home.scene(k) for k in range(8)]
     observed = set()
 
     def compare():
@@ -969,8 +985,8 @@ def home_trip():
     check_hud()
     assert get('homeMode') == 3 and get('state') == 2
     compare()
-    assert observed == set(range(6)), observed
-    print('Home: all six rooms, 249 departure frames, RRB and three trail palettes OK')
+    assert observed == set(range(8)), observed
+    print('Home: all eight room frames, 249 departure frames, RRB and three trail palettes OK')
 
 
 if '--home' in sys.argv:

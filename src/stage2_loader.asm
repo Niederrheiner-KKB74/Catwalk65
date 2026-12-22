@@ -96,6 +96,7 @@ ld_char:
 backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-ACTOR_WORK)
 ld_probe_out: LdJob(ld_buf, $8000000, 1)
 ld_probe_in:  LdJob($8000000, ld_buf, 1)
+ld_write:     LdJob(ld_buf, 0, 256)
 loaderImage:
 .if (loaderImage > COLLISION) { .error "Resident code overlaps collision" }
 .pseudopc ACTOR_WORK {
@@ -389,7 +390,6 @@ ld_check_sum:
 !:  sec
     rts
 
-ld_write:     LdJob(ld_buf, 0, 256)
 ld_copy:      LdJob(0, 0, 1)
 ld_read:      LdJob(0, ld_buf, 256)
 ld_device:    .byte 8
@@ -405,7 +405,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 34 descriptors addressable by one byte.
+// Two parallel tables keep all 38 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -455,6 +455,10 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $8100000, CW_LEN_SWINGB, CW_SUM_SWINGB, CW_PACK_SWINGB)
     LdFile(LD_ATTIC_ONLY, $8110000, CW_LEN_SWINGC, CW_SUM_SWINGC, CW_PACK_SWINGC)
     LdFile(LD_ATTIC_ONLY, $8120000, CW_LEN_SWINGD, CW_SUM_SWINGD, CW_PACK_SWINGD)
+    LdFile(LD_ATTIC_ONLY, $8130000, CW_LEN_POND, CW_SUM_POND, CW_PACK_POND)
+    LdFile(LD_ATTIC_ONLY, $8140000, CW_LEN_REEDS, CW_SUM_REEDS, CW_PACK_REEDS)
+    LdFile(LD_ATTIC_ONLY, $8150000, CW_LEN_RAIL, CW_SUM_RAIL, CW_PACK_RAIL)
+    LdFile(LD_ATTIC_ONLY, $8160000, CW_LEN_CRADLE, CW_SUM_CRADLE, CW_PACK_CRADLE)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
@@ -473,7 +477,7 @@ ld_targets:
 }
 .if (*-ld_targets != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.if (ld_level_table-ld_table != 26*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 30*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -488,7 +492,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4E3 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4E4 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

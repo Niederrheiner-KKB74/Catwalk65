@@ -728,6 +728,7 @@ readMsg:
  jmp !trail+
 !city:
  jsr drawScene
+ jsr drawSwing
  jsr drawGuide
 !trail:
  jsr drawStreetActions

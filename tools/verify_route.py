@@ -11,6 +11,7 @@ HALF, SECOND = 1079, 1113  # Two kicks before the basket, four after it.
 
 def route_keys(t, level=1):
     """Continuous simulation ticks, including both different roof heights."""
+    works = level == 2 and t >= HALF
     if t >= HALF:
         t -= HALF
     elif t >= 434:
@@ -20,6 +21,8 @@ def route_keys(t, level=1):
     if t >= 510:
         t -= 6
     jumps = (22, 68, 106, 253, 278, 313, 390, 400, 417, 434, 451, 614, 661, 710, 748)
+    if works:
+        jumps += (124,)
     jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
@@ -34,6 +37,7 @@ class JourneyRam(list):
                       0x829: files['GROVE'], 0x80b: files['HOME'],
                       0x80c: files['DENS'], 0x80d: files['EXTRAS'], 0x80e: files['TRICKS']}
         self.banks.update({0x80f+i: files['SWING'+c] for i,c in enumerate('ABCD')})
+        self.banks.update({0x813+i: files[k] for i,k in enumerate(('POND','REEDS','RAIL','CRADLE'))})
         self.banks[0x828] = bytearray(65536)
 
     def __setitem__(self, key, value):
@@ -55,7 +59,7 @@ class JourneyRam(list):
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'cellarRows', 'motionJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
-                                           'tablesJob', 'webJob', 'fruitJob', 'swingList', 'swingArt')]
+                                           'tablesJob', 'webJob', 'fruitJob', 'seatJob', 'districtJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)
@@ -116,6 +120,30 @@ class Street:
             self.call('sampleInput')
             self.call('tick')
 
+    def districts(self):
+        # Distinguish probe X from Ami's position. A straddling player can
+        # touch both maps in one tick, including after a turn at the basket.
+        self.cpu.a = 3
+        self.call('startWorld')
+        original = bytes(self.ram[0x6e00:0x7000])
+        for x,y in ((4095,744),(4096,744),(4768,488),(672,488),
+                    (6432,528),(4095,744),(4096,744),(0,744)):
+            self.put('probeX',x)
+            self.put('probeY',y)
+            self.cpu.x = 37
+            hit = self.call('material')
+            eastern = x >= 4096
+            assert self.cpu.x == 37 and self.get('district') == (16 if eastern else 0)
+            m = self.files['REEDS'][0xc000:0xc700] if eastern else self.terrain
+            assert bytes(self.ram[0x6700:0x6e00]) == m
+            assert bytes(self.ram[0x6e00:0x7000]) == original
+            row = m[-384 + (y//16)*8 + (x//512)%8]
+            cell = m[row*32+(x//16)%32]
+            assert hit == (cell >> ((y//8%2)*4+(x//8%2)*2) & 3)
+            if y == 488:
+                assert hit == int(eastern)
+        print('Street collision in both directions, bookshop ledge and header intact')
+
     def journey(self, level):
         get, word = self.get, self.word
         centres = []
@@ -158,7 +186,7 @@ class Street:
                 break
         assert t == 4359 and get('lives') == 3 and kicks == 12
         assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
-        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
+        assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == (self.files['REEDS'][0xc000:0xc700] if get('district') else self.terrain)
         assert get('hp') == 9
         high = sum(y < 72 for y in centres)
         print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')
@@ -166,12 +194,12 @@ class Street:
         # This route takes all four awnings above the rack crows.
         # Only the two dogs on the pavement award 50-point stuns.
         assert (word('timeLeft'), get('subSecond')) == (282, 39)
-        assert word('points') == 3160 and sum(bool(get('spent', i)) for i in range(16)) == 14
+        assert word('points') == 3280 and sum(bool(get('spent', i)) for i in range(16)) == 14
         self.set('keys', route_keys(t % (HALF+SECOND), 2))
         self.call('palFrame')
         assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
         assert word('worldX') == 0 and word('feet') == 744 and word('timeLeft') == 390
-        assert word('points') == 3160 and get('hp') == 9 and get('lives') == 3
+        assert word('points') == 3280 and get('hp') == 9 and get('lives') == 3
         print(f'World 3: gardens in {t+1} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
@@ -304,6 +332,7 @@ class Street:
 
 if __name__ == '__main__':
     game = Street(1, campaign=True)
+    game.districts()
     game.journey(1)
     game.call('returnTitle')
     game.set('selectWorld', 3)

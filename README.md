@@ -1,5 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e4 PAL hardware test](releases/stage4e4)** | [CW65-4E4.D81](releases/stage4e4/CW65-4E4.D81) | [Toffi and the new crossings](docs/stage4e4.md)
+
+Watch Toffi as Ami reaches the flap. Ride two lily pads, a courtyard
+platform and a bookshop cradle. Follow the market clock, the taller
+scaffold and the green arcade through the eastern shopping street.
+
 **[Stage 4e3 stable](releases/stage4e3)** | [CW65-4E3.D81](releases/stage4e3/CW65-4E3.D81) | [The garden swing](docs/stage4e3.md)
 
 Ride the swing across the garden pool. Cut the web in the forest and

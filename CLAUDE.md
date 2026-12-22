@@ -1,3 +1,14 @@
+# Stage 4e4 hardware test
+
+Stage 4e3 is confirmed on a physical MEGA65. See docs/stage4e4.md and
+docs/memory_map.md. Keep the two disks in releases/stage4e4 identical.
+Test verify_floats.py, verify_swing.py, verify_route.py, verify_pickups.py,
+verify_trails.py, verify_storage.py and verify.py --quick --home from
+build/. Check Xemu --watch, --lily, --yard-rail, --cradle, --market and
+--home. The street uses two independent collision banks. Changes to the
+eastern platforms require rebuilding both CORE and LEVEL1. The loader
+has only seven bytes left before the WZ ring.
+
 # Stage 4e3 stable
 
 See docs/stage4e3.md and docs/memory_map.md. Stage 4e3 is confirmed on a physical MEGA65.
