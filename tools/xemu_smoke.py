@@ -1,5 +1,6 @@
 """Windows Xemu Stage 4e smoke test. Run in build/ after tools/build.py.
 
+--roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
 --seam stops at the street basket. --finish continues into the gardens.
@@ -207,7 +208,8 @@ def nap_keys(t, mode):
     return 2
 
 
-STREET_STOPS = {'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
+STREET_STOPS = {'roof-dodge': 505, 'roof-safe': 568, 'scan': 399, 'eis-return': 1104,
+                'door': 711, 'works': 170, 'books': 270, 'pigeons': 219, 'flowers': 598, 'bakery': 70,
                 'cellar': 632, 'cellar-back': 980, 'line': 932, 'eis': 1057,
                 'carton': 388, 'spring': 626, 'van': 918, 'mousehole': 1122,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
@@ -229,7 +231,13 @@ def street_keys(t, mode):
         return 9 if t < 854 else 8 if t < 877 else 0
     if mode == 'mousehole':
         return route_keys(t) if t < 950 else 0
-    if mode == 'eis':
+    if mode in ('roof-dodge', 'roof-safe'):
+        if t < 466:
+            return route_keys(t)
+        if t < 482:
+            return 8
+        return 2 if t < 557 else 0
+    if mode in ('eis', 'eis-return'):
         # Follow the laundry line, hop onto the high window, then
         # deliberately drop through to meet the bird on the lower sill.
         if t < 912:
@@ -309,6 +317,8 @@ def street_keys(t, mode):
         return route_keys(t) if t < HALF+489 else 0
     if mode == 'shop':
         return route_keys(t) if t < 88 else 0
+    if mode == 'scan':
+        return 2 if t >= 340 else street_keys(t, 'look')
     if mode == 'look' and t >= 340:
         return 2 if t < 395 else 0
     if mode in ('sill', 'reward', 'biscuit', 'look'):
@@ -664,7 +674,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E'
+    banner = b'CATWALK65 4E1'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -861,7 +871,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
     shown = check_ami_pixels(image, colors, frames, ami, blinking, files)
-    if mode in ('duck', 'sneak', 'duck-crow', 'eis', 'empty-spot'):
+    if mode in ('duck', 'sneak', 'duck-crow', 'eis', 'eis-return', 'roof-dodge', 'scan', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
         assert FIRST_NAP <= shown < POSES and FIRST_NAP <= ami[2] < POSES, ('Nap poses', shown, ami[2])
@@ -1513,7 +1523,7 @@ def main():
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
     digital = get('keys') & 31
-    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'eis', 'nap', 'empty-spot'))
+    assert bool(get('ducked')) == (args.mode in ('duck', 'sneak', 'duck-crow', 'eis', 'eis-return', 'roof-dodge', 'scan', 'nap', 'empty-spot'))
     if args.mode == 'nap':
         assert digital == 2 and get('napTicks') >= 32
     else:
@@ -1609,8 +1619,8 @@ def main():
         # The fifth PAL frame samples the physical stick but skips
         # the tick that would press Ami into the west face.
         assert bool(get('grounded')) == (args.mode not in ('grip', 'catch'))
-        if args.mode == 'eis':
-            assert digital == 2 and not get('looking')
+        if args.mode in ('eis', 'eis-return', 'roof-dodge', 'scan'):
+            assert digital == 2 and bool(get('looking')) == (args.mode == 'scan')
         else:
             assert not get('last') & 31
             assert digital in ((0, 4) if args.mode == 'grip' else (0,))
@@ -1634,6 +1644,16 @@ def main():
         elif args.mode in ('launch', 'drop'):
             assert 110 <= world_x <= 134 and not get('climbing') and not get('attack')
             assert feet == (448 if args.mode == 'launch' else 496)
+        elif args.mode == 'scan':
+            assert feet == 448 and feet-top == 64 and get('lookDelay') == 20
+        elif args.mode in ('roof-dodge', 'roof-safe'):
+            phase = ram[labels['foePhase']+3]
+            assert 856 <= world_x <= 876 and feet == 472 and get('hp') == 9
+            if args.mode == 'roof-dodge':
+                assert 28 <= phase <= 41 and feet-top == 116
+            else:
+                assert 84 <= phase <= 106 and not get('looking') and 80 <= feet-top <= 116
+            print('Roof crow phase', phase, 'paws', feet-top, 'ducked', get('ducked'))
         elif args.mode == 'roof':
             assert world_x == 1000 and feet == 472 and feet-top == 116
         elif args.mode == 'hatch':
@@ -1666,6 +1686,11 @@ def main():
             assert feet == 696 and 1600 <= world_x+12 < 1696
         elif args.mode == 'mousehole':
             assert 0x80 <= ram[labels['ratHi']+7] < 0xff and feet == GROUND
+        elif args.mode == 'eis-return':
+            phase = ram[labels['foePhase']+5]
+            assert feet == 584 and top == 424 and get('hp') == 9
+            assert 43 <= phase < 84, phase
+            print('EIS return flight phase', phase)
         elif args.mode == 'eis':
             phase = ram[labels['foePhase']+5]
             assert 1416 <= world_x <= 1456 and feet == 584 and top == 424

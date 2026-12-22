@@ -4,7 +4,7 @@ vineLock: .byte 0
 dropRequest: .byte 0
 
 // A fresh fire 1 with DOWN alone is reserved for a vertical drop.
-// Keep a request through a camera return and through a skipped PAL tick.
+// Remember the input even on a skipped PAL tick.
 readDrop:
  lda edge
  and #16

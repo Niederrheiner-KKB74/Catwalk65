@@ -5,6 +5,8 @@
 .const RUN_RIGHT = 144-12
 .const RUN_LEFT = 176-12
 .const PAW_LINE = 116
+.const LOOK_LINE = 64
+.const LOOK_HOLD = 20
 .const EAR_LINE = PAW_LINE-6
 
 follow:
@@ -98,10 +100,10 @@ panSpeed:
 // The playfield spans raster rows 8..199. Put the centre of Ami's
 // 24px body at 104. Keep a little slack on either side while airborne.
 followY:
- lda looking
- beq !+
- rts
-!:
+ // The camera is a consumer of this tick's completed simulation.
+ // A dodge or look down must never suspend input or enemy movement.
+ jsr lookDown
+ sta distance
  ldx #2
  lda feet
  sec
@@ -114,6 +116,10 @@ followY:
 !:
  beq !+
  jmp !below+
+!:
+ lda distance
+ beq !+
+ jmp !aim+
 !:
  lda trailBank
  beq !+
@@ -212,6 +218,14 @@ followY:
  beq !air+
  lda #PAW_LINE
 !aim:
+ // A low landing may already require more foreground than a manual
+ // look down. Never move the view upwards just for a survey.
+ ldy looking
+ beq !normalAim+
+ cmp #LOOK_LINE
+ bcc !normalAim+
+ lda #LOOK_LINE
+!normalAim:
  sta distance
  lda relative
  sec
@@ -343,83 +357,73 @@ windowDive:
  clc
  rts
 
-// Hold DOWN alone on a high platform to scan all the way to the
-// pavement. Freeze actors, not the clock. Return before accepting any
-// movement, so a change of direction cannot walk Ami off a hidden edge.
+// Only choose a framing target. A zero result keeps the normal ledge
+// rules. Looking down caps the target at LOOK_LINE after half a second.
+// The 8-pixel HUD and a full standing pose then leave 32px above Ami.
 looking: .byte 0
-.const LOOK_HOLD = 20  // Half a second at 40 simulation ticks per second.
 lookDelay: .byte 0
-lookOrigin: .word 0
 lookDown:
- lda dropRequest
- beq !check+
- lda looking
- bne !back+
- jmp !cancel+
-!check:
- lda looking
- bne !pan+
+ lda #0
+ sta looking
  lda keys
  cmp #2
  bne !cancel+
  lda grounded
+ beq !cancel+
+ lda ducked
  beq !cancel+
  lda feet
  cmp #<640
  lda feet+1
  sbc #>640
  bcs !cancel+
- // A held dodge must not freeze the approaching bird in survey mode.
- jsr windowDive
- bcs !cancel+
+ lda trailBank
+ bne !delay+
+ // The second actor in each section can guard a roof or window.
+ // Include the return and short rest so the view does not oscillate
+ // between successive dives. Stunned crows pose no threat.
+ lda room
+ asl
+ ora #1
+ tax
+ lda foeKind,x
+ cmp #CROW
+ bne !delay+
+ lda foePhase,x
+ beq !delay+
+ cmp #STUN
+ bcs !delay+
+ jsr crowFloor
+ lda feet+1
+ cmp delta
+ bne !delay+
+ lda feet
+ cmp gap
+ bne !delay+
+ lda #0
+ sta lookDelay
+ lda homeY,x
+ cmp #<448
+ beq !window+
+ lda #PAW_LINE
+ rts
+!window:
+ lda #160
+ rts
+!delay:
+ lda lookDelay
+ cmp #LOOK_HOLD
+ bcs !scan+
  inc lookDelay
  lda lookDelay
  cmp #LOOK_HOLD
- bcc !free+
- lda cameraY
- sta lookOrigin
- lda cameraY+1
- sta lookOrigin+1
+ bcc !normal+
+!scan:
  inc looking
-!pan:
- lda keys
- cmp #2
- bne !back+
- lda looking
- cmp #1
- bne !back+
- ldx #2
- lda #8
- jsr advanceAxis
- sec
- rts
-!back:
- lda #2
- sta looking
- lda cameraY
- sec
- sbc lookOrigin
- tay
- lda cameraY+1
- sbc lookOrigin+1
- bne !fast+
- cpy #24
- bcs !fast+
+!normal:
  lda #0
- sta looking
- sta lookDelay
- tya
- jmp !move+
-!fast:
- lda #24
-!move:
- ldx #2
- jsr retreatAxis
- sec
  rts
 !cancel:
  lda #0
  sta lookDelay
-!free:
- clc
  rts

@@ -1,3 +1,10 @@
+# Stage 4e1 memory map
+
+[Stage 4e1](stage4e1.md) moves the end of resident code to $6391.
+The cold loader now occupies $6392–$6C87 in the PRG. This leaves 878
+resident bytes below $6700. The boot, Attic and gameplay buffers are
+unchanged from Stage 4e.
+
 # Stage 4e memory map
 
 [Four worlds and the room](stage4e.md) · [Hardware baseline](stage4d15.md)

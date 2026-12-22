@@ -64,13 +64,13 @@ def check(level):
             if steps < 20:
                 assert not get('looking') and word('cameraY') == normal
             else:
-                assert get('looking') and word('cameraY') == normal+8
+                assert get('looking') and word('cameraY') == normal+6
         assert steps == 20
         tick(0, 3)
         assert not get('looking') and word('cameraY') == normal
 
     # Each support must stop even a held chord. One more edge for the
-    # next row, including a Y page crossing and a scan of the pavement.
+    # next row, including a Y page crossing and a long look down.
     start(112, 448)
     drop(112, 448, 496, 68)
     drop(112, 496, 640)
@@ -119,9 +119,13 @@ def check(level):
     tick(0, 12)
     assert word('feet') == 496 and get('grounded')
     start(112, 448)
-    tick(DOWN, 52)
+    tick(DOWN, 320)
+    assert get('looking') and get('lookDelay') == 20
+    assert word('feet')-word('cameraY') == 64 and get('ducked')
     tick(DOWN | PAW)
-    assert get('dropRequest')
+    assert not get('dropRequest') and not get('looking')
+    assert word('feet') == 449 and not get('attack') and not get('grounded')
+    g.set('dropRequest', 1)
     g.call('spawn')
     assert not get('dropRequest') and not get('looking') and not get('vineLock')
 

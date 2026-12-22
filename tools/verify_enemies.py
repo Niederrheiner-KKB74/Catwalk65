@@ -133,7 +133,8 @@ def verify(level, dogs, rat_x):
                 assert get('hp') == (9 if dodge else 8)
                 if dodge:
                     tick(DOWN, 21)
-                    assert get('looking') and word('cameraY') > surface-116
+                    assert get('foePhase', i) == 63 and get('ducked')
+                    assert not get('looking') and word('cameraY') == surface-160
             # Even after stopping at the right end, walking off the
             # sill must reveal the whole awning before Ami drops.
             setup(x, surface)

@@ -1,5 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e1 PAL test](releases/stage4e1)** | [CW65-4E1.D81](releases/stage4e1/CW65-4E1.D81) | [Camera and crow tests](docs/stage4e1.md)
+
+Hold down to duck under a crow. The bird keeps moving and Ami stays
+visible. On other high ledges, holding down for half a second reveals
+the landing below. Press 3 at the armchair to try the street directly.
+
 **[Stage 4e stable](releases/stage4e)** | [CW65-4E.D81](releases/stage4e/CW65-4E.D81) | [The four worlds](docs/stage4e.md) | [Intro animation](docs/img/stage4e-prologue.gif)
 
 Ami wakes to a sparkling cat flap. Follow her through the forest,

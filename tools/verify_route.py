@@ -287,11 +287,13 @@ class Street:
         # One uninterrupted survey from a roof. The clock keeps running.
         self.place(2852, 336)
         tick(DOWN, 100)
-        assert word('cameraY') == 568 and get('looking') and word('timeLeft') < 390
-        tick(RIGHT, 8)
-        assert word('worldX') == 2852 and get('looking')
+        assert word('cameraY') == 336-64 and get('looking') and word('timeLeft') < 390
+        assert get('ducked') and word('worldX') == 2852
+        # Movement resumes on the first input, including during the return pan.
+        tick(RIGHT)
+        assert word('worldX') == 2854 and not get('looking')
         tick(0, 24)
-        assert word('worldX') == 2852 and word('feet') == 336 and not get('looking')
+        assert word('worldX') == 2854 and word('feet') == 336 and not get('looking')
         assert word('feet')-word('cameraY') == 80
         print('Street gates, warning, hit protection, facing, both first-window biscuits, retries, escape and survey OK')
 

@@ -17,10 +17,9 @@ def require(ok, message):
 def verify_release(stage, target):
     base = f'releases/{stage}/'
     names = {'CATWALK.PRG', 'CATWALK65.D81'}
-    # Stage 4e was tested on the additional, explicitly labelled image.
-    # Require and verify both disk images in that release.
-    if stage == 'stage4e':
-        names.add('CW65-4E.D81')
+    # These releases include a short, stage-specific download name.
+    if stage in ('stage4e', 'stage4e1'):
+        names.add('CW65-' + stage.removeprefix('stage').upper() + '.D81')
     lines = git('show', f'{target}:{base}SHA256SUMS').decode('ascii').splitlines()
     digests = {}
     for line in lines:

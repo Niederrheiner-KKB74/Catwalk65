@@ -502,13 +502,9 @@ play:
  lda inCellar
  bne !step+
  lda trailBank
- bne !look+
+ bne !step+
  jsr stepProps
  jsr stepGuide
-!look:
- jsr lookDown
- bcc !step+
- rts
 !step:
  lda worldX
  sta prevX

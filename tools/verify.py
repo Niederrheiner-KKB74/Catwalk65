@@ -1875,6 +1875,41 @@ if '--guide' in sys.argv:
     sys.exit(0)
 
 
+def dodge_trip():
+    """Render a full PAL roof dodge, including the stand-up after landing."""
+    game_start()
+    slot = 3
+    x, floor = coord('ratStart', slot)-30, 472
+    setup(x, x-132, floor-116)
+    set_word('feet', floor)
+    call('render')
+    cpu.pc = s['loop']
+    frames = []
+    for f in range(130):
+        # Wait ten simulation ticks, hold through the return, then stand.
+        down = 12 <= f < 115
+        frame(253 if down else 255, 255)
+        left, top, paws, dx = displayed()
+        bird_y = coord('ratY', slot)-top
+        assert get('hp') == 9 and value16('worldX') == x
+        assert paws-top == 116 and not get('looking')
+        assert 24 <= bird_y <= 200 and 0 <= rat_x(slot)-left <= 296
+        assert bool(get('ducked')) == down
+        if not f % 2:
+            im = snap(False)
+            im.putpalette(rgb)
+            frames.append(im.resize((640,400), Image.Resampling.NEAREST))
+    assert get('foePhase', slot) == 104 and not get('ducked')
+    frames[0].save('stage4e1-dodge.gif', save_all=True, append_images=frames[1:],
+                   duration=40, loop=0)
+    print('Roof dive, full turn and safe stand-up in 130 PAL frames OK')
+
+
+if '--dodge' in sys.argv:
+    dodge_trip()
+    sys.exit(0)
+
+
 def perch_trip():
     """Check the actual FCM pixels before and after each flight."""
     game_start()
