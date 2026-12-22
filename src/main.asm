@@ -51,7 +51,16 @@
 .const ROW_BYTES = CW_COLS*2
 .const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
-.const CAMERA_MAX = CW_COLS*8-320
+// CWLV keeps the original fixed row stride and patrol directories.
+// Play stops at the third block. The fourth is outside the viewport.
+.const CITY_WIDTH = 6144
+.const TRAIL_WIDTH = 3072
+.const TRAIL_START_ROW = 32
+.const TRAIL_ROOMS = TRAIL_WIDTH/512
+.const TRAIL_PATROLS = 2*TRAIL_ROOMS
+.const TRAIL_REST = TRAIL_WIDTH/2-12
+.const CAMERA_MAX = CITY_WIDTH-320
+.if ((CW_ROWS-TRAIL_START_ROW)*TRAIL_WIDTH/4 != $c000 || (TRAIL_WIDTH/4 & $ff) != 0 || (CITY_WIDTH & 1023) != 0) { .error "Invalid playable size" }
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 16 || CW_COLS != 1024 || CW_ROWS != 96 || CW_LEN_MAP != 24*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }

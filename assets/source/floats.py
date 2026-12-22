@@ -53,8 +53,8 @@ def _lily(d, x, y, i):
             tip = u+dx*sign
             d.polygon(((u,y+1),(tip,y-h),(tip,y-3),(u+3*sign,y+1)),shade)
             d.line((u,y,tip,y-h),41)
-    b(u-1, y-9, 3, 5, 37)
-    b(u, y-10, 1, 5, 42)
+    b(u-1, y-7, 3, 4, 37)
+    b(u, y-8, 1, 4, 42)
     b(u-2, y-4, 5, 3, 23)
     b(u-1, y-4, 2, 1, 9)
     b(u-3, y-1, 7, 2, 37)
@@ -135,8 +135,14 @@ def _hoist(d, x, y, street):
         b(u-1, y+2, 1, 1, 9)
 
 
+def centres(left, right, steps):
+    """Sample at bin centres so the turn joins two identical end positions."""
+    for i in range(steps):
+        yield left + round((right-left)*(1-math.cos(math.pi*(i+0.5)/steps))/2)
+
+
 def pack(image, n, left, right, y):
-    """Add the fixed scenery and return 32 sparse poses on the half cycle.
+    """Add the fixed scenery and return 80 PAL poses on the half cycle.
     Positions are world pixels in the input map. The street uses east-local X.
     """
     assert image.mode == 'L' and n in (1,2,3) and left < right
@@ -151,14 +157,13 @@ def pack(image, n, left, right, y):
         _track(Painter(image), start, stop, top, n == 3)
     assert 0 <= top < bottom <= image.height
     poses = []
-    for i in range(32):
-        cx = left + round((right-left)*(1-math.cos(math.pi*i/31))/2)
+    for cx in centres(left, right, 80):
         origin = (cx-24) & ~7
         edge = (cx+31) & ~7
         base = image.crop((origin, top, edge, bottom))
         frame = base.copy()
         if n == 1:
-            _lily(Painter(frame), cx-origin, y-top, i)
+            _lily(Painter(frame), cx-origin, y-top, cx % 16)
         else:
             _hoist(Painter(frame), cx-origin, y-top, n == 3)
         cells = []
@@ -171,3 +176,41 @@ def pack(image, n, left, right, y):
         assert 0 < len(cells) <= 20
         poses.append((cx,y,cells))
     return poses
+
+
+def pack_tracks(gen, n, image, pages, tracks, names):
+    """Share identical cells between poses, preserving the fixed bank tails."""
+    for k,(world,left,right,y) in enumerate(tracks):
+        if world != n:
+            continue
+        poses = pack(image,n,left,right,y)
+        bank = bytearray(80*128)
+        tiles = {}
+        for i,(cx,top,cells) in enumerate(poses):
+            assert 0 < len(cells) <= 20 and top == y
+            assert all(left-32<=x<right+32 and 504<=v<=744 for x,v,_ in cells)
+            # Keep the swing's X/Y stream offsets. The two unused spans
+            # now point to the twenty DMA sources for this PAL frame.
+            off = 128*i
+            for j in range(20):
+                x,v,tile = cells[j] if j < len(cells) else (0,255,bytes(64))
+                if tile not in tiles:
+                    tiles[tile] = len(bank)
+                    bank.extend(tile)
+                address = tiles[tile]
+                bank[off+j] = x & 255
+                bank[off+20+j] = address & 255
+                bank[off+40+j] = address >> 8
+                bank[off+64+j] = v & 255
+        assert len(bank) <= 0xc000, (names[k], len(tiles))
+        bank = bank.ljust(0xc000,b'\0')
+        if k == 0:
+            bank.extend(pages)
+        if k == 1:
+            east = (gen/'level2'/'collision.bin').read_bytes()
+            assert len(east)==0x700
+            bank.extend(east)
+        bank = bank.ljust(0xfc00,b'\0')
+        bank.extend(cx&255 for cx in centres(left,right,64))
+        bank.extend(bytes([y&255])*64)
+        (gen/(names[k]+'.bin')).write_bytes(bank)

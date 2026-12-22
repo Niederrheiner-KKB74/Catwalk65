@@ -4,7 +4,7 @@ from verify_pace import view
 
 
 UP, DOWN, LEFT, RIGHT, SWAT, FIRE2 = 1, 2, 4, 8, 16, 32
-GROUND, GOAL = 744, 8144
+GROUND, GOAL = 744, 6096
 
 
 def verify():

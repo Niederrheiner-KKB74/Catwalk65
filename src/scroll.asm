@@ -144,7 +144,7 @@ drawSection:
  lda trailBank
  beq !pair+
  lda section
- cmp #4
+ cmp #TRAIL_ROOMS
  bcc !pair+
  rts
 !pair:
@@ -199,7 +199,7 @@ drawSection:
  ldx index
  lda trailBank
  beq !pair+
- cpx #8
+ cpx #TRAIL_PATROLS
  bcs !return+
 !pair:
  txa
@@ -211,7 +211,8 @@ drawSection:
  lda trailBank
  beq !return+
  lda section
- ora #8
+ clc
+ adc #TRAIL_PATROLS
  tax
  jmp !rat-
 !return:

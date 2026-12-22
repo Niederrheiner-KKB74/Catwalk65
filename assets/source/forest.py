@@ -4,6 +4,7 @@ The distances between trunks vary. The bark, tree crowns and distant
 clearings repeat on 8-pixel boundaries so the whole forest fits two banks.
 """
 from PIL import Image, ImageDraw
+from trail_layout import WIDTH
 
 
 RGB = [(16, 36, 54), (19, 56, 57), (20, 84, 81), (38, 113, 88),
@@ -261,8 +262,8 @@ def pillar(d, l, r, top, bottom):
 
 
 def path(d):
-    d.rectangle((0, 744, 2047, 767), 33)
-    for x in range(0, 2048, 48):
+    d.rectangle((0, 744, WIDTH-1, 767), 33)
+    for x in range(0, WIDTH, 48):
         for u, y, w, h in ((0, 749, 18, 9), (18, 750, 14, 5),
                            (32, 747, 16, 11), (10, 759, 20, 8), (30, 759, 18, 7)):
             l, r = x+u, x+u+w-1
@@ -271,7 +272,7 @@ def path(d):
             d.line((l+1, y+2, r-5, y+1), 34)
             d.line((l+3, y+2, l+5, y+2), 24)
             d.line((l+5, y+3, r-5, y+4), 33)
-    moss(d, 0, 2048, 744)
+    moss(d, 0, WIDTH, 744)
 
 
 def water(d, l, r):
@@ -345,14 +346,15 @@ def arch(d, x):
 
 def draw(layout):
     """Build the whole playfield using the authoritative collision intervals."""
-    art = Image.new('L', (2048, 768), 0)
+    art = Image.new('L', (WIDTH, 768), 0)
     sky = distant()
-    for x in range(0, 2048, sky.width):
+    for x in range(0, WIDTH, sky.width):
         art.paste(sky, (x, 0))
     d = ImageDraw.Draw(art)
     trunks = ((136, 48), (264, 48), (408, 72), (592, 56), (840, 56),
               (1088, 56), (1288, 56), (1456, 32), (1584, 56), (1752, 48),
-              (1880, 32), (1984, 64))
+              (1880, 32), (1984, 64), (2128, 48), (2240, 56), (2360, 48),
+              (2576, 48), (2672, 56), (2800, 56), (2904, 48), (3008, 64))
     for x, width in trunks:
         bole(d, x, 744, width)
     # Rooted stumps provide short steps at the pools.
@@ -366,11 +368,13 @@ def draw(layout):
     d.polygon(((608, 416), (632, 400), (720, 440), (735, 480), (712, 480),
                (700, 458), (620, 438)), 32)
     d.polygon(((626, 406), (716, 444), (732, 480), (715, 480), (703, 453), (610, 424)), 34)
-    d.rectangle((0, 0, 2047, 359), 49)
-    for x in range(0, 2049, 64):
+    d.rectangle((0, 0, WIDTH-1, 359), 49)
+    for x in range(0, WIDTH+1, 64):
         d.ellipse((x-42, 335, x+42, 366), 49)
-    for x, y in ((136, 576), (400, 552), (608, 496), (712, 444), (840, 476),
-                 (1088, 560), (1304, 484), (1592, 474), (1736, 472), (1992, 576)):
+    for x, y in ((136, 520), (400, 448), (608, 432), (712, 448), (840, 448),
+                 (1088, 448), (1304, 432), (1592, 448), (1736, 432), (1992, 448),
+                 (2128, 448), (2240, 432), (2360, 448), (2576, 432), (2672, 448),
+                 (2800, 448), (2904, 432), (3008, 552)):
         thicket(d, x & ~7, y & ~7, (48, 49, 50, 51))
         for i in range(4):
             u, v = (x & ~7)+3, (y & ~7)+8+i*5
@@ -379,16 +383,14 @@ def draw(layout):
             d.polygon(((u, v), (u+side*2, v-1), (u+side*4, v+1),
                        (u+side*5, v+4), (u+side*2, v+3)), 51)
             d.line((u+side*2, v, u+side*4, v+2), 52)
-    for x in (32, 328, 568, 912, 1024, 1344, 1512):
-        thicket(d, x, 736, (48, 49, 51, 52))
-    for x in (104, 192, 456, 672, 824, 928, 1128, 1504, 1576, 1904):
+    for x in (104, 456, 824, 1128, 1904, 2592, 2944):
         fern(d, x, 744)
-    for x in (88, 472, 1536, 1936):
+    for x in (88, 472, 1584, 1936, 2096, 2504, 2960):
         toadstools(d, x, 744)
-    for x in (32, 224, 640, 1152):
+    for x in (32, 224, 640, 1152, 2560, 2928):
         foxglove(d, x, 744)
-    for x, y in ((88, 616), (192, 560), (360, 696), (564, 608), (704, 568),
-                 (904, 704), (1088, 632), (1280, 696), (1560, 560), (1816, 616)):
+    for x, y in ((88, 616), (360, 696), (904, 704), (1280, 696),
+                 (1816, 616), (2072, 584), (2480, 560), (2848, 576)):
         for u, v in ((x, y), (x+24, y-32), (x-16, y-24)):
             d.line((u-1, v, u+3, v), 53)
             d.line((u+1, v-2, u+1, v+2), 53)
@@ -417,6 +419,6 @@ def draw(layout):
         bough(d, left, right, y)
     for left, right, top, bottom in layout['walls']:
         pillar(d, left, right, top, bottom)
-    nest(d, 1024, 744)
-    arch(d, 2012)
+    nest(d, WIDTH//2, 744)
+    arch(d, WIDTH-36)
     return art

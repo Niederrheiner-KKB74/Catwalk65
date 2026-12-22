@@ -198,7 +198,7 @@ def verify():
     restart(tick)
     assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'coils'))
     assert not word('points') and clock() == (LEVEL_SECONDS, 0)
-    print('All 46 pickups, ten biscuits, 8300 points, ordinary retries and full reset OK')
+    print('All 46 storage slots including unused records, ten biscuits, 8300 points, retries and reset OK')
 
     # One continuous PAL game from here on. No position or health edits.
     # Keep fire pressed from before each fatal hit until after the prompt.
@@ -250,7 +250,7 @@ def verify():
 
     # On the last tick the timer must take priority over an
     # otherwise fatal puddle tick and a simultaneous step through the door.
-    for x, remaining in ((320, 1), (8142, 0)):
+    for x, remaining in ((320, 1), (6094, 0)):
         place(x)
         ram[s['hp']] = 1
         ram[s['hurt']] = 0

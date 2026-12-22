@@ -13,7 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
-from verify_pace import awning_keys, view
+from verify_pace import awning_keys, view, ride_pose, ride_tile, cradle_pairs
 from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
 
@@ -25,10 +25,11 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, EAST_STREET, SECTION, WIDTH, HEIGHT, GROUND
 
-WIDTH *= 2
+PLAY_WIDTH = 6144
+WIDTH *= 2  # Padded CWLV row stride
 STREET = STREET + EAST_STREET
-RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
-BASKET = WIDTH//2+12
+RIGHT, BOTTOM = PLAY_WIDTH-320, HEIGHT-200
+BASKET = PLAY_WIDTH//2+12
 FISH, BISCUITS, COILS = range(20), range(20, 30), range(30, 46)
 ITEMS = (*FISH, *BISCUITS, *COILS)
 FOE_POSES = 71
@@ -177,8 +178,10 @@ class Ram(list):
         # The 4e loader leaves the original street in chip RAM. The first
         # two transfers preserve it for subsequent visits through the title.
         world = self[s['worldId']]
-        ride, f = self[s['rideId']], self[s['swingFrame']]
-        pose = 0x80f0000+f*4096 if ride==4 else 0x8130000+ride*65536+f//2*1536
+        ride = self[s['rideId']]
+        f = ride_pose(self[s['swingClock']], self[s['phase']], ride == 4)
+        bank = 0x8130000+ride*65536
+        pose = 0x80f0000+f*4096 if ride==4 else bank+f*128
         base = 0x825c000 + world*65536
         jobs = {
             s['streetTerrain']: (0x6700, 0x828c000, 0x900),
@@ -194,8 +197,14 @@ class Ram(list):
             s['seatJob']: (0x80cf680 if ride == 4 else 0x813fc00+65536*ride,0x8480,128),
             s['districtJob']: (0x814c000 if self[s['district']] else 0x828c000,0x6700,0x700),
             s['swingList']: (pose,0x9e00,128),
-            s['swingArt']: (pose+128,0x55a00 if ride==3 else 0x54800,64*(61 if ride==4 else 20)),
+            s['swingArt']: (pose+128,0x54800,61*64),
         }
+        if j == s['swingArt'] and ride != 4:
+            data = files[('POND','REEDS','RAIL','CRADLE')[ride]]
+            index = cpu.x
+            assert index < 20
+            dst = (0x55a00 if ride == 3 else 0x54800) + 64*index
+            jobs[j] = (bank+ride_tile(data,f,index),dst,64)
         src, dst, size = jobs[j]
         b = self[j:j+17]
         assert b[:7] == [10,128,src>>20,129,dst>>20,0,0] and b[15:] == [0,0]
@@ -461,7 +470,7 @@ def check_cache():
         return
     x, y, _, _ = displayed()
     left, top = x//8, y//8
-    width, height = min(41, 1024-left), min(25, 95-top)
+    width, height = min(41, PLAY_WIDTH//8-left), min(25, 95-top)
     previous = m.last_rect
     if previous != (left, top) or m.indexed:
         visible = {(u, v) for u in range(left, left+width)
@@ -504,7 +513,7 @@ def check_cache():
             assert not get('trailBank')
             if slot < 10:
                 buf = bytes(m[0x55a00+off:0x55a00+off+128])
-                if any(buf == files['CRADLE'][p+off:p+off+128] for p in range(128,0xc000,1536)):
+                if buf in cradle_pairs(files['CRADLE'],slot):
                     u,v = coord('fishX',slot),coord('fishY',slot)
                     if left*8 <= u < left*8+320 and top*8 <= v < top*8+200:
                         assert get('got',slot), ('stale fish',slot,x,y,u,v)
@@ -533,7 +542,7 @@ def tick(keys):
     else:
         assert 0 <= top <= BOTTOM and abs(top-before) <= limit, (before, top)
         assert 0 <= camera() <= RIGHT and abs(camera()-old_x) <= 4
-    assert get('room') == value16('worldX')//SECTION and 0 <= value16('worldX') <= WIDTH-48
+    assert get('room') == value16('worldX')//SECTION and 0 <= value16('worldX') <= PLAY_WIDTH-48
     # Ami's whole pose must remain below the HUD and above the bottom edge.
     assert 32 <= value16('feet')-top <= 200, (value16('feet'), top)
 
@@ -694,7 +703,7 @@ def check_cutouts():
                 floor = y+len(art)//16
                 assert any(row*8 == floor and left*8 <= x%SECTION <= right*8-16
                            for left, right, row in STREET[x//SECTION][0]), (slot, x, y)
-                if slot not in BISCUITS:
+                if x < PLAY_WIDTH and slot not in BISCUITS:
                     contacts = [u for u in range(16)
                                 if art[len(art)-128+64*(u//8)+56+u%8] != key]
                     assert contacts and all(street.getpixel((x+u, floor)) in (8,9)
@@ -710,7 +719,7 @@ def check_cutouts():
         assert offset == LOOT_FRAMES[phase]+144*64
     assert 0 < sky_pixels < masked
     assert all(any(files['LOOT'][i:i+64]) for i in range(144*64, 152*64, 64))
-    print(f'36 grounded fish and coils, 184 cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
+    print(f'Playable fish and coils, 184 stored cutouts, {masked} transparent pixels including {sky_pixels} skyline pixels OK')
 
 
 check_cutouts()
@@ -991,6 +1000,39 @@ def home_trip():
 
 if '--home' in sys.argv:
     home_trip()
+    sys.exit(0)
+
+
+def cradle_trip():
+    """Decode every RRB row while moving across the street scaffold."""
+    from journey import TRACKS
+    game_start()
+    _,left,_,top = TRACKS[3]
+    x = 4096+left-12
+    setup(x,x-144,top-116)
+    set_word('feet',top)
+    m[s['swingClock']] = m[s['swingFrame']] = 0
+    call('selectRide')
+    largest = 0
+    for t in range(160):
+        # Walk west briefly on the return to exercise the signed RRB
+        # offset even when Ami and the ride move in the same direction.
+        m[s['keys']] = 4 if 116<=t<124 else 0
+        call('palFrame')
+        call('render')
+        vx,vy,feet,dx = displayed()
+        largest = max(largest,dx)
+        assert rrb() is not None
+        assert get('grounded') and get('surface') == 1
+        if t < 116:
+            assert value16('worldX')+dx-vx == 144
+        assert feet-vy == 116
+    assert largest >= 4
+    print('Cradle: PAL projection, RRB strips and tile DMA on all 160 frames OK')
+
+
+if '--cradle' in sys.argv:
+    cradle_trip()
     sys.exit(0)
 
 
@@ -1507,7 +1549,7 @@ def test_animation(preview):
                 call('streetTokens')
                 call('drawDangerRRB')
                 pot_rrb()
-    print('Sixteen rat poses, actual FCM pixels, all sixteen hazard sites and clipped guards OK')
+    print('Sixteen rat poses, actual FCM pixels, hazard slots and padding and clipped guards OK')
 
 
 def street_trip(preview):
@@ -1729,7 +1771,7 @@ def guide_trip():
     assert len(set(art)) == 16 and all(len(a) == 884 for a in art)
     seen = set()
     for site, (start, mid, end) in enumerate(((64,120,208), (3712,3768,3824),
-                                              (4200,4216,4304), (7808,7864,7920))):
+                                              (4200,4216,4304))):
         left = max(0, start-48)
         setup(start-55, left, 528)
         call('stepGuide')
@@ -1833,7 +1875,7 @@ def alley_trip():
     from verify_route import route_keys, HALF
     art = files['AMISNEAK'][44*1024+64:44*1024+64+21*884]
     game_start()
-    for site in range(4):
+    for site in range(3):
         base = site*2048
         tall = site%2
         setup(base+664, base+532, 524)
@@ -1935,7 +1977,7 @@ def perch_trip():
     """Check the actual FCM pixels before and after each flight."""
     game_start()
     examples = []
-    for slot in range(32):
+    for slot in range(PLAY_WIDTH//256):
         if get('foeKind',slot) != 2:
             continue
         x, y = coord('ratStart',slot), coord('ratY',slot)
@@ -1965,12 +2007,12 @@ def perch_trip():
             for i, pixel in enumerate(stamp):
                 if pixel:
                     assert im.getpixel((x-left+i%24, y-top-16+i//24)) == pixel, (slot, t, i)
-    assert len(examples) == 12
+    assert len(examples) == 9
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
     colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4e-perches.png')
-    print('All 12 crow poses rendered on their perches before and after a dive OK')
+    print('All nine crows rendered on their perches before and after a dive OK')
 
 
 if '--perches' in sys.argv:
@@ -1983,7 +2025,9 @@ def loot_trip():
     game_start()
     examples = (0, 30, 20)
     reel = [Image.new('L', (3*48, 36)) for _ in range(4)]
-    for slot in ITEMS:
+    active = [slot for slot in ITEMS if coord('fishX',slot) < PLAY_WIDTH]
+    assert len(active) == 35
+    for slot in active:
         x, y = coord('fishX', slot), coord('fishY', slot)
         left = min(RIGHT, max(0, x-144))
         top = min(BOTTOM, y-88)
@@ -2024,7 +2068,7 @@ def loot_trip():
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
     frames[0].save('stage4e-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
-    print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
+    print('Four poses, selective DMA, stationary removal and wraparound in all 35 playable slots OK')
 
 
 if '--loot' in sys.argv:
@@ -2037,7 +2081,7 @@ def prop_trip():
     from xemu_smoke import projected_objects
 
     game_start()
-    for quarter in range(4):
+    for quarter in range(3):
         for i, (offset, y, width, height) in enumerate(((616, 672, 32, 24),
                                                        (984, 688, 40, 8),
                                                        (1880, 688, 72, 8))):
@@ -2062,7 +2106,7 @@ def prop_trip():
                 pose = (0, 1, 1, 2, 2, 3, 3, 3, 3, 2, 1)[t] if i else t
                 assert samples.setdefault(pose, bytes(pixels)) == pixels, (x, t, pose)
             assert len(set(samples.values())) == 4, (x, y)
-    print('Four cartons and eight lids, all frame transitions and restoration OK')
+    print('Three cartons and six lids, all frame transitions and restoration OK')
 
 
 if '--props' in sys.argv:
@@ -2244,7 +2288,7 @@ tick(0)
 colour(snap()).resize((960, 600), 0).save('Heimweg.png')
 # A fast run at street level. Jump from just before each puddle.
 # In streets 3 and 6 launch again to clear the bin on the far side.
-goal = WIDTH-48
+goal = PLAY_WIDTH-48
 for x in range(0, goal, 2):
     block, local = divmod(x, SECTION)
     jump = local == 300 or (block in (2, 5) and local == 408)

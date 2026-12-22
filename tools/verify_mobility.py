@@ -155,7 +155,7 @@ def check(level):
 
     # Both directions on every lane. A fresh UP catches during ascent
     # or descent. Fire 2 launches directly, even with UP still held.
-    for room in range(16):
+    for room in range(12):
         def coord(label):
             return get(label, room) + 256*get(label+'Hi', room)
         x, y = coord('vineX'), coord('vineTop')+38
@@ -171,7 +171,7 @@ def check(level):
                 tick(UP | direction | JUMP)
                 assert word('feet') == y-23 and not get('climbing')
                 tick(UP | direction, 4)
-                assert not get('climbing') and word('worldX') == x+10*sign
+                assert not get('climbing') and word('worldX') == x+10*sign, (room, x, sign, word('worldX'))
     print(f'Level {level} OK - delayed survey at five PAL phases, roof walks, blocked edges, one-row drops, scan, PAL tap, '
           'vine catches, jumps and biscuit')
 

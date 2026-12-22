@@ -1,4 +1,4 @@
-"""Run from build/ after tools/build.py. Check the Stage 4d15 camera and PAL blend."""
+"""Run from build/ after tools/build.py. Check the street camera and PAL blend."""
 from pathlib import Path
 from struct import pack
 
@@ -47,7 +47,7 @@ def verify():
         return word('cameraY') - before
 
     bounds = slice(s['limits'], s['limits']+4)
-    right, bottom = 8192-320, 768-200
+    right, bottom = 6144-320, 768-200
     assert bytes(ram[bounds]) == pack('<HH', right, bottom)
     for direction, threshold, anchor in ((1, 192, 144), (-1, 112, 176)):
         put('camera', 768)
@@ -113,6 +113,7 @@ def verify():
         for phase in range(5):
             ram[s['phase']] = phase
             put('prevX', 3583-direction)
+            ram[s['fromAmi']] = (3583-direction) & 255
             put('worldX', 3583+direction)
             expected = {}
             for start, end, view, edge, step in (

@@ -4,7 +4,7 @@
 .const CROW = 2
 .const CROW_LAND = 84
 .const STUN = 120
-.const GOAL_X = CW_COLS*8-48
+.const GOAL_X = CITY_WIDTH-48
  lda keys
  and #4
  beq !right+
@@ -211,7 +211,8 @@ safe:
  ldy trailBank
  beq !ground+
  lda room
- ora #8
+ clc
+ adc #TRAIL_PATROLS
  tax
  jmp enemy
 !ground:
@@ -221,7 +222,7 @@ safe:
 next:
  lda trailBank
  beq !patrol+
- cpx #8
+ cpx #TRAIL_PATROLS
  bcc !patrol+
  ldx pair
  inx

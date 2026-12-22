@@ -67,7 +67,7 @@ def verify():
                 return
         raise AssertionError((name, hex(cpu.pc)))
 
-    camera_max = 8192-320
+    camera_max = 6144-320
 
     def sweep():
         for x in range(camera_max+1):
@@ -116,7 +116,7 @@ def verify():
                     want = max(48, screen+y//2-252)
                     actual = 8*source-(token >> 13)+dy
                     assert town[actual*512:actual*512+512] == town[want*512:want*512+512]
-    print('All 7,873 X positions and all 569 Y positions in both directions OK')
+    print(f'All {camera_max+1:,} X positions and all 569 Y positions in both directions OK')
 
 
 if __name__ == '__main__':

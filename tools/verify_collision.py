@@ -16,7 +16,7 @@ from verify_pace import view
 
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
-SECTION, GROUND, GOAL = 512, 744, 8144
+SECTION, GROUND, GOAL = 512, 744, 6096
 COLLISION = 0x6700
 
 
@@ -275,7 +275,8 @@ def verify():
         setup(GOAL-2, feet)
         tick(RIGHT)
         assert word('worldX') == GOAL-2 and get('state') == 1 and get('worldId') == 3
-    assert bytes(ram[terrain]) == collision
+    assert get('district') == 16
+    assert bytes(ram[terrain]) == game.files['REEDS'][0xc000:0xc700]
     setup(GOAL-2)
     tick(RIGHT)
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9

@@ -1,4 +1,4 @@
-"""Compile the three short worlds and the two visits to Ami's home."""
+"""Compile the three outdoor worlds and the two visits to Ami's home."""
 import struct
 
 import breakables
@@ -15,50 +15,54 @@ import pickups
 import trail_props
 import yards
 from street_layout import compact_collision
-from trail_layout import TRAILS
+from trail_layout import TRAILS, WIDTH
 
 # Pickup positions are the left edge and the foot line of the supporting ledge.
 # Each ground patrol needs space for a 24px body at both ends of its lane.
 PLACES = {
     1: (
-        [(192,696),(280,648),(480,696),(592,584),(752,640),
-         (936,648),(1120,696),(1448,584),(1544,696),(1808,632)],
-        [(304,648),(960,744)],
-        [(360,648),(544,640),(832,528),(1616,528),(1888,688)],
-        [(84,196,744),(336,388,648),(544,616,744),(832,888,744),
-         (1112,1192,744),(1376,1432,584),(1544,1600,744),(1872,1952,744)]),
+        [(112,584),(480,696),(752,640),(936,648),(1120,696),
+         (1448,584),(1984,584),(2256,584),(2576,696),(2808,640)],
+        [(464,696),(2344,640)],
+        [(592,584),(832,528),(1928,640),(2088,528),(2720,528)],
+        [(72,104,744), None, (544,616,744), (840,912,744),
+         None, (1400,1440,584), None, (1976,2008,744),
+         (2072,2120,528), None, (2592,2640,744), None]),
     2: (
-        [(128,696),(224,640),(464,592),(584,696),(752,640),
-         (944,592),(1080,696),(1216,640),(1480,528),(1768,640)],
-        [(200,744),(960,744)],
-        [(272,584),(840,472),(1432,472),(1536,584),(1632,696)],
-        [(112,204,744),(360,388,536),(552,616,744),(832,912,744),
-         (1104,1192,744),(1376,1400,472),(1576,1664,744),(1896,1960,744)]),
+        [(128,696),(224,640),(608,640),(752,640),(1080,696),
+         (1480,528),(1784,640),(2136,640),(2424,528),(2816,584)],
+        [(200,744),(1864,640)],
+        [(264,640),(840,472),(1432,472),(2312,472),(2704,640)],
+        [None, None, (600,640,744), (832,912,744), None, (1376,1400,472),
+         None, (1936,1992,744), None, (2456,2480,584),
+         (2584,2624,696), (2896,2952,744)]),
     4: (
-        [(112,696),(224,576),(352,480),(528,592),(664,696),
-         (944,672),(1152,696),(1240,584),(1552,528),(1800,696)],
-        [(208,744),(1184,744)],
-        [(448,536),(600,648),(968,672),(1392,528),(1928,696)],
-        [(80,136,744),(256,304,528),(520,544,592),(960,976,744),
-         (1104,1184,744),(1368,1392,528),(1584,1648,584),(1856,1944,744)]),
+        [(112,696),(224,576),(352,480),(528,592),(1152,696),
+         (1552,528),(1800,696),(2160,528),(2416,696),(2824,640)],
+        [(208,744),(2096,696)],
+        [(448,536),(968,672),(1392,528),(1928,696),(2664,528)],
+        [(80,136,744),(256,304,528),(520,544,592), None,
+         (1136,1192,744),(1368,1392,528), None, (1856,1944,744),
+         (2160,2192,528), None, (2592,2640,584), None]),
 }
 
 
-# Each 512px section gets one additional flier. A 76px turn on
-# either side of the perch must stay in the same 8-bit X page.
+# Up to one flier per 512px section. Leave the boarding and
+# disembarkation zones, the entrance to the den and the basket quiet.
+# Both directions of a 76px dive must stay in the same 8-bit X page.
 PERCHES = {
-    1: [(432,696), (668,696), (1144,696), (1904,640)],
-    2: [(96,696), (664,696), (1128,696), (1648,696)],
-    4: [(80,696), (592,600), (1112,696), (1680,592)],
+    1: [None, (668,696), (1152,696), None, (2136,696), (2904,696)],
+    2: [(96,696), (664,696), (1128,696), (1648,696), (2128,696), None],
+    4: [None, (592,600), None, (1680,592), (2456,696), (2896,696)],
 }
 
 
 # Per-page hunter centre, in world pixels. Runs follow the dog's 48px limits.
-HUNTERS = {1:{2:600,7:1920}, 2:{2:592,6:1632}, 4:{0:160,7:1888}}
+HUNTERS = {1:{2:600,10:2624}, 2:{2:632,7:1968}, 4:{0:160,7:1888}}
 # Left edge, ledge, first supporting surface below the ledge.
-SITES = {1:[(304,584,648),(960,648,744),(1568,696,744)],
-         2:[(200,640,744),(960,592,744),(1864,584,640)],
-         4:[(208,576,744),(1184,640,744),(1896,640,696)]}
+SITES = {1:[(464,640,696),(2344,584,640),(960,648,744)],
+         2:[(200,640,744),(1864,584,640),(960,592,744)],
+         4:[(208,576,744),(2096,584,696),(1184,640,744)]}
 
 
 def terrain(layout):
@@ -69,7 +73,7 @@ def terrain(layout):
             pos = y//16*256 + x//16
             shift = (y//8%2)*4 + (x//8%2)*2
             grid[pos] = grid[pos] & ~(3 << shift) | (kind << shift)
-    mark(0, 2048, 744, 2)
+    mark(0, WIDTH, 744, 2)
     for left, right in layout['water']:
         mark(left, right, 744, 3)
     for left, right, y in layout['platforms']:
@@ -86,7 +90,7 @@ def terrain(layout):
 def records(n):
     layout = TRAILS[n]
     fish, biscuits, coils, patrol = PLACES[n]
-    assert (len(fish), len(biscuits), len(coils), len(patrol)) == (10,2,5,8)
+    assert (len(fish), len(biscuits), len(coils), len(patrol)) == (10,2,5,12)
     def supported(x, y, w):
         if y == 744:
             return all(x+w <= l or x >= r for l,r in layout['water'])
@@ -98,7 +102,7 @@ def records(n):
         assert j == 2 or biscuits[j] == (x,lower)
     raw = bytearray()
     for field in zip(*layout['vines']):
-        vals = list(field)+[0]*12
+        vals = list(field)+[0]*10
         raw.extend(v & 255 for v in vals)
         raw.extend(v >> 8 for v in vals)
     assert all(x//512 == i for i,(x,_,_) in enumerate(layout['vines']))
@@ -120,7 +124,12 @@ def records(n):
     assert len(raw) == 342
     actors = []
     ranges = []
-    for i,(l,r,y) in enumerate(patrol):
+    vacant = (255,255,0,0,0,0,0,2,0,0)
+    for i,area in enumerate(patrol):
+        if area is None:
+            actors.append(vacant)
+            continue
+        l,r,y = area
         hunter = HUNTERS[n].get(i)
         if hunter:
             l,r,y = hunter-48,hunter+48,744
@@ -129,19 +138,36 @@ def records(n):
         assert supported(l,y,r-l+24), (n,i,l,r,y)
         x = (l+r)//2 & ~1
         actors.append((x&255,i,l&255,i,r&255,i,y&255,y>>8,y&255,int(bool(hunter))))
-    for section, (x,y) in enumerate(PERCHES[n]):
+    for section,perch in enumerate(PERCHES[n]):
+        if perch is None:
+            actors.append(vacant)
+            continue
+        x,y = perch
+        ranges.append((x-76,x+76))
         page, off = divmod(x,256)
         assert page//2 == section and 76 <= off <= 179 and not x%2
         assert supported(x,y,24) and supported(x,y+48,24)
         assert all(v != y or u+16 <= x or x+24 <= u for u,v in fish+biscuits+coils)
         actors.append((off,page,off-76,page,off+76,page,y&255,y>>8,y&255,2))
+    # Keep moving crossings useful and leave room to watch each cycle.
+    # No solid wall, branch or trellis runs through the central channel.
+    quiet = [(WIDTH//2-32, WIDTH//2+32)]
+    for left,right in {1:((240,424),(1648,1856)), 2:((368,528),), 4:((728,952),)}[n]:
+        assert (left,right) in layout['water'] and right-left >= 160
+        for l,r,*_ in layout['platforms'] + layout['walls']:
+            assert r <= left+16 or l >= right-16, (n,l,r,'blocked crossing')
+        quiet.append((left-32,right+32))
+    for l,r in ranges:
+        assert all(r+24 <= x or l >= u for x,u in quiet), (n,l,r,'unsafe bank')
+    for x,top,bottom in layout['vines']:
+        assert all(supported(x+12,y,1) for y in (top,bottom)), (n,x,'unsupported vine')
     # The renderer clips left edges in a 352px padded viewport. Allow
     # every patrol and both directions of every dive before sharing its
     # four buffers. Test even the combinations never seen on the replay.
-    ranges += [(x-76,x+76) for x,_ in PERCHES[n]]
-    for left in range(-24,2048-320,8):
+    for left in range(-24, WIDTH-320, 8):
         assert sum(r >= left and l < left+352 for l,r in ranges) <= 4, (n,left)
-    actors.extend([(255,255,0,0,0,0,0,2,0,0)]*20)
+    assert len(actors) == 18
+    actors.extend([vacant]*14)
     # A retry looks up the high byte of homeY in the shared street profiles.
     raw.extend(0 if a[7]==2 else 3 for a in actors)
     foes = b''.join(map(bytes,zip(*actors)))
@@ -208,11 +234,15 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     assert len(web)==1024
     tricks[off:off+1024] = web
     header,debris = pack_objects(image,n,tricks)
-    words = art_cells(image,ids)
+    # The upper sky is a solid colour, so the first stored row
+    # supplies the sky above it. Keep the 48 KiB map bank unchanged.
+    low, high = image.crop((0,0,WIDTH,264)).getextrema()
+    assert low == high
+    words = art_cells(image.crop((0,256,WIDTH,768)),ids)
     bank = {1:5,2:7,4:9}[n]
     cells = list(ids)
     half = (len(cells)+1)//2
-    assert 0 < half < 1024 and len(words)==256*96
+    assert 0 < half < 1024 and len(words)==384*64
     for suffix,data in [('a',cells[:half]),('b',cells[half:])]:
         (gen/(prefix+suffix+'.bin')).write_bytes(b''.join(data))
     raw = bytearray()
@@ -242,7 +272,7 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     assert len(raw)==0xfc00
     (gen/(name+'.bin')).write_bytes(raw)
     (gen/(name+'.pixels')).write_bytes(image.tobytes())
-    print(f'{name}: {len(ids)} unique cells, 17 items, 8 patrols, 4 perches')
+    print(f'{name}: {len(ids)} unique cells, 17 items, {sum(map(bool,PLACES[n][3]))} patrols, {sum(map(bool,PERCHES[n]))} perches')
     return props,seat
 
 
@@ -282,33 +312,7 @@ CARRIERS = ('pond', 'reeds', 'rail', 'cradle')
 
 
 def pack_tracks(gen, n, image, pages):
-    for k,(world,left,right,y) in enumerate(TRACKS):
-        if world != n:
-            continue
-        bank, motion = bytearray(),bytearray()
-        poses = floats.pack(image,n,left,right,y)
-        assert len(poses) == 32
-        for cx,top,cells in poses:
-            assert 0 < len(cells) <= 20 and top == y
-            assert all(left-32<=x<right+32 and 504<=v<=744 for x,v,_ in cells)
-            # Same list format as the swing. Only the moving pixels and
-            # their backing tiles change. The two sides of the street use
-            # the same local X low byte across the checkpoint.
-            header = bytes(x&255 for x,v,_ in cells).ljust(64,bytes([0]))
-            header += bytes(v&255 for x,v,_ in cells).ljust(64,bytes([255]))
-            bank.extend((header+b''.join(c for _,_,c in cells)).ljust(1536,bytes([0])))
-            motion.extend([cx&255]*2)
-        assert len(bank)==0xc000
-        # The seat table lives at the same address in all four banks.
-        if k == 0:
-            bank.extend(pages)
-        if k == 1:
-            east = (gen/'level2'/'collision.bin').read_bytes()
-            assert len(east)==0x700
-            bank.extend(east)
-        bank = bank.ljust(0xfc00,bytes([0]))
-        bank.extend(motion+bytes([y&255])*64)
-        (gen/(CARRIERS[k]+'.bin')).write_bytes(bank)
+    floats.pack_tracks(gen,n,image,pages,TRACKS,CARRIERS)
 
 
 def build(gen):

@@ -51,7 +51,7 @@ def roof_detail(d, x, y, dish):
         b(x, y-50, 2, 2, 21)
 
 
-def houses(world):
+def houses(world, level):
     d = Painter(world)
     b = d.box
     number = 11
@@ -90,6 +90,8 @@ def houses(world):
         for cx, y, style in ((56, 368, 0), (400, 504, 1), (672, 368, 2),
                              (496, 232, 0), (1232, 368, 1), (1552, 504, 0),
                              (1904, 368, 2)):
+            if level == 2 and cx == 1552:
+                continue
             u = origin+cx-26
             if style == 0:
                 for v in range(y+10, y+43, 4):
@@ -194,7 +196,8 @@ def street(world, level):
             d.ellipse((x, 753, x+24, 763), 1, outline=11)
             for dx in (5, 9, 13, 17):
                 b(x+dx, 756, 2, 5, 3)
-        for x in (o+272, o+560, o+1488):
+        lights = (272, 1488) if level == 2 else (272, 560, 1488)
+        for x in (o+u for u in lights):
             b(x-4, 662, 8, 82, 1)
             b(x-2, 663, 4, 78, 16)
             b(x-1, 663, 1, 77, 18)

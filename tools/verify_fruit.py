@@ -21,7 +21,7 @@ def background(files, n, x, y):
     terrain, name, first = WORLDS[n]
     cells = bytearray()
     for j in range(4):
-        offset = (y//8+j//2)*256+x//8+j%2
+        offset = (y//8-32+j//2)*384+x//8+j%2
         word, = struct.unpack_from('<H', files[terrain], 2*offset)
         bank, tile = divmod(word-0x1000, 1024)
         assert bank in (first, first+1)
@@ -34,7 +34,7 @@ def background(files, n, x, y):
 def render(a, n, site, frame, collected=False):
     x, upper, lower = SITES[n][site]
     top = upper-16 + 8*round((lower-upper)*min(frame,9)**2/(8*81))
-    cell = project(a, min(x-128, 1728), lower-192, 'drawFruit')
+    cell = project(a, min(x-128, 2752), lower-192, 'drawFruit')
 
     def slots(y):
         return [cell(x+8*(j%2), y+8*(j//2)) for j in range(4)]
@@ -114,7 +114,7 @@ def check(a, n, site):
 
     # A life restart preserves both the broken object and the pickup flag.
     a.call('spawn')
-    for i in range(12):
+    for i in range(18):
         a.ram[a.s['ratHi']+i] = 255
     a.place(x-4, lower)
     a.tick()

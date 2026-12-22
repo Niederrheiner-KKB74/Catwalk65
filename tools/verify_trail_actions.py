@@ -11,7 +11,7 @@ def start(a, n, x, y, keep=-1):
     a.cpu.a = n
     a.call('startWorld')
     a.place(x, y)
-    for i in range(12):
+    for i in range(18):
         if i != keep:
             a.ram[a.s['ratHi']+i] = 255
     a.set('hurt', 0)
@@ -86,11 +86,17 @@ def props(a, n):
 def birds(a, n):
     extras = a.files['EXTRAS']
     bank = (1,2,4).index(n)*0x3000
-    for i in range(8,12):
+    perches = 0
+    for i in range(12,18):
         start(a,n,0,744,i)
+        if a.get('ratHi', i) == 255:
+            # Empty sections protect the queue on both banks.
+            assert a.get('rats',i) == 255
+            continue
+        perches += 1
         x = a.get('rats',i) + 256*a.get('ratHi',i)
         y = a.get('ratY',i) + 256*a.get('ratYHi',i)
-        assert x//512 == i-8 and a.get('foeKind',i) == 2 and material(a,x+12,y)
+        assert x//512 == i-12 and a.get('foeKind',i) == 2 and material(a,x+12,y)
         for k,pose in enumerate((*range(16,31),*range(39,47))):
             a.cpu.a = pose
             a.call('fetchPose')
@@ -115,7 +121,8 @@ def birds(a, n):
         a.set('attack', 10)
         a.call('enemies')
         assert a.get('foePhase',i) >= 120 and a.word('points') == 50, (n,i,x,y,a.get('foePhase',i),a.word('points'))
-    print(f'{n}: four perches, warning, dive, dodge, contact, swat and 23 bird poses OK')
+    assert perches == {1:4,2:5,4:4}[n]
+    print(f'{n}: {perches} perches, warning, dive, dodge, contact, swat and 23 bird poses OK')
 
 
 if __name__ == '__main__':

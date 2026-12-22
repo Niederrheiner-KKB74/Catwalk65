@@ -3,7 +3,7 @@ from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP
 
 
 def verify():
-    game = Street(1)
+    game = Street(1, campaign=True)
     get, word, tick = game.get, game.word, game.tick
 
     def start(x, y):
@@ -27,7 +27,7 @@ def verify():
             tick(direction)
             assert word('worldX') == x+step and word('feet') == 464 and get('grounded')
 
-    for q in range(4):
+    for q in range(3):
         base = 2048*q
         # The carton only compresses under Ami's weight. The first
         # contact must catch a downward sweep even between two frames.
@@ -43,10 +43,11 @@ def verify():
         assert frames.index(3) in (23, 24), frames
         assert word('feet') == 696 and get('grounded')
         assert not any(get('cartonFrame', j) for j in range(4) if j != q)
-        # A spent carton no longer catches a return jump.
+        # A spent carton no longer catches a return jump. At the
+        # bookshop the short recovery awning catches it above the bin.
         tick(JUMP)
         tick(repeat=26)
-        assert word('feet') == 696 and get('grounded') and get('cartonFrame', q) == 3
+        assert word('feet') == (640 if q == 2 else 696) and get('grounded') and get('cartonFrame', q) == 3
         game.call('spawn')
         assert not get('cartonFrame', q)
 
@@ -115,7 +116,7 @@ def verify():
             tick(key)
             assert not get('climbing') and not get('grounded')
             assert word('feet') == 693 and get('vy') == 246
-        print(f'Quarter {q+1} cartons, spring lids, tea stall, pipe, line and upper sill OK')
+        print(f'Block {q+1} cartons, spring lids, tea stall, pipe, line and upper sill OK')
 
 
 if __name__ == '__main__':

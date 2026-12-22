@@ -4,7 +4,7 @@ All pieces are in world pixels. Keeping the furniture, shutters and
 roof courses aligned to 8-pixel cells lets different houses share tiles.
 """
 from PIL import ImageDraw
-from street_layout import COLUMNS, STOREFRONTS
+from street_layout import BOOKSHOP, COLUMNS, STOREFRONTS
 
 
 # Deep joints, shaded brick, face, sunlit edge.
@@ -740,7 +740,7 @@ def garden_passage(draw, x, y):
         b(u-1, v-4, 2, 2, 9)
 
 
-def frontage(draw, x, ground, width, garden_exit, title, index):
+def frontage(draw, x, ground, width, garden_exit, title, index, works):
     # A canopy covers one complete bay, including its two masonry piers.
     # No fabric or bracket is positioned from the jump path.
     b = draw.box
@@ -748,7 +748,8 @@ def frontage(draw, x, ground, width, garden_exit, title, index):
     b(x, y, width, 128, 1)
     dark, paint, edge = PAINT.get(title, (16, 17, 18))
     b(x, y, width, 124, dark)
-    for left, right, kind, cover in STOREFRONTS[index]:
+    bays = BOOKSHOP if works else STOREFRONTS[index]
+    for left, right, kind, cover in bays:
         l, r = x-x % 2048+left, x-x % 2048+right
         for u in (l, r-8):
             b(u, y, 8, 120, 1)
@@ -793,7 +794,8 @@ def french_door(draw, cx, base, fire_exit):
     b(cx-6, y+47, 3, 1, 9)
 
 
-def paint(world, n, x, w, ground, floors, style, title, garden_exit=False):
+def paint(world, n, x, w, ground, floors, style, title, garden_exit=False, works=False,
+          clock=False):
     """Every storey shares a cornice, lintel and window line."""
     d = Painter(world)
     y = ground-136*floors
@@ -808,13 +810,16 @@ def paint(world, n, x, w, ground, floors, style, title, garden_exit=False):
         for j, (axis, column) in enumerate(COLUMNS[index]):
             cx = origin+axis
             kind = column[floors-2-story]
+            if clock and axis == 1552 and story == floors-2:
+                # The clock is fixed to a solid brick pier above the entrance.
+                continue
             if kind in 'be':
                 french_door(d, cx, v+112, kind == 'e')
             elif kind in 'ws':
                 lit = kind == 's' or (n+story+2*j) % 4 < 2
-                garden = kind == 'w' and (n+story+j) % 3 == 0
+                garden = not works and kind == 'w' and (n+story+j) % 3 == 0
                 cat = kind == 'w' and lit and not garden and (n+story+j) % 5 == 2
                 lamp = kind == 'w' and lit and not cat and not garden
                 sash(d, cx-32, v+32, lit, garden, cat, story == 0, lamp)
     cornice(d, x, ground-136, w)
-    frontage(d, x, ground, w, garden_exit, title, index)
+    frontage(d, x, ground, w, garden_exit, title, index, works)

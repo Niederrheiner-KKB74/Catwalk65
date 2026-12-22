@@ -133,6 +133,15 @@ followY:
  and #$f0
  cmp #<640
  bne !normal+
+ // The swing crosses this band twice per half cycle. Keep the
+ // normal centre on its arc rather than panning for a static drop.
+ lda worldId
+ cmp #4
+ bne !ledge+
+ jsr overPool
+ ldx #2
+ bcc !normal+
+!ledge:
  lda #86
  jmp !aim+
 !normal:
@@ -170,7 +179,10 @@ followY:
  bcc !centre+
  cmp #<1512
  bcs !centre+
- bcc !deep+
+ // Below the sill the short awning gives only one grounded frame
+ // before the next drop. Include the last strip even at PAL phase 4.
+ lda #76
+ bne !aim+
 !awning:
  bne !centre+
  lda grounded
@@ -380,7 +392,8 @@ lookDown:
  lda trailBank
  beq !city+
  lda room
- ora #8
+ clc
+ adc #TRAIL_PATROLS
  tax
  jmp !kind+
 !city:

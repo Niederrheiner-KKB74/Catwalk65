@@ -4,9 +4,8 @@ worldId: .byte 3
 trailBank: .byte 0
 goalPage: .byte >GOAL_X
 cacheLast: .byte >(CAMERA_MAX/4)
-basketPage: .byte 16
-restLo: .byte <CHECKPOINT_X,<1012
-restHi: .byte >CHECKPOINT_X,>1012
+restLo: .byte <CHECKPOINT_X,<TRAIL_REST
+restHi: .byte >CHECKPOINT_X,>TRAIL_REST
 trailLootHi: .byte $cc,$d8,$e4,$f0
 homeMode: .byte 0       // 1 sleeping/title, 2 departure, 3 back home
 homePose: .byte 0
@@ -114,14 +113,12 @@ startWorld:
  bpl !colour-
  lda trailTerrain+11
  sta trailBank
- lda #7
+ lda #>(TRAIL_WIDTH-48)
  sta goalPage
- lda #6
+ lda #>(TRAIL_WIDTH-320)
  sta limits+1
- lda #1
+ lda #>((TRAIL_WIDTH-320)/4)
  sta cacheLast
- lda #4
- sta basketPage
  bne !ready+
 !street:
  lda #0
@@ -132,8 +129,6 @@ startWorld:
  sta limits+1
  lda #>(CAMERA_MAX/4)
  sta cacheLast
- lda #16
- sta basketPage
 !ready:
  // The same pinned loot slots now have different scenery behind them.
  ldx #ITEM_COUNT-1

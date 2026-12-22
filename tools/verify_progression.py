@@ -37,13 +37,19 @@ def verify():
                 break
         assert word('worldX') == target
     assert word('timeLeft') == 211
+    # The map boundary is no longer the basket. Stop here first,
+    # then check the new midpoint between the two western houses.
+    g.tick(DOWN,32)
+    assert not get('rested')
+    g.place(3084,744)
+    g.put('camera',2956)
     g.tick(DOWN,31)
     assert not get('rested')
     g.tick(DOWN)
     assert get('rested')
     g.call('loseLife')
     g.tick(PAW)
-    assert get('lives') == 2 and word('worldX') == 4108 and get('room') == 8
+    assert get('lives') == 2 and word('worldX') == 3084 and get('room') == 6
     retained()
     g.call('returnTitle')
     assert get('state') == 0 and not word('points') and not get('rested')
@@ -55,7 +61,7 @@ def verify():
     assert not word('worldX') and get('lives') == 3 and get('hp') == 9
     print('Crossing both ways, HUD continuity, basket, retry and fresh title OK')
 
-    for quarter in range(4):
+    for quarter in range(3):
         for flock,(x,y) in enumerate(((480,744),(1056,584),(1352,464),(1544,584))):
             g.reset()
             index = 4*quarter+flock
@@ -64,7 +70,7 @@ def verify():
                 g.call('startleBirds')
                 assert get('birdTime',index) == min(t,144)
             assert sum(get('birdTime',j) for j in range(16)) == 144
-    print('Sixteen flocks, twenty pigeons, independent triggers and timer saturation OK')
+    print('Twelve flocks, fifteen pigeons, independent triggers and timer saturation OK')
 
 
 if __name__ == '__main__':

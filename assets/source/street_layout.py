@@ -1,5 +1,7 @@
-"""Play surfaces, objects and street furniture for both Stage 4d7 test levels."""
+"""Three playable blocks in two fixed-width CWLV district banks."""
 SECTION, WIDTH, HEIGHT = 512, 4096, 768
+EAST_WIDTH = 2048
+BED_X = (WIDTH + EAST_WIDTH)//2
 GROUND = HEIGHT - 24
 AIR, LEDGE, SOLID, WATER = range(4)
 STAND = 2  # Street 3 has a raised planter instead of a solid bin.
@@ -30,6 +32,9 @@ STOREFRONTS = [
      (1592, 1712, 'TEE', True), (1712, 1800, 'door', True)],
     [(1856, 1952, 'shop', True), (1952, 2048, 'door', False)],
 ]
+# The 24px space between the display windows accommodates a solid scaffold.
+BOOKSHOP = [STOREFRONTS[1][0], (440, 544, 'shop', True),
+            (568, 648, 'display', True), STOREFRONTS[1][-1]]
 
 # Each column is a fixed architectural axis. Entries run from street
 # level upwards, one per residential floor, at a constant 136px pitch.
@@ -87,13 +92,13 @@ SHOPS = {
     1: ('BACKSTUBE', 'BÜCHER', 'BLUMEN', 'CAFE', '', 'PAPIER',
         'EIS', 'GARTEN', 'KUCHEN', 'BLUMEN', 'TEE', 'PAPIER'),
     2: ('BLUMEN', 'BÜCHER', 'KUCHEN', 'BACKSTUBE', '', 'PAPIER',
-        'EIS', 'GARTEN', 'CAFE', 'PAPIER', 'TEE', ''),
+        'EIS', 'GARTEN', 'CAFE', 'PAPIER', 'TEE', 'PAPIER'),
 }
 
 # Independently supported structures. The fire escape has only two
 # exits, both on the same axis. Short intermediate rests carry no door.
 STRUCTURES = [
-    (64, 152, 696, 'furniture'), (96, 192, 496, 'cradle'),
+    (64, 152, 696, 'furniture'), (96, 192, 496, 'pergola'),
     (272, 288, 584, 'deck'), (320, 368, 584, 'deck'), (392, 464, 696, 'furniture'),
     (576, 648, 696, 'furniture'), (616, 648, 672, 'carton'), (1288, 1368, 464, 'line'), (736, 784, 640, 'deck'),
     (888, 960, 696, 'furniture'), (984, 1024, 696, 'furniture'),
@@ -144,7 +149,7 @@ for indices in TREATS.values():
 
 # These sites have matching assembly probes and a specific drop target.
 assert (112, 176, 448, 'sill') in SURFACES and (208, 272, 584, 'sill') in SURFACES
-assert (96, 192, 496, 'cradle') in SURFACES
+assert (96, 192, 496, 'pergola') in SURFACES
 assert (712, 200, 736, 608) in EDGES and (784, 336, 808, GROUND) in EDGES
 
 # Patrol limits are independent of feature order and street furniture.
@@ -154,19 +159,23 @@ CROW_PERCHES = {0: (416, 696), 1: (912, 424), 2: (1456, 448),
                 4: (416, 696), 5: (912, 288), 6: (1456, 448)}
 
 
-# The eastern shops have an elevated bookshop worksite, a high route
-# to the laundry wire and a covered market. Keep the two shopfront
-# sides of the doorway in separate 512px collision sections.
+# The working stage clears the scaffold between the two bookshop windows.
+# The launch deck ends 64 px before the scaffold. A running jump reaches
+# 46 px at most on level ground, even less when landing 32 px higher.
+# The two staggered decks at the far end lead safely down to the alley.
 EAST = [list(row) for row in FEATURES]
 for half in (0,1):
     EAST[4*half+2].remove((376,384,528,'deck'))
-    for l,r,y,kind in ((400,480,584,'sill'), (1192,1288,448,'gallery'),
-                       (1400,1416,448,'gallery'), (1408,1480,504,'visor'),
-                       (1504,1536,640,'market'), (1536,1592,640,'market')):
+    EAST[4*half+2].remove((80,168,448,'balcony'))
+    EAST[4*half+2].remove((392,456,448,'sill'))
+    for l,r,y,kind in ((368,480,584,'dock'), (648,712,488,'dock'),
+                       (648,712,552,'dock'), (648,712,584,'sill'),
+                       (440,512,640,'shelter'), (512,544,640,'shelter'),
+                       (568,648,640,'awning'), (1104,1288,448,'balcony'),
+                       (1400,1480,448,'sill')):
         col = l//SECTION
         assert (r-1)//SECTION == col
         EAST[4*half+col].append((l%SECTION,r-col*SECTION,y,kind))
-EAST[1].append((136,200,488,'sill'))
 
 
 def route(n, features=FEATURES):
@@ -177,15 +186,13 @@ def route(n, features=FEATURES):
 # All extents use the same half-open pixel intervals as the painter.
 PUDDLES = (320, 528, 1344, 1856)
 STREET = [(route(n), PUDDLES[n % 4] % SECTION) for n in range(WIDTH//SECTION)]
-EAST_STREET = [(route(n,EAST), puddle) for n,(_,puddle) in enumerate(STREET)]
+EAST_STREET = [(route(n,EAST), None if n%4 == 1 else puddle)
+               for n,(_,puddle) in enumerate(STREET)]
 for bays in STOREFRONTS:
     for l, r, kind, _ in bays:
         if kind == 'door':
             assert all(x+24 <= l or x >= r for x in PUDDLES)
             assert all(b <= l or a >= r for a, b, _, k in STRUCTURES if k == 'furniture')
-
-# The midpoint is Ami's saved X. The 48-pixel basket extends beyond her box.
-BED_X = WIDTH
 
 
 def patrols(level):
@@ -196,7 +203,9 @@ def patrols(level):
         x = n*SECTION
         kind = dog if n in kennels else rat
         start = 132 if level == 2 and kind == rat else 120
-        yield x+start, x+50, x+144, GROUND, kind
+        # Leave space for a sleeping cat and keep the rat beyond the scaffold.
+        lo = 88 if (level,n) in ((1,6),(2,1)) else 50
+        yield x+start, x+lo, x+144, GROUND, kind
         if n in CROW_PERCHES:
             local, perch_y = CROW_PERCHES[n]
             perch = (n//4)*2048 + local
@@ -226,7 +235,7 @@ def compact_collision(data):
 
 
 def walls(level):
-    edges = EDGES + ([(1824, 592, 1856, GROUND)] if level == 2 else [])
+    edges = EDGES + ([(544, 552, 568, GROUND), (1824, 592, 1856, GROUND)] if level == 2 else [])
     returns = []
     for half, tower in enumerate(TOWERS):
         base, roof = half*2048, tower[0][2]
@@ -240,8 +249,6 @@ def walls(level):
     def height(x, y):
         if x == 784:
             return 472
-        if level == 2 and x == 2336:
-            return 528
         return y
 
     return returns + [(x+base, height(x+base, y), r+base, b)
@@ -266,7 +273,8 @@ def collision_map(level=1):
     for n, (platforms, puddle) in enumerate(STREET if level == 1 else EAST_STREET):
         base = n*SECTION
         for x in range(0, SECTION, 8):
-            put(base+x, GROUND, WATER if puddle <= x < puddle+24 else SOLID)
+            wet = puddle is not None and puddle <= x < puddle+24
+            put(base+x, GROUND, WATER if wet else SOLID)
         for left, right, row in platforms:
             for col in range(left, right):
                 put(base+col*8, row*8, LEDGE)

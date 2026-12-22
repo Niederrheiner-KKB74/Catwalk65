@@ -34,6 +34,30 @@ def dog_keys(t, quiet=True):
     return 8 if t < 363 else 0
 
 
+def ride_pose(clock, phase, garden=False):
+    """Nearest garden sample, or the matching 50 Hz horizontal sample."""
+    if garden:
+        t = (clock-round(phase/5)) % 128
+        return min(t,127-t)
+    t = ((5*clock-phase+2)//4) % 160
+    return min(t,159-t)
+
+
+def ride_tile(bank, pose, slot):
+    """Resolve a DMA tile source in the 80-entry carrier dictionary."""
+    off = 128*pose + slot
+    src = bank[off+20]+256*bank[off+40]
+    assert 80*128 <= src < 0xc000 and not src%64
+    return src
+
+
+def cradle_pairs(bank, slot):
+    """Each borrowed fish spans two possibly non-contiguous characters."""
+    for pose in range(80):
+        pair = [ride_tile(bank,pose,slot*2+i) for i in range(2)]
+        yield b''.join(bank[j:j+64] for j in pair)
+
+
 def view(get, word):
     def signed(n):
         return (n+128) % 256 - 128
@@ -50,7 +74,9 @@ def view(get, word):
     feet = blended(get('fromFeet'), word('feet'))
     step = word('worldX') - word('prevX')
     assert not phase or step in (-2, -1, 0, 1, 2)
-    dx = round(-step * phase / 5)
+    travel = signed(word('worldX') - get('fromAmi'))
+    assert not phase or abs(travel-step) <= 5, (step, travel)
+    dx = round(-travel * phase / 5)
     assert x == word('viewX')
     assert y == word('viewY') and feet == word('viewFeet')
     assert dx == signed(get('viewDX'))

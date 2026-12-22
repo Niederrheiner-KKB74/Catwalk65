@@ -1,4 +1,4 @@
-"""Draw both Stage 4d15 districts, bank their FCM tiles and serialize their records."""
+"""Draw the Stage 4e5 districts, bank their FCM tiles and serialize their records."""
 from pathlib import Path
 import math
 import struct
@@ -13,7 +13,7 @@ import cellar
 from mousehole import draw_mouseholes
 import pickups
 from street_props import furniture
-from street_layout import (FEATURES, EAST, BED_X, OBSTACLES, STAND, GROUND,
+from street_layout import (FEATURES, EAST, EAST_STREET, EAST_WIDTH, BED_X, OBSTACLES, STAND, GROUND,
                            HEIGHT, HOUSES, SECTION, SHOPS, STREET, TRELLISES,
                            GRATE_END, ROOF_END,
                            WIDTH, walls, collision_map, compact_collision, patrols)
@@ -92,6 +92,8 @@ def pavement(x, puddle):
         box(u, y+18, 14, 5, 2)
         box(u+15, y+18, 17, 5, 30)
         box(u+16, y+18, 11, 1, 3)
+    if puddle is None:
+        return
     u = x+puddle
     # A drain in the gutter next to the reflected sliver of sky.
     drain = u+24 if puddle == 16 else u+4
@@ -325,7 +327,7 @@ def tables(out, level):
     # Traverse only the local items for both collection and rendering.
     items = pickups.layout(STREET, SECTION, level)
     if level == 2:
-        # A visible goal for the travelling painter's cradle.
+        # Reward the higher dismount above the passage to the alley.
         items[1] = (672,480)
     first, following = [255]*len(STREET), [255]*len(items)
     for slot in reversed(range(len(items))):
@@ -385,23 +387,35 @@ def deck(x, y, width):
         box(u+2, y+4, 1, 1, 10)
 
 
-def cradle(x, y, width):
-    """Window cleaner's stage suspended from pulleys in the upper cornice."""
-    for u in (x+3, x+width-5):
-        box(u-4, y-160, 10, 10, 1)
-        box(u-3, y-159, 8, 8, 25)
-        box(u-1, y-157, 4, 4, 23)
-        box(u, y-151, 2, 151, 1)
-        for v in range(y-151, y, 4):
-            box(u, v, 1, 3, 26)
-        box(u-2, y-8, 6, 8, 1)
-        box(u-1, y-7, 4, 5, 23)
-    box(x, y, width, 9, 1)
-    box(x, y, width, 2, 8)
-    box(x+1, y+2, width-2, 4, 25)
-    for u in range(x+4, x+width, 16):
-        box(u, y+2, 3, 6, 13)
-        box(u+1, y+3, 1, 1, 9)
+def pergola(x, y, width, blossom):
+    """Fixed cedar lintel with knee braces in the masonry bay above the vine."""
+    for u, sign in ((x+6, 1), (x+width-7, -1)):
+        box(u-2, y+6, 5, 25, 1)
+        box(u-1, y+6, 3, 24, 24)
+        box(u, y+6, 1, 23, 26)
+        box(u-1, y+26, 2, 2, 1)
+        box(u-1, y+26, 1, 1, 8)
+        for stroke, ink in ((5,1), (3,24), (1,26)):
+            pen.line((u, y+22, u+sign*16, y+6), ink, stroke)
+    box(x, y, width, 8, 1)
+    box(x, y, width, 1, 9)
+    box(x+1, y+1, width-2, 5, 25)
+    box(x+1, y+1, width-2, 1, 8)
+    for u in range(x+4, x+width, 8):
+        box(u-1, y+2, 3, 4, 13)
+        box(u, y+3, 1, 1, 26)
+    # The vine grows along the underside, leaving the full rim visible.
+    for u in range(x+2, x+width-4, 8):
+        v = y+6+(u//8%2)*2
+        box(u-1, y+6, 8, 2, 16)
+        box(u, v, 6, 4, 16)
+        box(u, v, 4, 2, 18)
+        box(u+1, v, 2, 1, 19)
+        box(u+2, v+3, 2, 2, 17)
+        if u//8%3 == 2:
+            box(u+2, v+1, 5, 3, blossom)
+            box(u+3, v, 3, 5, blossom)
+            box(u+4, v+2, 1, 1, 9)
 
 
 def iron_flight(x, y, end, bottom):
@@ -552,37 +566,86 @@ def basket(x):
                 world.putpixel((edge+sign*(inset+u), y+dy), colour)
 
 
-def gantry(x):
-    """High extension above the final excavation, with a striped cap."""
-    # The independent warning lights sit below this part at Y=680.
-    box(x,672,32,8,1)
-    box(x+1,673,30,4,11)
-    box(x+2,673,28,1,10)
-    for y in range(544,672,16):
-        box(x,y,32,16,1)
-        for u in (x,x+24):
-            box(u+1,y,6,16,24)
-            box(u+1,y,2,16,23)
-            box(u+3,y,2,16,26)
-            box(u+1,y+1,6,4,11)
-            box(u+3,y+1,2,2,9)
-        for i in range(16):
-            box(x+8+i,y+i,1,1,11)
-            box(x+23-i,y+i,1,1,10)
-    deck(x,528,32)
-    for i in range(32):
-        for j in range(8):
-            ink = 23 if ((i+j)//4)%2 else 1
-            box(x+i,536+j,1,1,ink)
-    # Pair of climb markers in the same style as the wall-jump cues.
-    for v in (580,628):
-        for d in (-1,1):
-            pen.line((x+15,v-5,x+15+5*d,v),1,5)
-            pen.line((x+15,v-5,x+15+5*d,v),9,2)
+def pier(x, y, w):
+    """The scaffold between the new display windows supports the hoist."""
+    assert w == 24 and y == 552
+    box(x, y, w, GROUND-y, 1)
+    for v in range(y, GROUND, 16):
+        for u in (x, x+w-5):
+            box(u+1, v, 3, 16, 11)
+            box(u+1, v, 1, 16, 9)
+            box(u, v+1, 5, 3, 12)
+            box(u+1, v+1, 2, 1, 10)
+        for i in range(14):
+            box(x+5+i, v+1+i, 1, 1, 11)
+            box(x+18-i, v+1+i, 1, 1, 10)
+    for v in (y, GROUND-48):
+        for i in range(w):
+            for j in range(8):
+                box(x+i, v+j, 1, 1, 23 if ((i+j)//4)%2 else 1)
+    for v in (y+8, GROUND-50):
+        box(x, v, w, 2, 11)
+        box(x+1, v, w-2, 1, 10)
+
+
+def dock(x, y, w):
+    """Fixed plank decks with wall anchors, iron stays and a way marker."""
+    for u, sign in ((x+2,1), (x+w-5,-1)):
+        if y == 584:
+            pen.line((u+1, y+21, u+1+sign*15, y+6), 1, 3)
+            pen.line((u+1, y+21, u+1+sign*15, y+6), 11)
+        elif y == 488:
+            # One pair of stays hangs both landings from the upper sill.
+            box(u, 448, 3, 104, 1)
+            box(u+1, 448, 1, 104, 11)
+            for v in (451, 496, 544):
+                box(u-1, v, 5, 4, 1)
+                box(u, v+1, 3, 2, 10)
+            pen.line((u+1, 455, u+1+sign*18, y), 1, 3)
+            pen.line((u+1, 455, u+1+sign*18, y), 11)
+    deck(x, y, w)
+    for u in range(x+2, x+w-2, 8):
+        box(u, y+1, 4, 2, 23)
+    if y == 584:
+        u = x+w-14
+        for sign in (-1,1):
+            pen.line((u, y-15+sign*5, u+5, y-15), 1, 5)
+            pen.line((u, y-15+sign*5, u+5, y-15), 9, 2)
+
+
+def portico(x, y, w):
+    """Stone lintel and two corbels over a doorway next to a fabric awning."""
+    box(x, y, w, 12, 1)
+    box(x, y, w, 1, 9)
+    box(x+1, y+1, w-2, 3, 10)
+    box(x+2, y+4, w-4, 6, 12)
+    box(x+2, y+5, w-4, 1, 11)
+    box(x+2, y+9, w-4, 1, 26)
+    for u in (x+1, x+w-7):
+        box(u, y+6, 6, 12, 1)
+        box(u+1, y+7, 4, 10, 11)
+        box(u+1, y+7, 1, 6, 10)
+        box(u+2, y+13, 2, 2, 8)
 
 
 def town_clock(cx):
-    """The clock occupies the old shutter recess above the arcade door."""
+    """A clock framed in stone, with a ledge for a resting pigeon."""
+    box(cx-32, 504, 64, 80, 1)
+    box(cx-30, 506, 60, 76, 11)
+    box(cx-28, 508, 56, 70, 16)
+    box(cx-27, 509, 54, 68, 17)
+    for u in (cx-29, cx+24):
+        box(u, 507, 5, 76, 12)
+        box(u+1, 508, 2, 75, 10)
+        box(u-1, 578, 7, 6, 11)
+        box(u-1, 578, 7, 1, 9)
+    box(cx-32, 584, 64, 7, 12)
+    box(cx-32, 584, 64, 3, 10)
+    box(cx-32, 587, 64, 2, 11)
+    for i in range(-2,3):
+        x = cx+8*i
+        box(x-1,568,3,3,23)
+        box(x,569,1,1,9)
     y = 536
     for radius, ink in ((24,1),(23,11),(22,16),(21,17),(19,1),(18,26),(17,23),(16,8)):
         pen.ellipse((cx-radius,y-radius,cx+radius-1,y+radius-1),ink)
@@ -597,59 +660,19 @@ def town_clock(cx):
     box(cx-1,y-1,2,2,9)
 
 
-def arcade(x, garden):
-    """A continuous market roof with an illuminated frieze above the shops."""
-    # The green arcade precedes the garden arch. Use interchangeable
-    # 16px motifs so that 400px of shopfront fit in a few characters.
-    edge,bright,light = (16,18,19) if garden else (20,21,22)
-    for u in range(x,x+400,16):
-        for v,h,ink in ((600,16,1),(601,14,edge),(602,1,bright),(613,2,26)):
-            box(u,v,16,h,ink)
-        if garden:
-            for i in range(16):
-                v = 605+min(i,15-i)//2
-                box(u+i,v,1,2,17)
-                box(u+i,v,1,1,18)
-            for i,j in ((2,5),(9,2)):
-                box(u+i,601+j,5,3,18)
-                box(u+i+1,601+j,3,1,19)
-                box(u+i+2,601+j,1,4,19)
-            box(u+7,608,4,4,29)
-            box(u+8,609,2,2,8)
-        else:
-            # Alternating pennants with a lit bulb at each point.
-            for i in range(6):
-                box(u+2+i,603+i,12-2*i,1,23 if (u-x)%32 else 29)
-                box(u+2+i,603+i,1,1,9)
-            box(u+6,609,4,3,22)
-            box(u+7,609,2,2,9)
-    # A lit cream edge marks the walkable seam, with scallops hanging
-    # over the opening. The lamps alternate with bays and never hide a sign.
-    for u in range(x,x+400,8):
-        d,e,l = (edge,bright,light) if (u-x)%16 else (25,23,8)
-        box(u,640,8,16,1)
-        box(u,640,8,1,9)
-        box(u,641,8,6,e)
-        box(u+1,641,5,1,l)
-        box(u,646,8,2,d)
-        box(u+2,648,4,2,e)
-        box(u,651,8,1,12)
-        box(u+2,652,4,3,26)
-        box(u+3,652,2,2,9)
-
-
 def draw_street(level):
     for n, (x, w, floors, style) in enumerate(HOUSES):
         if level == 2:
             # Reuse the slate and lilac gables across districts, leaving
-            # room for the market, clock and worksite in five tile banks.
+            # room for the clock and worksite in five tile banks.
             style = (6,4,0,5,7,6,1,2,7,6,5,1)[n]
         facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
-                      garden_exit=level == 2 and n == len(HOUSES)-1)
+                      garden_exit=level == 2 and x+w == EAST_WIDTH,
+                      works=level == 2 and n%6 == 1, clock=level == 2 and n%6 == 4)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
-    neighbourhood.houses(world)
-    for n, (ledges, water) in enumerate(STREET):
+    neighbourhood.houses(world, level)
+    for n, (_, water) in enumerate(STREET if level == 1 else EAST_STREET):
         base = n*SECTION
         pavement(base, water)
 
@@ -669,19 +692,20 @@ def draw_street(level):
                 for u in (x+4, x+w-10):
                     box(u, y+6, 6, 5, 13)
                     box(u+1, y+6, 4, 3, 23)
-            elif kind == 'gallery':
-                balcony(x, y, w)
-                deck(x, y, w)
-            elif kind == 'visor':
-                canopy(x,y,w,(21,20,22))
-            elif kind == 'market':
-                # The two collision strips meet over a single doorway.
-                pass
+            elif kind == 'dock':
+                dock(x, y, w)
+            elif kind == 'shelter':
+                # The left display window straddles the collision bank seam.
+                if x % 2048 == 440:
+                    canopy(x, y, 104, (18, 16, 19))
             elif kind == 'balcony':
                 balcony(x, y, w)
             elif kind == 'terrace':
                 roof_hatch(x, y, w)
             elif kind == 'awning':
+                if x % 2048 in (808, 1712) or (level == 2 and x % 2048 in (352, 648)):
+                    portico(x, y, w)
+                    continue
                 shade = [(21, 20, 22), (18, 16, 19), (22, 24, 23)][(n+level-1) % 3]
                 canopy(x, y, w, shade)
             elif kind == 'furniture':
@@ -689,8 +713,8 @@ def draw_street(level):
             elif kind in ('line', 'carton'):
                 # Painted by neighbourhood.houses and the live stamp renderer.
                 pass
-            elif kind == 'cradle':
-                cradle(x, y, w)
+            elif kind == 'pergola':
+                pergola(x, y, w, 21 if level == 2 else 23 if base else 29)
             elif kind in ('rest', 'landing'):
                 deck(x, y, w)
                 if kind == 'landing':
@@ -720,6 +744,8 @@ def draw_street(level):
             for v in range(y, bottom, 32):
                 box(x, v, 8, 4, 1)
                 box(x+1, v, 6, 2, 11)
+        elif x % 2048 == 544:
+            pier(x, y, end-x)
         elif x % 2048 in (288, 736, 1824):
             works(x, y, end-x)
         else:
@@ -765,12 +791,10 @@ def draw_street(level):
                 box(u+3-j, v+j, 2+2*j, 2, 1)
                 box(u+3-j, v+j, 2, 1, 23)
                 box(u+3+j, v+j, 2, 1, 23)
-    if level == 2:
-        basket(0)
-        arcade(1400,False)
-        arcade(2048+1400,True)
+    if level == 1:
+        basket(BED_X)
+    else:
         town_clock(1552)
-        gantry(2048+288)
         import floats
         floats.pack(world,3,520,648,544)
 
@@ -871,9 +895,13 @@ if __name__ == '__main__':
         world = Image.new('L', (WIDTH, HEIGHT))
         pen = ImageDraw.Draw(world)
         draw_street(level)
+        if level == 2:
+            # The CWLV directory has a fixed map stride. Empty cells beyond
+            # the camera clamp keep the unused quarter out of the tile banks.
+            world.paste(0, (EAST_WIDTH, 0, WIDTH, HEIGHT))
         streets.append((out, compile_map(out, level)))
         tables(out, level)
-        for origin in (0,2048):
+        for origin in range(0, WIDTH if level == 1 else EAST_WIDTH, 2048):
             for x, y, ink in ((1056,584,9), (1352,464,1), (1544,584,10)):
                 assert all(world.getpixel((origin+x+u, y)) == ink for u in (6,7,9,10))
     pack_streets(base, streets)

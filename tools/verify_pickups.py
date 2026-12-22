@@ -4,7 +4,7 @@ from verify_route import Street
 
 
 LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
-SECTION, GROUND, GOAL = 512, 744, 8144
+SECTION, GROUND, GOAL = 512, 744, 6096
 COUNTERS = ('score', 'treats', 'coils')
 PITCHES = (48, 60, 72)
 VALUES = (100, 300, 200)
@@ -225,7 +225,7 @@ def verify(level, slots):
     check(set())
     print('Independent counters, no repeats, 8200 pickup points and restart OK')
 
-    # All items on a single life. The ten hidden biscuits need actual
+    # All playable items on a single life. The eight hidden biscuits need actual
     # swats here. No position, item, health or enemy edits after reset.
     start()
     call('reset')
@@ -280,9 +280,15 @@ def verify(level, slots):
         tick(2 | SWAT)
         for _ in range(22):
             tick()
-        assert get('grounded') and word('feet') == 640
+        assert get('grounded') and word('feet') == 552
+        for y in (584,640):
+            tick(2)
+            tick(2 | SWAT)
+            for _ in range(20):
+                tick()
+            assert get('grounded') and word('feet') == y
 
-    for room in range(16):
+    for room in range(GOAL//SECTION+1):
         level = 1+room//8
         base = room*SECTION
         if room == 9:
@@ -290,18 +296,7 @@ def verify(level, slots):
         else:
             if room % 4 == 1:
                 leap(0, 744)
-            if room in (11, 15):
-                # The eastern market canopy now bridges the street. Drop
-                # onto the furniture below for the fish near its left end.
-                assert word('feet') == 640
-                walk(80)
-                tick(2)
-                tick(2 | SWAT)
-                for _ in range(16):
-                    tick()
-                assert get('grounded') and word('feet') == 696
-            else:
-                leap(48, 696)
+            leap(48, 696)
             leap(112 if room % 4 == 1 else 138, 640)
         kind = room % 4
         if kind == 0:
@@ -322,9 +317,6 @@ def verify(level, slots):
                 tick()
             assert word('feet') == 496
             walk(146)
-            if room == 12:
-                # The second eastern worksite has a taller barrier.
-                leap(250, 528)
         elif kind == 1:
             walk(248)
             for i in range(56 if room%8 == 1 else 90):
@@ -391,13 +383,14 @@ def verify(level, slots):
             walk(464)
         else:
             walk(min(512, GOAL-2-base))
-        # Confirm both live maps, including the first probe across the basket.
+        # Confirm both live maps, including the first probe into the east.
         assert get('district') == (16 if room >= 7 else 0)
         assert bytes(ram[terrain]) == (east if room >= 7 else west)
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
+    assert sum(get('got', i) for i in range(46)) == 35
     enter_gardens()
-    print('Gardens with all 46 street pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
+    print('Gardens after all 35 playable street pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
 
 if __name__ == '__main__':

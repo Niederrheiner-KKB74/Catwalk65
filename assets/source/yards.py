@@ -6,6 +6,7 @@ The layout supplies every walking line, ladder and pool in world pixels.
 from PIL import Image
 from facades import Painter
 from flap import portraits
+from trail_layout import WIDTH
 
 # Moss, foliage and lime. Indices 48..53 are shared between the two areas.
 _LEAVES = [(24, 50, 57), (29, 76, 69), (37, 114, 76),
@@ -95,8 +96,8 @@ def bed(d):
 
 def ground(d, pools, garden):
     b = d.box
-    b(0, GROUND, 2048, 24, 1)
-    for u in range(0, 2048, 32):
+    b(0, GROUND, WIDTH, 24, 1)
+    for u in range(0, WIDTH, 32):
         for off, shift in ((1, 0), (9, 16), (17, 0)):
             x, y = u-shift, GROUND+off
             b(x, y, 31, 7, 12 if garden else 54)
@@ -333,11 +334,13 @@ def backyard(d):
     for u, r, h, cool in ((0, 144, 3, False), (272, 488, 4, True),
                            (616, 736, 4, False), (784, 936, 2, True),
                            (1064, 1344, 3, False), (1472, 1688, 4, True),
-                           (1816, 2048, 3, False)):
+                           (1816, 2048, 3, False), (2184, 2376, 3, True),
+                           (2504, 2696, 4, False), (2824, WIDTH, 3, True)):
         tenement(d, u, r, h, cool)
-    for x, y in ((136, 576), (480, 536), (928, 600), (1336, 568), (1680, 520)):
+    for x, y in ((136, 576), (480, 536), (928, 600), (1336, 568), (1680, 520),
+                 (2040, 568), (2368, 496), (2688, 568)):
         wash(d, x, y)
-    for x in (136, 480, 928, 1336, 1680):
+    for x in (136, 480, 928, 1336, 1680, 2040, 2368, 2688):
         brick(d, x, 672, 144, 72)
         b(x, 672, 144, 6, 54)
         b(x, 672, 144, 1, 58)
@@ -349,18 +352,18 @@ def backyard(d):
             spray(d, u+8, 696, True)
             spray(d, u+8, 684, True)
             rose(d, u+8, 688)
-    for x in (72, 472, 688, 1136, 1264, 1544, 1888):
+    for x in (72, 472, 688, 1136, 1264, 1592, 1888, 2240, 2560, 2912):
         lamp(d, x, 664)
-    for x in (800, 1272, 1488, 1896):
+    for x in (800, 1272, 1600, 1896, 2280, 2616, 2872):
         back_door(d, x)
-    for x in (274, 617, 1064, 1536):
+    for x in (274, 617, 1064, 2184, 2512):
         for v in (496, 608):
             b(x+6, v-16, 2, 68, 1)
             for i in (0, 11, 21, 33):
                 spray(d, x, v+i)
             rose(d, x+4, v+12)
             rose(d, x+6, v+32, 24, 23, 9)
-    for x in (16, 1576):
+    for x in (16, 1576, 1984, 2592):
         # Courtyard rubbish bins, arched lid and rolled lip.
         for u, color in ((x, 17), (x+32, 49)):
             b(u, 704, 26, 38, 1)
@@ -381,7 +384,7 @@ def backyard(d):
             for dx in (2, 19):
                 b(u+dx, 739, 4, 5, 1)
                 b(u+dx+1, 741, 2, 1, 11)
-    for x in (848, 1832):
+    for x in (848, 1832, 2904):
         bike(d, x)
     # A small iron gate at the first gap, low enough to clear the laundry.
     for u in range(193, 241, 6):
@@ -393,7 +396,7 @@ def backyard(d):
         b(191, v, 50, 3, 1)
         b(191, v, 50, 1, 58)
     # A rain spout at the edge of each flooded crossing.
-    for x in (392, 1744):
+    for x in (392, 1744, 2392, 2752):
         b(x-8, 720, 64, 24, 13)
         b(x-7, 720, 62, 1, 11)
         for u in range(x-5, x+54, 6):
@@ -472,8 +475,8 @@ def garden_path(d):
     b = d.box
     # Sunlit sky with long pale wisps. Calm colours behind the climbing route.
     for y, ink in ((0, 54), (480, 55), (552, 56), (608, 57)):
-        b(0, y, 2048, 768-y, ink)
-    for x in range(32, 2048, 240):
+        b(0, y, WIDTH, 768-y, ink)
+    for x in range(32, WIDTH, 240):
         for y in (392, 504, 576):
             u = x+(y//8 % 3)*32
             b(u, y+5, 78, 2, 40)
@@ -490,9 +493,9 @@ def garden_path(d):
         d.line(((u-6, v), (u-2, v+1), (u, v+4),
                 (u+2, v+1), (u+6, v)), 17)
     # Distant ridge of pale trees beyond the fences.
-    b(0, 672, 2048, 72, 58)
+    b(0, 672, WIDTH, 72, 58)
     for shade, angle in ((59, 0), (58, 24)):
-        for x in range(-16, 2048, 32):
+        for x in range(-16, WIDTH, 32):
             y = 616+angle+(0, 8, -8, -16, 8, -8, 8, 16)[x//32 % 8]
             d.ellipse((x-8, y, x+39, y+47), shade)
             b(x-8, y+24, 48, 62, shade)
@@ -503,11 +506,11 @@ def garden_path(d):
                 for u, v in ((2, 14), (9, 8), (12, 14), (21, 12)):
                     b(x+u, y+v, 3, 2, 59)
                     b(x+u+2, y+v+2, 2, 1, 59)
-    for x in (216, 1160, 1440):
+    for x in (216, 1160, 1440, 2080, 2576):
         glasshouse(d, x, 600)
-    for x in (48, 496, 728, 928, 1320, 1760, 1880):
+    for x in (48, 496, 728, 928, 1320, 1760, 1880, 2200, 2728):
         tree(d, x, 720 if x % 32 else 664)
-    for x in (112, 672, 1112, 1800):
+    for x in (112, 672, 1112, 1800, 2320, 2784):
         # A tiny nesting box on the fence.
         v = 618
         b(x+10, v+24, 5, 62, 24)
@@ -528,8 +531,8 @@ def garden_path(d):
         b(x-1, v+30, 27, 1, 26)
     # Fence boards in cool shade, recessed behind the brighter walkways.
     for y in (696, 728):
-        b(0, y, 2048, 5, 48)
-    for x in range(0, 2048, 16):
+        b(0, y, WIDTH, 5, 48)
+    for x in range(0, WIDTH, 16):
         b(x, 688, 12, 56, 49)
         b(x+1, 688, 9, 56, 58)
         b(x+1, 688, 2, 56, 19)
@@ -537,14 +540,14 @@ def garden_path(d):
             b(x+5-i, 682+i, 2+2*i, 1, 19)
         for y in (697, 729):
             b(x+5, y, 2, 2, 48)
-    foliage(d, 0, 720, 2048, 24, True)
-    for x in (64, 384, 640, 800, 1088, 1440, 1632, 1808):
+    foliage(d, 0, 720, WIDTH, 24, True)
+    for x in (64, 384, 640, 800, 1088, 1440, 1632, 1808, 2000, 2496, 2896):
         foliage(d, x, 688, 96, 56, True)
         for j in (0, 32, 64):
             spray(d, x+j+8, 714, True)
             spray(d, x+j+16, 728, False)
             rose(d, x+j+15, 715, 24, 23, 9)
-    for x in (24, 304, 528, 760, 952, 1064, 1344, 1560, 1760, 1880):
+    for x in (24, 304, 528, 760, 952, 1064, 1344, 1560, 1760, 1880, 2016, 2416, 2856):
         for j in range(4):
             u, v = x+8*j, (708, 700, 696, 705)[j]
             b(u+1, v+1, 2, 34, 49)
@@ -741,17 +744,20 @@ def walkway(d, x, right, y, garden):
 
 
 def draw(layout, garden=False):
-    world = Image.new('L', (2048, 768))
+    world = Image.new('L', (WIDTH, 768))
     d = Painter(world)
     if garden:
         garden_path(d)
     else:
         backyard(d)
-    goal(d, garden)
+    # Render the final facade in its original local coordinates.
+    end = world.crop((WIDTH-2048, 0, WIDTH, 768))
+    goal(Painter(end), garden)
+    world.paste(end, (WIDTH-2048, 0))
     for left, right, y in layout['platforms']:
         if y != 696 or garden:
             for x in (left+4, right-12):
-                if 960 <= x < 1088:
+                if 1480 <= x < 1584:
                     # A bracket anchored in brick, clear of the checkpoint.
                     if not garden:
                         support(d, x, y, garden, 696)
@@ -763,6 +769,8 @@ def draw(layout, garden=False):
         walkway(d, *coords, garden)
     for coords in layout['vines']:
         trellis(d, *coords, garden)
-    bed(d)
+    basket = world.crop((512, 0, WIDTH, 768))
+    bed(Painter(basket))
+    world.paste(basket, (512, 0))
     ground(d, layout['water'], garden)
     return world

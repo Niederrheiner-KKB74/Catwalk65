@@ -1,3 +1,15 @@
+# Stage 4e5 PAL hardware test
+
+Stage 4e4 is the last hardware approval. See docs/stage4e5.md and the
+first section of docs/memory_map.md. Keep the two 4e5 disk images identical.
+Run verify_trails.py, verify_route.py, verify_pickups.py, verify_floats.py,
+verify_swing.py, verify_facades.py, verify_storage.py and verify.py --quick
+--cradle in build/. Check Xemu --forest-end, --yard-end, --nap, --finish
+and --home. Read fromAmi before the ride and prevX after it. The street
+basket is independent of the collision bank switch. The three shorter
+worlds use a shared sky row above the 384-column map. The loader still
+has just seven bytes before the WZ history buffer.
+
 # Stage 4e4 stable
 
 Stage 4e4 is confirmed on a physical MEGA65. The owner reported jerky movement when riding and optional detours with little payoff. See docs/stage4e4.md and

@@ -90,7 +90,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 4E4', disk_id='E4')
+    assert image == d81.build_disk(entries, title='CATWALK65 4E5', disk_id='E5')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -119,12 +119,15 @@ def verify():
         data = raw[name]
         assert len(data) == 0xfc00
         source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()
-        assert len(source) == 2048*768
+        width = 3072
+        assert len(source) == width*768
+        # The 32 omitted rows use exactly the same tiles as the first stored row.
+        assert source[:256*width] == source[256*width:264*width]*32
         for i, tile in enumerate(street_tiles(banks, data[:0xc000])):
-            row, col = divmod(i, 256)
-            offset = row*8*2048+col*8
-            assert tile == b''.join(source[j:j+8] for j in range(offset,offset+8*2048,2048)), (name,i)
-        print(f'{name} matches all 24,576 source cells')
+            row, col = divmod(i, width//8)
+            offset = (row+32)*8*width+col*8
+            assert tile == b''.join(source[j:j+8] for j in range(offset,offset+8*width,width)), (name,i)
+        print(f'{name} matches all 36,864 source cells including the sky')
     streets = [compare_4b1(old, name, raw, (source/'records.bin').read_bytes())
                for name,source in (('LEVEL1',Path('gen')),('LEVEL2',Path('gen/level2')))]
     locals_by_level = [raw['LOCAL'],raw['EAST']]

@@ -7,6 +7,7 @@ import struct
 import sys
 
 from verify_route import Street, UP, RIGHT, DOWN, PAW
+from verify_pace import view, ride_pose
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
 import swing
@@ -36,6 +37,7 @@ def artwork(a, poses):
         assert (a.get('seatX', i), a.get('seatY', i)) == (cx % 256, top % 256)
         assert len(cells) <= 61
         a.set('swingFrame', i)
+        a.set('swingClock', i)
         # Full frame, then two partial views through the guarded viewport.
         for left, y0 in ((680, 504), (448, 568), (864, 520)):
             a.put('viewX', left)
@@ -60,6 +62,41 @@ def artwork(a, poses):
                     tile = actual[x & ~7, top & ~7]
                     assert tile[8*(top % 8) + x % 8] == 9
     print('Swing art: 64 poses, DMA tiles, visible seat and clipped screen words OK')
+
+
+def steady_ride(a, poses, x, y, garden):
+    """Run a complete round trip, including the PAL frame without a tick.
+
+    Compare against the displayed poses rather than simulation coordinates.
+    A passenger should stay fixed relative to the camera and move at most
+    half a simulation sample away from the drawn seat in the garden.
+    """
+    a.place(x-12,y)
+    a.put('camera',x-12-144)
+    a.set('phase',0)
+    a.set('keys',0)
+    a.set('swingClock',0)
+    a.set('swingFrame',0)
+    a.set('grounded',1)
+    a.set('surface',1)
+    old_x = x
+    for frame_index in range(1,161):
+        a.call('palFrame')
+        a.call('projectFrame')
+        left,top,feet,dx = view(a.get,a.word)
+        ride_x = a.word('worldX')+12+dx
+        assert ride_x-left == 156 and a.get('grounded')
+        assert abs(ride_x-old_x) <= (5 if garden else 4)
+        old_x = ride_x
+        frame_id = ride_pose(a.get('swingClock'),a.get('phase'),garden)
+        if not garden:
+            assert frame_id == min(frame_index%160,159-frame_index%160)
+        cx,cy,_ = poses[frame_id]
+        assert abs(ride_x-cx) <= (2 if garden else 1), (frame_index,ride_x,cx)
+        assert abs(feet-cy) <= int(garden), (frame_index,feet,cy)
+        if garden and frame_index > 4:
+            assert feet-top == 116
+    assert old_x == x and a.get('phase') == a.get('swingClock') == 0
 
 
 def crossing(a, poses):
@@ -143,6 +180,8 @@ if __name__ == '__main__':
     game = Street(1, campaign=True)
     arc = swing.pack(yards.draw(GARDEN, garden=True))
     artwork(game, arc)
+    steady_ride(game, arc, *arc[0][:2], garden=True)
+    print('Swing rider: steady horizontal and vertical view over 160 PAL frames OK')
     crossing(game, arc)
     contact(game, arc)
     recovery(game)

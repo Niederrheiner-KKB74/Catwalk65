@@ -177,27 +177,37 @@ seatContact:
  clc
  rts
 
-// Even during damage immunity Ami cannot wade through the deep pool.
-// Snap the interpolation origins as this displacement can exceed 255 px.
+// Deep pools send Ami back to a safe launch point even during damage
+// immunity. The street cradle sits over dry ground. The garden approach
+// is on the raised deck, the others are level with the bank.
+bankLo: .byte <206,<1614,<338,0,<684
+bankHi: .byte >206,>1614,>338,0,>684
 poolRecovery:
- lda worldId
- cmp #4
- bne !done+
+ lda rideId
+ cmp #3
+ beq !done+
  jsr overPool
  bcs !done+
- lda #<684
+ lda bankLo,y
  sta worldX
  sta prevX
+ sta fromAmi
+ sec
+ sbc #144
+ sta camera
+ sta fromX
+ lda bankHi,y
+ sta worldX+1
+ sta prevX+1
+ sbc #0
+ sta camera+1
+ lda #SOLID
+ sta surface
+ cpy #4
+ bne !done+
  lda #<696
  sta feet
  sta fromFeet
- lda #<(684-144)
- sta camera
- sta fromX
- lda #>684
- sta worldX+1
- sta prevX+1
- sta camera+1
  lda #ONE_WAY
  sta surface
 !done:

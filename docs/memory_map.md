@@ -1,3 +1,38 @@
+# Stage 4e5 memory map
+
+[Routes and rides](stage4e5.md) | [Hardware baseline](stage4e4.md)
+
+The resident game leaves **455 bytes** before collision data. The boot
+overlay has **7 bytes** before WZ history. CORE has 30 members and LEVEL1
+has eight. All four worlds still load together.
+
+| Range | Use in Stage 4e5 |
+|---|---|
+| $20A4-$20ED | Trusted profiles |
+| $2100-$6538 | Resident game and installer |
+| $6539-$6E31 | Cold loader image in the PRG |
+| $6700-$6DFF | Active collision map. The street changes banks at X=4096, independently of its basket at X=3072 |
+| $7000-$78F8 | Boot overlay, reused for actors |
+| $8480-$84FF | Active ride, 64 centre X bytes and 64 top Y bytes |
+| $54800-$559FF | Street ambience or moving cells for ponds, courtyard and swing |
+| $55A00-$55EFF | Ten western fish images, reused for the eastern cradle and invalidated on use |
+| $8130000, $8140000, $8150000, $8160000 | POND, REEDS, RAIL and CRADLE. Each bank starts with 80 lists of 128 bytes at offsets $0000-$27FF. Each list references up to 20 tiles in the dictionary at $2800-$BFFF |
+| $813C000-$813FBFF | Eight room maps |
+| $814C000-$814C6FF | Eastern street collision map. The western map is still in the snapshot at $828C000 |
+| $FC00-$FC7F in each carrier bank | Motion table for the simulation |
+
+WOOD, COURT and GROVE use 384 columns of two-byte tile IDs. Rows 0-31
+share the identical sky at row 32. The 64 stored rows through row 95
+occupy 48 KiB, so metadata still starts at $C000. The forests, courtyards
+and gardens use 1,959, 1,504 and 2,009 unique tiles respectively.
+The street retains the two original 4,096-pixel banks on disk. Its last
+2,048 pixels are cleared and outside the camera and goal limits. There
+are 2,923 shared street tiles plus 996 western and 781 eastern tiles.
+
+The disk uses 1,804 blocks and leaves 1,356 free. Attic RAM uses
+2,134,301 bytes, leaving 6,254,307 free including a contiguous 4,922,240
+bytes at the end. No additional disk reads occur during play.
+
 # Stage 4e4 memory map
 
 [Toffi and the crossings](stage4e4.md) | [Hardware baseline](stage4e3.md)

@@ -8,7 +8,7 @@ import struct
 import sys
 
 from verify_route import Street, UP, RIGHT, LEFT
-from verify_swing import frame
+from verify_swing import frame, steady_ride
 from verify_trail_actions import material
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
@@ -22,7 +22,7 @@ from journey import TRACKS, CARRIERS
 ROUTES = (
     (((232,744),(432,744)), ((432,696),(222,744))),
     (((1640,744),(1864,744)), ((1862,688),(1630,744))),
-    (((360,744),(536,744)), ((528,648),(360,744))),
+    (((360,744),(536,744)), ((536,696),(362,744))),
     (((4568,584),(4760,488)), ((4766,488),(4558,584))),
 )
 
@@ -33,7 +33,7 @@ def source(track):
     raw = (Path('gen')/filename).read_bytes()
     image = Image.frombytes('L', (len(raw)//768,768), raw)
     poses = floats.pack(image,n,left,right,y)
-    assert image.tobytes() == raw and len(poses) == 32
+    assert image.tobytes() == raw and len(poses) == 80
     # The bookshop lies on the east sheet, 4,096 pixels after the start.
     base = 4096 if n == 3 else 0
     return [(cx+base,top,[(x+base,v,t) for x,v,t in cells]) for cx,top,cells in poses]
@@ -93,11 +93,15 @@ def artwork(a, track, poses):
     # Full and side views, then a clip through the street cables.
     # The bookshop trolley and its wires straddle Y=512.
     top = min(y-88,568)
-    for i,(cx,cy,cells) in enumerate(poses):
+    for i,cx in enumerate(floats.centres(x0,x1,64)):
+        assert (a.get('seatX',i),a.get('seatY',i)) == (cx & 255,y & 255)
+    for i in range(160):
+        cx,cy,cells = poses[min(i,159-i)]
         assert cy == y and 0 < len(cells) <= 20
-        for t in (2*i,2*i+1):
-            assert (a.get('seatX',t),a.get('seatY',t)) == (cx & 255,cy & 255)
-        a.set('swingFrame',2*i+1)
+        t = (4*i+4)//5
+        a.set('phase',i%5)
+        a.set('swingClock',t%128)
+        a.set('swingFrame',frame(t))
         for left,v in ((middle,top),(max(0,x0-288),top),(x1-16,top),(middle,min(y-8,568))):
             actual = actual_tiles(a,left,v)
             expected = {(x,h):data for x,h,data in cells
@@ -130,15 +134,25 @@ def crossing(a, track, poses, side):
     assert material(a,u,v) in (1,2)
     # From the upper window, release LEFT early to avoid overshooting.
     x,y = jump(a,direction,12 if track == 3 and side else 21)
-    cx,top,_ = poses[a.get('swingFrame')//2]
+    centres = list(floats.centres(poses[0][0],poses[-1][0],64))
+    top = poses[0][1]
+    cx = centres[a.get('swingFrame')]
     dx = x-cx
     assert y == top and -24 <= dx < 24, (track,side,x,y,cx,top)
+    if side == 0:
+        # A horizontal carrier has a constant top, so changing only the
+        # launch time changes its X at touchdown. Count consecutive good
+        # phases, including a catch window that straddles the clock wrap.
+        hits = [-24 <= x-centres[frame(t)] < 24 for t in range(128)]
+        assert sum(hit and not hits[t-1] for t,hit in enumerate(hits)) == 1
+        assert sum(hits) >= 28, (track,x,sum(hits))
+        print(f'{CARRIERS[track]}: {sum(hits)/40:.2f}s boarding window from x={u}')
     camera_offset = a.word('worldX')-a.word('camera')
     clock = a.get('swingClock')
     # Wait one full period without moving the joystick, then dismount
     # near the opposite end. Test all 128 ticks, including both turns.
     for t in range(clock,clock+128+(64-64*side-clock)%128):
-        cx,top,_ = poses[frame(t)//2]
+        cx = centres[frame(t)]
         assert a.get('swingClock') == t%128 and a.get('swingFrame') == frame(t)
         assert a.word('worldX')+12 == cx+dx and a.word('feet') == top
         assert a.word('worldX')-a.word('camera') == camera_offset
@@ -150,11 +164,34 @@ def crossing(a, track, poses, side):
     assert a.get('hp') == 9 and a.get('lives') == 3
 
 
+def recovery(a, track, poses):
+    """Every forced crossing has a bank clear of hazards for a retry."""
+    origin = (206,1614,338)[track]
+    start(a,track,*poses[0][:2])
+    for cx,_,_ in (poses[0],poses[-1]):
+        a.place(cx-12,742)
+        a.set('grounded',0)
+        a.set('vy',5)
+        a.call('palFrame')
+        a.call('projectFrame')
+        assert a.word('worldX') == origin and a.word('camera') == origin-144
+        assert a.word('viewX') == origin-144 and not a.get('viewDX')
+        assert a.get('surface') == 2 and a.word('feet') == 744
+        assert a.get('grounded') and a.get('hp') == 8
+        assert material(a,origin+12,744) == 2
+    a.tick(0,128)
+    assert a.get('hp') == 8
+
+
 if __name__ == '__main__':
     game = Street(1,campaign=True)
     for i,name in enumerate(CARRIERS):
         images = source(i)
         artwork(game,i,images)
+        start(game,i,*images[0][:2])
+        steady_ride(game,images,*images[0][:2],garden=False)
         for side in (0,1):
             crossing(game,i,images,side)
-        print(f'{name}: 32 poses, DMA, clipping, round trips, camera and both landings OK')
+        if i != 3:
+            recovery(game,i,images)
+        print(f'{name}: 80 PAL poses, DMA, clipping, round trips, camera and both landings OK')

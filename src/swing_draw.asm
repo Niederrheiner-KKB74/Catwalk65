@@ -23,10 +23,13 @@ drawSwing:
  sta swingArt+13
  lda rideSlot,y
  sta rideFirst
+ lda #0
+ sta swingArt+12
+ lda #64
+ sta swingArt+7
  cpy #4
  beq !garden+
- // Four 32-pose banks. Repeat each sample for two ticks. The 128-byte
- // list and its up to twenty characters fit a $600 byte block.
+ // The carrier overlays share a tile dictionary within each bank.
  cpy #3
  bne !other+
  lda viewX+1
@@ -42,36 +45,64 @@ drawSwing:
  bpl !expire-
 !other:
  lda #0
- sta swingArt+7
- lda #5
  sta swingArt+8
- lda swingFrame
- lsr
- asl
- sta swingList+10
- asl
+ // At PAL phase p the displayed tick is clock - p/5. Round to
+ // fiftieths even after a cellar visit resets just the PAL phase.
+ // Mirror the second half and address an 80 x 128 table.
+ lda swingClock
  clc
- adc swingList+10
+ adc #2
+ sec
+ sbc phase
+ bcs !+
+ lda #0
+!:
+ lsr
+ lsr
+ clc
+ adc swingClock
+ cmp #80
+ bcc !+
+ eor #255
+ sbc #96
+!:
+ lsr
  sta swingList+10
- sta swingArt+10
+ lda #0
+ ror
+ sta swingList+9
  tya
  clc
  adc #3
  ldy #$81
  bne !read+
 !garden:
- lda #64
- sta swingArt+7
+ lda #0
+ sta swingList+9
+ lda #128
+ sta swingArt+9
  lda #15
  sta swingArt+8
- lda swingFrame
+ // Use the garden pose nearest the displayed instant, as for Ami.
+ lda phase
+ cmp #3
+ lda swingClock
+ bcc !+
+ sbc #1
+ and #127
+!:
+ cmp #64
+ bcc !+
+ eor #127
+!:
+ pha
  asl
  asl
  asl
  asl
  sta swingList+10
  sta swingArt+10
- lda swingFrame
+ pla
  lsr
  lsr
  lsr
@@ -90,7 +121,29 @@ drawSwing:
  sty swingList+2
  sty swingArt+2
  CacheRun(swingList)
+ lda swingArt+8
+ beq !tiles+
  CacheRun(swingArt)
+ jmp !draw+
+!tiles:
+ ldx #0
+!next:
+ lda LIST+20,x
+ sta swingArt+9
+ lda LIST+40,x
+ sta swingArt+10
+ CacheRun(swingArt)
+ clc
+ lda swingArt+12
+ adc #64
+ sta swingArt+12
+ bcc !+
+ inc swingArt+13
+!:
+ inx
+ cpx #20
+ bne !next-
+!draw:
  ldx #0
 !loop:
  ldy LIST+64,x

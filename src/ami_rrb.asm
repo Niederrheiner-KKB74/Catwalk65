@@ -133,7 +133,8 @@ drawAmi:
  bpl !word-
 !position:
  // Offset -4 centres the 32-pixel pose on the 24-pixel hit box.
- // With interpolation the adjustment always lies in [-6,-2].
+ // Walking left on a westbound ride can make viewDX >= 4. Extend
+ // the signed adjustment before adding it, even at the 256px seam.
  sec
  lda worldX
  sbc coarseX
@@ -144,11 +145,16 @@ drawAmi:
  lda viewDX
  sec
  sbc #4
+ ldx #0
+ cmp #128
+ bcc !+
+ dex
+!:
  clc
  adc amiX
  sta amiX
- lda amiX+1
- adc #$ff
+ txa
+ adc amiX+1
  bpl !high+
  lda #0
  sta amiX

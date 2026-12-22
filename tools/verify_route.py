@@ -6,12 +6,24 @@ from verify_loader import assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
-HALF, SECOND = 1079, 1113  # Two kicks before the basket, four after it.
+HALF, SECOND = 1079, 1113  # Short alley and high alley on the western map.
+BASKET_TICK = 1686
+STREET_TICKS = HALF + SECOND + 1079 - 24 + 175
 
 
 def route_keys(t, level=1):
     """Continuous simulation ticks, including both different roof heights."""
-    works = level == 2 and t >= HALF
+    if level == 2:
+        # Wait on the loading dock until the cradle approaches, ride it
+        # across the scaffold and descend via the shop's lower platforms.
+        if 232 <= t < 346 or 365 <= t < 428:
+            return 0
+        if 346 <= t < 365 or 428 <= t < 449:
+            return RIGHT | UP*(t < 350 or 428 <= t < 432)
+        if 449 <= t < 511:
+            return DOWN | PAW*(3 <= (t-449) % 22 < 9)
+        if t >= 511:
+            t -= 175
     if t >= HALF:
         t -= HALF
     elif t >= 434:
@@ -21,8 +33,6 @@ def route_keys(t, level=1):
     if t >= 510:
         t -= 6
     jumps = (22, 68, 106, 253, 278, 313, 390, 400, 417, 434, 451, 614, 661, 710, 748)
-    if works:
-        jumps += (124,)
     jumps += (998,) if level == 1 else (873, 920, 975)
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
@@ -127,7 +137,7 @@ class Street:
         self.call('startWorld')
         original = bytes(self.ram[0x6e00:0x7000])
         for x,y in ((4095,744),(4096,744),(4768,488),(672,488),
-                    (6432,528),(4095,744),(4096,744),(0,744)):
+                    (5800,584),(4095,744),(4096,744),(0,744)):
             self.put('probeX',x)
             self.put('probeY',y)
             self.cpu.x = 37
@@ -182,31 +192,30 @@ class Street:
             last_left, last_top = left, top
             assert get('state') == 1 and get('worldId') == 3
             # The last step immediately replaces the street and its flags.
-            if word('worldX') == 8142 and word('feet') == 744:
+            if word('worldX') == 6094 and word('feet') == 744:
                 break
-        assert t == 4359 and get('lives') == 3 and kicks == 12
-        assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
+        assert t == STREET_TICKS-1 and get('lives') == 3 and kicks == 8, (t, kicks, word('worldX'), word('feet'), get('hp'))
+        assert all(get('escapeStep',i)==10 for i in range(3)) and len(drops) >= 36
         assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == (self.files['REEDS'][0xc000:0xc700] if get('district') else self.terrain)
         assert get('hp') == 9
         high = sum(y < 72 for y in centres)
         print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')
         assert 100 <= median(centres) <= 108 and high*10 < len(centres)
-        # This route takes all four awnings above the rack crows.
-        # Only the two dogs on the pavement award 50-point stuns.
-        assert (word('timeLeft'), get('subSecond')) == (282, 39)
-        assert word('points') == 3280 and sum(bool(get('spent', i)) for i in range(16)) == 14
+        assert (word('timeLeft'), get('subSecond')) == (390-t//40, t%40)
+        assert word('points') == 2420, (word('points'),get('hp'))
+        assert sum(bool(get('spent', i)) for i in range(16)) == 10, [get('spent', i) for i in range(16)]
         self.set('keys', route_keys(t % (HALF+SECOND), 2))
         self.call('palFrame')
         assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
         assert word('worldX') == 0 and word('feet') == 744 and word('timeLeft') == 390
-        assert word('points') == 3280 and get('hp') == 9 and get('lives') == 3
+        assert word('points') == 2420 and get('hp') == 9 and get('lives') == 3
         print(f'World 3: gardens in {t+1} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
     def alley_waits(self):
         # Approach on foot, stop for two seconds before the first jump,
         # then finish the normal route. Do not fast-forward the guide.
-        for site in range(4):
+        for site in range(3):
             tall = site % 2
             base = site * 2048
             self.reset()
@@ -217,10 +226,10 @@ class Street:
                     self.tick(0, 80)
                     assert self.get('alleyTime', site) == 44
                     assert self.word('feet') == 640
-                self.tick(route_keys(t+HALF*tall, 1+site//2))
+                self.tick(route_keys(t+HALF*tall))
             assert self.get('alleyTime', site) == (128 if tall else 96)
             assert self.get('grounded') and self.word('feet') == (336 if tall else 472)
-        print('Toffi waits on the wall and leads Ami to all four roofs OK')
+        print('Toffi waits on the wall and leads Ami to all three roofs OK')
 
     def actions(self, level):
         get, word, tick = self.get, self.word, self.tick

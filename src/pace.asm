@@ -27,6 +27,10 @@ palFrame:
 !step:
  lda camera
  sta fromX
+ // prevX is sampled after platform transport to isolate walking for
+ // side collisions and stride. Blend Ami from the same time as the view.
+ lda worldX
+ sta fromAmi
  lda cameraY
  sta fromY
  lda feet
@@ -60,7 +64,7 @@ projectFrame:
  Blend(fromX, camera, viewX)
  Blend(fromY, cameraY, viewY)
  Blend(fromFeet, feet, viewFeet)
- lda prevX
+ lda fromAmi
  sec
  sbc worldX
  jsr fraction
@@ -125,6 +129,7 @@ fraction:
 
 phase: .byte 0
 fromX: .byte 0
+fromAmi: .byte 0
 fromY: .byte 0
 fromFeet: .byte 0
 fromPose: .byte 0

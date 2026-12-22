@@ -1,15 +1,13 @@
 """Replay encounters from both districts against the same PRG. Run in build/."""
 from math import pi, sin
 
-from py65.devices.mpu6502 import MPU
-
-from verify_loader import assets, install_level, symbols
+from verify_route import Street
 
 
 DOWN, LEFT, RIGHT, SWAT, FIRE2 = 2, 4, 8, 16, 32
 GROUND, PERCH = 744, 696
-CROWS = (1, 9, 17, 25)
-HIGH = (3, 5, 11, 13, 19, 21, 27, 29)
+CROWS = (1, 9, 17)
+HIGH = (3, 5, 11, 13, 19, 21)
 
 
 def check_flight(path):
@@ -40,14 +38,9 @@ def check_flight(path):
 
 def verify(level, dogs, rat_x):
     print(f'LEVEL{level}')
-    files, s = assets(level), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg = files['CATWALK'][2:]
-    ram[0x2001:0x2001+len(prg)] = prg
-    install_level(ram, files, s, level)
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
-    ram[terrain] = files['L1COL']
+    # A probe in the third block must use the bookshop collision bank.
+    street = Street(level, campaign=True)
+    cpu, ram, s = street.cpu, street.ram, street.s
 
     def get(name, i=0):
         return ram[s[name]+i]
@@ -93,7 +86,7 @@ def verify(level, dogs, rat_x):
             call('tick')
 
     setup(0)
-    home = [pos(i) for i in range(32)]
+    home = [pos(i) for i in range(24)]
     tick(count=2)
     for i, (x, y) in enumerate(home):
         if i in HIGH:
@@ -110,7 +103,12 @@ def verify(level, dogs, rat_x):
             if i % 2 == 0:
                 assert (x, y) == (512*(i//2)+(rat_x if i < 16 else 132), GROUND)
             assert pos(i) == (x+(2 if i % 2 else -2), y)
-    print('Twelve rats, eight dogs and twelve crows on elevated supports OK')
+    # The nearest rat must never walk over the cushion or through the
+    # scaffold. Its complete patrol is more than one body length away.
+    for i,edge in ((12,3120),(18,4664)):
+        assert get('foeKind', i) == 0
+        assert get('minXHi',i)*256 + get('minX',i) >= edge+24
+    print('Nine rats, six dogs and nine crows across three blocks OK')
     for i in HIGH:
         x, y = home[i]
         surface = 584 if y == 448 else y+48
@@ -443,4 +441,4 @@ def verify(level, dogs, rat_x):
 
 
 if __name__ == '__main__':
-    verify(1, (2, 6, 10, 14, 20, 22, 26, 28), 120)
+    verify(1, (2, 6, 10, 14, 20, 22), 120)

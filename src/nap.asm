@@ -18,16 +18,15 @@ updateNap:
  lda feet+1
  cmp #>GROUND
  bne !cancel+
- // Only the central 25 positions of this one cushion count. The window
- // starts on the district boundary. Compare the full unsigned difference.
+ // Use a full 16-bit window around the one cushion in each world.
  lda trailBank
  beq !street+
  sec
  lda worldX
- sbc #<1000
+ sbc #<(TRAIL_REST-12)
  tay
  lda worldX+1
- sbc #>1000
+ sbc #>(TRAIL_REST-12)
  bne !cancel+
  cpy #33
  bcs !cancel+
@@ -38,7 +37,7 @@ updateNap:
  sbc #<(CHECKPOINT_X-12)
  tay
  lda worldX+1
- sbc basketPage
+ sbc #>(CHECKPOINT_X-12)
  bne !cancel+
  cpy #25
  bcs !cancel+

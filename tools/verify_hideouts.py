@@ -1,4 +1,4 @@
-"""Run in build/. Exercise all three short-world hideouts on the assembled game."""
+"""Run in build/. Exercise all three trail hideouts on the assembled game."""
 from pathlib import Path
 import struct
 import sys
@@ -96,7 +96,7 @@ def test_door(game, world):
     assert game.word('feet') == 685 and not game.get('lidTicks')
     # Reject off-by-one positions, the nap spot, the street vent, page
     # aliases, the branch overhead, diagonal movement and drop-through.
-    for centre in (1024, 1060, 1087, 1120, 1104-256, 1104+256):
+    for centre in (1536, 1060, 1087, 1120, 1104-256, 1104+256):
         start(game, world, centre)
         game.tick(DOWN)
         assert not game.get('inCellar'), (world, centre)
@@ -170,7 +170,7 @@ def visit(game, world, offset):
     assert get('state') == 4 and get('lives') == 2
     tick(PAW)
     assert not get('inCellar') and get('worldId') == world
-    assert word('worldX') == 1012 and word('points') == 850
+    assert word('worldX') == 1524 and word('points') == 850
     assert all(get('goldTaken', i) for i in range(3))
     game.cpu.a = 2 if world == 1 else 1
     game.call('startWorld')
