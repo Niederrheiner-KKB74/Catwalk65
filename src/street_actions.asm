@@ -53,6 +53,8 @@ resetFalls:
 pickupHidden:
  lda got,x
  bne !done+
+ lda trailBank
+ bne !visible+
  cpx #FISH_COUNT
  bcc !visible+
  cpx #(FISH_COUNT+BISCUIT_COUNT)

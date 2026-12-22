@@ -1,5 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e PAL test](releases/stage4e)** | [CATWALK65.D81](releases/stage4e/CATWALK65.D81) | [The four worlds](docs/stage4e.md) | [Intro animation](docs/img/stage4e-prologue.gif)
+
+Ami wakes to a sparkling cat flap. Follow her through the forest,
+courtyards, shopping street and gardens. Press fire 1 at the armchair
+to play the story. Keys 1–4 start directly in the corresponding world.
+The complete street from Stage 4d15 is now world 3.
+
 **[Stage 4d15 stable](releases/stage4d15)** | [CATWALK65.D81](releases/stage4d15/CATWALK65.D81) | [More program space and a closer look at the street](docs/stage4d15.md)
 
 **[Stage 4d14 stable](releases/stage4d14)** | [CATWALK65.D81](releases/stage4d14/CATWALK65.D81) | [Toffi in the alleys, camera and clock](docs/stage4d14.md)

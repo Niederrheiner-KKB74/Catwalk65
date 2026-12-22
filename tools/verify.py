@@ -1,4 +1,4 @@
-"""Run Stage 4d15 from build/ with py65 and an independent pixel reference.
+"""Run Stage 4e from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 8192 x 768 raw artwork, without using the game's page or
@@ -18,8 +18,9 @@ from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
 
 s = symbols()
-level = 1
-files = assets(level)
+# The two joined street districts retain their CWLV id. Story ids drive the HUD.
+STREET_WORLD = 3
+files = assets(1)
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'assets/source'))
 from street_layout import STREET, SECTION, WIDTH, HEIGHT, GROUND
@@ -172,9 +173,36 @@ class Ram(list):
         if cold:
             self[0x40000:0x5a800] = [0x5a]*0x1a800
 
+    def world_dma(self, j):
+        # The 4e loader leaves the original street in chip RAM. The first
+        # two transfers preserve it for subsequent visits through the title.
+        world = self[s['worldId']]
+        base = 0x825c000 + world*65536
+        jobs = {
+            s['streetTerrain']: (0x6700, 0x828c000, 0x900),
+            s['streetActors']: (0x9ac0, 0x828c900, 320),
+            s['trailTerrain']: (base, 0x6700, 0x900),
+            s['trailActors']: (base+0x900, 0x9ac0, 320),
+            s['trailColors']: (base+0xa40, 0x7c00, 36),
+            s['homeTiles']: (0x80b2000, 0x40000, 715*64),
+        }
+        src, dst, size = jobs[j]
+        b = self[j:j+17]
+        assert b[:7] == [10,128,src>>20,129,dst>>20,0,0] and b[15:] == [0,0]
+        assert (self.word(j+9), b[11]) == (src & 65535, src >> 16 & 15)
+        assert (self.word(j+12), b[14]) == (dst & 65535, dst >> 16 & 15)
+        assert self.word(j+7) == size
+        if dst >= 0x8000000:
+            self.attic.update(enumerate(self[src:src+size], dst))
+        else:
+            self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
+            self.last_rect = None
+
     def attic_dma(self, j):
         b = self[j:j+17]
         mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
+        if j == s['cellarRows'] and self[s['homeMode']]:
+            mb = 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -246,7 +274,11 @@ class Ram(list):
         elif j == s['cellarRows']:
             row, off = divmod(dst-PAGE, STRIDE)
             assert 1 <= row <= 24 and off == FG and n == 80
-            assert src == 0x8340000+(164+288)*64+(row-1)*80
+            if self[s['homeMode']]:
+                light = self[s['homeLight']]
+                assert light < 6 and src == 0x80b2000+715*64+light*1920+(row-1)*80
+            else:
+                assert src == 0x8340000+(164+288)*64+(row-1)*80
         elif j == s['fontJob']:
             assert (src, dst, n) == (0x8000000, 0x58000, 64*64)
             self.pinned.append(j)
@@ -263,6 +295,10 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
+        if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
+                  s['trailActors'], s['trailColors'], s['homeTiles']):
+            self.world_dma(j)
+            return
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
             self.attic_dma(j)
             return
@@ -400,6 +436,13 @@ def displayed():
 
 def check_cache():
     """Only newly exposed cells may trigger DMA during normal scrolling."""
+    if get('homeMode'):
+        assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
+        base = 8192+715*64+get('homeLight')*1920
+        for row in range(24):
+            off = SCREEN+(row+1)*STRIDE+FG
+            assert bytes(m[off:off+80]) == files['HOME'][base+80*row:base+80*(row+1)]
+        return
     if get('inCellar'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
         return
@@ -441,7 +484,12 @@ def check_cache():
     for slot in ITEMS:
         off = 128*slot if slot < 20 else 256*(slot-10)
         length = 128 if slot < 20 else 256
-        src = LOOT_FRAMES[get('lootPhase',slot)] + off
+        phase = get('lootPhase', slot)
+        if phase == 255:
+            # A world change invalidates every sprite until its first appearance.
+            assert not get('trailBank')
+            phase = 0
+        src = LOOT_FRAMES[phase] + off
         dst = 0x55a00 + off
         assert bytes(m[dst:dst+length]) == files['LOOT'][src:src+length], slot
     assert bytes(m[0x58000:0x59000]) == tiles[:64*64]
@@ -471,7 +519,7 @@ def tick(keys):
 
 def expected_hud():
     """Derive every displayed word without using the game's HUD templates."""
-    assert get('currentLevel') == level
+    assert get('currentLevel') == 1
     state = get('state')
     if state == 0:
         title = '   AMI HEIMWEG    *    FEUER START      '
@@ -490,7 +538,7 @@ def expected_hud():
         moon = 'm' if get('rested') else ' '
         if state == 1:
             hearts = 'h'*get('hp')
-            row = f' ax{lives} {hearts:9} Lvl.{level}  *{points:05d}  '
+            row = f' ax{lives} {hearts:9} Lvl.{get("worldId")}  *{points:05d}  '
         else:
             row = f' ax{lives}   WEITER MIT FEUER *{points:05d}'
         line = f'{row} {moon} {minutes}:{seconds:02d}   '
@@ -740,6 +788,8 @@ def rrb(image=None):
     y = feet-24-(top & ~7)
     start, offset = divmod(y, 8)
     active = not (get('hurt') & 4) and feet-top >= 32
+    if get('homeMode') and get('homePose') == 255:
+        active = False
     assert (not active or 1 <= start <= 22) and 0 <= x < 320
     index = None
     for row in range(1, 26):
@@ -797,7 +847,7 @@ def snap(render=True):
             if last > first:
                 part = Image.frombytes('L', (8, last-first), bytes(m[addr+8*first:addr+8*last]))
                 image.paste(part, (8*col, row*8+first-fy))
-    count = 40 if left == RIGHT or get('inCellar') else 41
+    count = 40 if left == RIGHT or get('inCellar') or get('homeMode') else 41
     for row in range(1, 25 if top == BOTTOM else 26):
         offset = row*STRIDE+FG
         assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
@@ -811,7 +861,8 @@ def snap(render=True):
                 glyph = glyph.crop((0, fy, 8, 8))
             image.paste(glyph, (col*8-fx, row*8-(fy if row != 1 else 0)), glyph.point(alpha))
 
-    pot_rrb(image)
+    if not get('homeMode'):
+        pot_rrb(image)
     rrb(image)
     return image
 
@@ -822,7 +873,7 @@ def colour(image):
     return result.convert('RGB')
 
 
-def game_start():
+def game_start(street_start=True):
     # Reset only the test oracle. The game must initialise its own data
     # when RUN re-enters a copy of the program already in RAM.
     m.last_rect = None
@@ -831,11 +882,12 @@ def game_start():
     m.pinned.clear()
     cpu.pc = s['game_start']
     run_until(s['loop'])
-    assert get('state') == get('room') == value16('worldX') == camera() == 0
+    assert get('state') == get('room') == camera() == 0
+    assert get('homeMode') == 1 and (value16('worldX'), value16('feet')) == (68, 707)
     assert get('timer') == get('sound') == 0 and get('last') == 28
     assert value16('timeLeft') == 390 and value16('points') == get('rested') == 0
     check_cache()
-    assert m.tile_count == 41*24
+    assert not m.tile_count
     assert value16('peakLines') == 0
     check_hud()
     for channel, base in enumerate((0xd100, 0xd200, 0xd300)):
@@ -848,10 +900,77 @@ def game_start():
     attributes[STRIDE+FG-2:STRIDE+FG] = bytes([0x98, 255])
     assert m.colour == attributes, 'Wrong GOTOX colours'
     assert get('strideTick') == get('jumping') == get('phase') == get('edge') == 0
-    assert rrb() == 0
+    assert rrb() == get('homePose') and 168 <= get('homePose') <= 171
     frame(239, 255)  # Fire already down while the disk was loading.
     assert get('state') == 0
     frame(255, 255)
+    if street_start:
+        select_street(255)
+
+
+def select_street(idle):
+    # This is the request produced by the title's 3 key. The PAL loop
+    # calls homeTick, restores the street and draws its first viewport.
+    assert get('homeMode') == 1 and not get('state')
+    m[s['selectWorld']] = STREET_WORLD
+    frame(239, idle)
+    assert get('state') == 1 and get('worldId') == STREET_WORLD
+    assert not get('homeMode') and not get('trailBank') and not value16('worldX')
+    assert rrb() == 0
+
+
+def home_trip():
+    """Compare the actual room display and RRB with the original indexed art."""
+    import home
+
+    rooms = [home.scene(k) for k in range(6)]
+    observed = set()
+
+    def compare():
+        phase = get('homeLight')
+        observed.add(phase)
+        expected = rooms[phase].copy()
+        pose = get('homePose')
+        if pose != 255:
+            ink = ami_frames[pose]
+            pos = value16('worldX')-4, value16('feet')-576-24
+            expected.paste(ink, pos, ink.point(alpha))
+        actual = snap(False).crop((0, 8, 320, 200))
+        diff = ImageChops.difference(actual, expected).getbbox()
+        assert diff is None, (phase, pose, diff)
+
+    game_start(street_start=False)
+    compare()
+    for clock in range(1, 250):
+        frame(239 if clock == 1 else 255, 255)
+        assert get('homeMode') == 2 and get('homeClock') == clock
+        assert value16('timeLeft') == 390
+        compare()
+    # Follow the automatic departure up to the world swap, then exercise
+    # the palette changes for the two other outdoor settings directly.
+    call('palFrame')
+    for world, bank in ((1, 'WOOD'), (2, 'COURT'), (4, 'GROVE')):
+        if world != 1:
+            cpu.a = world
+            call('startWorld')
+        assert get('worldId') == world and not get('homeMode')
+        for c, base in enumerate((0xd100, 0xd200, 0xd300)):
+            assert bytes(m[base:base+48]) == pal[c*48:(c+1)*48]
+            start = 0xca40+12*c
+            assert bytes(m[base+48:base+60]) == files[bank][start:start+12]
+    call('nextWorld')
+    call('palFrame')
+    call('render')
+    check_hud()
+    assert get('homeMode') == 3 and get('state') == 2
+    compare()
+    assert observed == set(range(6)), observed
+    print('Home: all six rooms, 249 departure frames, RRB and three trail palettes OK')
+
+
+if '--home' in sys.argv:
+    home_trip()
+    sys.exit(0)
 
 
 def check_pal_rasters(fy):
@@ -923,7 +1042,6 @@ def test_hud_edge():
     # Re-enter the title without changing state, then exercise the warm start.
     game_start()
     game_start()
-    frame(239, 255)
     assert m.tile_count == 41*24, 'Title-to-play reloaded the viewport'
     print('Five HUDs, scores through 65535, eight offsets and warm starts OK')
 
@@ -932,10 +1050,10 @@ def test_fire2():
     # Raw POTX, not a pre-computed key bit. The release bug only shows
     # up if the button starts low, goes high and stays down until landing.
     for idle, pressed in ((0, 255), (255, 0)):
-        game_start()  # RUN must forget the previous controller polarity.
+        game_start(street_start=False)  # RUN must forget the previous controller polarity.
         frame(255, idle)
         assert get('state') == 0 and not get('keys')
-        frame(239, idle)  # fire 1 starts the game
+        select_street(idle)
         assert get('state') == 1 and get('keys') == 16
         frame(255, pressed)
         assert get('keys') == 32 and value16('feet') == GROUND-11
@@ -973,7 +1091,7 @@ def test_fire2():
         frame(239, pressed)
         assert get('state') == 0 and get('keys') == 48
         frame(255, idle)
-        frame(239, idle)
+        select_street(idle)
         assert get('state') == 1
         frame(255, idle)
         assert get('grounded') and not get('keys')
@@ -985,7 +1103,6 @@ def test_fire2():
 def nap_trip(preview):
     """Reach the midpoint with four seconds left, nap and retry on timeout."""
     game_start()
-    frame(239, 255)
     setup(BASKET-32, BASKET-164)
     set_word('timeLeft', 4)
     call('render')
@@ -1039,7 +1156,6 @@ def nap_trip(preview):
 def life_trip(preview):
     """Run into the first puddle, wait through all cooldowns and resume."""
     game_start()
-    frame(239, 255)
     frames, hits = [], []
 
     def capture(f):
@@ -1085,7 +1201,6 @@ def life_trip(preview):
 def pickup_trip(preview):
     """Three real jumps in street 1. Include the HUD in the entire replay."""
     game_start()
-    frame(239, 255)
     frames, changes = [], []
     previous = (0, 0, 0)
     for f in range(1, 236):
@@ -1121,7 +1236,6 @@ def enemy_trip(preview):
                                       ('jump', 546, 2, 105),
                                       ('duck', 340, 1, 100)):
         game_start()
-        frame(239, 255)
         setup(start, start-132)
         call('render')
         cpu.pc = s['loop']
@@ -1162,7 +1276,6 @@ def crow_trip(preview):
     frames = []
     for slot, direction in ((1, 8), (9, 4)):
         game_start()
-        frame(239, 255)
         home = coord('ratStart', slot)
         sign = -1 if direction == 8 else 1
         setup(home+76*sign, home-148)
@@ -1207,7 +1320,6 @@ def crow_trip(preview):
 def sneak_trip(preview):
     """Approach the planter in street 3. Use only real inputs after setup."""
     game_start()
-    frame(239, 255)
     setup(1416, 1284)
     call('render')
     cpu.pc = s['loop']
@@ -1248,7 +1360,6 @@ def trellis_trip(preview):
     """Use physical port 2 samples for the jump from the table to the sill and subsequent drop."""
     from xemu_smoke import street_keys
     game_start()
-    frame(239, 255)
     frames, poses = [], set()
     for f in range(280):
         t = 4*(f//5)+min(3, f % 5)
@@ -1276,7 +1387,7 @@ def trellis_trip(preview):
             frames.append(image)
     assert poses == set(range(116, 124))
     if preview:
-        frames[0].save('stage4d15-trellis.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4e-trellis.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print('280 PAL frames through a jump, vine catch, climb, jump-off and drop OK')
 
@@ -1284,7 +1395,6 @@ def trellis_trip(preview):
 def wall_trip(preview, delay=0):
     """Use real PAL input samples, including active-low fire 2."""
     game_start()
-    frame(239, 255)
     setup(2808, 2676, 560)
     cpu.pc = s['loop']
     set_word('feet', 640)
@@ -1307,7 +1417,7 @@ def wall_trip(preview, delay=0):
     assert 2832 <= value16('worldX') < 2892
     assert {84, 89, 90, 91, 92, 97, 98, 99} <= shown, shown
     if preview:
-        frames[0].save('stage4d15-alley.gif', save_all=True, append_images=frames[1:],
+        frames[0].save('stage4e-alley.gif', save_all=True, append_images=frames[1:],
                        duration=40, loop=0, optimize=True)
     print(f'150 PAL frames through both wall grips and four kicks, delay {delay} OK')
 
@@ -1315,7 +1425,6 @@ def wall_trip(preview, delay=0):
 assert bytes(m[8197:8202]) == b'\x9e8448'
 def test_animation(preview):
     game_start()
-    frame(239, 255)
     seen, reel = set(), []
     previous = None
     contacts = {False: 0, True: 0}
@@ -1355,7 +1464,7 @@ def test_animation(preview):
     assert seen == set(range(50, 66)) and min(contacts.values()) >= 6, (seen, contacts)
     print('Stationary paw contacts across consecutive steps', contacts)
     if preview:
-        reel[0].save('stage4d15-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
+        reel[0].save('stage4e-rats.gif', save_all=True, append_images=reel[1:], duration=20, loop=0)
     # Force both clipped columns and the high-byte GOTOX at all sites.
     from verify_pots import DANGER
     for i, cx in enumerate(DANGER):
@@ -1396,7 +1505,6 @@ def street_trip(preview):
     roof = []
     for mode, duration in (('miss', 155), ('pot', 155), ('biscuit', 430), ('gate', 810)):
         game_start()
-        frame(239, 255)
         phases = set()
         dust = set()
         for f in range((duration*5)//4):
@@ -1448,11 +1556,11 @@ def street_trip(preview):
         assert bytes(m[COLLISION]) == files['L1COL']
         print(mode, 'all animation steps, PAL display, cache and HUD OK')
     if preview:
-        roof[0].save('stage4d15-roof.gif', save_all=True, append_images=roof[1:],
+        roof[0].save('stage4e-roof.gif', save_all=True, append_images=roof[1:],
                      duration=[40]*(len(roof)-1)+[700], loop=0)
-        motion[0].save('stage4d15-pot.gif', save_all=True, append_images=motion[1:],
+        motion[0].save('stage4e-pot.gif', save_all=True, append_images=motion[1:],
                        duration=[30]*(len(motion)-1)+[850], loop=0)
-        frames[0].save('stage4d15.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
+        frames[0].save('stage4e.gif', save_all=True, append_images=frames[1:], duration=175, loop=0)
 
 
 def pot_trip():
@@ -1672,7 +1780,6 @@ def guide_trip():
 
     # Play a real approach using PAL controls. Pause once at the table.
     game_start()
-    frame(239, 255)
     reel = []
     for f in range(340):
         t = 4*(f//5)+min(3, f%5)
@@ -1689,7 +1796,7 @@ def guide_trip():
             reel.append(colour(snap(False)).resize((640,400), Image.Resampling.NEAREST))
         if 0 < get('guideTime') < 176:
             assert get('guideShown'), (t, get('guideTime'), value16('viewY'))
-    reel[0].save('stage4d15-toffi.gif', save_all=True, append_images=reel[1:],
+    reel[0].save('stage4e-toffi.gif', save_all=True, append_images=reel[1:],
                  duration=80, loop=0)
     assert seen == set(range(16)) and get('guideTime') == 176 and get('hp') == 9
     print('16 guide poses, whole PAL approach and return to the window OK')
@@ -1705,7 +1812,6 @@ def alley_trip():
     from verify_route import route_keys, HALF
     art = files['AMISNEAK'][44*1024+64:44*1024+64+21*884]
     game_start()
-    frame(239, 255)
     for site in range(4):
         base = site*2048
         tall = site%2
@@ -1749,7 +1855,7 @@ def alley_trip():
         assert sum(get('alleyTime', i) for i in range(4)) == end
         assert value16('feet') == roof and get('hp') == 9
         if frames:
-            frames[0].save('stage4d15-guide-%d.gif' % (site+1), save_all=True,
+            frames[0].save('stage4e-guide-%d.gif' % (site+1), save_all=True,
                            append_images=frames[1:], duration=40, loop=0)
         call('spawn')
         assert not any(get('alleyTime', i) for i in range(4))
@@ -1807,7 +1913,7 @@ def perch_trip():
     strip = Image.new('L', (384,88))
     for j in range(3):
         strip.paste(examples[j], (128*j,0))
-    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4d15-perches.png')
+    colour(strip).resize((1152,264), Image.Resampling.NEAREST).save('stage4e-perches.png')
     print('All 12 crow poses rendered on their perches before and after a dive OK')
 
 
@@ -1861,7 +1967,7 @@ def loot_trip():
         call('render')
         assert (slot,1) not in m.motion and m.word(pos) != start
     frames = [colour(f).resize((864,216),Image.Resampling.NEAREST) for f in reel]
-    frames[0].save('stage4d15-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
+    frames[0].save('stage4e-loot.gif', save_all=True, append_images=frames[1:], duration=200, loop=0)
     print('Four poses, selective DMA, stationary removal and wraparound in all 46 slots OK')
 
 
@@ -1955,7 +2061,7 @@ def resident_trip():
         page.paste(a, (0, 0))
         page.paste(b, (96, 0))
         frames.append(colour(page).resize((768, 448), Image.Resampling.NEAREST))
-    frames[0].save('stage4d15-windows.gif', save_all=True, append_images=frames[1:],
+    frames[0].save('stage4e-windows.gif', save_all=True, append_images=frames[1:],
                    duration=400, loop=0)
     print('240 resident poses on lit and dark glass, two full projection cycles OK')
 
@@ -1976,7 +2082,6 @@ def ambience_trip():
         return colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST)
 
     game_start()
-    frame(239, 255)
     clocks, flight = set(), []
     for f in range(454):
         t = 4*(f//5)+min(3, f % 5)
@@ -1986,7 +2091,7 @@ def ambience_trip():
         if f >= 210 and f % 2 == 0:
             flight.append(capture())
     assert clocks == set(range(145)) and get('hp') == 9
-    flight[0].save('stage4d15-pigeons.gif', save_all=True, append_images=flight[1:],
+    flight[0].save('stage4e-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')
     for half in (0, 1):
@@ -2019,7 +2124,7 @@ def ambience_trip():
         for i, tile in enumerate(tiles):
             page.paste(tile, (640*(i % 2), 400*(i//2)))
         views.append(page)
-    views[0].save('stage4d15-street.gif', save_all=True, append_images=views[1:],
+    views[0].save('stage4e-street.gif', save_all=True, append_images=views[1:],
                   duration=100, loop=0)
 
 
@@ -2030,7 +2135,7 @@ if '--ambience' in sys.argv:
 
 # The older named diagnostic trips below use the historical street.
 # The current route has mandatory walls and a different set of landings.
-if len(sys.argv) == 1 or '--preview' in sys.argv or '--street' in sys.argv:
+if not set(sys.argv[1:])-{'--quick'} or '--preview' in sys.argv or '--street' in sys.argv:
     street_trip('--preview' in sys.argv)
     sys.exit(0)
 if '--perf' in sys.argv:

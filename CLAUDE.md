@@ -1,3 +1,13 @@
+# Stage 4e hardware test
+
+Stage 4d15 remains the hardware baseline. See docs/stage4e.md.
+Use worldId for story order and keep the CWLV v6 street ID and filename.
+Preserve the 27 pairs of six-byte loader records in the same order.
+The boot overlay has 10 bytes free, the resident game has 869.
+Run verify_trails.py, verify_storage.py, verify_loader.py, verify_exit.py
+and verify.py --quick --home from build/. Test Xemu --forest-end,
+--yard-end, --finish, --home and --rerun alongside the street checks.
+
 # Stage 4d15 stable
 
 Stage 4d15 is confirmed on a physical MEGA65. See docs/stage4d15.md.

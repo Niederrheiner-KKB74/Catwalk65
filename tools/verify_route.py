@@ -1,4 +1,4 @@
-"""Stage 4d9. Run from build. Drive the continuous street from disk at PAL pace."""
+"""Run from build. Cross world 3 at PAL pace and enter the gardens."""
 from statistics import median
 
 from py65.devices.mpu6502 import MPU
@@ -24,15 +24,52 @@ def route_keys(t, level=1):
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in jumps)
 
 
+class JourneyRam(list):
+    """Emulate just the DMA transfers used by the campaign state machine."""
+
+    def __init__(self, game, files):
+        super().__init__(game.ram + [0]*0x50000)
+        self.s = game.s
+        self.banks = {0x826: files['WOOD'], 0x827: files['COURT'],
+                      0x829: files['GROVE'], 0x80b: files['HOME']}
+        self.banks[0x828] = bytearray(65536)
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if key != 0xd705:
+            return
+        job = self[0xd701]*256+value
+        desc = bytes(self[job:job+17])
+        assert desc[:2] == bytes((10, 128)) and desc[3] == 129 and desc[5:7] == bytes(2)
+        size = int.from_bytes(desc[7:9], 'little')
+        src = int.from_bytes(desc[9:12], 'little') + (desc[2] << 20)
+        dst = int.from_bytes(desc[12:15], 'little') + (desc[4] << 20)
+        if dst >= 0x8000000:
+            assert job in (self.s['streetTerrain'], self.s['streetActors'])
+            assert 0x828c000 <= dst < dst+size <= 0x828ca40
+            off = dst & 65535
+            self.banks[0x828][off:off+size] = bytes(self[src:src+size])
+            return
+        assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
+                                           'homeTiles', 'cellarRows', 'motionJob')]
+        off = src & 65535
+        data = self.banks[src >> 16][off:off+size]
+        assert len(data) == size and dst+size <= len(self)
+        self[dst:dst+size] = data
+
+
 class Street:
-    def __init__(self, level):
+    def __init__(self, level, campaign=False):
         self.cpu = MPU()
         self.ram, self.s = self.cpu.memory, symbols()
-        files = assets(level)
+        self.files = files = assets(level)
         code, self.terrain = files['CATWALK'][2:], files['L1COL']
         self.ram[0x2001:0x2001+len(code)] = code
         self.ram[0x6700:0x6700+len(self.terrain)] = self.terrain
         install_level(self.ram, files, self.s, level)
+        if campaign:
+            self.cpu.memory = self.ram = JourneyRam(self, files)
+            self.call('saveStreet')
         self.reset()
 
     def get(self, name, i=0):
@@ -111,10 +148,11 @@ class Street:
                 if t == HALF:
                     assert word('worldX') == 2048 and word('feet') == 744
             last_left, last_top = left, top
-            if get('state') != 1:
+            assert get('state') == 1 and get('worldId') == 3
+            # The last step immediately replaces the street and its flags.
+            if word('worldX') == 8142 and word('feet') == 744:
                 break
-        assert get('state') == 2, (t, word('worldX'), word('feet'))
-        assert word('worldX') == 8144 and get('lives') == 3 and kicks == 12
+        assert t == 4359 and get('lives') == 3 and kicks == 12
         assert all(get('escapeStep',i)==10 for i in range(4)) and len(drops) >= 48
         assert bytes(self.ram[0x6700:0x6700+len(self.terrain)]) == self.terrain
         assert get('hp') == 9
@@ -123,9 +161,14 @@ class Street:
         assert 100 <= median(centres) <= 108 and high*10 < len(centres)
         # This route takes all four awnings above the rack crows.
         # Only the two dogs on the pavement award 50-point stuns.
-        assert word('timeLeft') == 281 and word('points') == 3160
-        assert sum(bool(get('spent', i)) for i in range(16)) == 14
-        print(f'LEVEL{level}: door in {t} ticks, {get("hp")} hearts, {kicks} kicks, '
+        assert (word('timeLeft'), get('subSecond')) == (282, 39)
+        assert word('points') == 3160 and sum(bool(get('spent', i)) for i in range(16)) == 14
+        self.set('keys', route_keys(t % (HALF+SECOND), 2))
+        self.call('palFrame')
+        assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
+        assert word('worldX') == 0 and word('feet') == 744 and word('timeLeft') == 390
+        assert word('points') == 3160 and get('hp') == 9 and get('lives') == 3
+        print(f'World 3: gardens in {t+1} ticks, {get("hp")} hearts, {kicks} kicks, '
               f'{len(drops)} visible descents, lowest landing Y={max(drops)}')
 
     def alley_waits(self):
@@ -254,7 +297,11 @@ class Street:
 
 
 if __name__ == '__main__':
-    game = Street(1)
+    game = Street(1, campaign=True)
     game.journey(1)
+    game.call('returnTitle')
+    game.set('selectWorld', 3)
+    game.tick()
+    assert game.get('worldId') == 3 and not game.get('homeMode')
     game.alley_waits()
     game.actions(1)

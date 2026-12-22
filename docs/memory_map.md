@@ -1,3 +1,42 @@
+# Stage 4e memory map
+
+[Four worlds and the room](stage4e.md) · [Hardware baseline](stage4d15.md)
+
+There are **869 resident bytes free** below collision RAM. Only 10 bytes
+remain in the boot overlay. Keep 4d15's backup and restore sequence.
+The on-disk overlay now crosses into the collision buffer on every RUN.
+
+| Range | Use in Stage 4e |
+|---|---|
+| $2100–$639A | Code, state, prologue samples and overlay installer |
+| $639B–$6C90 | Cold loader in the PRG, reusable after its backup |
+| $6700–$6FFF | 1,792 bytes of collision data followed by map records and padding |
+| $7000–$78F5 | Cold loader at boot, then actor buffers |
+| $77A1–$7842 | Boot only, 27 six-byte size and checksum records |
+| $7843–$78E4 | Boot only, 27 six-byte DMA destinations |
+| $7900–$B8FF | WZ history during decompression |
+| $9AC0–$9BFF | 320 bytes of active patrol data during play |
+| $40000–$4B2BF | First 715 slots of the shared atlas while at home |
+| $8050000–$80AFFFF | Two FCM banks per trail in forest, yard and garden order |
+| $80B0000–$80B1FFF | 16 hedgehog poses |
+| $80B2000–$80BD2BF | Home atlas, 713 used cells plus two spare cells |
+| $80BD2C0–$80BFFBF | Six 40×24 home maps |
+| $8260000, $8270000, $8290000 | Forest, yard and garden data, $FC00 bytes each |
+| $828C000–$828CA3F | Original street collision, records and expanded patrols |
+| $8300800–$83010F5 | Preserved loader for return to BASIC |
+
+In each trail bank, $0000–$BFFF holds the 256×96 map, $C000–$C8FF
+holds terrain and records, $C900–$CA3F holds patrols and $CA40–$CA63
+holds three 12-byte colour planes. Four packed pickup frames of 3,072
+bytes each begin at $CC00, $D800, $E400 and $F000. The active renderer
+continues to use the original chip RAM slots. Palette indices 48–59
+are specific to the current trail. X restores all 60 palette entries.
+
+The 27 streams expand to 1,396,452 bytes. Reserving the street backup
+and the 2,294-byte loader backup brings usage to 1,401,370 of 8,388,608
+bytes in Attic RAM. 6,987,238 bytes remain free, including a contiguous
+4,922,240-byte tail. The D81 uses 1,272 of its 3,160 data blocks.
+
 # Stage 4d15 memory map
 
 [Stage 4d15](stage4d15.md) leaves 2,295 contiguous bytes available

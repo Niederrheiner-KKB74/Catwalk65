@@ -74,6 +74,8 @@ laneBottom: .word 0
 .label laneBottomHi = laneBottom+1
 selectLane:
  ldx room
+ lda trailBank
+ bne !vine+
  txa
  and #3
  cmp #2

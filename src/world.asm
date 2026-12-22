@@ -30,7 +30,7 @@
  lda worldX
  cmp #<GOAL_X
  lda worldX+1
- sbc #>GOAL_X
+ sbc goalPage
  bcc moved
  lda feet
  cmp #<GROUND
@@ -38,10 +38,7 @@
  lda feet+1
  cmp #>GROUND
  bne !air+
- lda #2
- sta state
- lda #60
- jmp beep
+ jmp nextWorld
 !air:
  jsr stepLeft
 moved:
@@ -87,8 +84,11 @@ collect:
  beq !street+
  jmp cellarCollect
 !street:
+ lda trailBank
+ bne !+
  jsr streetActions
  jsr propContact
+!:
  clc
  lda worldX
  adc #18

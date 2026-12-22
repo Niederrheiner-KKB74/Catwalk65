@@ -40,6 +40,10 @@ material:
  beq !street+
  jmp cellarMaterial
 !street:
+ lda trailBank
+ beq !+
+ jmp !base+
+!:
  // Once a parcel folds, pass through its original top.
  lda probeY+1
  cmp #2

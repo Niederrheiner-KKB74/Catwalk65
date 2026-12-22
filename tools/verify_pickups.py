@@ -1,8 +1,6 @@
 """Exercise all 46 pickups and the collection route in the merged street from the D81."""
 
-from py65.devices.mpu6502 import MPU
-
-from verify_loader import assets, install_level, symbols
+from verify_route import Street
 
 
 LEFT, RIGHT, SWAT, FIRE2 = 4, 8, 16, 32
@@ -29,16 +27,10 @@ LEVEL2 = [(n, 88, 688) for n in range(8)] + [
 
 
 def verify(level, slots):
-    print(f'LEVEL{level}')
-    ending = 2
-    files, s = assets(level), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg = files['CATWALK'][2:]
-    ram[0x2001:0x2001+len(prg)] = prg
-    install_level(ram, files, s, level)
+    print('World 3 (street)')
+    game = Street(level, campaign=True)
+    s, files, cpu, ram = game.s, game.files, game.cpu, game.ram
     terrain = slice(0x6700, 0x6700+len(files['L1COL']))
-    ram[terrain] = files['L1COL']
 
     stuns = pushes = 0
 
@@ -96,6 +88,19 @@ def verify(level, slots):
         ram[s['keys']] = keys
         call('sampleInput')
         call('tick')
+
+    def enter_gardens():
+        # Inspect the old counters before the last step. The new map owns
+        # fresh pickup flags but keeps Ami's health, lives and score.
+        assert get('worldId') == 3 and word('worldX') == GOAL-2
+        assert bytes(ram[terrain]) == files['L1COL']
+        run = get('lives'), get('hp'), word('points')
+        tick(RIGHT)
+        assert get('state') == 1 and get('worldId') == 4 and word('worldX') == 0
+        assert (get('lives'), get('hp'), word('points')) == run
+        assert bytes(ram[terrain]) == files['GROVE'][0xc000:0xc000+len(files['L1COL'])]
+        assert not any(get('got', i) for i in range(46))
+        assert not any(get(name) for name in COUNTERS)
 
     # Addition preserves caller registers, carries through the low byte and
     # saturates at the largest five-digit score that fits in a word.
@@ -200,14 +205,16 @@ def verify(level, slots):
         check(taken)
         assert not ram[0xd401]
     place(GOAL-2, GROUND)
-    tick(RIGHT)
-    assert get('state') == ending and get('hp') == 9 and word('points') == 8200
+    assert get('hp') == 9 and word('points') == 8200
     check(set(range(46)))
-    tick(SWAT)
-    assert get('state') == 0 and word('worldX') == 0
+    ram[s['hp']], ram[s['lives']] = 6, 2
+    enter_gardens()
+    call('returnTitle')
+    assert get('state') == 0 and get('homeMode') == 1
+    ram[s['selectWorld']] = 3
     tick()
-    tick(SWAT)
-    assert get('state') == 1 and word('worldX') == 0
+    assert get('state') == 1 and get('worldId') == 3 and word('worldX') == 0
+    assert bytes(ram[terrain]) == files['L1COL']
     check(set())
     print('Independent counters, no repeats, 8200 pickup points and restart OK')
 
@@ -331,12 +338,11 @@ def verify(level, slots):
                     tick(2 | SWAT)
                     for _ in range(18):
                         tick()
-        walk(min(512, GOAL-base))
+        walk(min(512, GOAL-2-base))
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
-    assert get('state') == ending
-    assert bytes(ram[terrain]) == files['L1COL']
-    print('Home with all 46 pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
+    enter_gardens()
+    print('Gardens with all 46 street pickups,', get('hp'), 'hearts and', word('points'), 'points OK')
 
 
 if __name__ == '__main__':

@@ -10,6 +10,8 @@ import lzpack
 
 SHARED_ART = {'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bin'}
 CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', *SHARED_ART, 'L1BACK')
+JOURNEY = ('FORESTA', 'FORESTB', 'YARDA', 'YARDB', 'GARDENA', 'GARDENB', 'HOME', 'WOOD', 'COURT', 'GROVE')
+CORE_MEMBERS += JOURNEY
 LEVEL_IDS = (1,)
 LEVEL_SOURCES = {
     'LOCAL': 'local.bin', 'EAST': 'level2/local.bin',

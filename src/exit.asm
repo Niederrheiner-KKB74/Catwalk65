@@ -4,7 +4,7 @@
 // is already on top of the stack when we jump to exit_to_basic.
 
 .const EXIT_QUEUE = $d610
-.const EXIT_COLOURS = 48
+.const EXIT_COLOURS = 60
 .label savedPalette = $b500
 .label savedVic = savedPalette + 3*EXIT_COLOURS
 
@@ -67,11 +67,25 @@ poll_exit:
  lda EXIT_QUEUE
  beq !done+
  sta EXIT_QUEUE
+ cmp #$31
+ bcc !letter+
+ cmp #$35
+ bcs !letter+
+ ldx state
+ bne poll_exit
+ and #7
+ sta selectWorld
+ jmp poll_exit
+!letter:
  and #$df
  cmp #$4d                     // M returns to the title without a disk read
  bne !+
  ldx state
- beq poll_exit
+ bne !menu+
+ ldx homeMode
+ cpx #2
+ bne poll_exit
+!menu:
  stx menuRequest
  bne poll_exit
 !:

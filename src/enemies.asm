@@ -471,6 +471,30 @@ actorPose:
 !pose:
  sta foeFrame,x
 fetchPose:
+ ldy #3
+ pha
+ lda worldId
+ cmp #1
+ beq !hedge+
+ cmp #4
+ beq !hedge+
+ pla
+ jmp !read+
+!hedge:
+ pla
+ sec
+ sbc #50
+ ldy #11
+!read:
+ sty foeJob+11
+ pha
+ lda #$83
+ cpy #11
+ bne !+
+ lda #$80
+!:
+ sta foeJob+2
+ pla
  asl
  sta foeJob+10
  CacheRun(foeJob)

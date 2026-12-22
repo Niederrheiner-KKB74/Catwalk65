@@ -102,13 +102,27 @@ def verify():
     raw = {name: unpack(data) for name,data in members.items()}
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
-    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000)])
+    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000),
+                            (0x828c000, 0x828ca40)])
     cursor, used = 0x8000000, 0
     for start,end in spans:
         assert cursor <= start < end <= 0x8800000
         used += end-start
         cursor = end
     print(f'Attic {used:,} bytes used, {8388608-used:,} free, {0x8800000-cursor:,} contiguous at end')
+    # Reconstruct each trail from its actual disk atlas and map words.
+    banks = [raw[k] for k in ('L1GFX','L1GFX2','L1GFX3','LOCAL','EAST',
+                               'FORESTA','FORESTB','YARDA','YARDB','GARDENA','GARDENB')]
+    for name in ('WOOD', 'COURT', 'GROVE'):
+        data = raw[name]
+        assert len(data) == 0xfc00
+        source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()
+        assert len(source) == 2048*768
+        for i, tile in enumerate(street_tiles(banks, data[:0xc000])):
+            row, col = divmod(i, 256)
+            offset = row*8*2048+col*8
+            assert tile == b''.join(source[j:j+8] for j in range(offset,offset+8*2048,2048)), (name,i)
+        print(f'{name} matches all 24,576 source cells')
     streets = [compare_4b1(old, name, raw, (source/'records.bin').read_bytes())
                for name,source in (('LEVEL1',Path('gen')),('LEVEL2',Path('gen/level2')))]
     locals_by_level = [raw['LOCAL'],raw['EAST']]
@@ -131,6 +145,11 @@ def verify():
                                  ('Separate WZ', {**packed, **header}, CORE),
                                  ('Bundled WZ', {'CORE': bundled['CORE'],
                                                  name: bundled[name]}, ('CORE',))):
+        fixed = (len(prg)+253)//254 + sum((len(files[k])+253)//254 for k in shared)
+        if fixed > 3160:
+            assert label == 'Raw'
+            print(f'  {label}: fixed data alone exceeds disk capacity by {fixed-3160} blocks')
+            continue
         copies, unused = capacity({'CATWALK': prg, **files}, shared)
         assert copies or label == 'Raw'
         print(f'  {label}: {copies} copies, {unused} blocks left')

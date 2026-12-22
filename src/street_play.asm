@@ -93,6 +93,8 @@ onLine:
  rts
 
 linePace:
+ lda trailBank
+ bne !done+
  lda edge
  and #33
  bne !done+

@@ -1,7 +1,5 @@
 """Replay Stage 3c on the assembled PRG and disk terrain. Run in build/."""
-from py65.devices.mpu6502 import MPU
-
-from verify_loader import assets, install_level, symbols
+from verify_route import Street
 from verify_pace import view
 
 
@@ -10,38 +8,14 @@ GROUND, GOAL = 744, 8144
 
 
 def verify():
-    files, s = assets(), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg = files['CATWALK'][2:]
-    ram[0x2001:0x2001+len(prg)] = prg
-    install_level(ram, files, s)
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
-    ram[terrain] = files['L1COL']
-
-    def get(name):
-        return ram[s[name]]
-
-    def word(name):
-        return cpu.WordAt(s[name])
-
-    def call(name):
-        cpu.pc = s[name]
-        cpu.stPushWord(0xffe)
-        for _ in range(5000):
-            cpu.step()
-            if cpu.pc == 0xfff:
-                return cpu.a
-        raise AssertionError(f'{name} did not return at ${cpu.pc:04x}')
+    game = Street(1, campaign=True)
+    ram, s = game.ram, game.s
+    get, word, call = game.get, game.word, game.call
 
     def setup(x, y=GROUND):
-        call('reset')
+        game.reset()
         assert not get('ducked')
-        for name in ('keys', 'last', 'edge', 'timer'):
-            ram[s[name]] = 0
-        ram[s['room']] = x//512
-        for name, value in (('worldX', x), ('prevX', x), ('feet', y)):
-            ram[s[name]:s[name]+2] = value.to_bytes(2, 'little')
+        game.place(x, y)
 
     def tick(keys=0, count=1, pal=False):
         for _ in range(count):
@@ -157,9 +131,6 @@ def verify():
     setup(1)
     tick(LEFT, 2)
     assert word('worldX') == 0
-    setup(GOAL-1)
-    tick(RIGHT)
-    assert get('state') == 2 and word('worldX') == GOAL
     setup(511)
     tick(DOWN | RIGHT)
     assert get('room') == 1 and word('worldX') == 512
@@ -175,7 +146,12 @@ def verify():
         assert (get('ratHi') == 255) == bool(attack)
     call('reset')
     assert not get('ducked') and call('choosePose') == 0
-    print('World clamps, section crossing, puddle, rat contact and reset OK')
+    # The last odd pixel at the heart door must enter the gardens in one tick.
+    setup(GOAL-1)
+    tick(RIGHT)
+    assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
+    assert word('worldX') == 0 and word('feet') == GROUND and not get('ducked')
+    print('World edges, section crossing, puddle, rat contact and garden transition OK')
 
 
 if __name__ == '__main__':

@@ -20,15 +20,29 @@ updateNap:
  bne !cancel+
  // Only the central 25 positions of this one cushion count. The window
  // starts on the district boundary. Compare the full unsigned difference.
+ lda trailBank
+ beq !street+
+ sec
+ lda worldX
+ sbc #<1000
+ tay
+ lda worldX+1
+ sbc #>1000
+ bne !cancel+
+ cpy #33
+ bcs !cancel+
+ bcc !rest+
+!street:
  sec
  lda worldX
  sbc #<(CHECKPOINT_X-12)
  tay
  lda worldX+1
- sbc #>(CHECKPOINT_X-12)
+ sbc basketPage
  bne !cancel+
  cpy #25
  bcs !cancel+
+!rest:
  inc napTicks
  lda napTicks
  cmp #32

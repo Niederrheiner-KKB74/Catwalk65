@@ -198,6 +198,7 @@ setupDisplay:
  jsr initAmi
  jsr initCache
  jsr initDepth
+ jsr saveStreet
  jsr beginRound
  lda #0
  sta keys
@@ -259,6 +260,7 @@ returnTitle:
  sta edge
 beginRound:
  jsr reset
+ jsr enterHome
  lda #28
  sta last
  lda #0
@@ -371,6 +373,10 @@ spawn:
 #import "pace.asm"
 
 tick:
+ lda homeMode
+ beq !+
+ jmp homeTick
+!:
  lda state
  // A retry only responds to a fresh press. Consume other input without
  // advancing the patrols, animation or camera while the prompt is up.
@@ -392,6 +398,10 @@ tick:
  sta keys
 !:
  jsr update
+ lda homeMode
+ beq !+
+ rts
+!:
  lda #0
  sta edge
  ldx state
@@ -440,18 +450,25 @@ update:
  sta room
  lda rested
  beq !protect+
- lda #<CHECKPOINT_X
+ ldx #0
+ lda trailBank
+ beq !+
+ inx
+!:
+ lda restLo,x
  sta worldX
  sta prevX
- lda #>CHECKPOINT_X
+ sec
+ sbc #128
+ sta camera
+ lda restHi,x
  sta worldX+1
  sta prevX+1
+ sbc #0
+ sta camera+1
+ lda worldX+1
  lsr
  sta room
- lda #<(CHECKPOINT_X-128)
- sta camera
- lda #>(CHECKPOINT_X-128)
- sta camera+1
 !protect:
  lda #64
  sta hurt
@@ -460,7 +477,10 @@ update:
 returnFromEnding:
  jmp returnTitle
 play:
+ lda trailBank
+ bne !+
  jsr startleBirds
+!:
  jsr stepClock
  bcc !move+
  // Resolve the timeout before collisions so it only costs one life.
@@ -471,15 +491,21 @@ play:
  jsr beep
  jmp loseLife
 !move:
+ lda trailBank
+ bne !drop+
  jsr cellarDoor
  bcc !+
  rts
 !:
+!drop:
  jsr readDrop
  lda inCellar
  bne !step+
+ lda trailBank
+ bne !look+
  jsr stepProps
  jsr stepGuide
+!look:
  jsr lookDown
  bcc !step+
  rts
@@ -517,7 +543,10 @@ play:
  jmp collect
 !:
  jsr tryJump
+ lda trailBank
+ bne !+
  jsr surfaceJump
+!:
  lda grip
  beq !normal+
  dec grip
@@ -618,7 +647,7 @@ readMsg:
 !playing:
  inc HUD+33                  // v and l in Lvl. use the icon bank
  inc HUD+35
- ldx #1
+ ldx worldId
  lda msg4,x
  sta HUD+38
  ldx hp
@@ -690,9 +719,22 @@ readMsg:
  jsr streetTokens
  jmp drawAmi
 !street:
+ lda homeMode
+ beq !+
+ jsr streetTokens
+ lda homePose
+ cmp #255
+ beq !gone+
+ jmp drawAmi
+!gone:
+ rts
+!:
+ lda trailBank
+ bne !trail+
  jsr drawScene
  jsr drawStreetActions
  jsr drawGuide
+!trail:
  lda firstSection
  sta section
  jsr drawSection
@@ -703,7 +745,10 @@ readMsg:
  jsr drawSection
 !ami:
  jsr streetTokens
+ lda trailBank
+ bne !+
  jsr drawDangerRRB
+!:
  jmp drawAmi
 
 #import "status.asm"
@@ -938,7 +983,7 @@ rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
 .if (column != ACTOR_BASE+210 || column+32 > amiColumns) { .error "Invalid actor column lookup" }
 .label palette = amiColumns+4*84
-.if (palette+3*EXIT_COLOURS+32 != $8000) { .error "Unexpected palette size" }
+.if (palette+3*48+32 != $8000) { .error "Unexpected palette size" }
 
 resumeDisplay: .byte 0
 state: .byte 0
@@ -1047,6 +1092,7 @@ sampleRaster:
 
 // Only the two level numbers are read during play. The disk code runs
 // in the actor workspace and is packed directly after the resident code.
+#import "journey.asm"
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 #import "stage2_loader.asm"

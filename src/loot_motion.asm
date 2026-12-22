@@ -55,6 +55,31 @@ animateLoot:
  lda motionJob+13
  adc lootFrameHi,y
  sta motionJob+10
+ lda trailBank
+ beq !street+
+ sta motionJob+11
+ lda motionJob+12
+ sta motionJob+9
+ lda #$82
+ sta motionJob+2
+ lda motionJob+13
+ cpx #20
+ bcc !offset+
+ sbc #5
+ cpx #30
+ bcc !offset+
+ sbc #8
+!offset:
+ clc
+ adc trailLootHi,y
+ sta motionJob+10
+ jmp !target+
+!street:
+ lda #$83
+ sta motionJob+2
+ lda #4
+ sta motionJob+11
+!target:
  lda motionJob+13
  clc
  adc #>LOOT

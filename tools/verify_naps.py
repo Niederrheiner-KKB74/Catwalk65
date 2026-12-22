@@ -1,7 +1,5 @@
 """Exercise Stage 3j sleep and the single midpoint checkpoint from the D81. Run in build/."""
-from py65.devices.mpu6502 import MPU
-
-from verify_loader import assets, install_level, symbols
+from verify_route import Street, JourneyRam, route_keys, HALF, SECOND
 
 
 UP, DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 1, 2, 4, 8, 16, 32
@@ -10,45 +8,14 @@ SECTION, GROUND, BASKET, GOAL = 512, 744, 4108, 8144
 
 
 def verify():
-    files, s = assets(), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg = files['CATWALK'][2:]
-    ram[0x2001:0x2001+len(prg)] = prg
-    install_level(ram, files, s)
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
-    ram[terrain] = files['L1COL']
-
-    def call(name):
-        cpu.pc = s[name]
-        cpu.stPushWord(0xffe)
-        for _ in range(5000):
-            cpu.step()
-            if cpu.pc == 0xfff:
-                return cpu.a
-        raise AssertionError(f'{name} did not return at ${cpu.pc:04x}')
-
-    def get(name, i=0):
-        return ram[s[name]+i]
-
-    def word(name):
-        return cpu.WordAt(s[name])
+    game = Street(1)
+    ram, s = game.ram, game.s
+    get, word, call = game.get, game.word, game.call
+    start, tick = game.reset, game.tick
+    terrain = slice(0x6700, 0x6700+len(game.terrain))
 
     def place(x, y=GROUND):
-        ram[s['room']] = x//SECTION
-        for name, value in (('worldX', x), ('prevX', x), ('feet', y)):
-            ram[s[name]:s[name]+2] = value.to_bytes(2, 'little')
-
-    def start():
-        call('reset')
-        for name in ('timer', 'keys', 'last', 'edge'):
-            ram[s[name]] = 0
-
-    def tick(keys=0, count=1):
-        for _ in range(count):
-            ram[s['keys']] = keys
-            call('sampleInput')
-            call('tick')
+        game.place(x, y)
 
     def frame(keys=0):
         ram[s['keys']] = keys
@@ -229,7 +196,7 @@ def verify():
             tick(FIRE1)
             spawn = BASKET if saved else 0
             check_spawn(spawn, 2)
-            tick(count=100)
+            tick(repeat=100)
             assert get('hp') == 9 and not get('hurt') and word('worldX') == spawn
 
     # Running out of time while asleep wakes Ami. Retry with the full
@@ -245,27 +212,60 @@ def verify():
     check_spawn(BASKET, 2)
     assert word('timeLeft') == 390 and not get('subSecond')
 
-    # Fire after either ending clears the basket.
+    # From here on we also exercise the campaign transfers. The earlier
+    # single-map probes include a cellar detour outside JourneyRam's scope.
+    game.cpu.memory = game.ram = ram = JourneyRam(game, game.files)
+    call('saveStreet')
+
+    def check_gardens(lives):
+        assert get('state') == PLAY and get('worldId') == 4 and get('trailBank') == 9
+        assert word('worldX') == 0 and word('feet') == GROUND
+        assert get('hp') and get('lives') == lives and not get('rested')
+        assert not get('napTicks') and not get('score') and word('timeLeft') == 390
+        assert bytes(ram[0x6700:0x7000]) == game.files['GROVE'][0xc000:0xc900]
+
+    def select_street():
+        assert get('state') == 0 and get('homeMode') == 1 and not get('rested')
+        game.set('selectWorld', 3)
+        tick()
+        assert get('worldId') == 3 and not get('homeMode')
+        assert bytes(ram[terrain]) == game.terrain
+        check_spawn(0, 3)
+
+    # The street basket is local to world 3. Sleep in the gardens too
+    # so both endings have a real save to clear on returning to the title.
     for ending in (HOME, LOST):
         start()
         place(BASKET)
         tick(DOWN, 32)
+        assert get('rested')
         if ending == HOME:
             place(GOAL-2)
             tick(RIGHT)
+            check_gardens(3)
+            place(1012)
+            tick(DOWN, 32)
+            assert get('rested')
+            place(2000-2)
+            tick(RIGHT)
+            assert get('homeMode') == 3
         else:
             ram[s['hp']] = ram[s['lives']] = 1
             place(320)
             tick()
         assert get('state') == ending
         tick(FIRE1)
-        assert get('state') == 0 and not get('rested')
+        assert get('state') == 0 and get('homeMode') == 1 and not get('rested')
         tick()
         tick(FIRE1)
+        assert get('homeMode') == 2
+        tick()
+        tick(FIRE1)
+        assert get('worldId') == 1 and not get('homeMode')
         check_spawn(0, 3)
+        call('returnTitle')
+        select_street()
     print('All death locations return to origin or midpoint, both full resets OK')
-
-    from verify_route import route_keys, HALF, SECOND
 
     # Cross the three gates, save and reach the door on a single life.
     start()
@@ -273,21 +273,19 @@ def verify():
     for t in range(2*length):
         if t == length+6:
             assert word('worldX') == BASKET
-            tick(count=12)
+            tick(repeat=12)
             tick(DOWN, 32)
             assert get('napTicks') == 32 and get('rested') == 1
+        if word('worldX') == GOAL-2:
+            assert get('rested') and bytes(ram[terrain]) == game.terrain
         tick(route_keys(t%length,1+t//length))
-        if get('state') == HOME:
+        if get('worldId') == 4:
             break
-    assert get('state') == HOME and get('hp') and get('lives') == 3
-    assert get('rested') == 1
-    tick()
-    tick(FIRE1)
-    assert get('state') == 0 and not get('rested')
-    tick()
-    tick(FIRE1)
-    check_spawn(0, 3)
-    print('Home via the midpoint basket on one life and new-game reset OK')
+    assert t == 4359
+    check_gardens(3)
+    call('returnTitle')
+    select_street()
+    print('Gardens via the midpoint basket on one life and new-game reset OK')
 
     # One uninterrupted PAL run. Only joystick input from here onwards.
     # Collect a fish, retry at the start, then save, retry and finish.
@@ -329,9 +327,13 @@ def verify():
     puddle()
     assert word('worldX') == 4096+320 and not get('napTicks')
     retry_at(BASKET, 1)
-    travel(length-30, length+6)
-    assert get('state') == HOME and get('lives') == 1 and get('score') == 18
-    assert bytes(ram[terrain]) == files['L1COL']
+    travel(length-32, length+6)
+    assert get('worldId') == 3 and get('rested') and get('score') == 18
+    assert bytes(ram[terrain]) == game.terrain
+    points = word('points')
+    travel(2, 2*length-26)
+    check_gardens(1)
+    assert word('points') == points
     print('PAL route through a fish, both retry points and the heart door OK')
 
 

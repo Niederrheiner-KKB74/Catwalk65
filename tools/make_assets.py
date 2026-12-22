@@ -14,3 +14,6 @@ sys.path.insert(0, str(base / 'assets/source'))
 import toffi
 with (gen/'ami_sneak.bin').open('ab') as stream:
     stream.write(toffi.pack())
+
+import journey
+journey.build(gen)

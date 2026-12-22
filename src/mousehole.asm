@@ -8,6 +8,8 @@
 inMousehole:
  lda ratHi,x
  bmi !hidden+
+ lda trailBank
+ bne !walk+
  txa
  and #7
  cmp #7

@@ -75,6 +75,11 @@ drawAmi:
  rts
 !visible:
  // Use the pose nearest the displayed instant, particularly at touchdown.
+ lda homeMode
+ beq !+
+ lda homePose
+ jmp !pose+
+!:
  lda phase
  cmp #3
  bcc !current+

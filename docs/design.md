@@ -1,3 +1,28 @@
+# Stage 4e – Ami's journey home
+
+[Story and controls](stage4e.md) · [Address ranges](memory_map.md)
+
+The title and ending share the same six-phase room. The VIC-IV draws
+the room as 40×24 full-colour characters. Ami uses her ordinary RRB
+animation. The 125 samples in `prologue.bin` supply horizontal position,
+foot height, pose and lighting at 25 Hz. The screen refreshes at 50 Hz.
+A separate fire edge skips the sequence. Enemies and game time wait
+until the first outdoor frame.
+
+The story number is independent of the file format. `worldId` selects
+the HUD number, art, map, patrol type and exit. `currentLevel` remains
+the CWLV file ID. Loading saves the expanded street once. All four
+worlds then use the same DMA destinations for terrain and patrols.
+World changes reset the clock, pickups, basket, camera and tile cache.
+The running score, hearts and lives belong to the journey.
+
+Edit the three short layouts in `assets/source/trail_layout.py`.
+Both the art and collision compiler use that geometry. Patrol and
+item positions live in `assets/source/journey.py`. The two woodland
+worlds share the existing ground patrol rules with new hedgehog art.
+Courtyards use rats. Keep Toffi, loose pots, crows, cellar interiors
+and the street's other scripted events confined to world 3.
+
 # Stage 4d15 - Reusing the cold loader and balancing street art
 
 [Checks and captures](stage4d15.md) | [Address ranges](memory_map.md)

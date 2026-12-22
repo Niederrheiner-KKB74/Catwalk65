@@ -75,7 +75,7 @@ lvBad:
     // Eight entries in engine order. Copy only raw size, checksum and
     // packed size into the last six bytes of each trusted descriptor.
     ldx #0
-    ldy #(LD_STRIDE-6)
+    ldy #0
     lda #1
     sta lvSlot
 !entry:

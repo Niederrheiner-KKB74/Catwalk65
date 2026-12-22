@@ -53,7 +53,8 @@ preparePage:
  lda byteX
  and #$fe
  sta byteX
- lda inCellar
+ lda homeMode
+ ora inCellar
  beq !+
  rts
 !:

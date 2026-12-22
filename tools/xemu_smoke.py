@@ -1,11 +1,14 @@
-"""Windows Xemu Stage 4d15 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4e smoke test. Run in build/ after tools/build.py.
 
---seam stops at the single midpoint basket. --finish continues to the door.
+--intro catches the walk to the cat flap. --forest waits for the full sequence.
+--forest-end and --yard-end test the first two transitions.
+--seam stops at the street basket. --finish continues into the gardens.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
 --carton crushes the top box. --spring reaches the upper landing from a bin.
 --van stops on the tea stall canopy (legacy switch). --mousehole checks a rat hiding under the arch.
---restart returns from the door to the title. Allow --wait seconds for boot.
+--home completes the gardens. --restart returns from there to the title.
+Allow --wait seconds for boot (44 in the PAL test runs).
 Each run uses an isolated Xemu instance and a disposable SD image.
 The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
@@ -325,7 +328,68 @@ def street_keys(t, mode):
     return route_keys(t) & (15 if mode == 'knot' and t >= 650 else 255)
 
 
+STORY = {'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+         'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
+         'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
+
+
+def select_leg(hwnd, n):
+    send_key(hwnd, ord('0')+n, 1+n)
+    time.sleep(.10)
+    send_key(hwnd, ord('0')+n, 1+n, True)
+    time.sleep(.30)
+
+
+def story_play(hwnd, mode):
+    def fire():
+        send_key(hwnd, 0x65, 0x4c)
+        time.sleep(.12)
+        send_key(hwnd, 0x65, 0x4c, True)
+    if mode in ('intro','skip','forest'):
+        fire()
+        if mode == 'skip':
+            time.sleep(.45)
+            fire()
+        time.sleep({'intro': 2.92, 'forest': 5.55, 'skip': .6}[mode])
+        return
+    if mode == 'menu':
+        select_leg(hwnd, 4)
+        send_key(hwnd, ord('M'), 0x32)
+        time.sleep(.15)
+        send_key(hwnd, ord('M'), 0x32, True)
+        time.sleep(.35)
+        return
+    if mode in ('forest-end','yard-end','home','forest-shaft'):
+        from verify_trails import trail_keys, FINISH
+        level = {'forest-end': 1,'yard-end': 2,'home': 4,'forest-shaft': 1}[mode]
+        select_leg(hwnd, level)
+        old = 0
+        start = time.monotonic()
+        ticks = 410 if mode == 'forest-shaft' else FINISH[level]+12
+        for t in range(ticks+1):
+            time.sleep(max(0,start+t/GAME_HZ-time.monotonic()))
+            new = 0 if t == ticks else trail_keys(level,t) if t < FINISH[level] else 8
+            for bit,num,scan in ((8,6,0x4d),(16,5,0x4c),(1,8,0x48)):
+                if (old ^ new) & bit:
+                    send_key(hwnd,0x60+num,scan,not(new & bit))
+            old = new
+        time.sleep(.50)
+        return
+    select_leg(hwnd, STORY[mode])
+
+
 def play(hwnd, mode):
+    if mode in ('restart', 'exit-win'):
+        story_play(hwnd, 'home')
+        if mode == 'restart':
+            send_key(hwnd, 0x65, 0x4c)
+            time.sleep(.15)
+            send_key(hwnd, 0x65, 0x4c, True)
+            time.sleep(.4)
+        return
+    if mode in STORY:
+        return story_play(hwnd, mode)
+    select_leg(hwnd, 3)
     def key(number, scan, up=False):
         send_key(hwnd, 0x60 + number, scan, up)
 
@@ -450,17 +514,11 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('seam', 'finish', 'score-finish', 'restart', 'exit-win'):
+    if mode in ('seam', 'finish', 'score-finish'):
         run_street(HALF+SECOND)
         if mode != 'seam':
             run_street(HALF+SECOND+24, 2)
         key(6, 0x4d, True)
-        if mode == 'restart':
-            swat(1)
-            key(5, 0x4c)
-            time.sleep(.15)
-            key(5, 0x4c, True)
-            time.sleep(.5)
         return
     if mode in ('bin', 'bin-jump', 'sneak'):
         # Walk off the descent and approach the stand from its east side.
@@ -605,10 +663,9 @@ def check_loads(ram, labels, mode):
         expected += startup
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
-    if mode == 'cellar':
-        banner = b'CATWALK65 4D15'
-        start = labels['ld_msg_ready']
-        assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
+    start = labels['ld_msg_ready']
+    banner = b'CATWALK65 4E'
+    assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
 
@@ -1261,7 +1318,7 @@ def check_pickups(ram, labels, mode):
         expected[col:col+len(text)] = [HUD_FONT[c] for c in text]
 
     state = get('state')
-    level = get('currentLevel')
+    level = get('worldId')
     if state == 0:
         put(3, 'AMI HEIMWEG    *    FEUER START')
     elif state in (1, 4):
@@ -1288,6 +1345,42 @@ def check_pickups(ram, labels, mode):
     print('Fish, biscuits and coils', *counts, 'points', points, 'clock', clock)
 
 
+def scene_check(mode, ram, labels, files):
+    def get(label):
+        return ram[labels[label]]
+    def word(label):
+        return struct.unpack_from('<H', ram, labels[label])[0]
+    print(mode, 'home', get('homeMode'), 'world', get('worldId'), 'state', get('state'),
+          'position', word('worldX'), word('feet'), 'points', word('points'), 'HP', get('hp'))
+    screen = check_loads(ram, labels, mode)
+    if mode.startswith('exit-'):
+        check_basic(ram, labels, mode, screen)
+        return
+    leg = 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
+    if mode == 'home' or not leg:
+        assert get('homeMode') == (3 if mode=='home' else 2 if mode=='intro' else 1)
+        assert get('state') == (2 if mode=='home' else 0)
+        assert ram[0x40000:0x40000+715*64] == files['HOME'][8192:8192+715*64]
+        if mode == 'intro':
+            assert 68 < word('worldX') <= 236 and get('homeLight') in (1, 2, 3)
+        if mode == 'home':
+            assert get('homeLight') == 5 and word('points') > 0
+        if mode in ('restart', 'loss-title', 'menu'):
+            assert not word('points') and get('hp') == 9 and get('lives') == 3
+    else:
+        assert get('worldId') == leg and not get('homeMode') and get('state')==1
+        assert get('hp') and get('lives')
+        assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
+        if leg==3:
+            assert ram[0x6700:0x6e00]==files['L1COL']
+        else:
+            data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
+            assert ram[0x6700:0x7000]==data[0xc000:0xc900]
+        if mode in ('forest-end', 'yard-end', 'finish', 'score-finish'):
+            assert word('points') > 0
+    print('Xemu OK: room, controls and chapter data')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('xemu', 'rom', 'sd'):
@@ -1295,7 +1388,7 @@ def main():
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in (*STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+    for mode in (*STORY, *STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
@@ -1315,6 +1408,9 @@ def main():
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
+    if args.mode in (*STORY, *TITLES, 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
+        scene_check(args.mode, ram, labels, files)
+        return
     for name, (_, chip, _) in SLOTS.items():
         if chip is not None:
             assert ram[chip:chip+len(files[name])] == files[name], name + ' differs in Xemu RAM'
@@ -1370,7 +1466,10 @@ def main():
     for slot, phase in enumerate(phases):
         pos = slot*128 if slot < 20 else (slot-10)*256
         length = 128 if slot < 20 else 256
-        src = starts[phase]+pos
+        # Direct street starts have the cold artwork until first exposure.
+        # An untouched slot is marked dirty on every world change.
+        assert phase in (0, 1, 2, 3, 255), (slot, phase)
+        src = starts[0 if phase == 255 else phase]+pos
         dest = 0x55a00+pos
         assert ram[dest:dest+length] == files['LOOT'][src:src+length], (slot, phase)
     assert ram[0x57e00:0x58000] == files['LOOT'][144*64:PICKUP_BYTES]

@@ -137,10 +137,15 @@ cellarSwitch:
 
 cellarLoad:
  CacheRun(cellarTiles)
+ lda #$83
+ sta cellarRows+2
+ lda #4
+ sta cellarRows+11
  lda #<CELLAR_MAP
  sta cellarRows+9
  lda #>CELLAR_MAP
  sta cellarRows+10
+copyRoomRows:
  lda #<CELLAR_ROW
  sta cellarRows+12
  lda #>CELLAR_ROW

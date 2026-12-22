@@ -96,7 +96,7 @@ cacheWindow:
  sta ringByte
  ldx #82
  lda byteX+1
- cmp #>(CAMERA_MAX/4)
+ cmp cacheLast
  bne !width+
  lda byteX
  cmp #<(CAMERA_MAX/4)
@@ -215,6 +215,15 @@ fillRow:
  lda byteX+1
  adc #0
  sta indexSrc+1
+ lda trailBank
+ beq !street+
+ sta indexSrc+2
+ lda worldRow
+ asl
+ ora indexSrc+1
+ sta indexSrc+1
+ jmp !read+
+!street:
  lda worldRow
  ldx #0
 !bank:
@@ -231,6 +240,7 @@ fillRow:
  sta indexSrc+1
  lda mapBanks,x
  sta indexSrc+2
+!read:
  CacheRun(indexJob)
 
  // Split the 11-bit cache slot into the bank, page and byte for DMA.

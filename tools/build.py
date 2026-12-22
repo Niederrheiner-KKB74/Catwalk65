@@ -41,6 +41,7 @@ CORE_FILES = (
     ('FOES', 'foes.bin', 'FOES', None),
     *((name, source, name, None) for name, source in lv.SHARED_ART.items()),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
+    *((name, name.lower()+'.bin', name, None) for name in lv.JOURNEY),
 )
 
 

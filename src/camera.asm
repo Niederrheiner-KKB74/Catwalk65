@@ -115,6 +115,23 @@ followY:
  beq !+
  jmp !below+
 !:
+ lda trailBank
+ beq !+
+ // At the last step above the trail floor show the landing before takeoff.
+ lda grounded
+ beq !normal+
+ lda feet+1
+ cmp #2
+ bne !normal+
+ lda feet
+ and #$f0
+ cmp #<640
+ bne !normal+
+ lda #86
+ jmp !aim+
+!normal:
+ jmp !centre+
+!:
  // Two short steps lead straight off the EIS awning to the pavement.
  // Start showing the lower landing while passing the right sill edge.
  lda feet+1

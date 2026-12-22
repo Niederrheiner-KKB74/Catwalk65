@@ -20,7 +20,7 @@
 .const LD_DST = 12
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
-.const LD_STRIDE = 12
+.const LD_STRIDE = 6
 .const LD_ATTIC_ONLY = 0
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
@@ -196,31 +196,31 @@ ld_prepare:
     sty ld_len
     lda #>ld_core
     sta ld_name+1
-    lda ld_table+10,x
+    lda ld_table+4,x
     sta wz_input
-    lda ld_table+11,x
+    lda ld_table+5,x
     sta wz_input+1
     // Chip slots are page-aligned. The descriptor's low byte stays 0.
-    lda ld_table,x
+    lda ld_targets+0,x
     sta ld_copy+LD_DST+1
-    lda ld_table+1,x
+    lda ld_targets+1,x
     sta ld_copy+LD_DST+2
-    lda ld_table+2,x
+    lda ld_targets+2,x
     sta ld_write+LD_DST
     sta ld_copy+LD_SRC
-    lda ld_table+3,x
+    lda ld_targets+3,x
     sta ld_write+LD_DST+1
     sta ld_copy+LD_SRC+1
-    lda ld_table+4,x
+    lda ld_targets+4,x
     sta ld_write+LD_DST+2
     sta ld_copy+LD_SRC+2
-    lda ld_table+5,x
+    lda ld_targets+5,x
     sta ld_write+LD_DST_MB
     sta ld_copy+LD_SRC_MB
-    lda ld_table+6,x
+    lda ld_table+0,x
     sta ld_copy+LD_COUNT
     sta ld_remaining
-    lda ld_table+7,x
+    lda ld_table+1,x
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
     // Verify the exact chip bank and page used during play.
@@ -351,10 +351,10 @@ ld_add_byte:
 ld_check_sum:
     ldx ld_index
     lda ld_sum
-    cmp ld_table+8,x
+    cmp ld_table+2,x
     bne !+
     lda ld_sum+1
-    cmp ld_table+9,x
+    cmp ld_table+3,x
     bne !+
     clc
     rts
@@ -401,6 +401,8 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
+// Two parallel tables keep all 27 descriptors addressable by one byte.
+.var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
         .if (packed < 8 || packed > $ffff) { .error "Invalid WZ length" }
@@ -411,9 +413,8 @@ ld_sum:       .word 0
     .if ((attic & $ff) != 0 || (attic & $ffff) + bytes > $10000) { .error "Attic slot must fit one bank and start on a page" }
     .if ((chip & $ff) != 0 || (chip & $ffff) + bytes > $10000) { .error "Chip slot must fit one bank and start on a page" }
     .if (chip != LD_ATTIC_ONLY && chip != ACTOR_BASE && chip != $12000 && chip != COLLISION && chip != BACKDROP) { .error "Invalid chip slot" }
-    .word chip >> 8             // Page, then bank
-    .word attic & $ffff
-    .byte (attic >> 16) & $0f, (attic >> 20) & $ff
+    .eval destinations.add(chip)
+    .eval destinations.add(attic)
     .word bytes, sum16, packed
 }
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
@@ -433,6 +434,16 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $8020000, CW_LEN_L1GFX3, CW_SUM_L1GFX3, CW_PACK_L1GFX3)
     LdFile(BACKDROP, $8220000, CW_LEN_BACK, CW_SUM_BACK, CW_PACK_BACK)
     .if (CW_LEN_BACK > ICONS-BACKDROP || CW_LEN_L1GFX < 4096) { .error "Shared graphics exceed slots" }
+    LdFile(LD_ATTIC_ONLY, $8050000, CW_LEN_FORESTA, CW_SUM_FORESTA, CW_PACK_FORESTA)
+    LdFile(LD_ATTIC_ONLY, $8060000, CW_LEN_FORESTB, CW_SUM_FORESTB, CW_PACK_FORESTB)
+    LdFile(LD_ATTIC_ONLY, $8070000, CW_LEN_YARDA, CW_SUM_YARDA, CW_PACK_YARDA)
+    LdFile(LD_ATTIC_ONLY, $8080000, CW_LEN_YARDB, CW_SUM_YARDB, CW_PACK_YARDB)
+    LdFile(LD_ATTIC_ONLY, $8090000, CW_LEN_GARDENA, CW_SUM_GARDENA, CW_PACK_GARDENA)
+    LdFile(LD_ATTIC_ONLY, $80a0000, CW_LEN_GARDENB, CW_SUM_GARDENB, CW_PACK_GARDENB)
+    LdFile(LD_ATTIC_ONLY, $80b0000, CW_LEN_HOME, CW_SUM_HOME, CW_PACK_HOME)
+    LdFile(LD_ATTIC_ONLY, $8260000, CW_LEN_WOOD, CW_SUM_WOOD, CW_PACK_WOOD)
+    LdFile(LD_ATTIC_ONLY, $8270000, CW_LEN_COURT, CW_SUM_COURT, CW_PACK_COURT)
+    LdFile(LD_ATTIC_ONLY, $8290000, CW_LEN_GROVE, CW_SUM_GROVE, CW_PACK_GROVE)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
@@ -443,11 +454,18 @@ ld_level_table:
     LdFile(COLLISION, $8230000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
+ld_targets:
+.for (var k=0; k<destinations.size(); k+=2) {
+    .var address = destinations.get(k+1)
+    .word destinations.get(k) >> 8, address & $ffff
+    .byte (address >> 16) & $0f, (address >> 20) & $ff
+}
+.if (*-ld_targets != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
-.if (ld_level_table-ld_table != 9*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 19*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -462,7 +480,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4D15 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4E - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

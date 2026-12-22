@@ -1,7 +1,7 @@
 """Exercise the actual startup assembly with mocked KERNAL vectors and DMAgic.
 
 Run from the build directory. No ROM required. This only models the services
-used by the loader, not timing or the VIC. See docs/stage4d15.md for Xemu.
+used by the loader, not timing or the VIC. See docs/stage4e.md for Xemu.
 """
 import re
 import struct
@@ -21,6 +21,16 @@ SLOTS = {
     'L1GFX2': (0x8010000, None, 'tiles2.bin'),
     'L1GFX3': (0x8020000, None, 'tiles3.bin'),
     'L1BACK': (0x8220000, 0x5a800, 'backdrop.bin'),
+    'FORESTA': (0x8050000, None, 'foresta.bin'),
+    'FORESTB': (0x8060000, None, 'forestb.bin'),
+    'YARDA': (0x8070000, None, 'yarda.bin'),
+    'YARDB': (0x8080000, None, 'yardb.bin'),
+    'GARDENA': (0x8090000, None, 'gardena.bin'),
+    'GARDENB': (0x80a0000, None, 'gardenb.bin'),
+    'HOME': (0x80b0000, None, 'home.bin'),
+    'WOOD': (0x8260000, None, 'wood.bin'),
+    'COURT': (0x8270000, None, 'court.bin'),
+    'GROVE': (0x8290000, None, 'grove.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'EAST': (0x8040000, None, 'level2/local.bin'),
     'L1MAP':  (0x8200000, None, 'map0.bin'),
@@ -30,18 +40,18 @@ SLOTS = {
     'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:9], tuple(SLOTS)[9:]
+CORE, LEVEL = tuple(SLOTS)[:19], tuple(SLOTS)[19:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 452
 RECORDS = 76
-STRIDE = 12
+STRIDE = 6
 
 
 def member_offset(labels, i):
     # Convert the table address to a PRG offset, including the load word.
-    # The size, sum and packed length follow six destination bytes.
+    # Six-byte size records have a separate destination table.
     table = labels['loaderImage'] + labels['ld_table'] - labels['load_stage2']
-    return 2 + table - 0x2001 + i*STRIDE + 6
+    return 2 + table - 0x2001 + i*STRIDE
 
 
 def disk_members(disk, labels, level=1):
@@ -83,7 +93,7 @@ def install_level(ram, files, labels, level=1):
     ram[start:start+HEADER] = data
     ram[labels['patrolData']:labels['patrolData']+320] = files['PATROLS']
     for i in range(len(LEVEL)):
-        p = labels['ld_level_table'] + STRIDE*i + 6
+        p = labels['ld_level_table'] + STRIDE*i
         ram[p:p+6] = data[17+7*i:23+7*i]
     ram[labels['currentLevel']] = level
     ram[labels['requestedLevel']] = level
@@ -406,7 +416,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4D15 - ATTIC OK' in text
+        assert 'CATWALK65 4E - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -430,7 +440,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     start = labels['patrolData']
     assert bytes(ram[start:start+320]) == files['PATROLS']
     for i, name in enumerate(LEVEL):
-        p = labels['ld_level_table'] + STRIDE*i + 6
+        p = labels['ld_level_table'] + STRIDE*i
         assert bytes(ram[p:p+6]) == files['HEADER'][17+7*i:23+7*i], name
     reads = [(0x8000000, 1)] * (0 if warm is not None else 2)
     for name, (attic, chip, _) in SLOTS.items():
@@ -635,4 +645,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4d15 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4e loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

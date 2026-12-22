@@ -6,12 +6,11 @@ uncompressed layout. The complete playthrough lives in verify_route.py.
 from itertools import groupby
 from pathlib import Path
 
-from py65.devices.mpu6502 import MPU
-
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"assets/source"))
 from street_layout import collision_map
-from verify_loader import assets, expand_collision, install_level, symbols
+from verify_loader import expand_collision
+from verify_route import Street
 from verify_pace import view
 
 
@@ -22,40 +21,17 @@ COLLISION = 0x6700
 
 
 def verify():
-    files, s = assets(), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg, collision = files['CATWALK'], files['L1COL']
+    game = Street(1, campaign=True)
+    cpu, ram, s = game.cpu, game.ram, game.s
+    get, word, put, call, tick = game.get, game.word, game.put, game.call, game.tick
+    prg, collision = game.files['CATWALK'], game.terrain
     original = collision_map()
-    assert prg[:2] == b'\x01\x20' and len(original) == 256*48
+    assert prg[:2] == bytes((1, 0x20)) and len(original) == 256*48
     assert expand_collision(collision) == original
-    ram[0x2001:0x2001+len(prg)-2] = prg[2:]
-    install_level(ram, files, s)
     terrain = slice(COLLISION, COLLISION+len(collision))
-    ram[terrain] = collision
-
-    def get(name, i=0):
-        return ram[s[name]+i]
-
-    def word(name):
-        return cpu.WordAt(s[name])
-
-    def put(name, value):
-        ram[s[name]:s[name]+2] = value.to_bytes(2, 'little')
-
-    def call(name):
-        cpu.pc = s[name]
-        cpu.stPushWord(0xffe)
-        for _ in range(5000):
-            cpu.step()
-            if cpu.pc == 0xfff:
-                return cpu.a
-        raise AssertionError(f'{name} did not return at ${cpu.pc:04x}')
 
     def setup(x, feet=GROUND, speed=0, patrols=False):
-        call('reset')
-        for name in ('timer', 'keys', 'last', 'edge'):
-            ram[s[name]] = 0
+        game.reset()
         ram[s['room']] = x//SECTION
         put('worldX', x)
         put('feet', feet)
@@ -63,11 +39,6 @@ def verify():
         if not patrols:
             for name in ('rats', 'ratHi'):
                 ram[s[name]:s[name]+16] = [255]*16
-
-    def tick(keys=0):
-        ram[s['keys']] = keys
-        call('sampleInput')
-        call('tick')
 
     # Each byte describes four 8x8 squares. Include both sides of
     # every strip boundary and the two extra eastern barriers.
@@ -300,13 +271,17 @@ def verify():
         setup(7*SECTION+192, 640-offset)
         tick()
         assert get('score') == int(offset == 0)
-    for feet in (GROUND-512, GROUND-256, GROUND):
+    for feet in (GROUND-512, GROUND-256):
         setup(GOAL-2, feet)
         tick(RIGHT)
-        assert word('worldX') == (GOAL if feet == GROUND else GOAL-2)
-        assert get('state') == (2 if feet == GROUND else 1)
+        assert word('worldX') == GOAL-2 and get('state') == 1 and get('worldId') == 3
     assert bytes(ram[terrain]) == collision
-    print('Fish and heart door check full world heights, L1COL intact')
+    setup(GOAL-2)
+    tick(RIGHT)
+    assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
+    assert word('worldX') == 0 and word('feet') == GROUND
+    assert bytes(ram[COLLISION:COLLISION+0x900]) == game.files['GROVE'][0xc000:0xc900]
+    print('Fish and heart door check full world heights, street intact until gardens load')
 
 
 if __name__ == '__main__':

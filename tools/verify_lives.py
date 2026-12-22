@@ -1,7 +1,5 @@
-"""Replay Stage 3j damage, recovery, three lives and 6:30 timer from the D81. Run in build/."""
-from py65.devices.mpu6502 import MPU
-
-from verify_loader import assets, install_level, symbols
+"""Replay street damage, recovery, three lives and 6:30 timer from the D81. Run in build/."""
+from verify_route import Street, route_keys
 
 
 DOWN, LEFT, RIGHT, FIRE1, FIRE2 = 2, 4, 8, 16, 32
@@ -11,29 +9,9 @@ LEVEL_SECONDS = 390
 
 
 def verify():
-    files, s = assets(), symbols()
-    cpu = MPU()
-    ram = cpu.memory
-    prg = files['CATWALK'][2:]
-    ram[0x2001:0x2001+len(prg)] = prg
-    install_level(ram, files, s)
-    terrain = slice(0x6700, 0x6700+len(files['L1COL']))
-    ram[terrain] = files['L1COL']
-
-    def call(name):
-        cpu.pc = s[name]
-        cpu.stPushWord(0xffe)
-        for _ in range(5000):
-            cpu.step()
-            if cpu.pc == 0xfff:
-                return
-        raise AssertionError(f'{name} did not return at ${cpu.pc:04x}')
-
-    def get(name):
-        return ram[s[name]]
-
-    def word(name):
-        return cpu.WordAt(s[name])
+    game = Street(1, campaign=True)
+    s, ram, call, get, word = game.s, game.ram, game.call, game.get, game.word
+    terrain = slice(0x6700, 0x6700+len(game.terrain))
 
     def block(name, size):
         return bytes(ram[s[name]:s[name]+size])
@@ -81,6 +59,18 @@ def verify():
                      'wallTime', 'kickTicks', 'jumping', 'climbing', 'ducked'):
             assert not get(name), name
         assert foes() == home
+
+    def restart(step):
+        # A fresh press starts the introduction. Selecting 3 from the
+        # title then restores the street data via the campaign DMA path.
+        assert status() == (TITLE, 3, 9) and get('homeMode') == 1
+        step()
+        step(FIRE1)
+        assert get('homeMode') == 2 and get('state') == TITLE
+        ram[s['selectWorld']] = 3
+        step()
+        assert get('worldId') == 3 and not get('homeMode')
+        check_spawn(3)
 
     start()
     home = foes()
@@ -205,15 +195,11 @@ def verify():
             tick(count=96)
             assert get('surface') == 2 and get('grounded') and not get('hurt')
             assert word('worldX') == 0 and get('hp') == 9
-    assert status() == (TITLE, 3, 9)
-    tick()
-    tick(FIRE1)
-    check_spawn(3)
+    restart(tick)
     assert not any(block('got', 46)) and not any(get(k) for k in ('score', 'treats', 'coils'))
     assert not word('points') and clock() == (LEVEL_SECONDS, 0)
     print('All 46 pickups, ten biscuits, 8300 points, ordinary retries and full reset OK')
 
-    from verify_route import route_keys
     # One continuous PAL game from here on. No position or health edits.
     # Keep fire pressed from before each fatal hit until after the prompt.
     start()
@@ -240,9 +226,7 @@ def verify():
     for _ in range(25):
         frame(FIRE1)
         assert status() == (TITLE, 3, 9) and clock() == (LEVEL_SECONDS, 0)
-    frame()
-    frame(FIRE1)
-    check_spawn(3)
+    restart(frame)
     print('PAL joystick replay, two retries, held fire, game over and restart OK')
 
     # At PAL speed the clock must follow exactly the 40 Hz simulation.
@@ -266,7 +250,7 @@ def verify():
 
     # On the last tick the timer must take priority over an
     # otherwise fatal puddle tick and a simultaneous step through the door.
-    for x, remaining in ((320, 1), (4046, 0)):
+    for x, remaining in ((320, 1), (8142, 0)):
         place(x)
         ram[s['hp']] = 1
         ram[s['hurt']] = 0
@@ -280,12 +264,11 @@ def verify():
         assert clock() == (0, 0) and get('lives') == remaining
         tick(FIRE1)
         if not remaining:
-            assert status() == (TITLE, 3, 9)
-            tick()
-            tick(FIRE1)
-        check_spawn(remaining or 3)
+            restart(tick)
+        else:
+            check_spawn(remaining)
         assert clock() == (LEVEL_SECONDS, 0)
-    assert bytes(ram[terrain]) == files['L1COL']
+    assert bytes(ram[terrain]) == game.terrain
     print(f'{LEVEL_SECONDS*50:,} PAL frames, menu pauses, timeout priority and countdown resets OK')
 
 

@@ -1,9 +1,9 @@
-"""Stage 4d9. Bidirectional district boundary, single basket and independent flocks."""
+"""Street district boundary, shared basket and independent flocks in world 3."""
 from verify_route import Street, LEFT, RIGHT, DOWN, PAW
 
 
 def verify():
-    g = Street(1)
+    g = Street(1, campaign=True)
     get, word = g.get, g.word
     g.place(4000,744)
     g.put('camera',3872)
@@ -18,7 +18,9 @@ def verify():
         g.ram[g.s['escapeStep']+2*side] = 10
 
     def retained():
-        assert word('points') == 1230 and get('currentLevel') == 1
+        # The disk member remains LEVEL1 even though this is story world 3.
+        assert get('worldId') == 3 and get('currentLevel') == 1
+        assert word('points') == 1230
         assert all(get('got',i) for i in (0,10,20,25,30,38))
         for side in (0,1):
             assert not get('covered',12*side) and get('spent',8*side) == 2
@@ -46,6 +48,11 @@ def verify():
     g.call('returnTitle')
     assert get('state') == 0 and not word('points') and not get('rested')
     assert not any(get('got',i) for i in range(46))
+    assert get('homeMode') == 1 and word('worldX') == 68
+    g.set('selectWorld', 3)
+    g.tick()
+    assert get('state') == 1 and get('worldId') == 3 and not get('homeMode')
+    assert not word('worldX') and get('lives') == 3 and get('hp') == 9
     print('Crossing both ways, HUD continuity, basket, retry and fresh title OK')
 
     for quarter in range(4):
