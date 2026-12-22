@@ -504,8 +504,8 @@ def header(n):
 
 def test_wz(files, labels, streams):
     """Hand-coded WZ streams, independent of the production encoder."""
-    # A period of seven exposes a premature read wrap at $8000 as well as
-    # errors at the true $B900 boundary. Then copy at maximum distance.
+    # The seven-byte period exposes a wrap at the wrong page. Fill
+    # $8000 through $BFFF, then copy at the maximum distance.
     ring = (b'ABCDEFG'*2341)[:16384]
     raw = ring + ring + ring[:5]
     end = bytes(3)

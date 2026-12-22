@@ -99,7 +99,8 @@ ld_no_attic:
 
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
-    // The WZ ring overlaps ACTORS and patrolData until the final stream ends.
+    // The ring overlaps actor and patrol buffers until the last stream ends.
+    // The verification page at $bf00 is free until gameplay starts.
     lda #1
     sta requestedLevel
     lda #$31

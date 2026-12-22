@@ -47,6 +47,27 @@ def scenery(files):
         yield world + ' map', pixels.hexdigest()
 
 
+def terrain(files):
+    """Expand every strip, comparing decoded materials independently of the packer."""
+    legacy = 'L1E' in files
+    size = 0x700 if legacy else 0x400
+    for world, bank in zip(WORLDS, ('WOOD', 'COURT', None, 'GROVE')):
+        data = files[bank][0xc700-size:0xc700] if bank else files['L1COL']
+        assert len(data) == size
+        result = bytearray()
+        for strip in data[-384:]:
+            assert strip < 44
+            if legacy:
+                result.extend(data[strip*32:strip*32+32])
+            else:
+                start = 256+8*strip
+                for pos in data[start:start+8]:
+                    assert not pos & 3
+                    result.extend(data[pos:pos+4])
+        assert len(result) == 48*256
+        yield world + ' terrain', hashlib.sha256(result).hexdigest()
+
+
 def replay():
     # The reference subprocess must import its own loader and CPU harness.
     sys.path.insert(0, str(Path.cwd().parent / 'tools'))
@@ -56,6 +77,7 @@ def replay():
     a = Street(1, campaign=True)
     get, word = a.get, a.word
     result = dict(scenery(a.files))
+    result.update(terrain(a.files))
     a.call('beginRound')
     intro = hashlib.sha256()
     for f in range(300):
@@ -135,7 +157,7 @@ def compare(reference):
     for key, digest in actual.items():
         assert digest == expected[key], f'Difference from 4e6 in {key}'
     frames = sum(t+(t-1)//4 for t in TICKS)
-    print(f'4e6 match: 196,608 map cells, {frames} PAL frames including four transitions, '
+    print(f'4e6 match: 196,608 map cells and collision squares, {frames} PAL frames including four transitions, '
           'intro, homecoming and fresh title OK')
 
 

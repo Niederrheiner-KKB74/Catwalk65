@@ -1,7 +1,6 @@
-// Stage 2h. Each byte covers a 16x16 metatile, with two bits per 8x8
-// quadrant in reading order. Identical 32-byte strips share an ID. L1COL is
-// immutable and independent of the
-// VIC-IV display, tile cache, camera and the current HUD section.
+// Stage 4f. A byte describes a 16x16 metatile with two bits per 8x8
+// quadrant. Each strip references eight groups of four such bytes.
+// The CPU reads this immutable map independently of the VIC-IV cache.
 .const ONE_WAY = 1
 .const SOLID = 2
 .const WATER = 3

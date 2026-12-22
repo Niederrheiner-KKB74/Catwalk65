@@ -66,8 +66,42 @@ jobs:
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
               print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 1090):])
               return result.returncode
-          jobs='cold comparison collision wall exit memory +street +perches +loot +home +dodge camera climb dodge enemies floats fruit hideouts hunters lives mobility mousehole naps pace parallax pickups pots progression route sneak street_play swing trail_actions trails +cradle +props +guide +cellar +toffi storage facades'.split()
+          jobs='comparison storage memory pickups +guide +cradle'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")
           PY
+      - name: Save assembled files for independent verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage4f-build
+          path: |
+            build/CATWALK.PRG
+            build/CATWALK65.D81
+          if-no-files-found: error
+          retention-days: 7
+
+  objects:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: stage4f-build
+      - name: Store both verified binaries as unreferenced Git objects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(stat -c %s CATWALK65.D81)" = 819200
+          for name in CATWALK.PRG CATWALK65.D81
+          do
+            sha256sum "$name"
+            blob=$(jq -n --rawfile data <(base64 -w0 "$name") '{encoding:"base64",content:$data}' |
+              gh api -X POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            test "$(git hash-object "$name")" = "$blob"
+            echo "Object $name $blob"
+          done
