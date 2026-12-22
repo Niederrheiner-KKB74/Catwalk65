@@ -1,6 +1,12 @@
 # Catwalk65 – Stage 4e PAL test
 
-[Disk image](CATWALK65.D81) · [Story, routes and screenshots](../../docs/stage4e.md) · [Checksums](SHA256SUMS)
+[CW65-4E.D81](CW65-4E.D81) · [Story, routes and screenshots](../../docs/stage4e.md) · [Checksums](SHA256SUMS)
+
+Use **CW65-4E.D81** to distinguish this test disk from older downloads.
+The directory shows **CATWALK65 4E** with disk ID **4E** and 852 blocks
+for CORE. The original Stage 4e build image `CATWALK65.D81` in this folder
+has the same three files. Only the disk title and ID differ.
+After changing disks, reload the program before running it.
 
 Mount the D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
 `LOAD "CATWALK",8` and `RUN`. Look for **CATWALK65 4E**. Leave the

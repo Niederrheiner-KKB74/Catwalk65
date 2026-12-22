@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4e PAL test](releases/stage4e)** | [CATWALK65.D81](releases/stage4e/CATWALK65.D81) | [The four worlds](docs/stage4e.md) | [Intro animation](docs/img/stage4e-prologue.gif)
+**[Stage 4e PAL test](releases/stage4e)** | [CW65-4E.D81](releases/stage4e/CW65-4E.D81) | [The four worlds](docs/stage4e.md) | [Intro animation](docs/img/stage4e-prologue.gif)
 
 Ami wakes to a sparkling cat flap. Follow her through the forest,
 courtyards, shopping street and gardens. Press fire 1 at the armchair

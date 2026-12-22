@@ -1,6 +1,6 @@
 # Stage 4e – The glowing cat flap
 
-[PAL test disk](../releases/stage4e/CATWALK65.D81) · [Controls](../releases/stage4e/README.md) · [Memory map](memory_map.md)
+[CW65-4E.D81](../releases/stage4e/CW65-4E.D81) · [Controls](../releases/stage4e/README.md) · [Memory map](memory_map.md)
 
 **Awaiting a physical MEGA65 test.** [Stage 4d15](stage4d15.md) remains the confirmed version.
 
