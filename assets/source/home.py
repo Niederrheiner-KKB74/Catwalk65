@@ -6,6 +6,7 @@ at (208,104) change between shots.
 """
 from PIL import Image
 from facades import Painter
+from flap import portraits
 
 
 def star(d, x, y, radius, colour, centre):
@@ -310,18 +311,16 @@ def passage(d, phase):
     if room:
         b(231, 132, 34, 29, 17)
         b(232, 133, 32, 26, 16)
-        d.line((233, 147, 245, 135), 17, 2)
-        d.line((238, 148, 243, 143), 17)
-        b(231, 162, 34, 1, 25 if phase == 0 else 47)
+        b(231, 162, 34, 1, 25)
         b(241, 159, 14, 2, 34)
         for x in (226, 269):
             for y in (127, 161):
                 b(x, y, 1, 1, 7)
         if phase == 5:
-            d.ellipse((241, 141, 248, 148), 21)
-            d.ellipse((247, 141, 254, 148), 21)
-            d.polygon([(242, 147), (253, 147), (248, 153), (247, 153)], 21)
-            b(243, 143, 3, 1, 8)
+            portraits(d, 232, 136)
+        else:
+            d.line((233, 147, 245, 135), 17, 2)
+            d.line((238, 148, 243, 143), 17)
         return
     if peak:
         for x, y in ((210, 115), (222, 106), (253, 105), (279, 109), (287, 146),

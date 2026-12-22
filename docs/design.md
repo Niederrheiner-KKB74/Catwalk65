@@ -20,8 +20,26 @@ Edit the three short layouts in `assets/source/trail_layout.py`.
 Both the art and collision compiler use that geometry. Patrol and
 item positions live in `assets/source/journey.py`. The two woodland
 worlds share the existing ground patrol rules with new hedgehog art.
-Courtyards use rats. Keep Toffi, loose pots, crows, cellar interiors
-and the street's other scripted events confined to world 3.
+Courtyards use rats. Toffi, loose pots, crows and the cellar belong
+to world 3. See [Stage 4e2](stage4e2.md) for the other three rooms,
+the local bird strips and the shared platform interactions.
+
+## Stage 4e2 encounters
+
+The outdoor trails use eight ground patrols and four extra fliers.
+Slots 8 through 11 hold one flier per 512-pixel section. Both visible
+sections share four chip buffers. Clip the candidates before assigning
+those buffers. The layout compiler bounds the worst case across all
+possible patrol and flight positions in a padded 352-pixel viewport.
+
+The launch height for the bridge is 640, 528, 640 or 584 in story
+order. The swat test, visible hinge and collision surface all use
+`bridgeRise`. For the short worlds, the eight bridge tiles follow
+the four breakaway poses and the spring's recoil tile row.
+`trail_props.py` draws them. Keep these coordinates clear of
+pickups and climb lanes. Room physics must bypass outdoor springs.
+The room atlas and map are selected together on every visit, since
+the intro and ending also use the room row copier.
 
 # Stage 4d15 - Reusing the cold loader and balancing street art
 

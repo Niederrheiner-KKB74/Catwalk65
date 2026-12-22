@@ -68,6 +68,9 @@ restoreLoader:
     rts
 installJob: LdJob(loaderImage, ACTOR_WORK, loaderEnd-ACTOR_WORK)
 restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-ACTOR_WORK)
+.encoding "petscii_upper"
+ld_msg_sum:   .text "CHECKSUM ERROR: "
+              .byte 0
 loaderImage:
 .if (loaderImage > COLLISION) { .error "Resident code overlaps collision" }
 .pseudopc ACTOR_WORK {
@@ -401,7 +404,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 27 descriptors addressable by one byte.
+// Two parallel tables keep all 29 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -444,6 +447,8 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $8260000, CW_LEN_WOOD, CW_SUM_WOOD, CW_PACK_WOOD)
     LdFile(LD_ATTIC_ONLY, $8270000, CW_LEN_COURT, CW_SUM_COURT, CW_PACK_COURT)
     LdFile(LD_ATTIC_ONLY, $8290000, CW_LEN_GROVE, CW_SUM_GROVE, CW_PACK_GROVE)
+    LdFile(LD_ATTIC_ONLY, $80c0000, CW_LEN_DENS, CW_SUM_DENS, CW_PACK_DENS)
+    LdFile(LD_ATTIC_ONLY, $80d0000, CW_LEN_EXTRAS, CW_SUM_EXTRAS, CW_PACK_EXTRAS)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
@@ -462,10 +467,7 @@ ld_targets:
 }
 .if (*-ld_targets != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.encoding "petscii_upper"
-ld_msg_sum:   .text "CHECKSUM ERROR: "
-              .byte 0
-.if (ld_level_table-ld_table != 19*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 21*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -480,7 +482,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4E1 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4E2 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

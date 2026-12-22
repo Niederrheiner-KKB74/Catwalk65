@@ -39,6 +39,13 @@ cellarDoor:
  bne !no+
  lda worldX
  sec
+ ldx trailBank
+ beq !vent+
+ sbc #52                     // elsewhere: 32px hatch at X=1088
+ cmp #32
+ bcs !no+
+ bcc !enter+
+!vent:
  sbc #12
  cmp #28
  bcc !enter+
@@ -135,16 +142,27 @@ cellarSwitch:
  sta cameraY+1
  rts
 
+// The three side rooms share the cellar's dimensions, shelf positions
+// and animated gold fish. Home also reuses cellarRows, so reset all fields.
+denMB:   .byte $80,$80,$83,$80
+denBank: .byte 12,12,4,12
+denPage: .byte 0,$50,>CELLAR_SRC,$a0
 cellarLoad:
- CacheRun(cellarTiles)
- lda #$83
+ ldx worldId
+ lda denMB-1,x
+ sta cellarTiles+2
  sta cellarRows+2
- lda #4
+ lda denBank-1,x
+ sta cellarTiles+11
  sta cellarRows+11
- lda #<CELLAR_MAP
- sta cellarRows+9
- lda #>CELLAR_MAP
+ lda denPage-1,x
+ sta cellarTiles+10
+ clc
+ adc #$48
  sta cellarRows+10
+ lda #0
+ sta cellarRows+9
+ CacheRun(cellarTiles)
 copyRoomRows:
  lda #<CELLAR_ROW
  sta cellarRows+12

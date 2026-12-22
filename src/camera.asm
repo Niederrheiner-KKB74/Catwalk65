@@ -378,7 +378,12 @@ lookDown:
  sbc #>640
  bcs !cancel+
  lda trailBank
- bne !delay+
+ beq !city+
+ lda room
+ ora #8
+ tax
+ jmp !kind+
+!city:
  // The second actor in each section can guard a roof or window.
  // Include the return and short rest so the view does not oscillate
  // between successive dives. Stunned crows pose no threat.
@@ -386,6 +391,7 @@ lookDown:
  asl
  ora #1
  tax
+!kind:
  lda foeKind,x
  cmp #CROW
  bne !delay+

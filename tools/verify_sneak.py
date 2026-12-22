@@ -146,7 +146,7 @@ def verify():
         assert (get('ratHi') == 255) == bool(attack)
     call('reset')
     assert not get('ducked') and call('choosePose') == 0
-    # The last odd pixel at the heart door must enter the gardens in one tick.
+    # The last odd pixel at the garden passage must enter the gardens in one tick.
     setup(GOAL-1)
     tick(RIGHT)
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9

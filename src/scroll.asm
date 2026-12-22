@@ -141,6 +141,13 @@ drawSection:
  tax
  bpl !pickup-
 !rats:
+ lda trailBank
+ beq !pair+
+ lda section
+ cmp #4
+ bcc !pair+
+ rts
+!pair:
  lda section
  asl
  tax
@@ -170,22 +177,46 @@ drawSection:
  lda yy
  cmp #208
  bcs !skip+
+ lda trailBank
+ beq !city+
+ // Two adjoining trail sections may have three actors each, but only
+ // the projected ones need buffers. Allocate those in visibility order.
+ ldy drawnFoes
+ cpy #4
+ bcs !skip+
+ inc drawnFoes
+ jmp !draw+
+!city:
  txa
  and #3
  tay
+!draw:
  lda dst,y
  sta base
  jsr actorPose
  jsr actor
 !skip:
  ldx index
+ lda trailBank
+ beq !pair+
+ cpx #8
+ bcs !return+
+!pair:
  txa
  and #1
  beq !done+
  dex
  jmp !rat-
 !done:
+ lda trailBank
+ beq !return+
+ lda section
+ ora #8
+ tax
+ jmp !rat-
+!return:
  rts
+drawnFoes: .byte 0
 
 // All pickup words share the same high byte. Only store the low byte
 // of each picture's first glyph in the per-slot table.

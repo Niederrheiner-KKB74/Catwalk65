@@ -338,7 +338,8 @@ def street_keys(t, mode):
     return route_keys(t) & (15 if mode == 'knot' and t >= 650 else 255)
 
 
-STORY = {'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4}
+STORY = {**DENS, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
@@ -369,20 +370,34 @@ def story_play(hwnd, mode):
         send_key(hwnd, ord('M'), 0x32, True)
         time.sleep(.35)
         return
-    if mode in ('forest-end','yard-end','home','forest-shaft'):
+    if mode in (*DENS,'garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
         from verify_trails import trail_keys, FINISH
-        level = {'forest-end': 1,'yard-end': 2,'home': 4,'forest-shaft': 1}[mode]
+        level = {'forest-end':1, 'yard-end':2}.get(mode,STORY[mode])
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = 410 if mode == 'forest-shaft' else FINISH[level]+12
+        ticks = {'forest-shaft':410, 'garden-flap':1010, 'forest-deck':700,
+                 'forest-den':585, 'yard-den':618, 'garden-den':605}.get(mode,FINISH[level]+12)
         for t in range(ticks+1):
             time.sleep(max(0,start+t/GAME_HZ-time.monotonic()))
             new = 0 if t == ticks else trail_keys(level,t) if t < FINISH[level] else 8
+            if mode in DENS and ticks-22 <= t < ticks:
+                new = 8 | (new & 16)  # walk the last stretch at ground level
             for bit,num,scan in ((8,6,0x4d),(16,5,0x4c),(1,8,0x48)):
                 if (old ^ new) & bit:
                     send_key(hwnd,0x60+num,scan,not(new & bit))
             old = new
+        if mode in DENS:
+            time.sleep(.30)
+            if mode == 'yard-den':
+                # Drop through the low decking in front of the workshop.
+                send_key(hwnd,0x62,0x50)
+                fire()
+                send_key(hwnd,0x62,0x50,True)
+                time.sleep(.42)
+            send_key(hwnd,0x62,0x50)
+            time.sleep(.16)
+            send_key(hwnd,0x62,0x50,True)
         time.sleep(.50)
         return
     select_leg(hwnd, STORY[mode])
@@ -524,10 +539,10 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('seam', 'finish', 'score-finish'):
+    if mode in ('seam', 'finish', 'score-finish', 'passage'):
         run_street(HALF+SECOND)
         if mode != 'seam':
-            run_street(HALF+SECOND+24, 2)
+            run_street(HALF+SECOND+(-51 if mode == 'passage' else 24), 2)
         key(6, 0x4d, True)
         return
     if mode in ('bin', 'bin-jump', 'sneak'):
@@ -674,7 +689,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E1'
+    banner = b'CATWALK65 4E2'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1190,9 +1205,13 @@ def projected_objects(ram, labels, camera, top, data):
     return cells
 
 
-def check_cellar(ram, files, phase):
-    """Reconstruct the room at entry from the final bytes of LOOT."""
-    data = files['LOOT'][164*64:0x7880]
+def check_cellar(ram, files, phase, world=3):
+    """Reconstruct the room and the three animated fish at entry."""
+    if world == 3:
+        data = files['LOOT'][164*64:0x7880]
+    else:
+        offset = {1:0,2:0x5000,4:0xa000}[world]
+        data = files['DENS'][offset:offset+20352]
     assert len(data) == 288*64+24*80
     assert ram[0x40000:0x40000+288*64] == data[:288*64], 'Cellar atlas differs from disk'
     rows = bytearray(data[288*64:])
@@ -1366,7 +1385,7 @@ def scene_check(mode, ram, labels, files):
     if mode.startswith('exit-'):
         check_basic(ram, labels, mode, screen)
         return
-    leg = 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
+    leg = 3 if mode == 'passage' else 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
     if mode == 'home' or not leg:
         assert get('homeMode') == (3 if mode=='home' else 2 if mode=='intro' else 1)
         assert get('state') == (2 if mode=='home' else 0)
@@ -1386,6 +1405,15 @@ def scene_check(mode, ram, labels, files):
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
             assert ram[0x6700:0x7000]==data[0xc000:0xc900]
+        if mode in DENS:
+            assert get('inCellar') and (word('worldX'),word('feet')) == (268,608)
+            check_cellar(ram, files, get('timer')//8 % 4, leg)
+        if mode == 'passage':
+            assert 7900 < word('worldX') < 8144
+        if mode == 'garden-flap':
+            assert 1840 <= word('worldX') <= 1990
+        if mode == 'forest-deck':
+            assert get('escapeStep') == 10 and word('feet') == 584
         if mode in ('forest-end', 'yard-end', 'finish', 'score-finish'):
             assert word('points') > 0
     print('Xemu OK: room, controls and chapter data')
@@ -1400,7 +1428,7 @@ def main():
     parser.set_defaults(mode='title')
     for mode in (*STORY, *STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
-                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'finish', 'score-finish', 'restart', 'loss',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
                  'injured', 'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun',
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
@@ -1418,7 +1446,7 @@ def main():
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
-    if args.mode in (*STORY, *TITLES, 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
+    if args.mode in (*STORY, *TITLES, 'passage', 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
         scene_check(args.mode, ram, labels, files)
         return
     for name, (_, chip, _) in SLOTS.items():

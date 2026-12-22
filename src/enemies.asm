@@ -151,6 +151,14 @@ returnHome:
 crowFloor:
  lda #1
  sta delta
+ lda trailBank
+ beq !city+
+ inc delta
+ lda homeY,x
+ clc
+ adc #48
+ jmp !save+
+!city:
  lda homeY,x
  cmp #<696
  beq !street+
@@ -470,8 +478,29 @@ actorPose:
  jsr selectFoe
 !pose:
  sta foeFrame,x
+// The three local bird strips use 15 flight cels followed directly
+// by 8 stunned cels. Pose IDs remain identical to the street crow.
 fetchPose:
  ldy #3
+ cmp #50
+ bcs !ground+
+ ldy trailBank
+ beq !street+
+ cmp #39
+ bcc !bird+
+ sbc #8
+!bird:
+ sec
+ sbc #16
+ ldy worldId
+ clc
+ adc birdOffset-1,y
+ ldy #13
+ jmp !read+
+!street:
+ ldy #3
+ jmp !read+
+!ground:
  pha
  lda worldId
  cmp #1
@@ -489,8 +518,8 @@ fetchPose:
  sty foeJob+11
  pha
  lda #$83
- cpy #11
- bne !+
+ cpy #3
+ beq !+
  lda #$80
 !:
  sta foeJob+2
@@ -500,6 +529,7 @@ fetchPose:
  CacheRun(foeJob)
  lda #2
  rts
+birdOffset: .byte 0,24,0,48
 foeJob: FromAttic(FOE_SOURCE,FOE_BASE,384)
 
 selectFoe:

@@ -32,6 +32,10 @@ streetActors: LdJob(patrolData,STREET_COPY+$900,320)
 trailTerrain: FromAttic(TRAIL_BASE,COLLISION,$900)
 trailActors: FromAttic(TRAIL_BASE+$900,patrolData,320)
 trailColors: FromAttic(TRAIL_BASE+$a40,SCRATCH,36)
+// Trail pickups stop at slot 99. Slots 100..143 hold the four break
+// poses, a recoiling spring and the local folding bridge. Street re-entry invalidates all pickup cels.
+trailTiles: FromAttic($80d9000, LOOT+100*64, 44*64)
+.if (CW_LEN_DENS != $f000 || CW_LEN_EXTRAS != $cc00) { .error "Trail supplements" }
 homeTiles: FromAttic(HOME_ART,ATLAS,715*64)
 
 nextWorld:
@@ -54,6 +58,9 @@ nextWorld:
 // level owns its own countdown, collectibles and sleeping place.
 startWorld:
  sta worldId
+ tax
+ lda bridgeOffsets-1,x
+ sta bridgeRise
  lda hp
  pha
  jsr cellarSwitch
@@ -71,6 +78,14 @@ startWorld:
  lda worldId
  cmp #3
  beq !street+
+ asl
+ asl
+ asl
+ asl
+ clc
+ adc #$80
+ sta trailTiles+10
+ CacheRun(trailTiles)
  CacheRun(trailColors)
  ldx #11
 !colour:

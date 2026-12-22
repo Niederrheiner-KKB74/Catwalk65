@@ -84,11 +84,8 @@ collect:
  beq !street+
  jmp cellarCollect
 !street:
- lda trailBank
- bne !+
  jsr streetActions
  jsr propContact
-!:
  clc
  lda worldX
  adc #18
@@ -210,10 +207,25 @@ safe:
  lda room
  asl
  sta pair
+ ldy trailBank
+ beq !ground+
+ lda room
+ ora #8
+ tax
+ jmp enemy
+!ground:
  tax
  inx
  jmp enemy
 next:
+ lda trailBank
+ beq !patrol+
+ cpx #8
+ bcc !patrol+
+ ldx pair
+ inx
+ jmp enemy
+!patrol:
  cpx pair
  beq !+
  dex
@@ -275,10 +287,10 @@ enemy:
  sta gap
  tya
  adc #0
- bne next
+ bne !far+
  lda gap
  cmp #64
- bcs next
+ bcs !far+
  lda attack
  beq contact
  lda delta
@@ -293,6 +305,7 @@ enemy:
  cmp #34
  bcs contact
  jsr swatFoe
+!far:
  jmp next
 contact:
  jsr dangerous

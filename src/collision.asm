@@ -40,10 +40,6 @@ material:
  beq !street+
  jmp cellarMaterial
 !street:
- lda trailBank
- beq !+
- jmp !base+
-!:
  // Once a parcel folds, pass through its original top.
  lda probeY+1
  cmp #2
@@ -72,11 +68,16 @@ material:
  lda #0
  rts
 !ordinary:
- // Both escapes occupy local X=264..343, row 73. Keep X for callers.
+ // Normalise the hinge height without touching the actual map query.
+ lda probeY
+ clc
+ adc bridgeRise
+ tay
  lda probeY+1
+ adc #0
  cmp #2
  bne !map+
- lda probeY
+ tya
  and #$f8
  cmp #72
  bne !map+

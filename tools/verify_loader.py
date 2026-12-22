@@ -31,6 +31,8 @@ SLOTS = {
     'WOOD': (0x8260000, None, 'wood.bin'),
     'COURT': (0x8270000, None, 'court.bin'),
     'GROVE': (0x8290000, None, 'grove.bin'),
+    'DENS': (0x80c0000, None, 'dens.bin'),
+    'EXTRAS': (0x80d0000, None, 'extras.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'EAST': (0x8040000, None, 'level2/local.bin'),
     'L1MAP':  (0x8200000, None, 'map0.bin'),
@@ -40,7 +42,7 @@ SLOTS = {
     'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:19], tuple(SLOTS)[19:]
+CORE, LEVEL = tuple(SLOTS)[:21], tuple(SLOTS)[21:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 452
 RECORDS = 76
@@ -416,7 +418,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4E1 - ATTIC OK' in text
+        assert 'CATWALK65 4E2 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -645,4 +647,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4e loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4e2 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

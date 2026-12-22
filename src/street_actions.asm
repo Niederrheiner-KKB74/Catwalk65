@@ -70,6 +70,9 @@ pickupHidden:
  lda #0
  rts
 
+// The launch platforms are at y=640, 528, 640 and 584 respectively.
+bridgeOffsets: .byte 0,112,0,56
+bridgeRise: .byte 0
 streetActions:
  lda worldX+1
  lsr
@@ -88,10 +91,15 @@ streetActions:
  and #7
  cmp #4
  bne !pots+
+ lda feet
+ clc
+ adc bridgeRise
+ tay
  lda feet+1
+ adc #0
  cmp #2
  bne !pots+
- lda feet
+ tya
  sec
  sbc #116
  cmp #26
@@ -106,6 +114,10 @@ streetActions:
  lda #42
  jsr beep
 !pots:
+ lda trailBank
+ beq !+
+ rts
+!:
  jsr rewardPot
  jmp fallingPot
 
@@ -424,6 +436,60 @@ actionPose: .byte 0
 piece: .byte 0
 part: .byte 0
 firstPiece: .byte 0
+// Draw four columns over the cached terrain. No tile cache mutation:
+// a missing top stays absent on camera returns and after a den visit.
+drawTrail:
+ lda viewX+1
+ bne !stack+
+ lda lidTicks
+ beq !done+
+ lda #0
+ sta actionPage
+ ldx #144
+ ldy #184
+ lda #244                       // slot 132 relative to action slot 144
+ jmp trailRow
+!stack:
+ cmp #3
+ bcs !done+
+ lda #2
+ sta actionPage
+ lda cartonFrame
+ asl
+ asl
+ asl
+ clc
+ adc #212                       // slot 100 relative to action slot 144
+ ldx #104
+ ldy #160
+ jsr trailRow
+ lda piece
+ ldx #104
+ ldy #168
+ jmp trailRow
+!done:
+ rts
+trailRow:
+ sta piece
+ stx trailX
+ sty trailY
+ lda #4
+ sta part
+!cell:
+ lda piece
+ ldy trailY
+ ldx trailX
+ jsr drawPiece
+ inc piece
+ lda trailX
+ clc
+ adc #8
+ sta trailX
+ dec part
+ bne !cell-
+ rts
+trailX: .byte 0
+trailY: .byte 0
 drawStreetActions:
  lda viewX+1
  and #7
@@ -453,7 +519,7 @@ drawStreetActions:
  lda ropeCells,x
  ldy ropeY,x
  ldx #0
- jsr drawPiece
+ jsr bridgePiece
  ldx piece
  dex
  bpl !rope-
@@ -489,7 +555,7 @@ drawStreetActions:
 !flat:
  lda #0
 !draw:
- jsr drawPiece
+ jsr bridgePiece
  lda piece
  cmp firstPiece
  beq !hinge+
@@ -499,25 +565,41 @@ drawStreetActions:
  lda #5
  ldx #8
  ldy #72
- jmp drawPiece
+ jmp bridgePiece
 ropeCells: .byte 1,2,2,2,2,3,7
 ropeY: .byte 72,80,88,96,104,112,120
 
+// The moving arm spans Y=392..640, with the low row crossing $0200.
+bridgePiece:
+ // Trail bridges use the eight free cells just below the iron escape.
+ pha
+ tya
+ sec
+ sbc bridgeRise
+ tay
+ lda trailBank
+ beq !iron+
+ pla
+ sec
+ sbc #8
+ jmp !height+
+!iron:
+ pla
+!height:
+ cpy #136
+ bcc drawPiece
+ sta actionPose
+ lda #1
+ bne pieceY
 drawPiece:
  sta actionPose
+ lda #2
+pieceY:
+ pha
  tya
  sec
  sbc coarseY
  sta yy
- lda #2
- cpy #248                      // raised tip at Y=504, all other cells >=512
- bcc !same+
- lda #1
-!same:
- // Recover the low-byte subtraction carry after CPY.
- pha
- tya
- cmp coarseY
  pla
  sbc coarseY+1
  bne !done+

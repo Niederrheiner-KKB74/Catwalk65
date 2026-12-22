@@ -184,6 +184,7 @@ class Ram(list):
             s['trailTerrain']: (base, 0x6700, 0x900),
             s['trailActors']: (base+0x900, 0x9ac0, 320),
             s['trailColors']: (base+0xa40, 0x7c00, 36),
+            s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57300, 44*64),
             s['homeTiles']: (0x80b2000, 0x40000, 715*64),
         }
         src, dst, size = jobs[j]
@@ -296,7 +297,7 @@ class Ram(list):
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
-                  s['trailActors'], s['trailColors'], s['homeTiles']):
+                  s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles']):
             self.world_dma(j)
             return
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):

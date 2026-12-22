@@ -10,9 +10,9 @@ from verify_route import Street, UP, DOWN, RIGHT, PAW, HALF, SECOND, route_keys
 JUMPS = {
     1: (46, 87, 146, 317, 367, 390, 407, 569, 609, 669),
     2: (36, 79, 109, 151, 307, 367, 390, 407, 424, 441, 643, 758, 973, 1016),
-    4: (28, 172, 216, 405, 448, 584, 630, 665, 705, 746, 960),
+    4: (28, 172, 216, 405, 448, 584, 630, 665, 694, 746, 960),
 }
-CLIMBS = {1: (835, 919), 2: (677, 733), 4: (84, 144)}
+CLIMBS = {1: (835, 919), 2: (677, 733), 4: (88, 148)}
 FINISH = {1: 1123, 2: 1129, 4: 1060}
 
 
@@ -32,6 +32,7 @@ def visit(a, n):
     assert word('worldX') == 0 and word('feet') == 744
     assert word('timeLeft') == 390 and get('lives') == 3 and not get('rested')
     assert get('trailBank') == (0 if n == 3 else n+5)
+    crossed = False
     kicks = climb = t = 0
     section = HALF + SECOND
     drops = []
@@ -40,6 +41,9 @@ def visit(a, n):
         before, y = get('grounded'), word('feet')
         keys = route_keys(t % section, 1+t//section) if n == 3 else trail_keys(n, t)
         a.set('keys', keys)
+        if n in CLIMBS and 1304 <= word('worldX') <= 1352 and get('grounded'):
+            assert get('escapeStep') == 10 and y == {1:584, 2:472, 4:528}[n]
+            crossed = True
         a.call('palFrame')
         if get('worldId') != n or get('homeMode'):
             t += 1
@@ -61,6 +65,8 @@ def visit(a, n):
             t += 1
     else:
         raise AssertionError((n, t, word('worldX'), word('feet')))
+    if n in CLIMBS:
+        assert crossed, (n, 'bridge skipped')
     # Each landing needs the full eight-pixel strip on the last grounded frame.
     assert drops and min(drops) >= 8 and max(drops) <= 192, (n, drops)
     assert t == FINISH.get(n, 4360), (n, t)

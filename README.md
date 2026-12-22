@@ -1,5 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e2 PAL test](releases/stage4e2)** | [CW65-4E2.D81](releases/stage4e2/CW65-4E2.D81) | [New routes, birds and secret rooms](docs/stage4e2.md)
+
+Follow the path through the rose arch at the end of the street.
+Look for Ami and Toffi on the flap when you get home. In the other
+three worlds, jump on the chevrons, swat the red knot to lower a
+bridge and look for a small opening near the basket.
+
 **[Stage 4e1 stable](releases/stage4e1)** | [CW65-4E1.D81](releases/stage4e1/CW65-4E1.D81) | [Camera and crow tests](docs/stage4e1.md)
 
 Hold down to duck under a crow. The bird keeps moving and Ami stays

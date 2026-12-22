@@ -266,7 +266,7 @@ def verify():
     print('Balcony patrols, vertical attack and damage bounds, persistence and reset OK')
 
     # Identical low bytes on upper floors cannot collect a distant fish
-    # or open the heart door. Positive controls use the real height.
+    # or enter the gardens. Positive controls use the real height.
     for offset in (512, 256, 0):
         setup(7*SECTION+192, 640-offset)
         tick()
@@ -281,7 +281,7 @@ def verify():
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
     assert word('worldX') == 0 and word('feet') == GROUND
     assert bytes(ram[COLLISION:COLLISION+0x900]) == game.files['GROVE'][0xc000:0xc900]
-    print('Fish and heart door check full world heights, street intact until gardens load')
+    print('Fish and garden passage check full world heights, street intact until gardens load')
 
 
 if __name__ == '__main__':

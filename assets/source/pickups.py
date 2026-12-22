@@ -192,10 +192,10 @@ def masked(items, street, phase):
     return data
 
 
-def build(items, street):
-    data = masked(items, street, 0)
+def bridge(ink=INK):
     # Fire escape in the last eight cells. Zero reveals the distant
     # backdrop through the ironwork in the alley.
+    data = bytearray()
     for rows in (
         ('wwwwwwww','hhhhhhhh','bbbbbbbb','naaaanan','nnnnnnnn','..nn..nn','..nn..nn','nnnnnnnn'),
         ('nnggggnn','ngwwwwgn','nggbbggn','nnggggnn','nnnoonnn','nnnggnnn','nnnoonnn','nnnggnnn'),
@@ -207,7 +207,14 @@ def build(items, street):
         ('nnnnnnnn','nwwwwwwn','nhhhhhhn','nabbaban','nnnnnnnn','..nnnn..','...nn...','........'),
     ):
         assert all(len(row) == 8 for row in rows)
-        data.extend(0 if c == '.' else INK[c] for row in rows for c in row)
+        data.extend(0 if c == '.' else ink[c] for row in rows for c in row)
+
+    return bytes(data)
+
+
+def build(items, street):
+    data = masked(items, street, 0)
+    data.extend(bridge())
 
     # GOTOX can sample the end of the preceding glyph. As with the
     # main font, keep a solid sky guard before and after each symbol.

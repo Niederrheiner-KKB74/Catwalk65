@@ -37,7 +37,13 @@ def check(level):
             if kind == 'door':
                 cx = (l+r)//2
                 assert l+8 <= cx-32 and cx+32 <= r-8
-                colour(cx+13, 693, 23)  # brass handle
+                if level == 2 and i == len(HOUSES)-1:
+                    colour(cx, 645, 9)       # sun through the arch
+                    colour(cx-16, 675, 17)   # hedge
+                    colour(cx, 703, 8)       # open path between the posts
+                    colour(cx, GROUND-3, 26)
+                else:
+                    colour(cx+13, 693, 23)   # brass handle
                 for u in range(l, r, 8):
                     support(u, GROUND, SOLID)
                     support(u, 696, AIR)

@@ -5,6 +5,7 @@ The layout supplies every walking line, ladder and pool in world pixels.
 """
 from PIL import Image
 from facades import Painter
+from flap import portraits
 
 # Moss, foliage and lime. Indices 48..53 are shared between the two areas.
 _LEAVES = [(24, 50, 57), (29, 76, 69), (37, 114, 76),
@@ -605,14 +606,8 @@ def goal(d, garden):
         b(1989, 704, 46, 40, 13)
         b(1991, 706, 42, 38, 23)
         b(1993, 708, 38, 36, 7)
-        b(1995, 710, 34, 34, 8)
-        # Match the heart on the previous street goal, here on the flap.
-        for j, row in enumerate(('0110110', '1111111', '1111111', '0111110',
-                                 '0011100', '0001000')):
-            for i, cell in enumerate(row):
-                if cell == '1':
-                    b(2002+i*3, 719+j*3, 3, 3, 21)
-        b(2005, 721, 2, 3, 9)
+        b(1995, 710, 34, 34, 16)
+        portraits(d, 1996, 715)
     else:
         brick(d, 1968, 608, 80, 136, True)
         for pad, ink in ((0, 1), (2, 59), (7, 13), (11, 1), (14, 0)):

@@ -113,6 +113,8 @@ surfaceJump:
  lda vy
  cmp #$f5
  bne !done+
+ lda trailBank
+ bne !bin+
  jsr onLine
  bcc !bin+
  lda #$f3                      // clear the gap to the upstairs sill
@@ -127,6 +129,17 @@ surfaceJump:
  bne !done+
  lda #12
  jsr probeAt
+ lda trailBank
+ beq !city+
+ lda probeX+1
+ bne !done+
+ lda probeX
+ sec
+ sbc #144
+ cmp #32
+ bcc !lift+
+ rts
+!city:
  lda probeX+1
  and #7
  cmp #3
@@ -158,6 +171,8 @@ surfaceJump:
  rts
 
 propContact:
+ lda trailBank
+ bne !off+
  jsr onLine
  bcc !off+
  ldx halfIndex

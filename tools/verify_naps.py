@@ -334,7 +334,7 @@ def verify():
     travel(2, 2*length-26)
     check_gardens(1)
     assert word('points') == points
-    print('PAL route through a fish, both retry points and the heart door OK')
+    print('PAL route through a fish, both retry points and the garden passage OK')
 
 
 if __name__ == '__main__':

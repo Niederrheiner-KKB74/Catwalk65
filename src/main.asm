@@ -491,19 +491,16 @@ play:
  jsr beep
  jmp loseLife
 !move:
- lda trailBank
- bne !drop+
  jsr cellarDoor
  bcc !+
  rts
 !:
-!drop:
  jsr readDrop
  lda inCellar
  bne !step+
+ jsr stepProps
  lda trailBank
  bne !step+
- jsr stepProps
  jsr stepGuide
 !step:
  lda worldX
@@ -539,7 +536,7 @@ play:
  jmp collect
 !:
  jsr tryJump
- lda trailBank
+ lda inCellar
  bne !+
  jsr surfaceJump
 !:
@@ -726,11 +723,16 @@ readMsg:
  rts
 !:
  lda trailBank
- bne !trail+
+ beq !city+
+ jsr drawTrail
+ jmp !trail+
+!city:
  jsr drawScene
- jsr drawStreetActions
  jsr drawGuide
 !trail:
+ jsr drawStreetActions
+ lda #0
+ sta drawnFoes
  lda firstSection
  sta section
  jsr drawSection

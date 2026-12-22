@@ -554,7 +554,7 @@ def draw_street(level):
         if level == 2:
             style = (style+2) % len(facades.BRICK)
         facades.paint(world, n, x, w, GROUND, floors, style, SHOPS[level][n],
-                      home=level == 2 and n == len(HOUSES)-1)
+                      garden_exit=level == 2 and n == len(HOUSES)-1)
         if n+1 < len(HOUSES):
             alley(x+w, HOUSES[n+1][0], n)
     neighbourhood.houses(world)

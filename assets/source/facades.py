@@ -583,9 +583,9 @@ def shop_window(draw, x, y, width, title, label=True):
     b(x, y+106, width, 2, 11)
 
 
-def doorstep(draw, x, y, home, brass):
+def doorstep(draw, x, y, brass):
     b = draw.box
-    dark, body, light = (24, 25, 26) if home else (16, 17, 18)
+    dark, body, light = 16, 17, 18
     # The upper fascia carries a little brass paw above each shop.
     b(x+14, y-15, 36, 14, 1)
     b(x+15, y-14, 34, 12, 24 if brass else 3)
@@ -648,30 +648,99 @@ def doorstep(draw, x, y, home, brass):
     b(x+45, y+65, 1, 2, 26)
     b(x, y+104, 64, 3, 10)
     b(x, y+107, 64, 3, 11)
-    if home:
-        for dx in (2, 55):
-            for dy in (14, 38, 62, 86):
-                b(x+dx, y+dy, 7, 7, 16)
-                b(x+dx+1, y+dy+1, 5, 5, 17)
-                b(x+dx+2, y+dy+2, 3, 3, 8)
-                b(x+dx+3, y+dy+3, 1, 1, 21)
-        # Set the stained-glass heart high, clear of the last canopy.
-        y -= 38
-        for i, size in enumerate((16, 18, 19, 19, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1)):
-            v = y+57+i*2
-            b(x+32-size, v, size*2, 2, 13)
-            if size > 1:
-                b(x+33-size, v, size*2-2, 2, 20)
-        for dx in (15, 33):
-            b(x+dx, y+57, 16, 8, 21)
-            b(x+dx+2, y+55, 12, 2, 21)
-        for i in range(7):
-            b(x+16+2*i, y+65+2*i, 30-4*i, 2, 21)
-        b(x+19, y+58, 6, 3, 9)
-        b(x+17, y+60, 3, 4, 9)
 
 
-def frontage(draw, x, ground, width, home, title, index):
+def garden_passage(draw, x, y):
+    """The last 80-pixel bay opens onto a sunlit path between two hedges."""
+    b = draw.box
+
+    # Concentric stone courses, with the recess in shadow under the arch.
+    for inset, ink in ((0, 1), (1, 10), (3, 11), (7, 12), (9, 1), (12, 7)):
+        draw.ellipse((x+inset, y+1+inset, x+79-inset, y+80-inset), ink)
+        b(x+inset, y+40, 80-2*inset, 88, ink)
+    for dx in (0, 69):
+        for v in range(42, 123, 16):
+            b(x+dx+1, y+v, 9, 1, 1)
+            b(x+dx+1, y+v+1, 7, 1, 10)
+        for v in (38, 118):
+            b(x+dx, y+v, 11, 6, 12)
+            b(x+dx, y+v, 11, 2, 10)
+            b(x+dx+1, y+v+2, 8, 2, 11)
+    draw.polygon(((x+33, y), (x+46, y), (x+43, y+14), (x+36, y+14)), 10, 1)
+    b(x+35, y+1, 10, 2, 9)
+    b(x+38, y+6, 4, 5, 11)
+
+    # The setting sun behind the distant crowns.
+    b(x+16, y+30, 48, 30, 8)
+    draw.ellipse((x+33, y+22, x+48, y+37), 9)
+    for dx, dy, width in ((26, 21, 12), (21, 24, 10), (46, 26, 16)):
+        b(x+dx, y+dy, width, 2, 8)
+    b(x+12, y+56, 56, 72, 19)
+    for dx, dy, radius in ((21, 33, 6), (27, 38, 8), (57, 37, 9), (50, 42, 7),
+                           (21, 47, 9), (33, 51, 7), (60, 53, 7)):
+        u, v = x+dx, y+dy
+        for offset, ink in ((0, 19), (3, 18), (8, 17)):
+            draw.ellipse((u-radius, v-radius+offset, u+radius, v+radius+offset), ink)
+    for dx, dy in ((18, 40), (24, 44), (28, 52), (20, 53), (55, 39), (52, 48), (62, 54)):
+        b(x+dx, y+dy, 3, 2, 18)
+        b(x+dx+3, y+dy+2, 1, 2, 18)
+    for dx, dy, width in ((16, 63, 18), (49, 67, 16), (18, 74, 25), (39, 82, 27)):
+        b(x+dx, y+dy, width, 2, 18)
+
+    # A winding path widens to meet the pavement flush with the threshold.
+    bends = ((55, 39, 3), (61, 48, 8), (65, 50, 9), (70, 32, 13),
+             (75, 28, 16), (82, 42, 20), (93, 46, 26), (107, 40, 32),
+             (128, 40, 56))
+    for (v, centre, width), (end, target, span) in zip(bends, bends[1:]):
+        for row in range(v, end):
+            w = width+(row-v)*(span-width)//(end-v)
+            u = x+centre+(row-v)*(target-centre)//(end-v)-w//2
+            b(u, y+row, w, 1, 7)
+            b(u, y+row, w-1, 1, 8 if row < 96 else 26)
+    # Paving glints at the far lip of the arch's shadow.
+    for dx, dy, width in ((36, 92, 12), (47, 94, 8), (31, 96, 14), (41, 98, 11),
+                          (36, 102, 5), (46, 105, 3), (30, 110, 9), (33, 111, 4),
+                          (43, 116, 10), (40, 117, 5), (23, 121, 7), (31, 123, 5)):
+        b(x+dx, y+dy, width, 1, 7)
+
+    for dx, dy in ((17, 69), (19, 66), (38, 75), (53, 78), (34, 84)):
+        b(x+dx, y+dy, 2, 2, 9)
+        b(x+dx+2, y+dy+1, 1, 1, 23)
+
+    # White pickets flank the opening, leaving space for Ami in the middle.
+    for dx in (12, 56):
+        u = x+dx
+        for dy in (84, 95):
+            b(u, y+dy, 12, 4, 12)
+            b(u, y+dy, 12, 2, 10)
+        for i in (0, 6):
+            b(u+i, y+79, 4, 26, 9)
+            b(u+i+1, y+77, 2, 2, 9)
+            b(u+i+3, y+80, 1, 25, 11)
+    for dx in (22, 51):
+        u = x+dx
+        b(u, y+72, 7, 35, 12)
+        b(u+1, y+72, 5, 34, 10)
+        b(u+1, y+75, 2, 29, 9)
+        b(u-1, y+71, 9, 3, 9)
+        draw.ellipse((u, y+64, u+6, y+70), 23, 24)
+        b(u+2, y+65, 2, 2, 9)
+
+    # Rose bushes spill over both sides of the arch.
+    for dx, dy in ((10, 105), (17, 100), (23, 106), (12, 115),
+                   (68, 102), (60, 98), (55, 108), (65, 116)):
+        u, v = x+dx, y+dy
+        draw.ellipse((u-8, v-7, u+8, v+8), 16)
+        draw.ellipse((u-7, v-7, u+6, v+4), 18)
+        for k in (-5, 2):
+            b(u+k, v-4, 4, 2, 19)
+            b(u+k+1, v-2, 2, 1, 19)
+        draw.ellipse((u-3, v-5, u+3, v+1), 20)
+        b(u-2, v-5, 5, 4, 21)
+        b(u-1, v-4, 2, 2, 9)
+
+
+def frontage(draw, x, ground, width, garden_exit, title, index):
     # A canopy covers one complete bay, including its two masonry piers.
     # No fabric or bracket is positioned from the jump path.
     b = draw.box
@@ -689,8 +758,11 @@ def frontage(draw, x, ground, width, home, title, index):
                 b(u, y+v, 8, 8, paint)
                 b(u, y+v, 8, 2, edge)
         if kind == 'door':
-            doorstep(draw, (l+r)//2-32, y+16, home, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
-        elif home:
+            if garden_exit:
+                garden_passage(draw, l+8, y)
+            else:
+                doorstep(draw, (l+r)//2-32, y+16, title in ('BACKSTUBE', 'EIS', 'GARTEN'))
+        elif garden_exit:
             sash(draw, (l+r)//2-32, y+32, True, True)
         else:
             name = title if kind in ('shop', 'display') else kind
@@ -721,7 +793,7 @@ def french_door(draw, cx, base, fire_exit):
     b(cx-6, y+47, 3, 1, 9)
 
 
-def paint(world, n, x, w, ground, floors, style, title, home=False):
+def paint(world, n, x, w, ground, floors, style, title, garden_exit=False):
     """Every storey shares a cornice, lintel and window line."""
     d = Painter(world)
     y = ground-136*floors
@@ -745,4 +817,4 @@ def paint(world, n, x, w, ground, floors, style, title, home=False):
                 lamp = kind == 'w' and lit and not cat and not garden
                 sash(d, cx-32, v+32, lit, garden, cat, story == 0, lamp)
     cornice(d, x, ground-136, w)
-    frontage(d, x, ground, w, home, title, index)
+    frontage(d, x, ground, w, garden_exit, title, index)

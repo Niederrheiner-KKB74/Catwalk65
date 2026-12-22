@@ -1,3 +1,30 @@
+# Stage 4e2 memory map
+
+[New interactions](stage4e2.md) | [Hardware baseline](stage4e1.md)
+
+The resident program leaves **446 bytes** before collision data. The
+cold loader leaves **3 bytes** before WZ history. The size and target
+tables each contain 21 CORE and eight LEVEL1 descriptors. The checksum
+error message now lives at $6531 in the resident area.
+
+| Range | Use in Stage 4e2 |
+|---|---|
+| $2100-$6541 | Resident game and overlay installer |
+| $6542-$6E3E | PRG copy of the cold loader before relocation |
+| $7000-$78FC | Loader at boot, then actor buffers |
+| $77A1-$784E | Boot only, 29 size and checksum records |
+| $784F-$78FC | Boot only, 29 DMA destinations |
+| $57300-$57DFF | Trail slots 100..143. Four breakaway frames, recoil, folding bridge. Street pickups reuse these slots |
+| $57E00-$57FFF | Eight permanent street fire escape tiles |
+| $80C0000-$80CEFFF | DENS, three rooms at $5000 intervals. Each has 288 FCM cells and 960 map words |
+| $80D0000-$80D8FFF | EXTRAS bird poses. Each species uses 23 poses of 512 bytes, with a $3000 stride |
+| $80D9000-$80DCBFF | EXTRAS props. 44 cells per trail starting at $9000, $A000 and $C000 within the bank |
+
+The disk uses 1,381 data blocks and leaves 1,779 free. Attic RAM uses
+1,524,705 bytes including the street snapshot and the loader backup.
+6,863,903 bytes remain free, including 4,922,240 contiguous bytes at
+the end. No extra reads are needed during play.
+
 # Stage 4e1 memory map
 
 [Stage 4e1](stage4e1.md) moves the end of resident code to $6391.

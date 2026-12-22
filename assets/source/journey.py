@@ -1,38 +1,50 @@
 """Compile the three short worlds and the two visits to Ami's home."""
 import struct
 
+import fliers
 import forest
+import hideouts
 import hedgehog
 import home
 import pickups
+import trail_props
 import yards
 from street_layout import compact_collision
 from trail_layout import TRAILS
 
 # Pickup positions are the left edge and the foot line of the supporting ledge.
-# One actor per 256px lane, including a space for a 24px body at both ends.
+# Each ground patrol needs space for a 24px body at both ends of its lane.
 PLACES = {
     1: (
-        [(168,696),(280,648),(424,696),(592,584),(752,640),
-         (952,648),(1120,696),(1344,584),(1544,696),(1808,632)],
+        [(192,696),(280,648),(480,696),(592,584),(752,640),
+         (952,648),(1120,696),(1448,584),(1544,696),(1808,632)],
         [(304,584),(1400,584)],
         [(360,648),(544,640),(832,528),(1616,528),(1888,688)],
         [(84,196,744),(336,388,648),(544,616,744),(832,888,744),
-         (1112,1192,744),(1312,1352,584),(1544,1600,744),(1872,1952,744)]),
+         (1112,1192,744),(1376,1432,584),(1544,1600,744),(1872,1952,744)]),
     2: (
-        [(120,696),(200,640),(464,592),(584,696),(752,640),
-         (944,592),(1080,696),(1216,640),(1440,536),(1768,640)],
+        [(128,696),(200,640),(464,592),(584,696),(752,640),
+         (944,592),(1080,696),(1216,640),(1480,528),(1768,640)],
         [(376,536),(1864,584)],
-        [(272,584),(840,472),(1328,480),(1520,592),(1632,696)],
+        [(272,584),(840,472),(1432,472),(1536,584),(1632,696)],
         [(112,204,744),(360,388,536),(552,616,744),(832,912,744),
-         (1104,1192,744),(1304,1344,480),(1576,1664,744),(1896,1960,744)]),
+         (1104,1192,744),(1376,1400,472),(1576,1664,744),(1896,1960,744)]),
     4: (
         [(112,696),(200,576),(352,480),(528,592),(760,640),
-         (912,640),(1136,696),(1240,584),(1552,528),(1800,696)],
+         (912,640),(1152,696),(1240,584),(1552,528),(1800,696)],
         [(296,528),(1440,472)],
-        [(448,536),(600,648),(856,584),(1352,528),(1928,696)],
+        [(448,536),(600,648),(856,584),(1392,528),(1928,696)],
         [(80,136,744),(256,304,528),(520,544,592),(816,872,584),
-         (1104,1184,744),(1328,1376,528),(1584,1648,584),(1856,1944,744)]),
+         (1104,1184,744),(1368,1392,528),(1584,1648,584),(1856,1944,744)]),
+}
+
+
+# Each 512px section gets one additional flier. A 76px turn on
+# either side of the perch must stay in the same 8-bit X page.
+PERCHES = {
+    1: [(432,696), (668,696), (1144,696), (1904,640)],
+    2: [(96,696), (664,696), (1128,696), (1648,696)],
+    4: [(80,696), (686,696), (1112,696), (1680,592)],
 }
 
 
@@ -52,6 +64,7 @@ def terrain(layout):
     for left, right, top, bottom in layout['walls']:
         for y in range(top, bottom, 8):
             mark(left, right, y, 2)
+    mark(616, 648, 672, 1)  # temporary, cleared by cartonFrame at runtime
     data = compact_collision(grid)
     assert len(data) <= 0x700
     return data[:-384].ljust(44*32, b'\0') + data[-384:]
@@ -93,7 +106,19 @@ def records(n):
         assert supported(l,y,r-l+24), (n,i,l,r,y)
         x = (l+r)//2 & ~1
         actors.append((x&255,i,l&255,i,r&255,i,y&255,y>>8,y&255,0))
-    actors.extend([(255,255,0,0,0,0,0,2,0,0)]*24)
+    for section, (x,y) in enumerate(PERCHES[n]):
+        page, off = divmod(x,256)
+        assert page//2 == section and 76 <= off <= 179 and not x%2
+        assert supported(x,y,24) and supported(x,y+48,24)
+        assert all(v != y or u+16 <= x or x+24 <= u for u,v in fish+biscuits+coils)
+        actors.append((off,page,off-76,page,off+76,page,y&255,y>>8,y&255,2))
+    # The renderer clips left edges in a 352px padded viewport. Allow
+    # every patrol and both directions of every dive before sharing its
+    # four buffers. Test even the combinations never seen on the replay.
+    ranges = [(l,r) for l,r,_ in patrol] + [(x-76,x+76) for x,_ in PERCHES[n]]
+    for left in range(-24,2048-320,8):
+        assert sum(r >= left and l < left+352 for l,r in ranges) <= 4, (n,left)
+    actors.extend([(255,255,0,0,0,0,0,2,0,0)]*20)
     # A retry looks up the high byte of homeY in the shared street profiles.
     raw.extend(0 if a[7]==2 else 3 for a in actors)
     foes = b''.join(map(bytes,zip(*actors)))
@@ -112,6 +137,9 @@ def art_cells(image, ids):
 
 def pack_trail(gen, n, prefix, name, image, colors):
     ids = {}
+    hideouts.exterior(image,n,1088)
+    props = trail_props.decorate(image,n)
+    assert len(props) == 44*64
     words = art_cells(image,ids)
     bank = {1:5,2:7,4:9}[n]
     cells = list(ids)
@@ -144,7 +172,8 @@ def pack_trail(gen, n, prefix, name, image, colors):
     assert len(raw)==0xfc00
     (gen/(name+'.bin')).write_bytes(raw)
     (gen/(name+'.pixels')).write_bytes(image.tobytes())
-    print(f'{name}: {len(ids)} unique cells, 17 items, 8 patrols')
+    print(f'{name}: {len(ids)} unique cells, 17 items, 8 patrols, 4 perches')
+    return props
 
 
 def prologue():
@@ -186,6 +215,21 @@ def build(gen):
     assert len(blob)==0xffc0
     (gen/'home.bin').write_bytes(blob)
     print(f'Home: six scenes, {len(ids)} unique cells')
-    pack_trail(gen,1,'forest','wood',forest.draw(TRAILS[1]),forest.RGB)
-    pack_trail(gen,2,'yard','court',yards.draw(TRAILS[2]),yards.RGB_YARD)
-    pack_trail(gen,4,'garden','grove',yards.draw(TRAILS[4],garden=True),yards.RGB_GARDEN)
+    dens, extras = bytearray(), bytearray(0xcc00)
+    for i, (n, prefix, name, image, colors) in enumerate((
+        (1,'forest','wood',forest.draw(TRAILS[1]),forest.RGB),
+        (2,'yard','court',yards.draw(TRAILS[2]),yards.RGB_YARD),
+        (4,'garden','grove',yards.draw(TRAILS[4],garden=True),yards.RGB_GARDEN),
+    )):
+        props = pack_trail(gen,n,prefix,name,image,colors)
+        room = hideouts.pack(n)
+        assert len(room) == 288*64+1920
+        dens.extend(room.ljust(0x5000,b'\0'))
+        poses = fliers.pack(n) + fliers.stunned(n)
+        assert len(poses) == 23*512
+        off = i*0x3000
+        extras[off:off+len(poses)] = poses
+        off = 0x9000+(n-1)*0x1000
+        extras[off:off+len(props)] = props
+    (gen/'dens.bin').write_bytes(dens)
+    (gen/'extras.bin').write_bytes(extras)
