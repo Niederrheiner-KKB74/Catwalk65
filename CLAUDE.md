@@ -1,7 +1,7 @@
-# Stage 4e2 PAL test
+# Stage 4e2 stable
 
-See docs/stage4e2.md and docs/memory_map.md. Keep 4e1 as the confirmed
-hardware baseline until the owner tests this disk. CORE now includes
+See docs/stage4e2.md and docs/memory_map.md. Stage 4e2 was confirmed
+on a physical MEGA65 with a known fish background issue in the orangery. CORE now includes
 DENS and EXTRAS. The 29 loader descriptors leave just three bytes in
 the overlay. Run verify_trail_actions.py, verify_hideouts.py and
 verify_trails.py from build/ after editing a trail. Check the bridge

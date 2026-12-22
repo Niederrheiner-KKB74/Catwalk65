@@ -2,7 +2,8 @@
 
 [CW65-4E2.D81](../releases/stage4e2/CW65-4E2.D81) · [Hardware checklist](../releases/stage4e2/README.md) · [Memory map](memory_map.md)
 
-PAL test build. [Stage 4e1](stage4e1.md) remains the hardware-confirmed baseline.
+Confirmed on a physical MEGA65 at `398716e1dd0d4fcedeff4f68a1a62efaff081955`.
+The hardware test revealed black rectangles left by fish in the orangery.
 
 ## Two landmarks on the way home
 

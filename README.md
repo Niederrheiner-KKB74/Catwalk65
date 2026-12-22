@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4e2 PAL test](releases/stage4e2)** | [CW65-4E2.D81](releases/stage4e2/CW65-4E2.D81) | [New routes, birds and secret rooms](docs/stage4e2.md)
+**[Stage 4e2 stable](releases/stage4e2)** | [CW65-4E2.D81](releases/stage4e2/CW65-4E2.D81) | [New routes, birds and secret rooms](docs/stage4e2.md)
 
 Follow the path through the rose arch at the end of the street.
 Look for Ami and Toffi on the flap when you get home. In the other
