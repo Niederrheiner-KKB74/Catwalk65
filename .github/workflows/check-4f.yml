@@ -1,0 +1,39 @@
+name: Check Catwalk65 PAL build
+
+on:
+  push:
+    branches: [build/stage4f]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare the assembler and test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow py65
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/tool.zip" https://gitlab.com/jespergravgaard/kickassembler65ce02/-/archive/5.25/kickassembler65ce02-5.25.zip
+          python3 - <<'PY'
+          import hashlib, io, os, zipfile
+          from pathlib import Path
+          def lookup(z, depth=0):
+              for member in z.namelist():
+                  if member.endswith('KickAss65CE02-5.25.jar'):
+                      yield z.read(member)
+                  elif member.endswith('.zip') and depth == 0 and '5.25' in member:
+                      yield from lookup(zipfile.ZipFile(io.BytesIO(z.read(member))), 1)
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'tool.zip') as archive:
+              jar = next(data for data in lookup(archive) if hashlib.sha256(data).hexdigest() == '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847')
+          Path('KickAss65CE02-5.25.jar').write_bytes(jar)
+          PY
+      - name: Verify the hardware baseline
+        run: |
+          python3 tools/build.py
+          cmp build/CATWALK.PRG releases/stage4e6/CATWALK.PRG
+          cmp build/CATWALK65.D81 releases/stage4e6/CATWALK65.D81
