@@ -18,24 +18,6 @@ probeX: .word 0
 probeY: .word 0
 surface: .byte 0
 
-// A = floor(pixel / 16). Carry selects the second half of a metatile.
-// ORA preserves the bit shifted out in the final LSR.
-.macro MetaIndex(pixel) {
- lda pixel+1
- asl
- asl
- asl
- asl
- sta indexBits
- lda pixel
- lsr
- lsr
- lsr
- lsr
- ora indexBits
-}
-indexBits: .byte 0
-
 // A = material at probeX,probeY. Both coordinates are world pixels.
 material:
  lda inCellar
@@ -103,22 +85,25 @@ material:
  lda #ONE_WAY
  rts
 !map:
- // The entire playable street now fits in one collision bank.
- MetaIndex(probeY)
+ // Row * 8 is (Y >> 1) with three low bits cleared. Rotate
+ // Y bit 8 into place, and use Y bit 9 to select the upper page.
+ // Save the vertical quadrant in Z and leave the caller's X alone.
+ lda probeY
+ and #8
  php
- // Directory index = row * 8 + local section. ASL leaves bit 8
- // in carry. Keep X and the saved Y quadrant intact.
- tay
  lda probeX+1
  lsr
  and #7
  sta stripColumn
- tya
- asl
- asl
- asl
+ lda probeY+1
+ lsr
+ lda probeY
+ ror
+ and #$f8
  ora stripColumn
  tay
+ lda probeY+1
+ cmp #2
  bcs !tail+
  lda collisionIndex,y
  bcc !id+
@@ -134,9 +119,15 @@ material:
  lda #>QUADS
  adc #0
  sta $fb
- MetaIndex(probeX)
- php                          // Keep the X quadrant above the saved Y bit.
- and #31
+ // Only X bits 4..8 select the metatile within this strip.
+ lda probeX+1
+ lsr
+ lda probeX
+ ror
+ lsr
+ lsr
+ lsr
+ php                          // Carry holds the horizontal quadrant.
  tay
  and #3
  sta stripColumn
@@ -155,7 +146,7 @@ material:
  lsr
 !left:
  plp
- bcc !upper+
+ beq !upper+
  lsr
  lsr
  lsr

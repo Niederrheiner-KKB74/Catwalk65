@@ -59,6 +59,8 @@ jobs:
           print('Cold startup OK', ram.chrin, len(v.SLOTS))
           v.test_metadata(files,labels,ram)
           """]
+              elif k=='boot-home':
+                  cmd=['../tools/verify.py','--home']
               elif k.startswith('+'):
                   cmd=['../tools/verify.py','--quick','--'+k[1:]]
               else:
@@ -66,7 +68,7 @@ jobs:
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
               print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 1090):])
               return result.returncode
-          jobs='comparison storage memory pickups +guide +cradle'.split()
+          jobs='cold boot-home comparison collision wall exit memory +street +perches +loot +dodge camera climb dodge enemies floats fruit hideouts hunters lives mobility mousehole naps pace parallax pickups pots progression route sneak street_play swing trail_actions trails +cradle +props +guide +cellar +toffi storage facades +pots +ambience +residents'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")

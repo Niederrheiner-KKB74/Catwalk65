@@ -123,7 +123,7 @@ selectLane:
  rts
 
 climbStep:
- jsr selectLane
+ // The common walking path does not need the six lane coordinates.
  lda keys
  and #1
  bne !held+
@@ -157,6 +157,7 @@ climbStep:
  clc
  rts
 !continue:
+ jsr selectLane
  jmp centreGrip
 
 !approach:
@@ -242,6 +243,7 @@ climbStep:
 
 // Carry set inside the full 16-bit lane, ten pixels either side.
 inLane:
+ jsr selectLane
  sec
  lda worldX
  sbc laneX
