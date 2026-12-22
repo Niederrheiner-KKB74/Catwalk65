@@ -1,6 +1,6 @@
 // Each trail has three loose objects and three overhead hazards. All
 // their 16x16 cels lie on Y page 2. The header occupies 75 of 76 bytes.
-.label fruitX = levelHeader
+.label fruitX = levelRecords-76
 .label fruitPage = fruitX+6
 .label fruitFeet = fruitPage+6
 .label fruitArt = fruitFeet+6
@@ -83,9 +83,7 @@ moveFruit:
  sta fruitDanger,x
  lda #1
  sta fruitState,x
- jsr awardPot
- lda #54
- jmp beep
+ jmp rewardStrike
 !under:
  // Trigger only on an approach below the perch and no more than four
  // pixels below the landing. A player on the floor beneath stays safe.

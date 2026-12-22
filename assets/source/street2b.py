@@ -1,4 +1,4 @@
-"""Draw the Stage 4e6 street, bank the FCM tiles and serialize the records."""
+"""Draw the Stage 4f street, bank the FCM tiles and serialize the records."""
 from pathlib import Path
 import math
 import struct
@@ -849,65 +849,41 @@ def compile_map(out, level):
     return tiles, list(ids), cells
 
 
-def pack_streets(base, streets):
-    # Keep the 64 guarded font cells at the start of bank zero. The
-    # maps use direct bank numbers so no extra lookup runs during play.
-    font, first, _ = streets[0][1]
-    common = set(first).intersection(*(art for _, (_, art, _) in streets[1:]))
-    shared = [tile for tile in first if tile in common]
-    # All five banks have the same 1023-cell WZ limit. Promote only as
-    # many district-only cells as needed to minimise the fullest bank.
-    # Preserve encounter order for stable IDs. No duplicate art or runtime
-    # indirection, even if one district has much more detail than the other.
-    groups = [[tile for tile in art if tile not in common] for _, (_, art, _) in streets]
-    fixed = len(font) + len(shared)
-    limit = (fixed+2)//3
-    while fixed + sum(max(0, len(group)-limit) for group in groups) > 3*limit:
-        limit += 1
-    for group in groups:
-        shared.extend(group[limit:])
-    cells = font + shared
-    stride = (len(cells)+2)//3
-    if not 64 <= stride < 1024:
-        raise ValueError('Shared FCM library exceeds three banks')
-    for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin')):
+def pack_street(base, street):
+    # The playable street uses four direct FCM banks. Keep the 64
+    # guarded HUD cells at the start of bank zero, then assign unique
+    # tiles in encounter order. No eastern graphics enter these banks.
+    font, art, indices = street
+    cells = font + art
+    stride = (len(cells)+3)//4
+    if not 64 <= stride < 1024 or len(cells) <= 3*stride:
+        raise ValueError('Street FCM library needs four nonempty WZ banks')
+    for i, name in enumerate(('tiles.bin', 'tiles2.bin', 'tiles3.bin', 'local.bin')):
         (base/name).write_bytes(b''.join(cells[i*stride:(i+1)*stride]))
-    ids = {tile: 0x1000 + (i//stride)*1024 + i%stride
-           for i, tile in enumerate(shared, 64)}
-    for folder, (glyphs, art, indices) in streets:
-        if glyphs != font:
-            raise ValueError('Levels must use the shared HUD font')
-        local = [tile for tile in art if tile not in ids]
-        if len(local) >= 1024:
-            raise ValueError(f'{folder} needs more than one local FCM bank')
-        # Even a level using only shared art needs a nonempty WZ member.
-        (folder/'local.bin').write_bytes(b''.join(local) or bytes(64))
-        lookup = ids | {tile: 0x1c00+i for i, tile in enumerate(local)}
-        words = [lookup[art[i-64]] for i in indices]
-        data = struct.pack(f'<{len(words)}H', *words)
-        half = len(data)//2
-        (folder/'maps.bin').write_bytes(data[:half])
-        (folder/'lower.bin').write_bytes(data[half:])
-        print(f'{folder.name}: {len(shared)} shared and {len(local)} local street tiles')
+    words = [0x1000 + (i//stride)*1024 + i%stride for i in indices]
+    data = struct.pack(f'<{len(words)}H', *words)
+    assert len(data) == 2*48*1024
+    (base/'maps.bin').write_bytes(data[:48*1024])
+    (base/'lower.bin').write_bytes(data[48*1024:])
+    print(f'Street: {len(art)} tiles plus HUD, peak {stride} cells per bank')
 
 
 if __name__ == '__main__':
     base = Path(sys.argv[1])
-    streets = []
     for level, out in ((1, base), (2, base/'level2')):
         out.mkdir(parents=True, exist_ok=True)
         world = Image.new('L', (WIDTH, HEIGHT))
         pen = ImageDraw.Draw(world)
         draw_street(level)
         if level == 2:
-            # The CWLV directory has a fixed map stride. Empty cells beyond
-            # the camera clamp keep the unused quarter out of the tile banks.
+            # Retain editor pictures and records for the reserved slots.
             world.paste(0, (EAST_WIDTH, 0, WIDTH, HEIGHT))
-        streets.append((out, compile_map(out, level)))
+        compiled = compile_map(out, level)
+        if level == 1:
+            pack_street(base, compiled)
         tables(out, level)
         for origin in range(0, WIDTH if level == 1 else EAST_WIDTH, 2048):
             for x, y, ink in ((1056,584,9), (1352,464,1), (1544,584,10)):
                 assert all(world.getpixel((origin+x+u, y)) == ink for u in (6,7,9,10))
-    pack_streets(base, streets)
     (base/'cellar.bin').write_bytes(cellar.pack())
     backdrop.pack(base)

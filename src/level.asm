@@ -1,11 +1,11 @@
-// Stage 4d12. CWLV v6, mirrored by tools/level_format.py. No pointer or
+// Stage 4f. CWLV v7, mirrored by tools/level_format.py. No pointer or
 // DMA address comes from disk. Use the same WZ byte reader and channel
 // cleanup as the members, including on premature EOI during the header.
 levelPrefix:
-    .byte $43,$57,$4c,$56, 6,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
+    .byte $43,$57,$4c,$56, 7,0, LEVEL_SLOTS,3   // CWLV, version, id, slots, CORE ABI
     .word CW_COLS*8,CW_ROWS*8
     .byte CW_ROOMS,2*CW_ROOMS,ITEM_COUNT,1
-.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 452) { .error "CWLV header layout" }
+.if (*-levelPrefix != 16 || levelSum+2-levelHeader != LEVEL_SIZE || LEVEL_SIZE != 431) { .error "CWLV header layout" }
 .if (vineX != levelRecords || pickupFirst != levelRecords+96 || fishX != levelRecords+158 || ratStart != patrolData || foeKind+32 != patrolData+320) { .error "CWLV gameplay layout" }
 
 readLevelHeader:
@@ -72,7 +72,7 @@ lvBad:
     jsr checkItems
     jsr checkPatrols
 
-    // Eight entries in engine order. Copy only raw size, checksum and
+    // Five entries in engine order. Copy only raw size, checksum and
     // packed size into the last six bytes of each trusted descriptor.
     ldx #0
     ldy #0
@@ -116,17 +116,10 @@ checkLevelSizes:
     lda lvSize
     ora lvSize+1
     beq lvSizeBad
-    lda lvSize+LEVEL_ENTRY
-    and #63
-    bne lvSizeBad
-    lda lvSize+LEVEL_ENTRY
-    ora lvSize+LEVEL_ENTRY+1
-    beq lvSizeBad
-    .for (var i=2; i<=5; i++) {
-        CheckFixed(i, CW_LEN_MAP)
-    }
-    CheckFixed(6, CW_LEN_COL)
-    CheckFixed(7, CW_LEN_LOOT)
+    CheckFixed(1, CW_LEN_MAP)
+    CheckFixed(2, CW_LEN_LOW)
+    CheckFixed(3, CW_LEN_COL)
+    CheckFixed(4, CW_LEN_LOOT)
     rts
 lvSizeBad:
     jmp lvBad

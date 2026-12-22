@@ -1,4 +1,5 @@
-// Between games only. The projection buffer serves as probe and read-back scratch.
+// Probe and verify on the last page of the WZ ring, strictly
+// before the first stream and after the last.
 // SEQ handling adapted from WorldFight65 Stage 10 src/loader.asm and
 // ShooterMega65 Stage 19 src/level.asm. SETBNK order from Vyper Stage 3a.
 // F018A descriptors follow ShooterMega65 src/hw.asm. No zero-page scratch.
@@ -13,7 +14,7 @@
 .const LD_CLRCHN = $ffcc
 .const LD_CLOSE  = $ffc3
 .const LD_CHROUT = $ffd2
-.label ld_buf = SCRATCH
+.label ld_buf = WZ_BASE+$3f00
 
 .const LD_COUNT = 7
 .const LD_SRC = 9
@@ -55,7 +56,7 @@
 
 // Keep the PRG contiguous. Its final image may extend into the future
 // collision/header space. Copy it before any probe or KERNAL disk access.
-// The run-time overlay never reaches the WZ history or the DMA scratch.
+// During play the guide and enemy buffers reclaim the execution area.
 unpackLoader:
     lda #$47
     sta $d02f
@@ -66,40 +67,11 @@ unpackLoader:
 restoreLoader:
     LdRun(restoreJob)
     rts
-installJob: LdJob(loaderImage, ACTOR_WORK, loaderEnd-ACTOR_WORK)
-restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-ACTOR_WORK)
-.encoding "petscii_upper"
-ld_msg_sum:   .text "CHECKSUM ERROR: "
-              .byte 0
-
-ld_print_name:
-    lda ld_name
-    ldx ld_name+1
-    jsr ld_print
-    lda #13
-    jmp LD_CHROUT
-ld_print:
-    sta ld_char+1
-    stx ld_char+2
-ld_char:
-    lda $ffff
-    beq !+
-    cmp #$2c                    // omit ",S,R" suffix in progress messages
-    beq !+
-    jsr LD_CHROUT
-    inc ld_char+1
-    bne ld_char
-    inc ld_char+2
-    jmp ld_char
-!:  rts
-
-backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-ACTOR_WORK)
-ld_probe_out: LdJob(ld_buf, $8000000, 1)
-ld_probe_in:  LdJob($8000000, ld_buf, 1)
-ld_write:     LdJob(ld_buf, 0, 256)
+installJob: LdJob(loaderImage, BOOT_BASE, loaderEnd-BOOT_BASE)
+restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-BOOT_BASE)
 loaderImage:
 .if (loaderImage > COLLISION) { .error "Resident code overlaps collision" }
-.pseudopc ACTOR_WORK {
+.pseudopc BOOT_BASE {
 // Enter from BASIC SYS before disabling KERNAL IRQs. Carry set on failure.
 load_stage2:
     lda #0
@@ -127,7 +99,8 @@ ld_no_attic:
 
     // Load everything before reading anything back. This also exposes
     // accidental aliasing between the different Attic RAM slots.
-    // The WZ ring overlaps ACTORS and patrolData until the final stream ends.
+    // The ring overlaps actor and patrol buffers until the last stream ends.
+    // The verification page at $bf00 is free until gameplay starts.
     lda #1
     sta requestedLevel
     lda #$31
@@ -155,7 +128,7 @@ ld_copies:
     jsr ld_verify
     bcs ld_wrong_sum
     ldx ld_index
-    cpx #(ld_level_table-ld_table+6*LD_STRIDE)
+    cpx #(ld_col_slot-ld_table)
     bne !+
     jsr checkCollisionStrips
     bcs ld_invalid
@@ -211,7 +184,7 @@ ld_next:
     rts
 
 // Addresses always come from the program. Lengths and checksums for
-// the last eight members are replaced after checking the level header.
+// the last five members are replaced after checking the level header.
 ld_prepare:
     ldx ld_index
     // All members of a bundle share one filename.
@@ -229,21 +202,32 @@ ld_prepare:
     sta wz_input
     lda ld_table+5,x
     sta wz_input+1
-    // Chip slots are page-aligned. The descriptor's low byte stays 0.
-    lda ld_targets+0,x
+    // Each six-byte size entry has one three-byte destination record.
+    // The Attic page is 0 or $20. The high bit selects $20 for Ami.
+    txa
+    lsr
+    tay
+    lda ld_targets,y
     sta ld_copy+LD_DST+1
-    lda ld_targets+1,x
+    lda ld_targets+1,y
     sta ld_copy+LD_DST+2
-    lda ld_targets+2,x
-    sta ld_write+LD_DST
-    sta ld_copy+LD_SRC
-    lda ld_targets+3,x
+    lda ld_targets+2,y
+    and #$80
+    lsr
+    lsr
     sta ld_write+LD_DST+1
     sta ld_copy+LD_SRC+1
-    lda ld_targets+4,x
+    lda ld_targets+2,y
+    and #15
     sta ld_write+LD_DST+2
     sta ld_copy+LD_SRC+2
-    lda ld_targets+5,x
+    lda ld_targets+2,y
+    and #$70
+    lsr
+    lsr
+    lsr
+    lsr
+    ora #$80
     sta ld_write+LD_DST_MB
     sta ld_copy+LD_SRC_MB
     lda ld_table+0,x
@@ -273,7 +257,7 @@ ld_prepare:
     // Both Attic and chip slots start on page boundaries.
     rts
 
-// Each LEVEL file has a 452-byte header followed by eight WZ members.
+// Each LEVEL file has a 431-byte header followed by five WZ members.
 // Counts restart for each member so the file may exceed 64 KiB.
 ld_seq:
     lda #0
@@ -390,6 +374,35 @@ ld_check_sum:
 !:  sec
     rts
 
+.encoding "petscii_upper"
+ld_msg_sum:   .text "CHECKSUM ERROR: "
+              .byte 0
+
+ld_print_name:
+    lda ld_name
+    ldx ld_name+1
+    jsr ld_print
+    lda #13
+    jmp LD_CHROUT
+ld_print:
+    sta ld_char+1
+    stx ld_char+2
+ld_char:
+    lda $ffff
+    beq !+
+    cmp #$2c                    // omit ",S,R" suffix in progress messages
+    beq !+
+    jsr LD_CHROUT
+    inc ld_char+1
+    bne ld_char
+    inc ld_char+2
+    jmp ld_char
+!:  rts
+
+backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-BOOT_BASE)
+ld_probe_out: LdJob(ld_buf, $8000000, 1)
+ld_probe_in:  LdJob($8000000, ld_buf, 1)
+ld_write:     LdJob(ld_buf, 0, 256)
 ld_copy:      LdJob(0, 0, 1)
 ld_read:      LdJob(0, ld_buf, 256)
 ld_device:    .byte 8
@@ -405,7 +418,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 42 descriptors addressable by one byte.
+// Two parallel tables keep all 39 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -465,28 +478,27 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $82d0000, CW_LEN_ROSE, CW_SUM_ROSE, CW_PACK_ROSE)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8200000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8210000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8240000, 0, 0, 0)
-    LdFile(LD_ATTIC_ONLY, $8250000, 0, 0, 0)
+ld_col_slot:
     LdFile(COLLISION, $8230000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, LOOT_SOURCE, 0, 0, 0)
 ld_table_end:
 ld_targets:
 .for (var k=0; k<destinations.size(); k+=2) {
     .var address = destinations.get(k+1)
-    .word destinations.get(k) >> 8, address & $ffff
-    .byte (address >> 16) & $0f, (address >> 20) & $ff
+    .if (address < $8000000 || address >= $8800000 || ((address & $ffff) != 0 && (address & $ffff) != $2000)) { .error "Unencodable Attic destination" }
+    .word destinations.get(k) >> 8
+    .byte ((address >> 16) & $7f) | ((address & $2000) >> 6)
 }
-.if (*-ld_targets != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
+.if ((*-ld_targets)*2 != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
 .if (ld_level_table-ld_table != 34*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
-.if (prgEnd > ACTOR_WORK || loaderEnd > WZ_BASE || load_stage2 != ACTOR_WORK) { .error "Loader image or overlay overlaps WZ" }
-.if (LOADER_SPARE < $8300000+CW_LEN_ACTORS || LOADER_SPARE+loaderEnd-ACTOR_WORK > $8302000) { .error "Loader backup overlaps CORE" }
+.if (prgEnd > BOOT_BASE || loaderEnd > ACTOR_BASE || ACTOR_BASE > WZ_BASE || load_stage2 != BOOT_BASE) { .error "Loader image or overlay overlaps WZ" }
+.if (LOADER_SPARE < $8300000+CW_LEN_ACTORS || LOADER_SPARE+loaderEnd-BOOT_BASE > $8302000) { .error "Loader backup overlaps CORE" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
 // space before SYS 8448.
@@ -496,7 +508,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4E6 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4F - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

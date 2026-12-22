@@ -1,13 +1,13 @@
-"""Windows Xemu Stage 4e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4f smoke test. Run in build/ after tools/build.py.
 
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
---cradle rides the eastern platform. --market stops by the clock.
+--cradle rides the first street platform. --market stops by the clock.
 --watch shows Toffi facing the flap just before the flash. --lily rides a pad.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
---seam stops at the map boundary. --finish continues into the gardens.
+--finish continues into the gardens through the street passage.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
 --carton crushes the top box. --spring reaches the upper landing from a bin.
@@ -746,7 +746,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E6'
+    banner = b'CATWALK65 4F'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1312,8 +1312,8 @@ def check_cache(ram, files, labels, camera, top):
     # At the two final stops the spare column or row would be outside
     # the world. Else check all 41 x 25 cells, even the clipped edges.
     count = 40 if camera == RIGHT else 41
-    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
-    maps = [files[name] for name in ('L1MAP', 'L1LOW','L1E','L1SE')]
+    banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    maps = [files[name] for name in ('L1MAP', 'L1LOW')]
     overlays = projected_objects(ram, labels, camera, top, files['FOES'], files['CRADLE'])
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
@@ -1327,7 +1327,7 @@ def check_cache(ram, files, labels, camera, top):
             used.add(slot)
             # Map data is split at row 48. A logical ID selects one
             # of the four tile banks and one 64-byte glyph within it.
-            logical, = struct.unpack_from('<H', maps[y//24], (y % 24)*2048 + 2*x)
+            logical, = struct.unpack_from('<H', maps[y//48], (y % 48)*1024 + 2*x)
             bank, glyph = divmod(logical-0x1000, 1024)
             assert 0 <= bank < len(banks) and glyph*64 < len(banks[bank])
             start = 0x40000 + slot*64
@@ -1484,10 +1484,10 @@ def scene_check(mode, ram, labels, files):
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
         if leg==3:
-            assert ram[0x6700:0x6e00]==(files['REEDS'][0xc000:0xc700] if get('district') else files['L1COL'])
+            assert not get('district') and ram[0x6a00:0x6e00] == files['L1COL']
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
-            assert ram[0x6700:0x7000]==data[0xc000:0xc900]
+            assert ram[0x6a00:0x7000]==data[0xc300:0xc900]
         if mode in DENS:
             cleared = mode == 'garden-clear'
             assert get('inCellar')
@@ -1577,8 +1577,6 @@ def main():
                 # active ride. Check their live sources as well as the HUD.
                 data = data[:768] + files['DENS'][0xf200:0xf680]
                 assert ram[0x8480:0x8500] == files['CRADLE'][0xfc00:0xfc80]
-            if name == 'L1COL' and ram[labels['district']]:
-                data = files['REEDS'][0xc000:0xc700]
             assert ram[chip:chip+len(data)] == data, name + ' differs in Xemu RAM'
     assert ram[labels['currentLevel']] == level, 'Unexpected level'
     if args.mode in (*TITLES, 'start'):
@@ -1603,7 +1601,7 @@ def main():
         assert (camera, top, world_x, word('feet')) == (0, BOTTOM, 268, 608)
         assert feet == 608 and get('grounded') and get('face') == 5
     else:
-        district = files['REEDS'][0xc000:0xc700] if world_x >= 4096 else files['L1COL']
+        district = files['L1COL']
         check_collision(expand_collision(district), world_x, word('feet'),
                         get('grounded'), get('ducked'), ram[labels['escapeStep']:labels['escapeStep']+4])
     assert get('pan') in (0, 1, 255)

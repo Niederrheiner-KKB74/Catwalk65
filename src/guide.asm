@@ -1,5 +1,5 @@
 // Stage 4d14. Toffi is scenery, independent of patrols and pickups.
-// Four storefronts and four wall-jump alleys on one street.
+// Two storefronts and two wall-jump alleys on the 4,096-pixel street.
 // Give Ami time to follow onto the first step before showing the next.
 .const GUIDE_BYTES = 34*26
 .const GUIDE_SRC = $8320000+44*1024+64
@@ -13,11 +13,14 @@
 // Repeat at offset 64. After the second landing, turn back at 114,
 // hold at 116 if the sill is still hidden, then leave by tick 176.
 // No route crosses an X page, all foot heights stay on Y page 2.
+// Keep the eight-byte timer block cleared by spawn. Only the first
+// two slots of each array have reachable positions on this street.
+.if (CITY_WIDTH != 4096) { .error "Check Toffi routes for new street width" }
 guideTime: .fill 4,0
 alleyTime: .fill 4,0
-guideStart: .byte 64,128,104,128
-guideMid: .byte 120,184,120,184
-guidePage: .byte 0,14,16,30
+guideStart: .byte 64,128
+guideMid: .byte 120,184
+guidePage: .byte 0,14
 guideShown: .byte 0
 guidePose: .byte 0
 guideX: .word 0
@@ -26,7 +29,7 @@ guideRow: .byte 0
 guideCol: .byte 0
 
 stepGuide:
- ldx #3
+ ldx #1
 !site:
  lda guideTime,x
  cmp #176
@@ -88,16 +91,10 @@ stepGuide:
 !next:
  dex
  bpl !site-
-// The deck is inside page two of each 2048px quarter. Start only
+// The deck is inside page two of each 2048px half. Start only
 // when Ami arrives from below. Never play a second time on the way back.
 stepAlley:
- lda worldX+1
- lsr
- lsr
- lsr
- tax
- lda alleyTime,x
- cmp alleyEnd,x
+ jsr alleyState
  bcs !done+
  // Brace on the left wall while Ami is still below the next
  // section. Avoid demonstrating the next kick above the viewport.
@@ -141,18 +138,12 @@ stepAlley:
  rts
 
 // The two wall-jump sequences use five bytes per tick (pose, X, Y).
-// Compose their local X with the current quarter after the DMA. Only
-// a single quarter's alley can be on screen at any one time.
-alleyEnd: .byte 96,128,96,128
-alleyPage: .byte 0,8,16,24
+// Compose local X with the current half after the DMA. Only one
+// alley can be on screen at any one time.
+alleyEnd: .byte 96,128
+alleyPage: .byte 0,8
 alleyJob: FromAttic(ALLEY_SRC,guidePose,5)
-alleyFrame:
- lda worldX+1
- and #7
- cmp #1
- bcc !off+
- cmp #5
- bcs !off+
+alleyState:
  lda worldX+1
  lsr
  lsr
@@ -160,6 +151,15 @@ alleyFrame:
  tax
  lda alleyTime,x
  cmp alleyEnd,x
+ rts
+alleyFrame:
+ lda worldX+1
+ and #7
+ cmp #1
+ bcc !off+
+ cmp #5
+ bcs !off+
+ jsr alleyState
  bcc !+
 !off:
  clc
@@ -210,6 +210,12 @@ alleyFrame:
 !seated:
  lda alleyTime,x
  bne !ready+
+ jsr guideSit
+!ready:
+ sec
+ rts
+
+guideSit:
  lda timer
  lsr
  lsr
@@ -218,26 +224,23 @@ alleyFrame:
  tay
  lda guideIdle,y
  sta guidePose
-!ready:
- sec
  rts
 
-// The first arc has less horizontal travel after the basket so that
-// the seated pose clears the fish. All paws and offsets stay even.
+// The two shops now share a 56-pixel first jump. The final jump at
+// the first shop still travels 88 pixels. Feet and offsets stay even.
 guideLift: .fill 29, 2*round(i+14*i*(28-i)/196)
-guideShort: .fill 29, 2*round(8*i/28)
 guideLong: .fill 29, 2*round(44*i/28)
 guideIdle: .byte 0,1,2,3,2,1,0,4,0,1,2,3,2,1,0,0
 
 drawGuide:
  jsr alleyFrame
  bcc !shops+
- ldx #4
+ ldx #2
  ldy guideX+1
  lda guideX
  jmp guideProject
 !shops:
- ldx #3
+ ldx #1
 !site:
  lda guideTime,x
  cmp #176
@@ -269,14 +272,7 @@ drawGuide:
  ldy #28
  bne !which+
 !sit:
- lda timer
- lsr
- lsr
- lsr
- and #15
- tay
- lda guideIdle,y
- sta guidePose
+ jsr guideSit
  lda guideTime,x
  beq !zero+
  cmp #64
@@ -325,10 +321,6 @@ drawGuide:
  sta guideFeet
  tya
  asl
- cpx #2
- bne !from+
- lda guideShort,y
-!from:
  clc
  adc guideStart,x
  jmp !place+
@@ -452,8 +444,17 @@ guideProject:
  ror
  and #$c0
  sta tileSrc
+ // Both FCM ranges stay on one page. Cells 14..19 use the tail.
  ldx cell
- lda guideLo,x
+ txa
+ cpx #14
+ bcc !head+
+ clc
+ adc #<((GUIDE_B>>6)-14)
+ jmp !low+
+!head:
+ adc #<(GUIDE_A>>6)
+!low:
  sta ($fa),y
  iny
  lda ($fa),y
@@ -462,7 +463,11 @@ guideProject:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda guideHi,x
+ lda #>(GUIDE_A>>6)
+ cpx #14
+ bcc !+
+ lda #>(GUIDE_B>>6)
+!:
  sta ($fa),y
  CacheRun(tileJob)
 !advanceCell:
@@ -506,10 +511,18 @@ guideProject:
  adc #26
  sta limit
 !scan:
- ldx line
- lda guideDestLo,x
+ // A five-tile row is 320 bytes. For a line in 0..31 its base
+ // is $7000 + (line >> 3) * 256 + line * 8.
+ lda line
+ asl
+ asl
+ asl
  sta guidePaint+1
- lda guideDestHi,x
+ lda line
+ lsr
+ lsr
+ lsr
+ ora #$70
  sta guidePaint+2
  ldx shift
  ldy #0
@@ -517,7 +530,7 @@ guideRead:
  lda GUIDE_IMAGE,y
  beq !clear+
  sty temp
- ldy guideColumn,x
+ ldy column,x
 guidePaint:
  sta $7000,y
  ldy temp
@@ -525,6 +538,8 @@ guidePaint:
  inx
  cpx #32
  bne !+
+ // Reuse the enemy column table. Tile five starts on the next page.
+ ldx #0
  inc guidePaint+2
 !:
  iny
@@ -555,13 +570,7 @@ guideNext:
 !:
  rts
 guideLeave: .byte 11,11,11,11,12,13,14,15
-guideColumn: .fill 40, <(floor(i/8)*64+mod(i,8))
-guideDestLo: .fill 32, <($7000+floor(i/8)*320+mod(i,8)*8)
-guideDestHi: .fill 32, >($7000+floor(i/8)*320+mod(i,8)*8)
-guideLo: .fill 14, <((GUIDE_A>>6)+i)
- .fill 6, <((GUIDE_B>>6)+i)
-guideHi: .fill 14, >(GUIDE_A>>6)
- .fill 6, >(GUIDE_B>>6)
+.if (((GUIDE_A>>6) & 255)+14 > 256 || ((GUIDE_B>>6) & 255)+6 > 256) { .error "Guide FCM page crossing" }
 guideSrcLo: .fill 21, <(GUIDE_SRC+i*GUIDE_BYTES)
 guideSrcHi: .fill 21, >(GUIDE_SRC+i*GUIDE_BYTES)
 guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)

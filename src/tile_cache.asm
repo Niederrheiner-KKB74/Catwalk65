@@ -206,8 +206,7 @@ fillRow:
  sbc #RING_BYTES
 !slot:
  sta slotByte
- // Each 48 KiB stream holds 24 complete 2048-byte rows.
- // Row starts are bank-aligned. Skip the backdrop and collision banks.
+ // All four worlds use 1024-byte rows and 48 KiB lower bands.
  txa
  clc
  adc byteX
@@ -215,48 +214,35 @@ fillRow:
  lda byteX+1
  adc #0
  sta indexSrc+1
- lda trailBank
+ ldx trailBank
  beq !street+
- sta indexSrc+2
- // Rows 48..95 share the gameplay bank. For the upper 16 rows
+ // Trail rows 48..95 share the gameplay bank. For the upper 16 rows
  // switch to its companion four banks higher. All sky uses row 32.
  lda worldRow
  sec
  sbc #TRAIL_START_ROW
  bcs !row+
- ldx trailBank
  inx
  inx
  inx
  inx
- stx indexSrc+2
  adc #16
  bcs !row+
  lda #0
-!row:
- asl
- asl
- ora indexSrc+1
- sta indexSrc+1
- jmp !read+
+ beq !row+
 !street:
+ // X starts at zero. Select bank 1 for the lower 48 rows.
  lda worldRow
- ldx #0
-!bank:
- cmp #24
- bcc !inside+
- sbc #24
+ cmp #48
+ bcc !row+
+ sbc #48
  inx
- bne !bank-
-!inside:
- asl
+!row:
+ stx indexSrc+2
  asl
  asl
  ora indexSrc+1
  sta indexSrc+1
- lda mapBanks,x
- sta indexSrc+2
-!read:
  CacheRun(indexJob)
 
  // Split the 11-bit cache slot into the bank, page and byte for DMA.
@@ -337,7 +323,6 @@ projectDst: .word WORLD & $ffff
 fontJob: FromAttic($8000000,FONT,64*64)
 lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
 iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,ICON_BYTES)
-mapBanks: .byte 0,1,4,5
 indexJob: FromAttic($8200000,SCRATCH,2)
 fetchJob: FromAttic($8000000,ATLAS,64)
 .label indexSrc = indexJob+9

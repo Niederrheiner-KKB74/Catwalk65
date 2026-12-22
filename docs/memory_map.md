@@ -1,3 +1,57 @@
+# Stage 4f memory map
+
+[Comparison with 4e6](stage4f.md) | [PAL test disk](../releases/stage4f/CW65-4F.D81)
+
+There are **1,397 bytes** available for resident code. Growing the
+resident program moves the installer image, so also check the end of
+the PRG against $7300. The boot overlay can grow by 274 bytes before
+it touches the actor data at $7D00.
+
+| CPU address | Use in Stage 4f |
+|---|---|
+| $2001–$200C | BASIC stub for SYS 8448 |
+| $2010–$20A1 | Loader strings and filenames |
+| $20A4–$20F4 | Trusted profiles |
+| $2100–$648A | Resident game and installer |
+| $648B–$6D78 | Temporary loader image in the PRG, copied before reading the disk |
+| $6A00–$6AFF | Active terrain dictionary of up to 64 four-byte groups |
+| $6B00–$6C5F | 44 strips, each with eight byte offsets into the dictionary |
+| $6C60–$6C7F | Padding |
+| $6C80–$6DFF | Strip indices for 48 rows of eight strips |
+| $6E00–$6E4B | Trail object data during play. At load time the 431-byte CWLV v7 header starts at $6E15 |
+| $6E4C–$6FC3 | Level records, patrol IDs and checksum |
+| $7000–$7BFF | Actor workspace during play |
+| $7300–$7BED | Boot overlay before the actor workspace is used |
+| $8000–$BFFF | Boot-only WZ history. The last page doubles as the probe and readback buffer outside decompression |
+| $9AC0–$9BFF | Active patrol data after loading |
+
+Each terrain byte describes four 8×8 quadrants of a 16×16 metatile.
+The CPU reads the active material directly, independently of the tile
+cache. The street uses all 64 groups and 44 strips. The forest uses
+52 groups and 42 strips, the courtyards 55 and 44, the gardens 61
+and 43. The generator rejects a map that exceeds either bound.
+
+The 39 members use 234 bytes for lengths and checksums and 117 bytes
+for trusted destinations. CORE supplies 34 members. LEVEL1 supplies
+LOCAL, L1MAP, L1LOW, L1COL and LOOT. Keep the 21-byte gap before
+the disk header so that level records still start at $6E4C.
+
+| Attic RAM address | Use in Stage 4f |
+|---|---|
+| $8000000, $8010000, $8020000, $8030000 | Street graphics and HUD. The busiest bank holds 1,014 tiles |
+| $8200000, $8210000 | Street rows 0–47 and 48–95, each band 48 KiB |
+| $8230000 | Original 1 KiB street terrain |
+| $8260000, $8270000, $8290000 | WOOD, COURT, GROVE. Rows 48–95 use offsets $0000–$BFFF, followed by three padding pages |
+| $826C300, $827C300, $828C300, $829C300 | World snapshots in story order. Terrain and records occupy $C300–$C8FF within each bank, patrols $C900–$CA3F |
+| $82A0000, $82B0000, $82D0000 | TREE, LOFT, ROSE. Upper map and four pickup frames as in 4e6 |
+| $8300800–$83010ED | Pristine loader for return to BASIC and recovery after a failed read |
+
+The retired street graphics and maps leave $8040000, $8240000 and
+$8250000 available. REEDS no longer contains a second street collision
+map. Attic RAM uses 2,123,410 bytes including the street snapshot and
+loader backup. It leaves 6,265,198 free, with 4,922,240 contiguous
+bytes at the end. The D81 uses 1,785 blocks and leaves 1,375 free.
+
 # Stage 4e6 memory map
 
 [Routes and rides](stage4e6.md) | [Hardware baseline](stage4e5.md)

@@ -1,4 +1,4 @@
-"""Stage 4d12 CWLV v6. The loader owns all DMA destinations.
+"""Stage 4f CWLV v7. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -16,15 +16,17 @@ JOURNEY = ('FORESTA', 'FORESTB', 'YARDA', 'YARDB', 'GARDENA', 'GARDENB', 'HOME',
 CORE_MEMBERS += JOURNEY
 LEVEL_IDS = (1,)
 LEVEL_SOURCES = {
-    'LOCAL': 'local.bin', 'EAST': 'level2/local.bin',
-    'L1MAP': 'map0.bin', 'L1LOW': 'map1.bin', 'L1E': 'map2.bin', 'L1SE': 'map3.bin',
+    'LOCAL': 'local.bin', 'L1MAP': 'maps.bin', 'L1LOW': 'lower.bin',
     'L1COL': 'collision.bin', 'LOOT': 'street_loot.bin',
 }
 LEVEL_MEMBERS = tuple(LEVEL_SOURCES)
-WIDTH, HEIGHT, SECTION = 8192, 768, 512
-ROOMS, MAP_COLS, MAP_ROWS = WIDTH // SECTION, WIDTH // 8, HEIGHT // 8
-BAND_BYTES = MAP_COLS * (MAP_ROWS // 4) * 2
-COLLISION_BYTES = 44*32 + 384
+WIDTH, HEIGHT, SECTION = 4096, 768, 512
+MAP_COLS, MAP_ROWS = WIDTH // 8, HEIGHT // 8
+BAND_BYTES = MAP_COLS * (MAP_ROWS // 2) * 2
+# All worlds share the same record slots and animation offsets. Retain
+# the reserved lanes, pickup indices and patrol IDs beyond the last room.
+ROOMS = 16
+COLLISION_BYTES = 256 + 384 + 384
 CELLAR_BYTES = 288*64 + 24*40*2
 MOTION_OFFSET = 164*64 + CELLAR_BYTES
 LOOT_BYTES = MOTION_OFFSET + 3*144*64
@@ -40,25 +42,11 @@ HEADER_BYTES = RECORD_OFFSET + RECORD_BYTES + 2
 
 
 def join_street(gen):
-    """Compile the two source districts into one continuous map and object index."""
+    """Keep the original slot order without shipping the eastern map or atlas."""
     folders = gen, gen/'level2'
-    maps = [(d/'maps.bin').read_bytes() + (d/'lower.bin').read_bytes() for d in folders]
-    data = bytearray()
-    for row in range(MAP_ROWS):
-        for side, source in enumerate(maps):
-            for (word,) in struct.iter_unpack('<H', source[row*1024:(row+1)*1024]):
-                # Local tiles have separate banks, including in a single DMA row.
-                data.extend(struct.pack('<H', word + (1024 if side and word >= 0x1c00 else 0)))
-    assert len(data) == 4*BAND_BYTES
-    for i in range(4):
-        (gen/f'map{i}.bin').write_bytes(data[i*BAND_BYTES:(i+1)*BAND_BYTES])
-
-    # The cold loader retains the eastern collision strips in REEDS.
-    # Check them independently. A probe at either side of the basket may
-    # select the other district, even when the camera is stationary.
+    # The editor still validates both sets of records against source geometry.
     east = (folders[1]/'collision.bin').read_bytes()
-    if len(east) != COLLISION_BYTES or max(east[-384:]) >= 44:
-        raise ValueError('Invalid eastern collision directory')
+    check_collision(east)
     layout = struct.Struct('<' + '8s'*7 + '23s'*5 + '16s'*10)
     districts = [layout.unpack((d/'records.bin').read_bytes()) for d in folders]
     # Keep type-major pickup order in the chains, flags and masked glyphs.
@@ -87,7 +75,7 @@ def join_street(gen):
     for field,(a,b) in enumerate(zip(*districts)):
         # X high bytes for vines, pickups, spawn, left and right limits.
         if field in (1, 9, 13, 15, 17):
-            b = bytes(v+(WIDTH//2)//256 for v in b)
+            b = bytes(v+WIDTH//256 for v in b)
         if 7 <= field <= 11:
             values = bytes((a,b)[side][i] for side,i in order)
         else:
@@ -106,14 +94,24 @@ def _prefix(level_id):
         raise ValueError(f'Unsupported level {level_id}')
     # Signature, format, ID, members, CORE ABI, pixel dimensions,
     # climbing lanes, enemies, pickups, midpoint baskets.
-    return PREFIX.pack(b'CWLV', 6, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
+    return PREFIX.pack(b'CWLV', 7, level_id, len(LEVEL_MEMBERS), 3, WIDTH, HEIGHT,
                        ROOMS, 32, 46, 1)
+
+
+def check_collision(data):
+    if (len(data) != COLLISION_BYTES or max(data[-384:]) >= 44
+            or any(offset & 3 for offset in data[256:608]) or any(data[608:640])):
+        raise ValueError('Invalid collision dictionary or strip directory')
 
 
 def validate_records(records, collision=None, east=None):
     """Check all coordinates and every index before writing the disk."""
     if len(records) != RECORDS.size:
         raise ValueError('Invalid gameplay record length')
+    if collision is not None:
+        check_collision(collision)
+    if east is not None:
+        check_collision(east)
     fields = iter(RECORDS.unpack(records))
 
     def words():
@@ -124,7 +122,8 @@ def validate_records(records, collision=None, east=None):
             return True
         district = east if x >= 4096 and east is not None else collision
         strip = district[-384 + (y//16)*8 + (x//512)%8]
-        cell = district[32*strip + (x//16)%32]
+        group = district[256+8*strip+(x//64)%8]
+        cell = district[group+(x//16)%4]
         shift = 4*((y//8) % 2) + 2*((x//8) % 2)
         return ((cell >> shift) & 3) in (1, 2)
 
@@ -224,12 +223,12 @@ class Library:
 
 def _validate_members(raw):
     banks = []
-    for name in (*SHARED_ART, 'LOCAL', 'EAST'):
+    for name in (*SHARED_ART, 'LOCAL'):
         glyphs, tail = divmod(len(raw[name]), 64)
         if tail or not (64 if not banks else 1) <= glyphs < 1024:
             raise ValueError(f'{name}: invalid FCM bank size')
         banks.append(glyphs)
-    for name in ('L1MAP', 'L1LOW', 'L1E', 'L1SE'):
+    for name in ('L1MAP', 'L1LOW'):
         if len(raw[name]) != BAND_BYTES:
             raise ValueError(f'{name}: invalid map length')
         for i, (word,) in enumerate(struct.iter_unpack('<H', raw[name])):
@@ -238,7 +237,8 @@ def _validate_members(raw):
                 row, col = divmod(i, MAP_COLS)
                 raise ValueError(f'{name}: invalid FCM word ${word:04x} at ({col}, {row})')
     col = raw['L1COL']
-    if len(col) != COLLISION_BYTES or set(col[-384:]) != set(range(44)):
+    check_collision(col)
+    if set(col[-384:]) != set(range(44)):
         raise ValueError('Invalid L1COL strip directory or collision buffer size')
     back = raw['L1BACK']
     # The 27 row-directory pages precede pairs of FCM glyphs. Bank 5

@@ -1,14 +1,15 @@
-// Stage 2h. Each byte covers a 16x16 metatile, with two bits per 8x8
-// quadrant in reading order. Identical 32-byte strips share an ID. L1COL is
-// immutable and independent of the
-// VIC-IV display, tile cache, camera and the current HUD section.
+// Stage 4f. A byte describes a 16x16 metatile with two bits per 8x8
+// quadrant. Each strip references eight groups of four such bytes.
+// The CPU reads this immutable map independently of the VIC-IV cache.
 .const ONE_WAY = 1
 .const SOLID = 2
 .const WATER = 3
-.const META_WIDTH = CW_COLS/4
+.const META_WIDTH = CW_COLS/2
 .const META_ROWS = ceil(CW_ROWS/2)
 .if (META_WIDTH > 256 || META_ROWS > 256) { .error "Metatile index overflow" }
-.const STRIP_COUNT = (CW_LEN_COL-384)/32
+.const STRIP_COUNT = 44
+.const QUADS = COLLISION+$100
+.if (CW_LEN_COL != $400 || 8*STRIP_COUNT > CW_LEN_COL-384-256) { .error "Invalid terrain dictionary" }
 .label collisionIndex = COLLISION + CW_LEN_COL - 384
 .if (META_WIDTH != 256 || META_ROWS != 48 || (COLLISION & 255) != 0 || STRIP_COUNT != 44) { .error "Invalid collision strip layout" }
 district: .byte 0
@@ -16,24 +17,6 @@ stripColumn: .byte 0
 probeX: .word 0
 probeY: .word 0
 surface: .byte 0
-
-// A = floor(pixel / 16). Carry selects the second half of a metatile.
-// ORA preserves the bit shifted out in the final LSR.
-.macro MetaIndex(pixel) {
- lda pixel+1
- asl
- asl
- asl
- asl
- sta indexBits
- lda pixel
- lsr
- lsr
- lsr
- lsr
- ora indexBits
-}
-indexBits: .byte 0
 
 // A = material at probeX,probeY. Both coordinates are world pixels.
 material:
@@ -102,53 +85,68 @@ material:
  lda #ONE_WAY
  rts
 !map:
- // The entire playable street now fits in one collision bank.
- MetaIndex(probeY)
+ // Row * 8 is (Y >> 1) with three low bits cleared. Rotate
+ // Y bit 8 into place, and use Y bit 9 to select the upper page.
+ // Save the vertical quadrant in Z and leave the caller's X alone.
+ lda probeY
+ and #8
  php
- // Directory index = row * 8 + local section. ASL leaves bit 8
- // in carry. Keep X and the saved Y quadrant intact.
- tay
  lda probeX+1
  lsr
  and #7
  sta stripColumn
- tya
- asl
- asl
- asl
+ lda probeY+1
+ lsr
+ lda probeY
+ ror
+ and #$f8
  ora stripColumn
  tay
+ lda probeY+1
+ cmp #2
  bcs !tail+
  lda collisionIndex,y
  bcc !id+
 !tail:
  lda collisionIndex+256,y
 !id:
- // Each aligned page holds eight strips of 32 metatiles.
- tay
- lsr
- lsr
- lsr
- clc
- adc #>COLLISION
- sta $fb
- tya
- asl
- asl
+ // Each strip indexes eight groups of four metatiles. Carry from
+ // the third shift selects the second page for strip IDs 32..43.
  asl
  asl
  asl
  sta $fa
- MetaIndex(probeX)
- and #31
+ lda #>QUADS
+ adc #0
+ sta $fb
+ // Only X bits 4..8 select the metatile within this strip.
+ lda probeX+1
+ lsr
+ lda probeX
+ ror
+ lsr
+ lsr
+ lsr
+ php                          // Carry holds the horizontal quadrant.
+ tay
+ and #3
+ sta stripColumn
+ tya
+ lsr
+ lsr
  tay
  lda ($fa),y
+ and #$fc
+ ora stripColumn
+ tay
+ lda COLLISION,y
+ plp
  bcc !left+
  lsr
  lsr
 !left:
  plp
- bcc !upper+
+ beq !upper+
  lsr
  lsr
  lsr

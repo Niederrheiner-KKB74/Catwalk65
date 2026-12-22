@@ -90,9 +90,7 @@ def terrain(layout):
         for y in range(top, bottom, 8):
             mark(left, right, y, 2)
     mark(616, 648, 672, 1)  # temporary, cleared by cartonFrame at runtime
-    data = compact_collision(grid)
-    assert len(data) <= 0x700
-    return data[:-384].ljust(44*32, b'\0') + data[-384:]
+    return compact_collision(grid)
 
 
 def records(n):
@@ -257,7 +255,11 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     upper, raw = raw[:0x4000], raw[0x4000:]
     assert len(raw) == 0xc000
     data, foes, items = records(n)
+    # Keep object and patrol offsets stable. DMA starts at $C300 so
+    # the saved pages are never copied over the end of resident code.
+    raw.extend(bytes(0x300))
     raw.extend(terrain(TRAILS[n]))
+    assert len(raw) == 0xc700
     raw.extend(header+data)
     raw = raw.ljust(0xc900,b'\0') + foes
     assert len(raw)==0xca40 and len(colors)==12

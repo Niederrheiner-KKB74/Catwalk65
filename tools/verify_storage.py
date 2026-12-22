@@ -1,4 +1,4 @@
-"""Check the combined street, Attic allocation and D81 capacity from build/."""
+"""Check the 4096-pixel street, Attic allocation and D81 capacity from build/."""
 from pathlib import Path
 import struct
 
@@ -53,7 +53,8 @@ def street_tiles(banks, maps):
         yield banks[bank][cell*64:cell*64+64]
 
 
-def compare_4b1(previous, name, raw, records):
+def compare_4b1(previous, raw, records):
+    name = "LEVEL1"
     # Read the approved v1 disk without using the current generator.
     payload = d81.read_file(previous, name)
     assert payload[:5] == b'CWLV\x01' and payload[72:403] != records
@@ -65,21 +66,31 @@ def compare_4b1(previous, name, raw, records):
         old.append(data)
         pos += packed
     assert pos == len(payload)
-    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL','EAST')]
+    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
     assert old[0][:4096] == banks[0][:4096]
     assert old[6] == raw['L1BACK'] and old[7][-768:] == raw['LOOT'][152*64:164*64]
     before = list(street_tiles(old[:3], old[3]+old[4]))
-    joined = b''.join(raw[k] for k in ('L1MAP','L1LOW','L1E','L1SE'))
-    start = 1024 if name == 'LEVEL2' else 0
-    after = list(street_tiles(banks,b''.join(joined[i:i+1024] for i in range(start,len(joined),2048))))
+    after = list(street_tiles(banks, raw['L1MAP'] + raw['L1LOW']))
     assert len(after) == 49152 and before != after
-    street = (Path('gen' if name == 'LEVEL1' else 'gen/level2')/'street.bin').read_bytes()
+    street = Path('gen/street.bin').read_bytes()
     for i, tile in enumerate(after):
         y, x = divmod(i, 512)
         pos = y*8*4096 + x*8
         assert tile == b''.join(street[j:j+8] for j in range(pos, pos+8*4096, 4096))
     print(f'{name} matches all 49,152 source cells. HUD and backdrop match 4b1.')
     return set(after)
+
+
+def verify_collision(data, name):
+    assert len(data) == 1024
+    slots = set(data[640:])
+    assert slots == set(range(max(slots)+1)) and len(slots) <= 44
+    offsets = data[256:256+8*len(slots)]
+    assert not any(data[256+len(offsets):640])
+    assert set(offsets) == set(range(0, max(offsets)+1, 4))
+    groups = {data[i:i+4] for i in offsets}
+    assert len(groups) == len(set(offsets))
+    print(f'{name} collision: {len(slots)} strips, {len(groups)} groups, 1024 bytes')
 
 
 def verify():
@@ -90,7 +101,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 4E6', disk_id='E6')
+    assert image == d81.build_disk(entries, title='CATWALK65 4F', disk_id='4F')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -100,12 +111,13 @@ def verify():
     old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
     raw = {name: unpack(data) for name,data in members.items()}
-    assert raw['REEDS'][0xc000:0xc700] == Path('gen/level2/collision.bin').read_bytes()
-    assert raw['REEDS'][0xc000:0xc700] == raw['L1COL']
+    assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
+    assert raw['REEDS'][0xc000:0xfc00] == bytes(0x3c00)
+    verify_collision(raw['L1COL'], 'Street')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
-    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7000),
-                            (0x828c000, 0x828ca40)])
+    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7300),
+                            (0x828c300, 0x828ca40)])
     cursor, used = 0x8000000, 0
     for start,end in spans:
         assert cursor <= start < end <= 0x8800000
@@ -113,11 +125,13 @@ def verify():
         cursor = end
     print(f'Attic {used:,} bytes used, {8388608-used:,} free, {0x8800000-cursor:,} contiguous at end')
     # Reconstruct each trail from its actual disk atlas and map words.
-    banks = [raw[k] for k in ('L1GFX','L1GFX2','L1GFX3','LOCAL','EAST',
-                               'FORESTA','FORESTB','YARDA','YARDB','GARDENA','GARDENB')]
+    # The street leaves bank 4 empty. Trail art stays in banks 5..10.
+    banks = [b'']*5 + [raw[k] for k in ('FORESTA','FORESTB','YARDA','YARDB','GARDENA','GARDENB')]
     for name in ('WOOD', 'COURT', 'GROVE'):
         data = raw[name]
         assert len(data) == 0xcc00
+        assert data[0xc000:0xc300] == bytes(0x300)
+        verify_collision(data[0xc300:0xc700], name)
         top = raw[{'WOOD':'TREE','COURT':'LOFT','GROVE':'ROSE'}[name]]
         assert len(top)==0x8400
         source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()
@@ -130,9 +144,7 @@ def verify():
             offset = (row+32)*8*width+col*8
             assert tile == b''.join(source[j:j+8] for j in range(offset,offset+8*width,width)), (name,i)
         print(f'{name} matches all 49,152 source cells including the sky')
-    streets = [compare_4b1(old, name, raw, (source/'records.bin').read_bytes())
-               for name,source in (('LEVEL1',Path('gen')),('LEVEL2',Path('gen/level2')))]
-    locals_by_level = [raw['LOCAL'],raw['EAST']]
+    street = compare_4b1(old, raw, Path('gen/records.bin').read_bytes())
     packed = members
     name = 'LEVEL1'
     heart = raw['L1GFX'][60*64:61*64]
@@ -161,24 +173,14 @@ def verify():
         assert copies or label == 'Raw'
         print(f'  {label}: {copies} copies, {unused} blocks left')
 
-    common = streets[0] & streets[1]
-    art = raw['L1GFX'][4096:] + raw['L1GFX2'] + raw['L1GFX3']
-    library = {art[i:i+64] for i in range(0, len(art), 64)}
-    assert common <= library <= streets[0] | streets[1]
-    assert len(art) == 64*len(library)
-    for bank, street in zip(locals_by_level, streets):
-        expected = street - library
-        assert len(bank) == 64*len(expected)
-        assert {bank[i:i+64] for i in range(0, len(bank), 64)} == expected
-    # All three shared banks include the 64 HUD cells in their combined total.
-    shared = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3')]
-    peak = max(len(bank)//64 for bank in shared+locals_by_level)
-    assert peak < 1024
-    # One fewer slot per bank cannot fit all the art, even after promotion.
-    overflow = sum(max(0, len(tiles-common)-(peak-1)) for tiles in streets)
-    assert 64+len(common)+overflow > 3*(peak-1)
-    print(f'{len(common)} common glyphs, {len(library)-len(common)} promoted, '
-          f'peak {peak} cells, both local banks disjoint')
+    # No unused or duplicated street art, including promoted eastern tiles.
+    banks = [raw[k] for k in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
+    art = b''.join(banks)[4096:]
+    assert len(art) == 64*len(street)
+    assert {art[i:i+64] for i in range(0, len(art), 64)} == street
+    peak = max(len(bank)//64 for bank in banks)
+    assert peak == (len(street)+64+3)//4 < 1024
+    print(f'{len(street)} unique street tiles, peak {peak} cells, all four banks checked')
 
 
 if __name__ == '__main__':

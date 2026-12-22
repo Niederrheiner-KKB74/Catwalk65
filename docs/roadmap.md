@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 4e2](stage4e2.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4e6](stage4e6.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -54,7 +54,11 @@ the two data files and the revised game rules.
 | [4e](stage4e.md) | The glowing cat flap, forest, courtyards, the full street as world 3, gardens and homecoming. Confirmed on hardware |
 | [4e1](stage4e1.md) | Keep Ami and diving crows visible. Limit the look down without pausing play. Confirmed on hardware |
 | [4e2](stage4e2.md) | Garden passage, portraits on the cat flap, three bird species, springs, breakaway ledges, folding bridges and hidden rooms. Confirmed on hardware |
-| 4f | Memory optimisation and hardware tests |
+| [4e3](stage4e3.md) | Garden swing, breakables and ground predators. Confirmed on hardware |
+| [4e4](stage4e4.md) | Moving platforms and Toffi in the opening and closing scenes. Confirmed on hardware |
+| [4e5](stage4e5.md) | Smoother platform rides and revised routes. Confirmed on hardware |
+| [4e6](stage4e6.md) | Four 4,096-pixel worlds with two rides and two paw releases each. Confirmed on hardware |
+| [4f](stage4f.md) | Smaller street and terrain maps, compact boot loader and regression tests. Hardware test pending |
 
 ### Level design pass
 

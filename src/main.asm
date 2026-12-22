@@ -18,9 +18,10 @@
 .const WORLD = $59000
 .const PROJ_BYTES = CACHE_COLS*4
 // Stage 2i. One collision byte per 16 x 16 pixel metatile.
-.const COLLISION = $6700
+.const COLLISION = $6a00
 .const ACTOR_WORK = $7000
-.const WZ_BASE = $7a00
+.const BOOT_BASE = $7300
+.const WZ_BASE = $8000
 .const LOADER_SPARE = $8300800
 .const SCRATCH = $7c00
 .const ACTOR_BASE = $7d00
@@ -51,8 +52,8 @@
 .const ROW_BYTES = CW_COLS*2
 .const HUD_WRAP = VISIBLE+PITCH
 .const PAGE_BYTES = BUFFER_ROWS*PITCH
-// CWLV keeps the original fixed row stride and patrol directories.
-// Only the first 4096 pixels are playable. All worlds use the same camera limits.
+// CWLV v7 uses 512 columns in all four worlds. Preserve the patrol slots
+// and shared RAM record offsets used by the trail and street engines.
 .const CITY_WIDTH = 4096
 .const TRAIL_WIDTH = CITY_WIDTH
 .const TRAIL_START_ROW = 48
@@ -62,7 +63,7 @@
 .const CAMERA_MAX = CITY_WIDTH-320
 .if ((CW_ROWS-TRAIL_START_ROW)*TRAIL_WIDTH/4 != $c000 || (TRAIL_WIDTH/4 & $ff) != 0 || (CITY_WIDTH & 1023) != 0) { .error "Invalid playable size" }
 .const FONT_HI = FONT >> 14
-.if (CW_ROOMS != 16 || CW_COLS != 1024 || CW_ROWS != 96 || CW_LEN_MAP != 24*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
+.if (CW_ROOMS != 16 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
 .if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29 || ACTOR_WORK+4*768 > SCRATCH) { .error "Check actor stride and guards" }
 *=$2001
@@ -953,15 +954,18 @@ tileSrc: .word 0
 tileDst: .word 0
  .byte 0
  .word 0
-// CWLV v6 binds maps and patrol IDs to the shared library.
-.const LEVEL_SLOTS = 8
+// CWLV v7 binds maps and patrol IDs to the shared library.
+.const LEVEL_SLOTS = 5
 .const LEVEL_ENTRY = 7
 .const LEVEL_SIZE = 16 + LEVEL_SLOTS*LEVEL_ENTRY + 4 + 342 + 32 + 2
 // The header must survive the WZ ring and all retries.
-.label levelHeader = $6e00
+// The shorter directory ends at the original records. The three
+// trail worlds use all 76 preceding bytes for falling objects.
+.label levelHeader = COLLISION+CW_LEN_COL+21
 .label levelDirectory = levelHeader+16
 .label levelLibrary = levelDirectory+LEVEL_SLOTS*LEVEL_ENTRY
 .label levelRecords = levelLibrary+4
+.if (levelRecords != $6e4c) { .error "Mismatched trail records" }
 .label patrolIDs = levelRecords+342
 .label levelSum = patrolIDs+32
 .if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > ACTOR_WORK) { .error "Header buffer overlap" }
@@ -973,6 +977,7 @@ tileDst: .word 0
 .if (* > $2100) { .error "Profiles overlap SYS" }
 *=afterProfiles "Game data and loader"
 #import "../build/gen/hud.asm"
+.if (vineXHi != vineX+CW_ROOMS || vineTop != vineX+2*CW_ROOMS || vineTopHi != vineX+3*CW_ROOMS || vineBottom != vineX+4*CW_ROOMS || vineBottomHi != vineX+5*CW_ROOMS) { .error "Climbing lane layout" }
 #import "tile_cache.asm"
 #import "loot_motion.asm"
 #import "ambience.asm"
