@@ -2,7 +2,7 @@
 
 [CW65-4E4.D81](../releases/stage4e4/CW65-4E4.D81) · [Hardware checklist](../releases/stage4e4/README.md) · [Memory map](memory_map.md)
 
-PAL test build based on the hardware-confirmed Stage 4e3.
+Confirmed on a physical PAL MEGA65. Rides work, with noticeable judder while carrying Ami.
 
 ## What Toffi sees
 

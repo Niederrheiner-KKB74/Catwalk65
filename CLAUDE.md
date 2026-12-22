@@ -1,6 +1,6 @@
-# Stage 4e4 hardware test
+# Stage 4e4 stable
 
-Stage 4e3 is confirmed on a physical MEGA65. See docs/stage4e4.md and
+Stage 4e4 is confirmed on a physical MEGA65. The owner reported jerky movement when riding and optional detours with little payoff. See docs/stage4e4.md and
 docs/memory_map.md. Keep the two disks in releases/stage4e4 identical.
 Test verify_floats.py, verify_swing.py, verify_route.py, verify_pickups.py,
 verify_trails.py, verify_storage.py and verify.py --quick --home from
