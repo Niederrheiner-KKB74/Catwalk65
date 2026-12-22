@@ -1,5 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4f PAL hardware test](releases/stage4f)** | [CW65-4F.D81](releases/stage4f/CW65-4F.D81) | [Memory savings and route comparison](docs/stage4f.md)
+
+The street now stores only the 4,096 playable pixels. All four worlds
+use smaller collision maps. Stage 4e6 remains the latest build confirmed
+on a physical MEGA65.
+
 **[Stage 4e6 stable](releases/stage4e6)** | [CW65-4E6.D81](releases/stage4e6/CW65-4E6.D81) | [Screenshots and route tests](docs/stage4e6.md)
 
 Each of the four worlds spans 4,096 pixels. Ride two moving platforms

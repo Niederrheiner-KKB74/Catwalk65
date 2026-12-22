@@ -1,3 +1,18 @@
+# Stage 4f PAL hardware test
+
+Stage 4e6 is the hardware baseline. See docs/stage4f.md and the first
+section of docs/memory_map.md. Build with tools/build.py. The release
+disk uses CWLV v7 with 34 CORE members, five LEVEL1 members, and a
+431-byte header. Keep the 16-slot gameplay record layout for now.
+All four worlds have 512 tile columns. Terrain takes four pages at
+$6A00 and the trusted loader runs at $7300 before the game starts.
+
+Run verify_memory.py, verify_storage.py, verify_loader.py, verify_collision.py,
+verify_climb.py, verify_trails.py, verify_route.py and verify_pickups.py
+from build/. Compare to the separate 4e6 build using verify_4f.py as
+described in docs/stage4f.md. Check Toffi on both street climbs and
+test X followed by RUN with the same disk.
+
 # Stage 4e6 stable
 
 Stage 4e6 is the hardware baseline. See docs/stage4e6.md and the first

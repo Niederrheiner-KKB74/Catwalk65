@@ -2179,7 +2179,6 @@ if '--residents' in sys.argv:
 
 def ambience_trip():
     """Play the approach, then examine fixed cameras across a full clock cycle."""
-    from verify_route import route_keys
     from xemu_smoke import projected_objects
 
     def capture():
@@ -2189,14 +2188,19 @@ def ambience_trip():
 
     game_start()
     clocks, flight = set(), []
-    for f in range(454):
-        t = 4*(f//5)+min(3, f % 5)
-        frame(255-route_keys(t), 255)
+    # The cradle route now passes above this flock. Walk up to it on
+    # the pavement and stay at the bench for the whole takeoff sequence.
+    setup(392, 240)
+    no_rats()
+    cpu.pc = s['loop']
+    for f in range(210):
+        frame(255-(8 if f < 20 else 0), 255)
         clocks.add(get('birdTime'))
         assert not get('birdTime', 1)
-        if f >= 210 and f % 2 == 0:
+        if f % 2 == 0:
             flight.append(capture())
-    assert clocks == set(range(145)) and get('hp') == 9
+    assert clocks == set(range(145)) and get('hp') == 9, (
+        min(clocks), max(clocks), value16('worldX'), value16('feet'), get('hp'))
     flight[0].save('stage4e-pigeons.gif', save_all=True, append_images=flight[1:],
                    duration=40, loop=0)
     print('Flight OK')

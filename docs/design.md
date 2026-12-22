@@ -1,3 +1,27 @@
+# Stage 4f - One street map and a smaller terrain lookup
+
+[Checks and hardware test](stage4f.md) | [Memory map](memory_map.md)
+
+CWLV v7 uses two 48-row bands for the street. The camera, all four
+tile maps and their DMA row offsets now agree on 512 columns. The
+generator still reads the older patrol and item records so shared
+animation indices stay valid. The eastern map, local art bank and
+extra collision copy are absent from the disk payload.
+
+Each world has its own dictionary of four-byte groups. A 512-pixel
+strip takes eight offsets into this dictionary. A grid of 48 rows by
+eight sections selects the strips. The generator expands every map
+and checks its contents before packing. At runtime the material query
+keeps the X register intact and reads the active map directly from
+bank zero. No per-probe DMA is needed.
+
+The title and story use the same addresses for the gameplay records
+as in 4e6. Starting the shorter level header 21 bytes later leaves
+the full area ahead of the records available for the six falling
+objects on the forest, courtyard and garden routes. A player on foot
+only needs a lane lookup when testing a grip. While climbing, the
+game keeps updating the lane on each movement tick.
+
 # Stage 4e – Ami's journey home
 
 [Story and controls](stage4e.md) · [Address ranges](memory_map.md)
