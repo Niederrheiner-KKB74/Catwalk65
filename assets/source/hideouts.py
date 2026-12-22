@@ -1,7 +1,7 @@
 """Three detours for Ami. All rooms use the street cellar's shelf geometry.
 
 The extra palette entries refer to the current outdoor world. Repeating
-decorations on an eight-pixel grid keeps each room in its own 280 cells.
+decorations on an eight-pixel grid keeps each room in its own 264 cells.
 """
 import struct
 
@@ -416,25 +416,35 @@ def room(n):
     threshold(d, n)
     for x, y in SHELVES:
         ledge(d, n, x, y)
-    for x, y in TREASURE:
-        d.box(x, y, 16, 8, 1)
     return im
+
+
+def fish_cells(im):
+    """Each pickup has a different backdrop. Keep its four poses together."""
+    for x, y in TREASURE:
+        for phase in range(4):
+            fish = cellar.fish(phase)
+            # The cellar's dark backdrop and the fish's eye both use pen 1.
+            mask = fish.point(lambda pen: 0 if pen == 1 else 255)
+            mask.paste(255, (12, 2, 14, 4))
+            cel = im.crop((x, y, x+16, y+8))
+            cel.paste(fish, (0, 0), mask)
+            for u in (0, 8):
+                yield cel.crop((u, 0, u+8, 8)).tobytes()
 
 
 def pack(n):
     """Up to 288 FCM glyphs, then 24 complete screen rows of 40 words."""
     im = room(n)
-    tiles = {bytes([1])*64: 0}
+    tiles = {}
     out = bytearray()
     for y in range(0, 192, 8):
         for x in range(0, 320, 8):
             glyph = im.crop((x, y, x+8, y+8)).tobytes()
             index = tiles.setdefault(glyph, len(tiles))
             out.extend(struct.pack('<H', 0x1000+index))
-    assert len(tiles) <= 280, len(tiles)
-    cels = b''.join(cellar.fish(phase).crop((x, 0, x+8, 8)).tobytes()
-                    for phase in range(4) for x in (0, 8))
-    return b''.join(tiles).ljust(280*64, b'\x00')+cels+out
+    assert len(tiles) <= 264, len(tiles)
+    return b''.join(tiles).ljust(264*64, b'\x00')+b''.join(fish_cells(im))+out
 
 
 def exterior(image, n, x):

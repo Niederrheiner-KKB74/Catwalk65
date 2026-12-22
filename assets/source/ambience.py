@@ -384,14 +384,19 @@ def generate(out, prefix):
     print(f'Street ambience upper bound: {max(peak)+extra} of 72 cells')
     assert max(peak)+extra <= 72
     names = ('X', 'High', 'Y', 'First', 'Mask', 'Delay', 'Rate')
+    layout = bytearray()
     lines = [f'.const SCENE_COUNT = {len(sites)}']
+
+    def table(name, values):
+        lines.append(f'.label {name} = ${0x8000+len(layout):04x}')
+        layout.extend(values)
+
     for name, values in zip(names, zip(*sites)):
-        lines.append('scene'+name+': .byte '+','.join(map(str, values)))
+        table('scene'+name, values)
     lines.append(f'.const N_POTS = {len(pots)}')
     lines.append(f'.const N_DANGER = {len(dangers)}')
 
-    def table(name, values):
-        lines.append(name+': .byte '+','.join(map(str, values)))
+    # These tables replace the two obsolete static rat frames at runtime.
 
     table('biscuitPot', TREATS[1]+tuple(i+len(POTS) for i in TREATS[2]))
     for name, coords in (('pawX', [cx-12 for cx, _, _ in pots]),
@@ -401,4 +406,6 @@ def generate(out, prefix):
                          ('flockY', [y for x,y in flocks])):
         table(name, [v & 255 for v in coords])
         table(name+'Hi', [v >> 8 for v in coords])
+    assert len(layout) <= 0x480
+    (out/'sites.bin').write_bytes(layout.ljust(0x480, b'\0'))
     (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

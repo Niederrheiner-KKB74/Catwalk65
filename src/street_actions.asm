@@ -20,6 +20,12 @@ clayFall: .byte 0,0,0,1,2,3,4,5,7,9,10,12,14,17,20,24,28,32,36,41,46,51,57,63
 
 resetStreet:
  lda #0
+ ldx #2
+!fruit:
+ sta fruitState,x
+ sta fruitFrame,x
+ dex
+ bpl !fruit-
  sta escapeStep
  sta escapeStep+1
  sta escapeStep+2
@@ -53,10 +59,16 @@ resetFalls:
 pickupHidden:
  lda got,x
  bne !done+
- lda trailBank
- bne !visible+
  cpx #FISH_COUNT
  bcc !visible+
+ lda trailBank
+ beq !street+
+ cpx #(FISH_COUNT+2)
+ bcs !visible+
+ lda fruitState-FISH_COUNT,x
+ eor #10                    // reveal the biscuit only after impact
+ rts
+!street:
  cpx #(FISH_COUNT+BISCUIT_COUNT)
  bcs !visible+
  txa
@@ -116,7 +128,7 @@ streetActions:
 !pots:
  lda trailBank
  beq !+
- rts
+ jmp stepFruit
 !:
  jsr rewardPot
  jmp fallingPot

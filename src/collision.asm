@@ -270,6 +270,11 @@ solidRow:
 // including a zero-speed standing tick. The first hit wins. In particular
 // a 20-pixel rooftop fall can cross two rows and carry into the high byte.
 downward:
+ jsr seatContact
+ bcc !map+
+ lda #ONE_WAY
+ bne land
+!map:
  clc
  lda old
  adc #7

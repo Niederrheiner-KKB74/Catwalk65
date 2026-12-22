@@ -189,8 +189,9 @@ copyRoomRows:
  bne !row-
  rts
 
-// The last eight atlas cells hold four gold fish poses. No additional
-// DMA is needed. The clean page retains only uncollected pairs.
+// Overlay fish on SCREEN after copying the clean page. In the street
+// cellar all three use the last eight tiles. In each trail hideout
+// the slots at 264, 272 and 280 include their own room backgrounds.
 drawGold:
  lda timer
  lsr
@@ -220,6 +221,13 @@ drawGold:
  lda #$11
  sta ($fa),y
 !next:
+ lda trailBank
+ beq !shared+
+ lda goldTile
+ sec
+ sbc #8
+ sta goldTile
+!shared:
  dex
  bpl !fish-
  rts
@@ -306,19 +314,6 @@ cellarCollect:
  cmp #38
  bcs !done+
  inc goldTaken,x
- lda goldAddr,x
- sta $fa
- lda goldAddrHi,x
- sta $fb
- ldy #3
-!erase:
- lda #$10
- sta ($fa),y
- dey
- lda #0
- sta ($fa),y
- dey
- bpl !erase-
  jsr awardGold
  lda #82
  jmp beep
@@ -330,8 +325,9 @@ cellarCollect:
 goldTile: .byte $18
 goldY: .byte 184,136,<GROUND
 goldLeft: .byte 104-22,192-22,64-22
-.label firstGold = CELLAR_ROW+14*PITCH+26
-.label secondGold = CELLAR_ROW+8*PITCH+48
-.label thirdGold = CELLAR_ROW+20*PITCH+16
+.const GOLD_ROW = SCREEN+PITCH+2*STREET_SLOT
+.label firstGold = GOLD_ROW+14*PITCH+26
+.label secondGold = GOLD_ROW+8*PITCH+48
+.label thirdGold = GOLD_ROW+20*PITCH+16
 goldAddr: .byte <firstGold,<secondGold,<thirdGold
 goldAddrHi: .byte >firstGold,>secondGold,>thirdGold

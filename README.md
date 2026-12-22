@@ -1,5 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 4e3 PAL hardware test](releases/stage4e3)** | [CW65-4E3.D81](releases/stage4e3/CW65-4E3.D81) | [The garden swing](docs/stage4e3.md)
+
+Ride the swing across the garden pool. Cut the web in the forest and
+the cord on the garden trellis. Watch for foxes, dogs and martens.
+Swat the glinting chestnuts, flowerpots and apples to uncover biscuits.
+
 **[Stage 4e2 stable](releases/stage4e2)** | [CW65-4E2.D81](releases/stage4e2/CW65-4E2.D81) | [New routes, birds and secret rooms](docs/stage4e2.md)
 
 Follow the path through the rose arch at the end of the street.

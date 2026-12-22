@@ -33,6 +33,11 @@ SLOTS = {
     'GROVE': (0x8290000, None, 'grove.bin'),
     'DENS': (0x80c0000, None, 'dens.bin'),
     'EXTRAS': (0x80d0000, None, 'extras.bin'),
+    'TRICKS': (0x80e0000, None, 'tricks.bin'),
+    'SWINGA': (0x80f0000, None, 'swinga.bin'),
+    'SWINGB': (0x8100000, None, 'swingb.bin'),
+    'SWINGC': (0x8110000, None, 'swingc.bin'),
+    'SWINGD': (0x8120000, None, 'swingd.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'EAST': (0x8040000, None, 'level2/local.bin'),
     'L1MAP':  (0x8200000, None, 'map0.bin'),
@@ -42,7 +47,7 @@ SLOTS = {
     'L1COL':  (0x8230000, 0x6700, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
-CORE, LEVEL = tuple(SLOTS)[:21], tuple(SLOTS)[21:]
+CORE, LEVEL = tuple(SLOTS)[:26], tuple(SLOTS)[26:]
 BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 452
 RECORDS = 76
@@ -88,6 +93,8 @@ def install_level(ram, files, labels, level=1):
     """Populate loaded metadata for tests entering play directly after SYS."""
     if files is None:
         files = assets(level)
+    if 'tablesJob' in labels:
+        ram[0x8000:0x8500] = files['DENS'][0xf200:0xf700]
     data = files['HEADER']
     assert len(data) == HEADER and data[5] == level
     start = labels['levelHeader']
@@ -201,7 +208,8 @@ class StartupRam(list):
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
         sym = self.overlay
-        assert j in (sym['installJob'], sym['restoreJob']) or 0x7000 <= j <= sym['loaderEnd']-17
+        resident = ('installJob','restoreJob','backupJob','ld_probe_out','ld_probe_in')
+        assert j in (sym[k] for k in resident) or 0x7000 <= j <= sym['loaderEnd']-17
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -418,7 +426,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 4E2 - ATTIC OK' in text
+        assert 'CATWALK65 4E3 - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -647,4 +655,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 4e2 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 4e3 loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

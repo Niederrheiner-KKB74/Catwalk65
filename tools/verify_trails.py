@@ -10,10 +10,10 @@ from verify_route import Street, UP, DOWN, RIGHT, PAW, HALF, SECOND, route_keys
 JUMPS = {
     1: (46, 87, 146, 317, 367, 390, 407, 569, 609, 669),
     2: (36, 79, 109, 151, 307, 367, 390, 407, 424, 441, 643, 758, 973, 1016),
-    4: (28, 172, 216, 405, 448, 584, 630, 665, 694, 746, 960),
+    4: (28, 172, 216, 493, 564, 642, 688, 723, 752, 804, 1018),
 }
 CLIMBS = {1: (835, 919), 2: (677, 733), 4: (88, 148)}
-FINISH = {1: 1123, 2: 1129, 4: 1060}
+FINISH = {1: 1123, 2: 1129, 4: 1118}
 
 
 def trail_keys(level, t):
@@ -21,6 +21,8 @@ def trail_keys(level, t):
     start, stop = CLIMBS[level]
     if start <= t < stop:
         return UP
+    if level == 4 and (413 <= t < 493 or 510 <= t < 564):
+        return 0  # wait on the bank, then ride without walking
     if t >= FINISH[level]:
         return 0
     return RIGHT | PAW*(t % 10 < 4) | UP*any(0 <= t-j < 4 for j in JUMPS[level])
@@ -125,6 +127,10 @@ def trail_items(a):
             y = a.get('fishY', slot) + 256*a.get('fishYHi', slot)
             a.place(x, y+size//16)
             before = a.word('points')
+            if slot in (20,21):
+                a.call('collect')
+                assert not a.get('got',slot) and a.word('points') == before
+                a.ram[a.s['fruitState']+slot-20] = 10
             a.call('collect')
             a.call('collect')
             value = 100 if slot < 20 else 300 if slot < 30 else 200

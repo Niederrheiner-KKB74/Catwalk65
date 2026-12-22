@@ -486,8 +486,28 @@ fetchPose:
  bcs !ground+
  ldy trailBank
  beq !street+
- cmp #39
+ cmp #16
+ bcc !hunter+
+ cmp #31
  bcc !bird+
+ cmp #39
+ bcs !flap+
+ ldy worldId
+ cpy #2
+ beq !street+
+ sec
+ sbc #15
+!hunter:
+ ldy worldId
+ cpy #2
+ beq !street+
+ bcc !fox+
+ clc
+ adc #24
+!fox:
+ ldy #14
+ jmp !read+
+!flap:
  sbc #8
 !bird:
  sec

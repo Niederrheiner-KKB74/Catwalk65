@@ -1,6 +1,7 @@
-"""Indexed FCM springs and breakaway ledges for the three trails."""
+"""Indexed FCM springs, breakaway ledges and crossings for the three trails."""
 from facades import Painter
-from pickups import INK, bridge
+from pickups import bridge
+from yards import rose, spray, support
 
 
 def cells(image):
@@ -183,6 +184,150 @@ def crumble(frame, n, phase):
             d.point((u+2,12),53)
 
 
+def anchors(d, n):
+    """Keep the fork of the oak and the trellis post in the static map."""
+    if n == 1:
+        # A low fork over the bank. The outer twigs remain when the silk
+        # snaps. The separate upright limb pivots at the sawn knot.
+        for points, width in (
+                ((1305,599,1290,588,1273,581,1260,581,1250,575), 6),
+                ((1269,581,1262,571,1254,569), 3),
+                ((1298,621,1289,612,1288,600), 5)):
+            d.line(points,32,width)
+            d.line(points,34,width-2)
+            d.line(tuple(c-(i%2) for i,c in enumerate(points)),25)
+        for u,v in ((1244,569),(1251,561),(1265,572),(1295,609)):
+            spray(d,u,v)
+    elif n == 4:
+        # Match the upright supports on both sides of the raised beds.
+        support(d,1288,534,True,582)
+        d.box(1279,531,18,5,13)
+        d.box(1280,532,16,2,26)
+        # A clipped ivy run behind the cord makes its four repeated
+        # character cells meet the sloped glass roof without visible seams.
+        for y in range(536,568,8):
+            d.box(1280,y,8,8,48)
+            d.line((1280,y,1282,y+2,1280,y+7),50,2)
+            d.point((1281,y+1),52)
+            d.line((1287,y,1286,y+5,1287,y+6),50)
+        spray(d,1272,533)
+        spray(d,1271,548)
+        spray(d,1271,555,False)
+        d.line((1290,576,1299,567,1302,549,1297,545),48,3)
+        d.line((1290,576,1299,567,1302,549,1297,545),51)
+        for x,y in ((1289,558),(1295,549),(1291,538)):
+            spray(d,x,y)
+        rose(d,1298,542)
+        rose(d,1295,565,27,29,6)
+
+
+def web(image, n):
+    """Sixteen foreground cells shown only until the first paw strike."""
+    if n == 1:
+        # Fan out from a small hub. The last spoke meets the hanging spider
+        # on the very next row. Four threads attach to the tips of the fork.
+        im = image.crop((1256,584,1288,616))
+        d = Painter(im)
+        for u,v in ((3,0),(13,0),(27,1),(31,10),(31,21),(28,31)):
+            d.line((u,v,19,12),59)
+        d.line((3,0,9,10,19,12,23,19,28,31),45)
+        for band in ((3,0,10,2,13,0,21,4,27,1,27,7,31,10,28,16,31,21,27,25,28,31),
+                     (9,5,12,6,15,4,20,7,24,5,24,9,27,11,25,15,28,19,25,21,25,25),
+                     (14,9,17,8,21,10,22,9,25,11,23,14,24,16,22,18,20,15)):
+            d.line(band,10)
+        for x,y in ((6,2),(14,8),(20,6),(26,4),(24,15),(22,18),(27,26),(19,12)):
+            d.box(x,y,1,2,9)
+            d.point((x+1,y),45)
+    elif n == 4:
+        # The standing side rail uses the regular pivot animation. Two more
+        # columns of crossed wooden laths fill out its face while upright.
+        im = image.crop((1296,464,1312,528))
+        d = Painter(im)
+        for y in range(-12,64,12):
+            for direction in (1,-1):
+                line = (0,y,12,y+direction*12)
+                d.line(line,24,3)
+                d.line(line,8 if direction==1 else 26)
+        d.box(11,0,5,64,48)
+        d.box(12,1,3,62,51)
+        d.box(12,1,1,62,53)
+        for y in (0,60):
+            d.box(0,y,16,4,13)
+            d.box(0,y+1,15,2,25)
+            d.box(0,y+1,15,1,7)
+            d.point((13,y+2),9)
+        for x,y in ((5,2),(-2,8),(5,38),(4,46)):
+            spray(d,x,y)
+        rose(d,5,8,27,29,6)
+        rose(d,7,43)
+    else:
+        return bytes(16*64)
+    return cells(im)
+
+
+def crossing(image, n):
+    """FCM order matches the common ten-step folding animation."""
+    if n == 2:
+        return bridge()
+    y = 584 if n == 1 else 528
+    rope = image.crop((1280,y,1288,y+56))
+    d = Painter(rope)
+    if n == 1:
+        # The spider hangs from the silver strand below the web.
+        d.line((4,0,4,45),45)
+        d.line((5,33,5,38),59)
+        d.point((3,36),9)
+        for x in (0,7):
+            for v in (41,44,48,51):
+                d.line((x,v,3,46),32)
+        d.ellipse((1,41,6,48),32)
+        d.ellipse((2,42,5,47),21)
+        d.box(3,43,2,2,23)
+        d.box(1,47,6,5,32)
+        d.point((3,50),6)
+        d.point((4,50),6)
+        d.box(2,48,1,2,9)
+        d.box(5,48,1,2,9)
+        # Knotted bark and the mossy walking edge of the fallen branch.
+        flat = ('lhlhhlll','mgmmmllm','gggmgmgg','poogbggb',
+                'booobpoo','wbppobbb','bwwbbwww','wwwwwwww')
+        standing = ('wppobgmw','wpoobgmw','wpobbglm','wbpbbolm',
+                    'wbppbogw','wbbobogw','wpobbbgw','wppbbggw')
+        pivot = ('wlmmlhlh','gbpppoml','wpooobgm','wpobpobb',
+                 'wpoooobb','wbpoobww','wwbbbwww','wwwwwwww')
+        colours = dict(w=32,b=33,o=35,p=26,g=50,m=52,l=53,h=54)
+    else:
+        # Thin twine under the hinge, double bow at paw height.
+        d.line((4,2,4,43),13,2)
+        d.line((4,2,4,43),9)
+        d.box(2,2,6,3,13)
+        d.box(3,3,5,1,26)
+        d.point((4,4),8)
+        for x in (0,7):
+            d.line((x,53,4,45,x,42,x,46,4,45),1,4)
+        for x in (0,7):
+            d.line((x,53,4,45,x,42,x,46,4,45),20,3)
+            d.line((x,52,4,45,x,42,x,46,4,45),21,2)
+            d.box(x,42,1,2,9)
+        d.box(3,44,2,3,23)
+        # A green lattice with blond strips of willow.
+        flat = ('hhhhhhhh','pppppppp','wogghggw','wghhggow',
+                'wgpphhgw','wpgggghw','mmmmmmmm','wwwwwwww')
+        standing = ('wmmlgggw','wmmllggw','wmmlhlgw','wmmmlhlw',
+                    'wmmgmlhw','wmmggmlw','wmmgggmw','wmmlgggw')
+        pivot = ('wwwwwwww','woppppow','wphhhhpw','wphwwhpw',
+                 'wphwwhpw','wphhhhpw','woppppow','wwwwwwww')
+        colours = dict(w=48,b=49,o=25,p=26,g=50,m=51,l=52,h=8)
+    slant = ('.....wph','....wphg','...wphgo','..wphgow',
+             '.wphgow.','wphgow..','phgow...','hgow....')
+    def tile(rows):
+        return bytes(0 if p=='.' else colours[p] for row in rows for p in row)
+    def cord(i):
+        return rope.crop((0,i*8,8,i*8+8)).tobytes()
+    return b''.join((tile(flat),cord(0),cord(4),cord(5),tile(standing),
+                     tile(pivot),tile(slant),cord(6)))
+
+
 def decorate(image, n):
     """Bake the resting spring and supports, return break, recoil and bridge cells."""
     d = Painter(image)
@@ -200,9 +345,6 @@ def decorate(image, n):
         crumble(frame,n,phase)
         frames.extend(cells(frame))
     frames.extend(cells(recoil))
-    # Reuse the swat target, pivot and rotation silhouettes. Forest
-    # rungs are timber, courtyard metal, garden slats painted green.
-    colours = {1:dict(n=32, b=34, a=25, h=26, w=8),
-               2:{}, 4:dict(n=48, b=50, a=51, h=53, w=9)}
-    frames.extend(bridge({**INK, **colours[n]}))
+    anchors(d,n)
+    frames.extend(crossing(image,n))
     return bytes(frames)

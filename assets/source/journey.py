@@ -1,6 +1,9 @@
 """Compile the three short worlds and the two visits to Ami's home."""
 import struct
 
+import breakables
+import predators
+import swing
 import fliers
 import forest
 import hideouts
@@ -17,24 +20,24 @@ from trail_layout import TRAILS
 PLACES = {
     1: (
         [(192,696),(280,648),(480,696),(592,584),(752,640),
-         (952,648),(1120,696),(1448,584),(1544,696),(1808,632)],
-        [(304,584),(1400,584)],
+         (936,648),(1120,696),(1448,584),(1544,696),(1808,632)],
+        [(304,648),(960,744)],
         [(360,648),(544,640),(832,528),(1616,528),(1888,688)],
         [(84,196,744),(336,388,648),(544,616,744),(832,888,744),
          (1112,1192,744),(1376,1432,584),(1544,1600,744),(1872,1952,744)]),
     2: (
-        [(128,696),(200,640),(464,592),(584,696),(752,640),
+        [(128,696),(224,640),(464,592),(584,696),(752,640),
          (944,592),(1080,696),(1216,640),(1480,528),(1768,640)],
-        [(376,536),(1864,584)],
+        [(200,744),(960,744)],
         [(272,584),(840,472),(1432,472),(1536,584),(1632,696)],
         [(112,204,744),(360,388,536),(552,616,744),(832,912,744),
          (1104,1192,744),(1376,1400,472),(1576,1664,744),(1896,1960,744)]),
     4: (
-        [(112,696),(200,576),(352,480),(528,592),(760,640),
-         (912,640),(1152,696),(1240,584),(1552,528),(1800,696)],
-        [(296,528),(1440,472)],
-        [(448,536),(600,648),(856,584),(1392,528),(1928,696)],
-        [(80,136,744),(256,304,528),(520,544,592),(816,872,584),
+        [(112,696),(224,576),(352,480),(528,592),(664,696),
+         (944,672),(1152,696),(1240,584),(1552,528),(1800,696)],
+        [(208,744),(1184,744)],
+        [(448,536),(600,648),(968,672),(1392,528),(1928,696)],
+        [(80,136,744),(256,304,528),(520,544,592),(960,976,744),
          (1104,1184,744),(1368,1392,528),(1584,1648,584),(1856,1944,744)]),
 }
 
@@ -44,8 +47,16 @@ PLACES = {
 PERCHES = {
     1: [(432,696), (668,696), (1144,696), (1904,640)],
     2: [(96,696), (664,696), (1128,696), (1648,696)],
-    4: [(80,696), (686,696), (1112,696), (1680,592)],
+    4: [(80,696), (592,600), (1112,696), (1680,592)],
 }
+
+
+# Per-page hunter centre, in world pixels. Runs follow the dog's 48px limits.
+HUNTERS = {1:{2:600,7:1920}, 2:{2:592,6:1632}, 4:{0:160,7:1888}}
+# Left edge, ledge, first supporting surface below the ledge.
+SITES = {1:[(304,584,648),(960,648,744),(1568,696,744)],
+         2:[(200,640,744),(960,592,744),(1864,584,640)],
+         4:[(208,576,744),(1184,640,744),(1896,640,696)]}
 
 
 def terrain(layout):
@@ -78,6 +89,11 @@ def records(n):
         if y == 744:
             return all(x+w <= l or x >= r for l,r in layout['water'])
         return any(l <= x and x+w <= r and v == y for l,r,v in layout['platforms'])
+    for j,(x,upper,lower) in enumerate(SITES[n]):
+        assert 32 <= x%256 <= 232 and upper>=528
+        assert supported(x,upper,16) and supported(x,lower,16), (n,x)
+        assert not any(supported(x,y,16) for y in range(upper+8,lower,8)), (n,x)
+        assert j == 2 or biscuits[j] == (x,lower)
     raw = bytearray()
     for field in zip(*layout['vines']):
         vals = list(field)+[0]*12
@@ -101,11 +117,16 @@ def records(n):
         raw.extend(v >> 8 for v in field)
     assert len(raw) == 342
     actors = []
+    ranges = []
     for i,(l,r,y) in enumerate(patrol):
+        hunter = HUNTERS[n].get(i)
+        if hunter:
+            l,r,y = hunter-48,hunter+48,744
+        ranges.append((l,r))
         assert i == l//256 == r//256 and l < r and not ((l|r)&1)
         assert supported(l,y,r-l+24), (n,i,l,r,y)
         x = (l+r)//2 & ~1
-        actors.append((x&255,i,l&255,i,r&255,i,y&255,y>>8,y&255,0))
+        actors.append((x&255,i,l&255,i,r&255,i,y&255,y>>8,y&255,int(bool(hunter))))
     for section, (x,y) in enumerate(PERCHES[n]):
         page, off = divmod(x,256)
         assert page//2 == section and 76 <= off <= 179 and not x%2
@@ -115,7 +136,7 @@ def records(n):
     # The renderer clips left edges in a 352px padded viewport. Allow
     # every patrol and both directions of every dive before sharing its
     # four buffers. Test even the combinations never seen on the replay.
-    ranges = [(l,r) for l,r,_ in patrol] + [(x-76,x+76) for x,_ in PERCHES[n]]
+    ranges += [(x-76,x+76) for x,_ in PERCHES[n]]
     for left in range(-24,2048-320,8):
         assert sum(r >= left and l < left+352 for l,r in ranges) <= 4, (n,left)
     actors.extend([(255,255,0,0,0,0,0,2,0,0)]*20)
@@ -135,11 +156,56 @@ def art_cells(image, ids):
     return words
 
 
-def pack_trail(gen, n, prefix, name, image, colors):
+def pack_swing(gen, image):
+    poses = swing.pack(image)
+    assert len(poses) == 64
+    for i, suffix in enumerate('abcd'):
+        bank = bytearray()
+        for cx,top,cells in poses[16*i:16*i+16]:
+            assert len(cells)<=61 and all(728<=x<960 and 512<=y<744 for x,y,_ in cells)
+            # One indexed list and its characters fit a 4KB block. Leave
+            # the last character free so a bank length still fits 16 bits.
+            header = bytes(x&255 for x,y,_ in cells).ljust(64,bytes([0]))
+            header += bytes(y&255 for x,y,_ in cells).ljust(64,bytes([255]))
+            bank.extend((header+b''.join(c for _,_,c in cells)).ljust(4096,bytes([0])))
+        (gen/('swing'+suffix+'.bin')).write_bytes(bank[:-64])
+    return bytes(row[k]&255 for k in (0,1) for row in poses)
+
+
+def pack_objects(image, n, tricks):
+    base = 0x7000 + (1,2,4).index(n)*0x3000
+    headers, positions, debris = [], bytearray(), []
+    for site,(x,upper,lower) in enumerate(SITES[n]):
+        off = base+site*4096
+        headers.append((x&255,x>>8,upper&255,off>>8))
+        for f in range(11):
+            y = upper-16+8*round((lower-upper)/8*(min(f,9)/9)**2)
+            assert 512<=y<=728 and not (x|y)&7
+            positions.append(y&255)
+            bg = image.crop((x,y,x+16,y+16))
+            obj = breakables.pose(n,site,f)
+            bg.paste(obj,mask=obj.point(lambda p: 255 if p else 0))
+            tiles = trail_props.cells(bg)
+            tricks[off:off+256] = tiles
+            off += 256
+        positions.extend(bytes(5))
+        debris.append(tiles)
+    header = b''.join(map(bytes,zip(*headers)))+positions
+    assert len(header) == 60
+    return header.ljust(76,bytes([0])),debris
+
+
+def pack_trail(gen, n, prefix, name, image, colors, tricks):
     ids = {}
     hideouts.exterior(image,n,1088)
     props = trail_props.decorate(image,n)
     assert len(props) == 44*64
+    seat = pack_swing(gen,image) if n==4 else b''
+    off = 0x6000+(n-1)*1024
+    web = trail_props.web(image,n)
+    assert len(web)==1024
+    tricks[off:off+1024] = web
+    header,debris = pack_objects(image,n,tricks)
     words = art_cells(image,ids)
     bank = {1:5,2:7,4:9}[n]
     cells = list(ids)
@@ -153,7 +219,7 @@ def pack_trail(gen, n, prefix, name, image, colors):
         raw.extend(struct.pack('<H',logical))
     data, foes, items = records(n)
     raw.extend(terrain(TRAILS[n]))
-    raw.extend(bytes(76)+data)
+    raw.extend(header+data)
     raw = raw.ljust(0xc900,b'\0') + foes
     assert len(raw)==0xca40 and len(colors)==12
     raw.extend(((v&15)<<4)|(v>>4) for component in zip(*colors) for v in component)
@@ -168,12 +234,14 @@ def pack_trail(gen, n, prefix, name, image, colors):
             for j in range(0,len(frame),64):
                 u,v = x+(j//64%2)*8,y+(j//128)*8
                 bg = image.crop((u,v,u+8,v+8)).tobytes()
+                if i in (20,21):
+                    bg = debris[i-20][j:j+64]
                 raw.extend(a or b for a,b in zip(frame[j:j+64],bg))
     assert len(raw)==0xfc00
     (gen/(name+'.bin')).write_bytes(raw)
     (gen/(name+'.pixels')).write_bytes(image.tobytes())
     print(f'{name}: {len(ids)} unique cells, 17 items, 8 patrols, 4 perches')
-    return props
+    return props,seat
 
 
 def prologue():
@@ -216,12 +284,15 @@ def build(gen):
     (gen/'home.bin').write_bytes(blob)
     print(f'Home: six scenes, {len(ids)} unique cells')
     dens, extras = bytearray(), bytearray(0xcc00)
+    tricks = bytearray(predators.pack(1)+predators.pack(4))
+    assert len(tricks)==0x6000
+    tricks.extend(bytes(0xa000-64))
     for i, (n, prefix, name, image, colors) in enumerate((
         (1,'forest','wood',forest.draw(TRAILS[1]),forest.RGB),
         (2,'yard','court',yards.draw(TRAILS[2]),yards.RGB_YARD),
         (4,'garden','grove',yards.draw(TRAILS[4],garden=True),yards.RGB_GARDEN),
     )):
-        props = pack_trail(gen,n,prefix,name,image,colors)
+        props,seat = pack_trail(gen,n,prefix,name,image,colors,tricks)
         room = hideouts.pack(n)
         assert len(room) == 288*64+1920
         dens.extend(room.ljust(0x5000,b'\0'))
@@ -231,5 +302,10 @@ def build(gen):
         extras[off:off+len(poses)] = poses
         off = 0x9000+(n-1)*0x1000
         extras[off:off+len(props)] = props
+    dens.extend(prologue().ljust(512,bytes([0])))
+    dens.extend((gen/'sites.bin').read_bytes())
+    dens.extend(seat)
+    assert len(dens)==0xf700 and len(tricks)==0xffc0
+    (gen/'tricks.bin').write_bytes(tricks)
     (gen/'dens.bin').write_bytes(dens)
     (gen/'extras.bin').write_bytes(extras)

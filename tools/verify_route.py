@@ -32,7 +32,8 @@ class JourneyRam(list):
         self.s = game.s
         self.banks = {0x826: files['WOOD'], 0x827: files['COURT'],
                       0x829: files['GROVE'], 0x80b: files['HOME'],
-                      0x80c: files['DENS'], 0x80d: files['EXTRAS']}
+                      0x80c: files['DENS'], 0x80d: files['EXTRAS'], 0x80e: files['TRICKS']}
+        self.banks.update({0x80f+i: files['SWING'+c] for i,c in enumerate('ABCD')})
         self.banks[0x828] = bytearray(65536)
 
     def __setitem__(self, key, value):
@@ -53,7 +54,8 @@ class JourneyRam(list):
             return
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'cellarRows', 'motionJob',
-                                           'trailTiles', 'cellarTiles', 'foeJob')]
+                                           'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
+                                           'tablesJob', 'webJob', 'fruitJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)

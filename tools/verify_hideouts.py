@@ -7,12 +7,15 @@ from verify_route import Street, DOWN, RIGHT, PAW, JUMP
 from xemu_smoke import street_keys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
+import cellar
 import hideouts
 
 
 ATLAS = 0x40000
 PITCH = 192
-ROW = 0x9f00 + PITCH + 45*2
+PAGE = 0x9f00
+SCREEN = 0x8500
+ROW = PITCH + 45*2
 AMI = 0x8500 + 89*2
 GOLD = ((104, 112), (192, 64), (64, 160))
 
@@ -38,18 +41,37 @@ def check_pose(game):
 
 
 def check_page(game, data):
-    """Compare every DMA destination cell, including animated and erased fish."""
+    """Verify all 960 words on each page and the actual pixels at every fish."""
     assert bytes(game.ram[ATLAS:ATLAS+288*64]) == data[:288*64]
+    # Simulate pageJob. The overlays must leave the clean room unchanged.
+    game.ram[SCREEN:SCREEN+29*PITCH] = game.ram[PAGE:PAGE+29*PITCH]
     game.call('drawGold')
     expected = bytearray(data[288*64:])
-    tile = 0x1000 + 280 + (game.get('timer')//8 % 4)*2
+    phase = game.get('timer')//8 % 4
+    fish = cellar.fish(phase)
+    room = hideouts.room(game.get('worldId'))
     for i, (x, y) in enumerate(GOLD):
         offset = y//8*80 + x//8*2
-        assert struct.unpack_from('<HH', expected, offset) == (0x1000, 0x1000)
-        if not game.get('goldTaken', i):
+        collected = game.get('goldTaken', i)
+        if not collected:
+            tile = 0x1108 + 8*i + 2*phase
             struct.pack_into('<HH', expected, offset, tile, tile+1)
+        source = room.crop((x,y,x+16,y+8))
+        assert source.getextrema()[1] > 1, (i, 'blank box behind fish')
+        addr = SCREEN + ROW + y//8*PITCH + x//8*2
+        words = game.cpu.WordAt(addr), game.cpu.WordAt(addr+2)
+        for u in range(16):
+            for v in range(8):
+                ink = fish.getpixel((u,v))
+                eye = 12 <= u < 14 and 2 <= v < 4
+                visible = not collected and (ink != 1 or eye)
+                pen = ink if visible else source.getpixel((u,v))
+                actual = game.ram[words[u//8]*64 + 8*v + u%8]
+                assert actual == pen, (i, phase, collected, u, v, actual, pen)
     for y in range(24):
-        pos = ROW + y*PITCH
+        pos = PAGE + ROW + y*PITCH
+        assert bytes(game.ram[pos:pos+80]) == data[288*64+y*80:288*64+y*80+80], y
+        pos = SCREEN + ROW + y*PITCH
         assert bytes(game.ram[pos:pos+80]) == expected[y*80:y*80+80], y
 
 

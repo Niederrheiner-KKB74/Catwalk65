@@ -153,6 +153,7 @@ enemies:
  lda surface
  cmp #WATER
  bne safe
+ jsr poolRecovery
  lda hurt
  bne safe
  jsr damage

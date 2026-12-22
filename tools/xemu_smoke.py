@@ -3,6 +3,8 @@
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
+--forest-web and --garden-cord stop just before the two paw strikes.
+--garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
 --seam stops at the street basket. --finish continues into the gardens.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
@@ -338,8 +340,9 @@ def street_keys(t, mode):
     return route_keys(t) & (15 if mode == 'knot' and t >= 650 else 255)
 
 
-DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4}
-STORY = {**DENS, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
+TIES = {'forest-web': 1, 'garden-cord': 4}
+STORY = {**DENS, **TIES, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
@@ -370,18 +373,29 @@ def story_play(hwnd, mode):
         send_key(hwnd, ord('M'), 0x32, True)
         time.sleep(.35)
         return
-    if mode in (*DENS,'garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
+    if mode in (*DENS,*TIES,'garden-swing','garden-flap','forest-deck','forest-end','yard-end','home','forest-shaft'):
         from verify_trails import trail_keys, FINISH
         level = {'forest-end':1, 'yard-end':2}.get(mode,STORY[mode])
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = {'forest-shaft':410, 'garden-flap':1010, 'forest-deck':700,
-                 'forest-den':585, 'yard-den':618, 'garden-den':605}.get(mode,FINISH[level]+12)
-        for t in range(ticks+1):
-            time.sleep(max(0,start+t/GAME_HZ-time.monotonic()))
-            new = 0 if t == ticks else trail_keys(level,t) if t < FINISH[level] else 8
-            if mode in DENS and ticks-22 <= t < ticks:
+        ticks = {'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':1068, 'forest-deck':700,
+                 'forest-den':585, 'yard-den':618, 'garden-den':663,'garden-clear':663}.get(mode,FINISH[level]+12)
+        # Separate the two joystick axes at the first trellis. Xemu can
+        # sample a diagonal when two key events share a single frame.
+        # The swing also moves for 15 ticks during direct selection.
+        # Reclaim both delays from the wait on the left bank.
+        schedule = list(range(ticks+1))
+        if level == 4:
+            schedule[455:480] = []
+            schedule[88:148] = [None]*3 + [88]*64 + [None]*3
+        for elapsed,t in enumerate(schedule):
+            time.sleep(max(0,start+elapsed/GAME_HZ-time.monotonic()))
+            if t is None or t == ticks:
+                new = 0
+            else:
+                new = trail_keys(level,t) if t < FINISH[level] else 8
+            if t is not None and mode in DENS and ticks-22 <= t < ticks:
                 new = 8 | (new & 16)  # walk the last stretch at ground level
             for bit,num,scan in ((8,6,0x4d),(16,5,0x4c),(1,8,0x48)):
                 if (old ^ new) & bit:
@@ -398,6 +412,11 @@ def story_play(hwnd, mode):
             send_key(hwnd,0x62,0x50)
             time.sleep(.16)
             send_key(hwnd,0x62,0x50,True)
+            if mode == 'garden-clear':
+                time.sleep(.25)
+                send_key(hwnd,0x64,0x4b)
+                time.sleep(123/GAME_HZ)
+                send_key(hwnd,0x64,0x4b,True)
         time.sleep(.50)
         return
     select_leg(hwnd, STORY[mode])
@@ -689,7 +708,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4E2'
+    banner = b'CATWALK65 4E3'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1205,8 +1224,8 @@ def projected_objects(ram, labels, camera, top, data):
     return cells
 
 
-def check_cellar(ram, files, phase, world=3):
-    """Reconstruct the room and the three animated fish at entry."""
+def check_cellar(ram, files, phase, world=3, cleared=False):
+    """Reconstruct the room on entry or after taking all three fish."""
     if world == 3:
         data = files['LOOT'][164*64:0x7880]
     else:
@@ -1215,14 +1234,21 @@ def check_cellar(ram, files, phase, world=3):
     assert len(data) == 288*64+24*80
     assert ram[0x40000:0x40000+288*64] == data[:288*64], 'Cellar atlas differs from disk'
     rows = bytearray(data[288*64:])
-    for col, row in ((13, 15), (24, 9), (8, 21)):
+    for row in range(1, 25):
+        start = PAGE + 45*2 + row*STRIDE
+        assert ram[start:start+80] == rows[(row-1)*80:row*80], ('Clean room row', row)
+    for site, (col, row) in enumerate(((13, 15), (24, 9), (8, 21))):
+        if cleared:
+            continue
         offset = 80*(row-1)+2*col
-        assert struct.unpack_from('<HH', rows, offset) == (0x1000, 0x1000)
-        struct.pack_into('<HH', rows, offset, 0x1118+2*phase, 0x1119+2*phase)
+        base = 0x1118 if world == 3 else 0x1108+8*site
+        tile = base+2*phase
+        struct.pack_into('<HH', rows, offset, tile, tile+1)
     for row in range(1, 25):
         start = STREET+row*STRIDE
         assert ram[start:start+80] == rows[(row-1)*80:row*80], ('Cellar row', row)
-    print('Cellar atlas, 960 cells and all three golden fish match disk')
+    print('Cellar atlas and all 960 cells match disk, fish collected' if cleared else
+          'Cellar atlas, 960 cells and all three golden fish match disk')
 
 
 def check_cache(ram, files, labels, camera, top):
@@ -1406,12 +1432,25 @@ def scene_check(mode, ram, labels, files):
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
             assert ram[0x6700:0x7000]==data[0xc000:0xc900]
         if mode in DENS:
-            assert get('inCellar') and (word('worldX'),word('feet')) == (268,608)
-            check_cellar(ram, files, get('timer')//8 % 4, leg)
+            cleared = mode == 'garden-clear'
+            assert get('inCellar')
+            assert ram[labels['goldTaken']:labels['goldTaken']+3] == bytes([int(cleared)]*3)
+            if cleared:
+                assert word('feet') == 744 and word('worldX') <= 48
+            else:
+                assert (word('worldX'),word('feet')) == (268,608)
+            check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
         if mode == 'passage':
             assert 7900 < word('worldX') < 8144
+        if mode == 'garden-swing':
+            f = get('swingFrame')
+            assert get('grounded') and 730 <= word('worldX') <= 930
+            assert word('feet') == 512+ram[labels['seatY']+f]
+            assert -24 <= word('worldX')+12-(720+(ram[labels['seatX']+f]-720)%256) < 24
         if mode == 'garden-flap':
             assert 1840 <= word('worldX') <= 1990
+        if mode in TIES:
+            assert not get('escapeStep') and 1140 <= word('worldX') <= 1240
         if mode == 'forest-deck':
             assert get('escapeStep') == 10 and word('feet') == 584
         if mode in ('forest-end', 'yard-end', 'finish', 'score-finish'):

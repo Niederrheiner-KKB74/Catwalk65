@@ -71,6 +71,31 @@ restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-ACTOR_WORK)
 .encoding "petscii_upper"
 ld_msg_sum:   .text "CHECKSUM ERROR: "
               .byte 0
+
+ld_print_name:
+    lda ld_name
+    ldx ld_name+1
+    jsr ld_print
+    lda #13
+    jmp LD_CHROUT
+ld_print:
+    sta ld_char+1
+    stx ld_char+2
+ld_char:
+    lda $ffff
+    beq !+
+    cmp #$2c                    // omit ",S,R" suffix in progress messages
+    beq !+
+    jsr LD_CHROUT
+    inc ld_char+1
+    bne ld_char
+    inc ld_char+2
+    jmp ld_char
+!:  rts
+
+backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-ACTOR_WORK)
+ld_probe_out: LdJob(ld_buf, $8000000, 1)
+ld_probe_in:  LdJob($8000000, ld_buf, 1)
 loaderImage:
 .if (loaderImage > COLLISION) { .error "Resident code overlaps collision" }
 .pseudopc ACTOR_WORK {
@@ -364,30 +389,6 @@ ld_check_sum:
 !:  sec
     rts
 
-ld_print_name:
-    lda ld_name
-    ldx ld_name+1
-    jsr ld_print
-    lda #13
-    jmp LD_CHROUT
-ld_print:
-    sta ld_char+1
-    stx ld_char+2
-ld_char:
-    lda $ffff
-    beq !+
-    cmp #$2c                    // omit ",S,R" suffix in progress messages
-    beq !+
-    jsr LD_CHROUT
-    inc ld_char+1
-    bne ld_char
-    inc ld_char+2
-    jmp ld_char
-!:  rts
-
-backupJob: LdJob(loaderImage, LOADER_SPARE, loaderEnd-ACTOR_WORK)
-ld_probe_out: LdJob(ld_buf, $8000000, 1)
-ld_probe_in:  LdJob($8000000, ld_buf, 1)
 ld_write:     LdJob(ld_buf, 0, 256)
 ld_copy:      LdJob(0, 0, 1)
 ld_read:      LdJob(0, ld_buf, 256)
@@ -404,7 +405,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 29 descriptors addressable by one byte.
+// Two parallel tables keep all 34 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -449,6 +450,11 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $8290000, CW_LEN_GROVE, CW_SUM_GROVE, CW_PACK_GROVE)
     LdFile(LD_ATTIC_ONLY, $80c0000, CW_LEN_DENS, CW_SUM_DENS, CW_PACK_DENS)
     LdFile(LD_ATTIC_ONLY, $80d0000, CW_LEN_EXTRAS, CW_SUM_EXTRAS, CW_PACK_EXTRAS)
+    LdFile(LD_ATTIC_ONLY, $80e0000, CW_LEN_TRICKS, CW_SUM_TRICKS, CW_PACK_TRICKS)
+    LdFile(LD_ATTIC_ONLY, $80f0000, CW_LEN_SWINGA, CW_SUM_SWINGA, CW_PACK_SWINGA)
+    LdFile(LD_ATTIC_ONLY, $8100000, CW_LEN_SWINGB, CW_SUM_SWINGB, CW_PACK_SWINGB)
+    LdFile(LD_ATTIC_ONLY, $8110000, CW_LEN_SWINGC, CW_SUM_SWINGC, CW_PACK_SWINGC)
+    LdFile(LD_ATTIC_ONLY, $8120000, CW_LEN_SWINGD, CW_SUM_SWINGD, CW_PACK_SWINGD)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8040000, 0, 0, 0)
@@ -467,7 +473,7 @@ ld_targets:
 }
 .if (*-ld_targets != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.if (ld_level_table-ld_table != 21*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 26*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -482,7 +488,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4E2 - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 4E3 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

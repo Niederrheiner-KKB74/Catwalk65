@@ -1,3 +1,35 @@
+# Stage 4e3 memory map
+
+[Garden swing](stage4e3.md) | [Hardware baseline](stage4e2.md)
+
+The resident game has **922 bytes** free before collision data. Moving
+the progress printer and three DMA lists out of the boot overlay leaves
+**38 bytes** before WZ history. CORE has 26 members and LEVEL1 has eight.
+
+| Range | Use in Stage 4e3 |
+|---|---|
+| $2100–$6365 | Resident game and overlay installer |
+| $6366–$6C3F | Cold loader image in the PRG |
+| $7000–$78D9 | Boot overlay, reused for actors after loading |
+| $7742–$780D and $780E–$78D9 | 34 size and checksum records, then their DMA destinations |
+| $6E00–$6E4B | Street header or three sets of breakable coordinates, art pages and heights |
+| $8000–$847F | Street scenery and object tables, installed after cold loading |
+| $8480–$84FF | 64 seat X and 64 seat Y low bytes |
+| $9C00–$9DF3 | Intro motion while at home, street pot buffer during play |
+| $9E00–$9E7F | Swing cell coordinates in the garden, street list elsewhere |
+| $54800–$559FF | Street ambience buffer, reused for the garden swing |
+| $55F00–$562FF | Trail slots 20–35, web or cord |
+| $56600–$568FF | Trail slots 48–59, three 2×2 breakable objects |
+| $80CF000–$80CF6FF | DENS extension for intro, street tables and seat path |
+| $80E0000–$80EFFBF | TRICKS, fox and marten, web, cord and nine breakable sites |
+| $80F0000–$812FFBF | SWINGA–D, 16 poses per bank, stride $1000, final 64 bytes omitted per bank |
+
+The two legacy static rat frames are replaced in RAM after the loader
+checks ACTORS. Animated rats still use FOES. Cold boot reads the same
+two SEQs. The disk uses 1,589 data blocks and leaves 1,571 free.
+Attic RAM uses 1,863,870 bytes including the street snapshot and loader
+backup. 6,524,738 bytes are free, including 4,922,240 contiguous bytes.
+
 # Stage 4e2 memory map
 
 [New interactions](stage4e2.md) | [Hardware baseline](stage4e1.md)

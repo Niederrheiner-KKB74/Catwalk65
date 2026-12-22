@@ -26,6 +26,7 @@ homeLight: .byte 0
 saveStreet:
  CacheRun(streetTerrain)
  CacheRun(streetActors)
+ CacheRun(tablesJob)
  rts
 streetTerrain: LdJob(COLLISION,STREET_COPY,$900)
 streetActors: LdJob(patrolData,STREET_COPY+$900,320)
@@ -35,7 +36,10 @@ trailColors: FromAttic(TRAIL_BASE+$a40,SCRATCH,36)
 // Trail pickups stop at slot 99. Slots 100..143 hold the four break
 // poses, a recoiling spring and the local folding bridge. Street re-entry invalidates all pickup cels.
 trailTiles: FromAttic($80d9000, LOOT+100*64, 44*64)
-.if (CW_LEN_DENS != $f000 || CW_LEN_EXTRAS != $cc00) { .error "Trail supplements" }
+.if (CW_LEN_DENS != $f700 || CW_LEN_EXTRAS != $cc00) { .error "Trail supplements" }
+webJob: FromAttic($80e6000, LOOT+20*64, 16*64)
+tablesJob: FromAttic($80cf200, $8000, $500)
+flightJob: FromAttic($80cf000, $9c00, 500)
 homeTiles: FromAttic(HOME_ART,ATLAS,715*64)
 
 nextWorld:
@@ -59,6 +63,9 @@ nextWorld:
 startWorld:
  sta worldId
  tax
+ lda #0
+ sta swingClock
+ sta swingFrame
  lda bridgeOffsets-1,x
  sta bridgeRise
  lda hp
@@ -86,6 +93,13 @@ startWorld:
  adc #$80
  sta trailTiles+10
  CacheRun(trailTiles)
+ lda worldId
+ asl
+ asl
+ clc
+ adc #$5c
+ sta webJob+10
+ CacheRun(webJob)
  CacheRun(trailColors)
  ldx #11
 !colour:
@@ -154,6 +168,7 @@ enterHome:
  sta homeLight
  sta lastHud
  CacheRun(homeTiles)
+ CacheRun(flightJob)
  jmp homeRest
 
 homeTick:
@@ -239,8 +254,9 @@ homePhase:
  rts
 homeLo: .fill 6, <(HOME_MAP+i*1920)
 homeHi: .fill 6, >(HOME_MAP+i*1920)
-flightX: .import binary "../build/gen/prologue.bin"
+// Pot columns are idle throughout the prologue.
+.label flightX = $9c00
 .label flightY = flightX+125
 .label flightPose = flightY+125
 .label flightLight = flightPose+125
-.if (*-flightX != 500) { .error "Invalid intro duration" }
+.if (flightLight+125 > $9e00) { .error "Invalid intro duration" }

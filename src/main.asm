@@ -499,6 +499,7 @@ play:
  lda inCellar
  bne !step+
  jsr stepProps
+ jsr stepSwing
  lda trailBank
  bne !step+
  jsr stepGuide
@@ -686,10 +687,6 @@ readMsg:
  dex
  bpl !wrap-
 !copy:
- lda inCellar
- beq !+
- jsr drawGold
-!:
  // Restore all guard rows as well as both bytes under previous actors.
  CacheRun(pageJob)
  lda #BIAS
@@ -709,6 +706,7 @@ readMsg:
  sta guideShown
  lda inCellar
  beq !street+
+ jsr drawGold
  jsr streetTokens
  jmp drawAmi
 !street:
@@ -724,6 +722,8 @@ readMsg:
 !:
  lda trailBank
  beq !city+
+ jsr drawSwing
+ jsr drawFruit
  jsr drawTrail
  jmp !trail+
 !city:
@@ -731,6 +731,7 @@ readMsg:
  jsr drawGuide
 !trail:
  jsr drawStreetActions
+ jsr drawWeb
  lda #0
  sta drawnFoes
  lda firstSection
@@ -971,7 +972,8 @@ tileDst: .word 0
 #import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg
 msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg
-// Both poses stay resident after loading. Read the non-empty band directly.
+// All animated actors use FOE_BASE. The retired static pair at $8000
+// now holds the street lookup tables and the swing path during play.
 .const RAT_PIXELS = $8000+24*CW_RAT_TOP
 .if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
 frameLo: .byte <RAT_PIXELS,<(RAT_PIXELS+576),<FOE_BASE
@@ -1091,6 +1093,10 @@ sampleRaster:
 // Only the two level numbers are read during play. The disk code runs
 // in the actor workspace and is packed directly after the resident code.
 #import "journey.asm"
+#import "web.asm"
+#import "fruit.asm"
+#import "swing.asm"
+#import "swing_draw.asm"
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 #import "stage2_loader.asm"
