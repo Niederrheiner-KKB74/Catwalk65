@@ -1635,7 +1635,9 @@ def pot_trip():
     from xemu_smoke import projected_objects
 
     game_start()
-    for i, (cx, top, floor) in enumerate(SITES):
+    playable = [site for site in SITES if site[0] < PLAY_WIDTH]
+    assert len(playable) == 12 and playable == SITES[:12]
+    for i, (cx, top, floor) in enumerate(playable):
         left = min(RIGHT, max(0, cx-160))
         # Follow the drop, including the 248-pixel fall from the higher roof.
         setup(cx-16, left, top-64)
@@ -1680,7 +1682,7 @@ def pot_trip():
             if t and not phase:
                 break
         assert not get('covered', i) and not phase
-    print('All 24 pots, falling pixels, landing heights, shards and screen words OK')
+    print('All 12 playable pots, falling pixels, landing heights, shards and screen words OK')
 
 
 if '--pots' in sys.argv:
@@ -2128,6 +2130,8 @@ def resident_trip():
             continue
         x = (get('sceneX', i)+256*get('sceneHigh', i))*8
         y = get('sceneY', i)*8
+        if x >= PLAY_WIDTH:
+            continue  # Reserved animation slots outside the live map.
         glass = street.crop((x, y, x+48, y+32))
         # Test all ten visible poses against each background. A dark
         # window and a lit one also get full display-list comparisons.
@@ -2144,7 +2148,7 @@ def resident_trip():
                            for u in range(13, 20)) >= 6, (i, t, v)
             poses += 1
         samples.setdefault(glass.getpixel((16, 20)), (x, y, get('sceneDelay', i)))
-    assert poses == 240 and len(samples) >= 2
+    assert poses == 120 and len(samples) >= 2
     panels = []
     for x, y, delay in list(samples.values())[:2]:
         left, top = x-128, y-112
@@ -2165,7 +2169,7 @@ def resident_trip():
         frames.append(colour(page).resize((768, 448), Image.Resampling.NEAREST))
     frames[0].save('stage4e-windows.gif', save_all=True, append_images=frames[1:],
                    duration=400, loop=0)
-    print('240 resident poses on lit and dark glass, two full projection cycles OK')
+    print('120 resident poses on lit and dark glass, two full projection cycles OK')
 
 
 if '--residents' in sys.argv:

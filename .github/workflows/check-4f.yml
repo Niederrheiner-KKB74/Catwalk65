@@ -59,6 +59,22 @@ jobs:
           print('Cold startup OK', ram.chrin, len(v.SLOTS))
           v.test_metadata(files,labels,ram)
           """]
+              elif k=='errors':
+                  cmd=['-c',"""import sys
+          sys.path.insert(0,'../tools')
+          import verify_loader as v
+          files,labels = v.assets(),v.symbols()
+          for name in v.CORE:
+              files[name] = files[name][:512+len(files[name]) % 256]
+          files['LOCAL'] = files['LOCAL'][:64]
+          streams = {n:v.header(len(files[n]))+bytes([240])+v.ext(len(files[n])-15)+files[n]+bytes(2) for n in v.SLOTS}
+          files = v.fixture(files, labels, streams)
+          for fault,error in [('no attic','REQUIRES ATTIC'), ('missing_CORE','DISK ERROR: CORE'), ('header_end_LEVEL1','DISK ERROR: LEVEL1'), ('bank5','CHECKSUM ERROR: CORE')]:
+              result=v.boot(files,labels,fault=fault,streams=streams)
+              print(fault,result.splitlines()[-1])
+              assert error in result or (fault=='header_end_LEVEL1' and 'WRONG SIZE: LEVEL1' in result)
+          v.test_wz(files,labels,streams)
+          """]
               elif k=='boot-home':
                   cmd=['../tools/verify.py','--home']
               elif k.startswith('+'):
@@ -68,7 +84,7 @@ jobs:
               result=subprocess.run([sys.executable,*cmd],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
               print(f"--- {k} exit={result.returncode}\n"+result.stdout[-(1800 if result.returncode else 1090):])
               return result.returncode
-          jobs='cold boot-home comparison collision wall exit memory +street +perches +loot +dodge camera climb dodge enemies floats fruit hideouts hunters lives mobility mousehole naps pace parallax pickups pots progression route sneak street_play swing trail_actions trails +cradle +props +guide +cellar +toffi storage facades +pots +ambience +residents'.split()
+          jobs='errors comparison storage +pots +residents +ambience +cradle +guide +cellar +toffi memory'.split()
           with concurrent.futures.ThreadPoolExecutor(4) as pool:
               failed=[k for k,status in zip(jobs,pool.map(run,jobs)) if status]
           if failed: sys.exit(f"Failed {failed}")

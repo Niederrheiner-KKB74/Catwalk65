@@ -1,13 +1,13 @@
-"""Windows Xemu Stage 4e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 4f smoke test. Run in build/ after tools/build.py.
 
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
---cradle rides the eastern platform. --market stops by the clock.
+--cradle rides the first street platform. --market stops by the clock.
 --watch shows Toffi facing the flap just before the flash. --lily rides a pad.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
---seam stops at the map boundary. --finish continues into the gardens.
+--finish continues into the gardens through the street passage.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
 --carton crushes the top box. --spring reaches the upper landing from a bin.
