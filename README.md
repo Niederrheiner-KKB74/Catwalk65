@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 4e1 PAL test](releases/stage4e1)** | [CW65-4E1.D81](releases/stage4e1/CW65-4E1.D81) | [Camera and crow tests](docs/stage4e1.md)
+**[Stage 4e1 stable](releases/stage4e1)** | [CW65-4E1.D81](releases/stage4e1/CW65-4E1.D81) | [Camera and crow tests](docs/stage4e1.md)
 
 Hold down to duck under a crow. The bird keeps moving and Ami stays
 visible. On other high ledges, holding down for half a second reveals

@@ -1,6 +1,6 @@
-# Stage 4e1 hardware test
+# Stage 4e1 stable
 
-Stage 4e remains the hardware baseline. See docs/stage4e1.md.
+Stage 4e1 is confirmed on a physical MEGA65. See docs/stage4e1.md.
 Keep lookDown in followY after the enemy update. The camera must never
 stop simulation. Run verify_dodge.py, verify_mobility.py, verify_enemies.py,
 verify_route.py and verify_trails.py in build/. Check Xemu --roof-dodge,

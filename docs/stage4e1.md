@@ -2,8 +2,9 @@
 
 [CW65-4E1.D81](../releases/stage4e1/CW65-4E1.D81) · [Hardware checklist](../releases/stage4e1/README.md) · [Stage 4e](stage4e.md)
 
-This PAL test follows the hardware-confirmed Stage 4e. Press **3** at
-the armchair to go straight to the street.
+Confirmed on a physical MEGA65 at `d64ed723c6f77c230528b9bb9e719ceadafac12d`
+with `CW65-4E1.D81`. The camera worked as intended during the hardware test.
+Press **3** at the armchair to go straight to the street.
 
 ![Roof crow crossing over Ami, returning and landing before she stands](img/stage4e1-dodge.gif)
 
