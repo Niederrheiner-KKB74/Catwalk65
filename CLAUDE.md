@@ -1,6 +1,6 @@
-# Stage 5b PAL hardware test
+# Stage 5b stable
 
-Stage 5a is the hardware baseline. Build with tools/build.py. The new
+Stage 5b is the hardware baseline. Build with tools/build.py. The new
 disk and PRG are in releases/stage5b. See docs/stage5b.md and the first
 section of docs/memory_map.md. The six-byte loader table uses 252 of
 255 indexable bytes. CORE ends with AUDIO, MUSIC12 and MUSIC34.

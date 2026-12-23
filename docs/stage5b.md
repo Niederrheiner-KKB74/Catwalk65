@@ -110,4 +110,4 @@ python ../tools/verify_wall_timing.py REF
 4. Finish the garden. The armchair melody should return. Exit with X
    and check that BASIC accepts input and a fresh RUN works.
 
-Physical MEGA65 confirmation is pending.
+Confirmed on a physical MEGA65 at [417e449](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/417e4494d280fa86e9adcc10a09612c12fd0643c).

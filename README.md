@@ -1,12 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5b PAL hardware test](releases/stage5b)** | [CW65-5B.D81](releases/stage5b/CW65-5B.D81) | [Stereo preview](docs/audio/Catwalk65-5B.wav) | [Listening guide](docs/stage5b.md)
+**[Stage 5b stable](releases/stage5b)** | [CW65-5B.D81](releases/stage5b/CW65-5B.D81) | [Stereo preview](docs/audio/Catwalk65-5B.wav) | [Listening guide](docs/stage5b.md)
 
 Each world has its own SID theme. The armchair melody returns when Ami
 gets home. Press **S** to hear just the effects. At the armchair, tap
 **V** for each bird and **G** for each bridge and platform sound.
-**A** and **F** play Ami's quieter meow and hiss. Stage 5a remains
-the latest build confirmed on physical hardware.
+**A** and **F** play Ami's quieter meow and hiss. Stage 5b was
+confirmed on a physical MEGA65.
 
 **[Stage 5a stable](releases/stage5a)** | [CW65-5A.D81](releases/stage5a/CW65-5A.D81) | [Stereo preview](docs/audio/Catwalk65-5A.wav) | [Music and test notes](docs/stage5a.md)
 
