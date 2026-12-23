@@ -17,6 +17,13 @@ swatFoe:
  lda #STUN
  sta foePhase,x
  jsr awardFoe
+ // Hiss only at the larger opponents and birds. A single swat may
+ // hit more than one enemy, so the first press owns the sample.
+ lda hissLock
+ bne !sound+
+ lda #100
+ sta hissLock
+ jsr requestHiss
  jmp !sound+
 !rat:
  lda #255

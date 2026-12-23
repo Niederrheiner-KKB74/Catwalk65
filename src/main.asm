@@ -199,12 +199,7 @@ setupDisplay:
  sta $dc02
  lda #$80
  sta $dc00
- lda #15
- sta $d418
- lda #$08
- sta $d405
- lda #$84
- sta $d406
+ jsr audioInit
  jsr initAmi
  jsr initCache
  jsr initDepth
@@ -248,6 +243,7 @@ loop:
  eor potIdle
  ora keys
  sta keys
+ jsr audioTick
  jsr palFrame
  jsr render
  lda resumeDisplay
@@ -590,15 +586,6 @@ play:
 #import "sneak.asm"
 #import "nap.asm"
 
-beep:
- sta $d401
- lda #$10
- sta $d404
- lda #$11
- sta $d404
- lda #6
- sta sound
- rts
 #import "scroll.asm"
 #import "parallax.asm"
 
@@ -1114,4 +1101,5 @@ sampleRaster:
 #import "swing_draw.asm"
 requestedLevel: .byte 1
 currentLevel:   .byte 1
+#import "audio.asm"
 #import "stage2_loader.asm"

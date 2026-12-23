@@ -1,26 +1,30 @@
 """Run from build/. Test level selection and the assembled SYS return with py65.
 
-Model the keyboard queue, matrix and raster only. Xemu and hardware tests
-are needed for the real VIC-IV, KERNAL, keyboard timing and BASIC prompt.
+Model the keyboard, raster, audio register state and physical sample RAM.
+Xemu and hardware tests are needed for real timing and the BASIC prompt.
 """
 from py65.devices.mpu6502 import MPU
 
 from verify_loader import assets, symbols
+from verify_storage import AUDIO, AudioDMA, PCM_SIZE
 
 
 VIC = (0xd011, 0xd015, 0xd016, 0xd020, 0xd021, 0xd030, 0xd031,
        *range(0xd048, 0xd050), 0xd051, 0xd054, *range(0xd058, 0xd05f),
        *range(0xd060, 0xd066), 0xd070, 0xd07a, 0xd07b)
 PALETTE = frozenset(base + i for base in (0xd100, 0xd200, 0xd300) for i in range(60))
-SAVED = (*VIC, *PALETTE, 0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614)
+AUDIO_REGS = (0xd711, 0xd71c, *range(0xd720, 0xd72d))
+SAVED = (*VIC, *PALETTE, 0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614, *AUDIO_REGS)
 
 
 class ExitRam(list):
-    def __init__(self, prg):
+    def __init__(self, files):
         super().__init__([0] * 65536)
+        prg = files['CATWALK']
         assert prg[:2] == b'\x01\x20'
         self[0x2001:0x2001+len(prg)-2] = prg[2:]
         self.sym = symbols()
+        self.audio = AudioDMA(self.sym, dict(enumerate(files['AUDIO'], AUDIO)))
         self.image = list(prg[2+self.sym['loaderImage']-0x2001:])
         self.raster = 247
         self.keys = []
@@ -49,7 +53,10 @@ class ExitRam(list):
             return
         if addr == 0xd705:
             job = self[0xd701]*256+value
-            assert job == self.sym['restoreJob'] and self[0xd702] == self[0xd704] == 0
+            assert self[0xd702] == self[0xd704] == 0
+            if self.audio.transfer(self, job):
+                return
+            assert job == self.sym['restoreJob'] and not self.audio.saved
             start = self.sym['loaderImage']
             data = self[job:job+17]
             assert data[:7] == [10,128,0x83,129,0,0,0] and data[9:12] == [0,8,0]
@@ -69,7 +76,8 @@ class ExitRam(list):
 
 def verify():
     s = symbols()
-    m = ExitRam(assets()['CATWALK'])
+    files = assets()
+    m = ExitRam(files)
     cpu = MPU(memory=m)
     # The standalone PRG does not include the CORE digit lookup.
     m[s['msg4']+1:s['msg4']+3] = [44, 46]
@@ -96,9 +104,15 @@ def verify():
             cpu.stPushWord(0xffe)  # Simulated SYS calling frame.
             until(s['system_save'])
             assert cpu.p & cpu.INTERRUPT
-            # Stop immediately after the save. Other tests cover gameplay.
+            # Run the two saves on the SYS stack. Skip display setup and play.
             until(m[0x101+cpu.sp] + (m[0x102+cpu.sp] << 8) + 1)
             assert not m.keys
+            original = bytes((i*17 + mode*31 + key) & 255 for i in range(PCM_SIZE))
+            m.audio.ram[:] = original
+            cpu.pc = s['audioInit']
+            cpu.stPushWord(0xffd)
+            until(0xffe)
+            assert m.audio.installed and m.audio.ram == files['AUDIO'][:PCM_SIZE]
             for a in SAVED:
                 if a != 0xd614:
                     list.__setitem__(m, a, expected[a] ^ 0xff)
@@ -133,13 +147,14 @@ def verify():
             m[s['loaderImage']:s['prgEnd']] = [0x55]*len(m.image)
             until(0xfff)
             assert m[s['loaderImage']:s['prgEnd']] == m.image
+            assert not m.audio.saved and m.audio.ram == original
             assert cpu.sp == initial_sp
             assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held
             assert m[0xd404] == m[0xd418] == 0
             for a, value in expected.items():
                 assert list.__getitem__(m, a) == value, hex(a)
-    print('SYS return passed for X and x in all five states, including held keys.')
+    print('SYS return, sample RAM and audio registers passed for X and x in all five states, including held keys.')
 
 
 if __name__ == '__main__':

@@ -191,6 +191,11 @@ homeTick:
  bne homeRest
  inc homeClock
  lda homeClock
+ cmp #56                       // First upright pose on the armchair
+ bne !+
+ jsr requestMeow
+ lda homeClock
+!:
  cmp #250
  bcc !show+
 !woods:

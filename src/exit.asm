@@ -78,6 +78,23 @@ poll_exit:
  jmp poll_exit
 !letter:
  and #$df
+ cmp #$53                     // S toggles the score, keeping effects
+ bne !preview+
+ jsr switchMusic
+ jmp poll_exit
+!preview:
+ ldx state
+ bne !menuKey+
+ cmp #$41                     // A and F audition the two cat calls at home
+ bne !hiss+
+ jsr requestMeow
+ jmp poll_exit
+!hiss:
+ cmp #$46
+ bne !menuKey+
+ jsr requestHiss
+ jmp poll_exit
+!menuKey:
  cmp #$4d                     // M returns to the title without a disk read
  bne !+
  ldx state
@@ -97,9 +114,7 @@ poll_exit:
  rts
 
 exit_to_basic:
- lda #0
- sta $d404
- sta $d418
+ jsr audioExit
  // X is matrix key 23. Wait for key-up using the direct keyboard
  // matrix, independent of a joystick held on either port.
  lda $d614

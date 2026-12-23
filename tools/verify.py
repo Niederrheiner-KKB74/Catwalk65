@@ -1,4 +1,4 @@
-"""Run Stage 4f from build/ with py65 and an independent pixel reference.
+"""Run Stage 5a from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -13,6 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
+from verify_storage import AudioDMA, PCM_SIZE
 from verify_pace import awning_keys, view, ride_pose, ride_tile, cradle_pairs
 from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
@@ -157,6 +158,7 @@ class Ram(list):
     def __init__(self, startup, cold=True):
         super().__init__(startup)
         self.attic = startup.attic
+        self.audio = AudioDMA(s, self.attic)
         self.map_rows = 0
         self.high_copy = False
         self.colour = bytearray([0xff])*PAGE_BYTES
@@ -314,6 +316,8 @@ class Ram(list):
             return
         j = self[0xd701]*256 + v
         assert self[0xd702] == self[0xd704] == 0
+        if self.audio.transfer(self, j):
+            return
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
@@ -915,6 +919,7 @@ def game_start(street_start=True):
     m.pinned.clear()
     cpu.pc = s['game_start']
     run_until(s['loop'])
+    assert m.audio.installed and m.audio.ram == files['AUDIO'][:PCM_SIZE]
     assert get('state') == get('room') == camera() == 0
     assert get('homeMode') == 1 and (value16('worldX'), value16('feet')) == (68, 707)
     assert get('timer') == get('sound') == 0 and get('last') == 28

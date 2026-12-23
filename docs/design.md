@@ -1,3 +1,24 @@
+# Stage 5a - Homeward
+
+[Player, controls and hardware test](stage5a.md) | [Memory map](memory_map.md)
+
+The title, intro and four levels share a 48-second SID piece. At startup
+the loader verifies the new AUDIO member of CORE. The first 16 KiB hold
+the two one-shot cat calls. The rest holds 1,200 rows of music register
+data. Gameplay makes no disk requests for sound.
+
+The main loop calls audioTick once per PAL frame before palFrame. The
+player transfers one 40-byte row from Attic RAM every other frame.
+Each of the eight parts supplies frequency, pulse width, sustain/release
+and control. The two percussion parts play on both sides. Game events
+have one dedicated voice on each side and a separate frame counter.
+Joystick sampling and ADSR writes stay clear of each other's registers.
+
+Sample requests never wait for the end of playback. The game saves
+the underlying RAM and channel state before using channel zero. X
+silences the SIDs and restores that RAM and the DMA registers before
+restoring BASIC. The player leaves mixer coefficients untouched.
+
 # Stage 4f - One street map and a smaller terrain lookup
 
 [Checks and hardware test](stage4f.md) | [Memory map](memory_map.md)

@@ -25,12 +25,13 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import d81            # noqa: E402
 import lzpack         # noqa: E402
 import level_format as lv  # noqa: E402
+import pack_audio  # noqa: E402
 
 KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 4F'
+DISK_TITLE = 'CATWALK65 5A'
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
@@ -146,6 +147,7 @@ def main():
     # A failed assembly must not leave a previous build looking current.
     prg.unlink(missing_ok=True)
     disk.unlink(missing_ok=True)
+    pack_audio.build(ROOT / 'assets/audio', ROOT / 'build/gen')
     payloads = stage2_files(ROOT / 'build/gen')
     defines = [x for d in a.define for x in ('-define', d)]
     run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
@@ -173,7 +175,7 @@ def main():
     print(f'Cold loader in actor workspace: {end-resident:,} bytes')
     print(f'Effective program headroom with loader: {min(0x6a00-resident, 0x7300-end):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
-    image = d81.build_disk(files, title=DISK_TITLE, disk_id='4F')
+    image = d81.build_disk(files, title=DISK_TITLE, disk_id='5A')
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:
             sys.exit(f'D81 verification failed: {fname}')

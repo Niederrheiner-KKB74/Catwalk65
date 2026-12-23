@@ -418,7 +418,7 @@ ld_sum:       .word 0
 
 #import "level.asm"
 
-// Two parallel tables keep all 39 descriptors addressable by one byte.
+// Two parallel tables keep all 40 descriptors addressable by one byte.
 .var destinations = List()
 .macro LdFile(chip, attic, bytes, sum16, packed) {
     .if (bytes != 0) {
@@ -476,6 +476,7 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $82a0000, CW_LEN_TREE, CW_SUM_TREE, CW_PACK_TREE)
     LdFile(LD_ATTIC_ONLY, $82b0000, CW_LEN_LOFT, CW_SUM_LOFT, CW_PACK_LOFT)
     LdFile(LD_ATTIC_ONLY, $82d0000, CW_LEN_ROSE, CW_SUM_ROSE, CW_PACK_ROSE)
+    LdFile(LD_ATTIC_ONLY, AUDIO_BANK, CW_LEN_AUDIO, CW_SUM_AUDIO, CW_PACK_AUDIO)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8200000, 0, 0, 0)
@@ -493,7 +494,7 @@ ld_targets:
 }
 .if ((*-ld_targets)*2 != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.if (ld_level_table-ld_table != 34*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 35*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -508,7 +509,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 4F - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 5A - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

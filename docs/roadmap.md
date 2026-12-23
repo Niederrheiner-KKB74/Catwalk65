@@ -72,7 +72,7 @@ and return with both jump controls before laying out additional worlds.
 
 | Stage | Goal |
 |---|---|
-| 5 | Music and sound |
+| [5a](stage5a.md) | Four-SID music and effects, two sampled calls for Ami. PAL hardware test pending |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

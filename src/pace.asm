@@ -40,13 +40,7 @@ palFrame:
  jmp tick
 
 sampleInput:
- lda sound
- beq !+
- dec sound
- bne !+
- lda #$10
- sta $d404
-!:
+ jsr stepEffect
  lda last
  eor #255
  and keys

@@ -79,7 +79,7 @@ def verify():
     assert labels['patrolData']+320 == 0x9c00
     assert 0x40000+288*64 < 0x54800
     assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
-    print('4f directory bounds, header, patrols and cellar layout OK')
+    print('CWLV v7 directory bounds, header, patrols and cellar layout OK')
     assert labels['prgEnd'] == 0x2001 + len(files['CATWALK']) - 2
     length = labels['prgEnd'] - labels['loaderImage']
     assert 0 < length == labels['loaderEnd'] - 0x7300 <= 0xa00

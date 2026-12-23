@@ -1,6 +1,6 @@
-"""Run from build/ with python ../tools/verify_4f.py PATH_TO_4E6/build.
+"""Run from build/ with python ../tools/verify_4f.py REFERENCE/build.
 
-Build stage4e6-stable in a separate checkout with its own tools/build.py.
+Build stage4e6-stable or stage4f-stable separately with its own tools/build.py.
 Each D81 is read by its matching loader and symbols. Use the same joystick
 inputs in both runs. Compare decoded scenery and projected player positions
 independently of executable addresses, tile indices and disk packing.
@@ -13,7 +13,10 @@ import subprocess
 import sys
 
 
-REFERENCE = '7dd3e91d2b8897c9aed5b6c2053cd4e2237c850ea4585ad9acdb9d33054fae69'
+REFERENCES = {
+    '7dd3e91d2b8897c9aed5b6c2053cd4e2237c850ea4585ad9acdb9d33054fae69': '4e6',
+    'd9ddd874d438ba5444dd3a3f9a380c27c8e783bfdf71e8c14cc17294438fb429': '4f',
+}
 WORLDS = ('forest', 'courtyards', 'street', 'gardens')
 TICKS = (2157, 2418, 2570, 2418)
 SCORES = (2620, 5680, 7470, 10760)
@@ -140,14 +143,14 @@ def replay():
 
 
 def compare(reference):
-    assert hashlib.sha256((reference/'CATWALK65.D81').read_bytes()).hexdigest() == REFERENCE
+    stage = REFERENCES[hashlib.sha256((reference/'CATWALK65.D81').read_bytes()).hexdigest()]
     # Run both versions together and compare five-second windows of gameplay.
     command = [sys.executable, '-B', str(Path(__file__).resolve()), '--trace']
     with subprocess.Popen(command, cwd=reference, stdout=subprocess.PIPE) as baseline:
         actual = replay()
         raw, _ = baseline.communicate()
         if baseline.returncode:
-            raise SystemExit('4e6 reference run failed')
+            raise SystemExit(f'{stage} reference run failed')
         expected = json.loads(raw)
     old, new = expected.pop('cycles'), actual.pop('cycles')
     for world in WORLDS:
@@ -155,15 +158,15 @@ def compare(reference):
               f'({(new[world]/old[world]-1)*100:+.2f}%)')
     assert actual.keys() == expected.keys()
     for key, digest in actual.items():
-        assert digest == expected[key], f'Difference from 4e6 in {key}'
+        assert digest == expected[key], f'Difference from {stage} in {key}'
     frames = sum(t+(t-1)//4 for t in TICKS)
-    print(f'4e6 match: 196,608 map cells and collision squares, {frames} PAL frames including four transitions, '
+    print(f'{stage} match: 196,608 map cells and collision squares, {frames} PAL frames including four transitions, '
           'intro, homecoming and fresh title OK')
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 2:
-        raise SystemExit('Usage from build/: python ../tools/verify_4f.py PATH_TO_4E6/build')
+        raise SystemExit('Usage from build/: python ../tools/verify_4f.py REFERENCE/build')
     if sys.argv[1] == '--trace':
         print(json.dumps(replay()))
     else:

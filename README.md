@@ -1,5 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 5a PAL hardware test](releases/stage5a)** | [CW65-5A.D81](releases/stage5a/CW65-5A.D81) | [Stereo preview](docs/audio/Catwalk65-5A.wav) | [Music and test notes](docs/stage5a.md)
+
+The four SIDs play *Homeward* and the gameplay effects. Ami meows
+when she wakes up and hisses in a fight. Press **S** to pause or
+resume the music. At the armchair, **A** plays the meow and **F**
+plays the hiss. Both cat calls are replaceable samples.
+
 **[Stage 4f stable](releases/stage4f)** | [CW65-4F.D81](releases/stage4f/CW65-4F.D81) | [Memory savings and route comparison](docs/stage4f.md)
 
 The street now stores only the 4,096 playable pixels. All four worlds

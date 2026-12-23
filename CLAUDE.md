@@ -1,3 +1,16 @@
+# Stage 5a PAL hardware test
+
+Stage 4f is the hardware baseline. See docs/stage5a.md and the first
+section of docs/memory_map.md. Build with tools/build.py. The new AUDIO
+member is last in CORE. Keep all five LEVEL1 members in their previous
+order. Use the same PRG and disk from releases/stage5a.
+
+Run verify_audio.py, verify_exit.py and verify_storage.py from build/.
+Use verify_4f.py and verify_wall_timing.py with a separate 4f build.
+For Xemu test --calls, --audio --intro, --audio --exit-play and
+--audio --rerun. Audio tests use an isolated SDL file output. Keep
+the user's mixer and system audio settings untouched.
+
 # Stage 4f stable
 
 Stage 4f is the hardware baseline. See docs/stage4f.md and the first

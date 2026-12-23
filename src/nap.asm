@@ -50,6 +50,7 @@ updateNap:
  lda rested
  bne !done+
  inc rested
+ jsr requestMeow
  lda #$ff
  sta lastHud
  lda #80

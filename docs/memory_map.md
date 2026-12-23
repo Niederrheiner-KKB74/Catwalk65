@@ -1,3 +1,30 @@
+# Stage 5a memory map
+
+[Music, effects and hardware test](stage5a.md) | [PAL disk](../releases/stage5a/CW65-5A.D81)
+
+Stage 5a retains the 4f terrain and actor addresses. The player uses two
+banks freed by the street reduction. There are **639 bytes** left before
+the active terrain and 265 bytes between the boot overlay and the actors.
+The loader holds 35 CORE and five LEVEL1 descriptors.
+
+| Address | Use |
+|---|---|
+| $2100–$6780 | Resident game, audio driver, DMA descriptors and installer |
+| $6781–$7077 | Cold loader image in the PRG |
+| $7300–$7BF6 | Boot overlay during initial loading |
+| $BF40–$BF67 | One SID row after the WZ history is retired |
+| $BF68–$BF76 | Saved channel 0 state, right level and master control |
+| $C000–$FFFF | Physical bank-zero RAM underneath CPU mapping. F018A transfers with the I/O bit clear |
+| $8040000–$8043FFF | Signed 8-bit calls, zero tails and padding |
+| $8044000–$804FB7F | 1,200 rows of 40 bytes. The pointer wraps at $FB80 |
+| $8240000–$8243FFF | Backup of the physical 16 KiB sample area for BASIC |
+| $8300800–$83010F6 | Pristine loader image for X and error recovery |
+
+The D81 uses 1,869 blocks and leaves 1,291 free. Attic RAM uses
+2,204,187 bytes and leaves 6,184,421 free. The contiguous block at
+the end remains 4,922,240 bytes. Audio adds 64,384 bytes of data and
+16,384 bytes for the RAM backup. The loader backup grows by nine bytes.
+
 # Stage 4f memory map
 
 [Comparison with 4e6](stage4f.md) | [PAL test disk](../releases/stage4f/CW65-4F.D81)

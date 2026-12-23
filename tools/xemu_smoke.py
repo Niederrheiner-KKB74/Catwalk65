@@ -1,5 +1,8 @@
-"""Windows Xemu Stage 4f smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5a smoke test. Run in build/ after tools/build.py.
 
+--audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
+--calls pauses the music at the title, plays the two samples and resumes.
+Use --audio alone for the title or --audio --exit-play to check muting.
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
@@ -19,16 +22,19 @@ The optional input passes send keyboard events only to that child window.
 No monitor port, special test opcodes or changes to the game are required.
 """
 import argparse
+from array import array
 import math
 import ctypes
 from ctypes import wintypes
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import struct
 import tempfile
 import time
+import wave
 
 from PIL import Image
 
@@ -660,6 +666,51 @@ def play(hwnd, mode):
     time.sleep(3/GAME_HZ)
 
 
+def check_audio(raw, mode):
+    # Xemu requests AUDIO_S16SYS stereo. The Windows host is little endian.
+    # SDL holds the raw file exclusively until the child has shut down.
+    log = Path('xemu.log').read_text(encoding='utf-8', errors='replace')
+    fmt = re.search(r'AUDIO: initialized .*?, (\d+) Hz, 2 channels', log)
+    assert fmt and raw.is_file(), 'No stereo capture from SDL disk driver, see xemu.log'
+    rate = int(fmt[1])
+    frames, remainder = divmod(raw.stat().st_size, 4)
+    assert not remainder and frames >= rate, 'Incomplete stereo capture'
+    dest = f'xemu-{mode}.wav'
+    exiting = mode.startswith('exit-')
+    with raw.open('rb') as src, wave.open(dest, 'wb') as out:
+        out.setparams((2, 2, rate, frames, 'NONE', 'not compressed'))
+        while chunk := src.read(65536):
+            out.writeframesraw(chunk)
+        # Ignore startup and disk activity. Exit routes include the time
+        # spent typing PRINT 12345 after holding X for a quarter second.
+        src.seek(4*max(0, frames - (6 if exiting or mode == 'calls' else 2)*rate))
+        samples = array('h', src.read())
+
+    def ac_rms(channel):
+        mean = sum(channel) / len(channel)
+        return math.sqrt(max(0, sum(x*x for x in channel) / len(channel) - mean*mean))
+
+    left, right = samples[::2], samples[1::2]
+    rms = ac_rms(left), ac_rms(right)
+    clipped = sum(x in (-32768, 32767) for x in samples)
+    print(f'{dest} {rate} Hz, {frames/rate:.2f} s, final window L/R RMS '
+          f'{rms[0]:.1f}/{rms[1]:.1f}, peak {max(map(abs, samples))}, '
+          f'{clipped} clipped samples, stereo difference {left != right}')
+    assert min(rms) > 8, 'Missing game audio on one or both channels'
+    assert clipped*1000 < len(samples), 'Excessive clipping in the game mix'
+    if exiting:
+        assert max(ac_rms(c[-rate//4:]) for c in (left, right)) < 8, 'Audio still playing after X'
+    if mode == 'calls':
+        # Inspect the separated calls with music muted. Use ranges to
+        # tolerate host scheduling and the SDL disk driver's clock.
+        def segment(begin, end):
+            return max(ac_rms(c[-round(begin*rate):-round(end*rate)]) for c in (left, right))
+        meow, hiss = segment(3.9,3.3), segment(2.45,1.9)
+        floor = min(segment(t/10, t/10-.12) for t in (41,42,43,44))
+        assert floor < 25 and min(meow, hiss, segment(.9,.2)) > 150, (floor, meow, hiss)
+        print(f'Muted floor {floor:.1f}, meow {meow:.1f}, hiss {hiss:.1f}, score resumed')
+
+
 def run(args, temp):
     exe = temp / 'xmega65.exe'
     shutil.copyfile(args.xemu, exe)
@@ -681,13 +732,26 @@ def run(args, temp):
     info.wShowWindow = subprocess.SW_HIDE
     env = dict(os.environ, XEMU_PREF_DIR=str(prefs), SDL_AUDIODRIVER='dummy',
                SDL_RENDER_DRIVER='software')
+    if args.audio:
+        # Xemu skips both SID and DMA rendering with -nosound. Let SDL
+        # pace its disk writer from the actual buffer size and sample rate.
+        cmd.remove('-nosound')
+        env.update(SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=str(temp / 'mix.raw'))
+        env.pop('SDL_DISKAUDIODELAY', None)
     with open('xemu.log', 'wb') as log:
         proc = subprocess.Popen(cmd, cwd=temp, env=env, stdout=log, stderr=log,
                                 startupinfo=info, creationflags=subprocess.CREATE_NO_WINDOW)
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            if args.mode not in ('title','exit-title'):
+            if args.mode == 'calls':
+                for letter, scan, delay in [('S',0x1f,.65), ('A',0x1e,1.42),
+                                             ('F',0x21,1.17), ('S',0x1f,1.30)]:
+                    send_key(hwnd, ord(letter), scan)
+                    time.sleep(.09)
+                    send_key(hwnd, ord(letter), scan, True)
+                    time.sleep(delay)
+            elif args.mode not in ('title','exit-title'):
                 play(hwnd, args.mode)
             if args.mode.startswith('exit-') or args.mode in RERUN:
                 exit_game(hwnd, args.mode in RERUN)
@@ -700,6 +764,8 @@ def run(args, temp):
                 proc.terminate()
                 proc.wait()
     shutil.copyfile(temp / 'shot.png', f'xemu-{args.mode}.png')
+    if args.audio:
+        check_audio(temp / 'mix.raw', args.mode)
     return (temp / 'ram.bin').read_bytes()
 
 
@@ -746,7 +812,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 4F'
+    banner = b'CATWALK65 5A'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1544,9 +1610,10 @@ def main():
     for name in ('xemu', 'rom', 'sd'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--wait', type=float, default=65, help='seconds for boot and disk load')
+    parser.add_argument('--audio', action='store_true', help='check and save stereo output from SDL')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in (*STORY, *STREET_STOPS, 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+    for mode in (*STORY, *STREET_STOPS, 'calls', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
@@ -1554,6 +1621,8 @@ def main():
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
+    if args.mode == 'calls':
+        args.audio = True
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')
     if args.rom.stat().st_size != 131072:
@@ -1564,6 +1633,10 @@ def main():
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
+    if args.mode == 'calls':
+        assert not ram[labels['musicOff']] and not ram[labels['sampleRequest']]
+        scene_check('title', ram, labels, files)
+        return
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
     if args.mode in (*STORY, *TITLES, 'passage', 'cradle', 'market', 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
