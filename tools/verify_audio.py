@@ -3,7 +3,7 @@ from pathlib import Path
 from py65.devices.mpu6502 import MPU
 from verify_exit import ExitRam, AUDIO_REGS
 from verify_loader import assets
-from verify_storage import PCM_BUFFERS, PCM_SIZE, ROW_BYTES, SONGS
+from verify_storage import PCM_BUFFERS, PCM_SIZE, ROW_BYTES, ROW_SIZES, SONGS
 
 
 class Trace(ExitRam):
@@ -54,18 +54,82 @@ def verify():
     call('audioInit')
     assert m[0xd711] & 128 and all(m[0xd418+i] for i in range(0,128,32))
     assert m.audio.saved and position() == SONGS[0][1]
+
+    def yard(song, base, size):
+        # Independent register map for the 50 Hz performance. Two full
+        # passes catch loop, mute and retrigger bugs as well as bank drift.
+        offsets = (0x20,0x21,0x23,0x26,0x24,0x2e,0x2f,0x34,0x32,
+                   0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
+        tune = []
+        gates = [0]*4
+        prev = (0,)*4
+        assert size == len(offsets) and len(song) == 1400*size
+        for frame in range(2*1400):
+            i = frame % 1400
+            if frame == 1758:
+                # A pause in a bent tone must resume at the next frame,
+                # without resetting envelopes on either gameplay voice.
+                key('s')
+                paused = position()
+                assert all(not m[a+4] for a in controls)
+                cpu.a = 26
+                call('beep')
+                for _ in range(3):
+                    call('stepEffect')
+                    call('audioTick')
+                    assert position() == paused and m[0xd404] & m[0xd444] & 1
+                key('s')
+            call('audioTick')
+            row = song[size*i:size*(i+1)]
+            for side in (0xd400,0xd440):
+                for off, value in zip(offsets, row):
+                    if side == 0xd440 and off == 0x23:
+                        value += 2
+                    assert m[side+off] == value, (frame, hex(side+off), value, m[side+off])
+                assert (m[side+0x37], m[side+0x38]) == (0x35, 0x1a)
+                assert m[side+0x0c] == 0x52
+                assert not m[side+0x12] & 1
+            if frame in range(1758,1761):
+                assert m[0xd404] & m[0xd444] & 1
+                call('stepEffect')
+            assert position() == base + ((i+1) % 1400)*size
+            curr = tuple(m[a+4]&1 for a in (0xd420,0xd427,0xd42e,0xd407))
+            if i <= 200:
+                assert curr[0] == (i == 200)
+            if 535 <= i < 575:
+                assert not any(curr[:3])
+            if curr[0]:
+                tune.append(word(0xd420))
+            gates = [n+int(g and not p) for n,g,p in zip(gates,curr,prev)]
+            prev = curr
+            if i == 1399:
+                assert not any(curr)
+        assert gates == [106,180,180,116], gates
+        assert len(set(tune)) > 60
+        print('Two 1,400-frame yard loops, 53 lead attacks, 90 bass steps, 58 ticks, pause and jump OK')
+        return tuple(tune)
+
     melodies = set()
     for world, (name, base, rows) in enumerate(SONGS):
         if world:
             m[s['homeMode']] = 0
             m[s['worldId']] = world
-        song = files[name][base:base+rows*ROW_BYTES]
+        size = ROW_SIZES[world]
+        song = files[name][base:base+rows*size]
+        if world == 2:
+            melodies.add(yard(song, base, size))
+            continue
         melody = []
         active = set()
         for i in range(rows):
             if not world and i == 30:  # Depart without restarting the title theme.
                 m[s['homeMode']] = 2
             call('audioTick')
+            if i == 0:
+                for sid in (0xd420, 0xd460):
+                    assert m[sid+23] == 0 and m[sid+24] == 10
+                    assert m[sid-0x20+12] == 0x02
+                    assert tuple(m[sid+j] for j in (6,13,20)) == (0x63,0xa4,0x44)
             for addr, part in zip(controls, (0,1,2,3,4,5,6,6,7,7)):
                 start = ROW_BYTES*i+3*part
                 assert bytes(m[addr+j] for j in (0,1,4)) == song[start:start+3], (world, i, hex(addr))
@@ -88,7 +152,7 @@ def verify():
     assert position() == SONGS[0][1] + ROW_BYTES
     call('audioTick')
     assert m[0xd419] == 0xba
-    print('Five distinct SID loops, 5,400 register rows, 10,800 PAL ticks, ten voices, homecoming and POT X OK')
+    print('Five distinct SID tracks, 5,800 rows, ten music voices, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -208,6 +272,9 @@ def verify():
         call('audioTick')
         paused = SONGS[world][1]
         assert position() == paused and all(not m[addr+4] for addr in controls)
+        for sid in (0xd420,0xd460):
+            assert m[sid+23] == (0x35 if world == 2 else 0)
+            assert m[sid+24] == (0x1a if world == 2 else 10)
         call('requestHiss')
         # A nearby pigeon or platform loses to the enemy or bridge in either order.
         if world % 2:

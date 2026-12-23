@@ -1,5 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 5d hardware test](releases/stage5d)** | [CW65-5D.D81](releases/stage5d/CW65-5D.D81) | [Stereo preview](docs/audio/Catwalk65-5D.wav) | [Listening guide](docs/stage5d.md)
+
+Press **2** at the armchair for *Auf Samtpfoten*. The courtyard bass
+starts alone, then a soft pulse melody joins in after four seconds.
+The new 50 Hz SID player follows the timing and bends of the
+[listening sketch](docs/audio/entwuerfe/02-Auf-Samtpfoten.wav).
+The other four scores and all 16 sampled cues are unchanged.
+
 **[Stage 5c stable](releases/stage5c)** | [CW65-5C.D81](releases/stage5c/CW65-5C.D81) | [Stereo preview](docs/audio/Catwalk65-5C.wav) | [Forest and sound checks](docs/stage5c.md)
 
 Seven chestnuts now shake in the tree crowns before falling more

@@ -1,4 +1,4 @@
-"""Translate measured instrumental tracks to 25 Hz PAL SID register rows.
+"""Translate the recorded performances to PAL SID register rows.
 
 The CSV columns hold four fundamentals (Hz) and two transient strengths.
 The SIDs generate all music. Only the short game cues use signed PCM.
@@ -11,7 +11,7 @@ SID_CLOCK = 985248
 ROW_BYTES = 24
 # filename, capture slices, register rows, SID lead waveform
 SCORES = (('home', 256, 1000, 0x10), ('homeward', 192, 1200, 0x40),
-          ('yard', 256, 1000, 0x40), ('street', 384, 1000, 0x20),
+          ('street', 384, 1000, 0x20),
           ('garden', 384, 1200, 0x40))
 # Channel order and cue numbers are shared with src/audio.asm.
 # Each slot is reused only after stopping its own hardware channel.
@@ -31,9 +31,12 @@ def pitch(hz):
     return round(12*log2(hz/440)) if hz else None
 
 
+def frequency(hz):
+    return min(65535, round(hz * (1 << 24) / SID_CLOCK))
+
+
 def voice(hz, waveform, gate):
-    f = min(65535, round(hz * (1 << 24) / SID_CLOCK))
-    return pack('<HB', f, waveform | int(gate))
+    return pack('<HB', frequency(hz), waveform | int(gate))
 
 
 def registers(tracks, length, waveform):
@@ -73,14 +76,85 @@ def score(source, name, count, rows, lead):
     return song
 
 
+YARD_FRAMES = 28 * 50
+YARD_BYTES = 17
+
+
+def courtyard(source):
+    """Map the measured Auf Samtpfoten performance to the 50 Hz yard player.
+
+    Entries are absolute PAL frames, not a resampled 25 Hz score. Hold each
+    frequency through its release and leave a gate-off frame between attacks.
+    The longer bends are measurements from the recording, one per PAL frame.
+    """
+    parts = {k: [None]*YARD_FRAMES for k in ('bass', 'lead')}
+    clicks = [0]*YARD_FRAMES
+    with (source/'samtpfoten.csv').open(encoding='ascii', newline='') as f:
+        last = -1
+        for row in csv.DictReader(f):
+            t = int(row['frame'])
+            if not last < t < YARD_FRAMES:
+                raise ValueError(f'Unordered yard event at frame {t}')
+            last = t
+            clicks[t] = int(row['click_peak'])
+            for part, track in parts.items():
+                frames = int(row[part+'_frames'])
+                pitch_hz = float(row[part+'_hz'])
+                strength = int(row[part+'_peak'])
+                bend = list(map(float, row['bend_hz'].split())) if part == 'lead' else []
+                if not (frames or pitch_hz or strength or bend):
+                    continue
+                if (frames < 1 or t+frames >= YARD_FRAMES or track[t-1] is not None
+                        or not 0 < strength < 300 or not 40 <= pitch_hz < 500
+                        or (bend and len(bend) != frames)):
+                    raise ValueError(f'Bad yard {part} event at frame {t}')
+                for age in range(frames):
+                    hz = bend[age] if bend else pitch_hz
+                    if not .75*pitch_hz < hz < 1.25*pitch_hz:
+                        raise ValueError(f'Bad bend at frame {t+age}')
+                    track[t+age] = (hz, age, strength)
+
+    data = bytearray()
+    bass = lead = 0
+    pulse, low_sr, top_sr, pluck_sr = 5, 2, 2, 1
+    for bottom, top, click in zip(parts['bass'], parts['lead'], clicks):
+        cutoff = 9
+        if top:
+            lead, lead_age, level = top
+            top_sr = (min(10, 2+level//15) << 4) | 2
+            cutoff = max(24, 42-3*lead_age)
+            # Sweep towards a fuller pulse, then back on held bends.
+            phase = lead_age % 24
+            pulse = 4 + min(phase, 24-phase)//5
+        pluck = False
+        if bottom:
+            bass, age, peak = bottom
+            low_sr = (min(13, 3+peak//18) << 4) | 2
+            pluck_sr = (min(6, 1+peak//36) << 4) | 1
+            # Keep the triangle audible as the filtered saw attack decays.
+            pluck = age < (3 if peak < 80 else 5)
+            if pluck:
+                cutoff = max(cutoff, (36, 27, 19, 13, 10)[age])
+        # Byte order follows yardOffset. Always write SR before opening a gate.
+        data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
+        data.extend(pack('<HBB', frequency(bass), pluck_sr, 0x20 | pluck))
+        data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
+        data.extend(voice(1800+click*180, 0x80, bool(click)))
+        data.append(cutoff)
+    assert len(data) == YARD_FRAMES*YARD_BYTES
+    return bytes(data)
+
+
 def build(source, gen):
     songs = [score(source, *params) for params in SCORES]
+    songs.insert(2, courtyard(source))
     pcm = bytearray()
     cues = []
     # The first two scores use the lower part of MUSIC12. Place the new
     # animal samples after the second score, on a fresh page.
     music12 = bytearray(songs[1].ljust(0x7100, b'\0') + songs[2])
-    assert len(music12) <= 0xcf00
+    if len(music12) > 0xcf00:
+        raise ValueError('Courtyard music overlaps land animal calls')
     music12.extend(bytes(0xcf00-len(music12)))
     for channel_id, (address, limit, channel) in enumerate(CHANNELS):
         target = music12 if channel_id == 3 else pcm
@@ -112,4 +186,5 @@ def build(source, gen):
         assert len(bank) < 65536
         (gen/(name+'.bin')).write_bytes(bank)
     print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
-          f'{len(songs)} SID scores ({sum(map(len,songs))//ROW_BYTES} rows)')
+          f'{len(songs)} SID scores ({sum(s[2] for s in SCORES)} rows at 25 Hz, '
+          f'{YARD_FRAMES} at 50 Hz)')

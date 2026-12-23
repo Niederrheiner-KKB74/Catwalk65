@@ -1,3 +1,19 @@
+# Stage 5d memory map
+
+[Courtyard player](stage5d.md) | [PAL disk](../releases/stage5d/CW65-5D.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$69DB | Resident game, including both music formats. 36 bytes remain before terrain |
+| $69DC-$72E4 | Cold loader in the PRG. 27 bytes remain before the boot area |
+| $BF40-$BF57 | Shared SID row buffer. Only the first 17 bytes are used in the courtyards |
+| $8187100-$818CDF7 | 1,400 courtyard rows at 50 Hz |
+| $818CDF8-$818CEFF | 264 padding bytes before the five animal calls |
+
+All other addresses match 5c. The three audio members use 189,248
+bytes before compression and 60,507 bytes in CORE. Attic RAM still has
+6,038,291 bytes free. The D81 uses 2,053 blocks and leaves 1,107 free.
+
 # Stage 5c memory map
 
 [Animal sounds and forest](stage5c.md) | [PAL disk](../releases/stage5c/CW65-5C.D81)

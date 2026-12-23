@@ -1,3 +1,12 @@
+# Stage 5d hardware test
+
+Stage 5c remains the hardware baseline. The courtyard uses 1,400 PAL
+frames of 17 bytes in MUSIC12. Preserve the animal bank at $818CF00.
+The remaining four scores still use 24-byte rows every other frame.
+Run the Stage 5c checks below plus Xemu --yard-music, --yard-rail
+and --yard-end. Record --yard-music alone when exporting audio.
+See docs/stage5d.md and releases/stage5d.
+
 # Stage 5c stable
 
 Stage 5c is the hardware baseline. Build with tools/build.py.
