@@ -1,11 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5f hardware test](releases/stage5f)** | [CW65-5F.D81](releases/stage5f/CW65-5F.D81) | [Stereo preview](docs/audio/Catwalk65-5F.wav) | [Listening guide](docs/stage5f.md)
+**[Stage 5f1 hardware test](releases/stage5f1)** | [CW65-5F1.D81](releases/stage5f1/CW65-5F1.D81) | [Listening guide](docs/stage5f1.md)
 
-Press **1** at the armchair for *Blattlicht* or follow Ami through
-the cat flap. A pulse melody rises above the forest, with a quiet
-triangle voice echoing the descending phrase around 18 seconds.
-The theme loops after 36 seconds. Stage 5e remains the hardware baseline.
+Press **1** at the armchair for the revised *Blattlicht*. Two sustained
+voices per side carry the forest harmony across the 36-second loop.
+The tune and its echo now sit an octave lower. The earlier
+[Stage 5f recording](docs/stage5f.md) is available for comparison.
+Stage 5e remains the hardware baseline.
 
 **[Stage 5e stable](releases/stage5e)** | [CW65-5E.D81](releases/stage5e/CW65-5E.D81) | [Stereo preview](docs/audio/Catwalk65-5E.wav) | [Listening guide](docs/stage5e.md)
 

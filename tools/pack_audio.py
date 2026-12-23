@@ -75,19 +75,44 @@ def score(source, name, count, rows, lead):
 
 
 FOREST_FRAMES = 36 * 50
-FOREST_BYTES = 14
+FOREST_BYTES = 16
 YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
 STREET_BYTES = 20
 
 
-def forest(source):
-    """Convert the Blattlicht measurements to three pitched voices and a low-pass sweep.
+def forest_pad(source):
+    """Tie the sustained midrange peaks of the sketch across gaps and the loop."""
+    with (source/'blattlicht_pad.csv').open(encoding='ascii', newline='') as f:
+        rows = csv.DictReader(f)
+        start = 0
+        upper = lower = None
+        for row in rows:
+            frame = int(row['frame'])
+            if not (start < frame < FOREST_FRAMES if upper else frame == 0):
+                raise ValueError(f'Bad pad change at frame {frame}')
+            for _ in range(start, frame):
+                yield upper, lower
+            start = frame
+            for key in ('upper_hz', 'lower_hz'):
+                if row[key]:
+                    hz = float(row[key])
+                    if not 130 <= hz < 340:
+                        raise ValueError(f'Bad pad frequency at frame {frame}')
+                    # The stereo sidebands of one sustained note can be
+                    # several Hz apart. Tune their centre to the bass.
+                    row[key] = 440 * 2**(pitch(hz)/12)
+            upper = row['upper_hz'] or upper
+            lower = row['lower_hz'] or lower
+            if not upper or not lower:
+                raise ValueError('Both forest pads must start at frame zero')
+        for _ in range(start, FOREST_FRAMES):
+            yield upper, lower
 
-    The third voice takes the fading upper notes and, in their gaps, the
-    weaker broken chords from the recording. Keep the final pickup clear.
-    """
+
+def forest(source):
+    """Blattlicht. Five pairs of triangles, with the melody one octave down."""
     parts = {k: [None]*FOREST_FRAMES for k in ('lead', 'bass', 'answer')}
     with (source/'blattlicht.csv').open(encoding='ascii', newline='') as f:
         last = -1
@@ -112,27 +137,29 @@ def forest(source):
 
     data = bytearray()
     lead = bass = answer = 0
-    pulse, cutoff = 4, 20
-    top_sr, low_sr, echo_sr = 4, 3, 3
-    for top, bottom, echo in zip(parts['lead'], parts['bass'], parts['answer']):
+    cutoff = 12
+    for t, (upper, lower) in enumerate(forest_pad(source)):
+        top, bottom, echo = (parts[name][t] for name in ('lead','bass','answer'))
         if top:
-            lead, age, peak = top
-            top_sr = (min(9, 2+peak//10) << 4) | 4
-            # Slowly widen the pulse on held notes, with the right SID
-            # two steps ahead. Open the filter as the melody climbs.
-            phase = age % 68
-            pulse = 4 + min(phase, 68-phase)//10
-            target = 16 + round((lead-320)/19)
-            cutoff += (target > cutoff) - (target < cutoff)
+            lead = top[0]/2
+            target = 9 + top[2]//10
+            if t % 4 == 0:
+                cutoff += (target > cutoff) - (target < cutoff)
         if bottom:
-            bass, _, peak = bottom
-            low_sr = (min(10, 3+peak//16) << 4) | 3
-        if echo:
-            answer, _, level = echo
-            echo_sr = (min(5, 1+level//7) << 4) | 3
-        data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
-        data.extend(pack('<HBB', frequency(answer), echo_sr, 0x10 | bool(echo)))
-        data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
+            bass = bottom[0]
+        if echo and not echo[1]:
+            # Only the overlapping melody moves down. Keep the lower
+            # broken chords at their original pitch.
+            previous = parts['lead'][t-2] if t >= 2 else None
+            repeats = previous and pitch(previous[0]) == pitch(echo[0])
+            answer = echo[0]/2 if repeats else echo[0]
+        # See forestOffset. The right SID raises byte 2 by two units.
+        pad = frequency(upper) - 1
+        assert pad & 255 <= 253
+        data.extend(pack('<HHBB', frequency(lead), pad, 0x11, 0x10 | bool(top)))
+        data.extend(voice(bass, 0x10, bool(bottom)))
+        data.extend(voice(lower, 0x10, True))
+        data.extend(voice(answer, 0x10, bool(echo)))
         data.append(cutoff)
     assert len(data) == FOREST_FRAMES*FOREST_BYTES <= 0x7100
     return bytes(data)

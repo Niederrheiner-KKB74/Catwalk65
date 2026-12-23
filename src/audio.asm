@@ -1,4 +1,4 @@
-// Stage 5f. Two pitched SID trios, mirrored percussion and two gameplay
+// Stage 5f1. Two pitched SID trios, four music and two gameplay
 // voices. Four independent DMA buffers, saved while IRQs are disabled.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
@@ -6,7 +6,7 @@
 .const AUDIO_BANK = $8040000
 .const AUDIO_BACKUP = $8240000
 .const MUSIC_STRIDE = 24
-.const FOREST_STRIDE = 14
+.const FOREST_STRIDE = 16
 .const FOREST_TUNE = 1800*FOREST_STRIDE
 .const YARD_STRIDE = 17
 .const YARD_TUNE = 1400*YARD_STRIDE
@@ -98,15 +98,7 @@ audioInit:
  sta $d458
  sta $d40a                   // Half-width pulse inside the street snare
  sta $d44a
- lda #$32
- sta $d414
- sta $d454
  rts
-
-voiceOffset: .byte 0,7,14
-attacks: .byte $15,$17,$08
-drumAD: .byte $04,$02,$05
-pitchedSR: .byte $63,$a4,$44
 
 // X visits offsets 1..12 of each stopped channel in bank-latch order.
 // The carry flag marks the end of the last block.
@@ -277,64 +269,43 @@ songMB: .byte $80,$81,$81,$81,$81
 songBank: .byte 4,8,8,9,9
 songPage: .byte $a0,0,$71,0,$80
 songStride: .byte MUSIC_STRIDE,FOREST_STRIDE,YARD_STRIDE,STREET_STRIDE,MUSIC_STRIDE
-// Byte 13 controls the filter in the forest and starts the drum in the other full-rate songs.
-rowReg13: .byte $07,$36,$07,$07,$07
-snareSR: .byte $01,$01,$01,$61,$01
+rowMap: .byte <fullRateOffset,<forestOffset,<fullRateOffset,<fullRateOffset,<fullRateOffset
 songEndLo: .byte <SHORT_TUNE,<FOREST_TUNE,<YARD_TUNE,<STREET_TUNE,<LONG_TUNE
 songEndHi: .byte >($a000+SHORT_TUNE),>FOREST_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+LONG_TUNE)
+
+// Five AD/SR pairs, SFX attack/decay, filter routing and volume.
+// On song changes restore both percussion envelopes, even while muted.
+profile: .byte <homeAD,<forestAD,<yardAD,<streetAD,<homeAD
+regAD:    .byte $25,$26, $2c,$2d, $33,$34, $0c,$0d, $13,$14, $05,$37,$38
+homeAD:   .byte $15,$63, $17,$a4, $08,$44, $02,$01, $05,$32, $04,$00,$0a
+forestAD: .byte $87,$56, $54,$64, $b8,$57, $b7,$67, $b4,$34, $04,$15,$1a
+yardAD:   .byte $15,$63, $17,$a4, $08,$44, $52,$01, $05,$32, $04,$35,$1a
+streetAD: .byte $15,$63, $17,$a4, $08,$44, $02,$61, $05,$32, $04,$35,$1a
+.if ((homeAD >> 8) != (streetAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId
  lda songMB,x
  sta musicJob+2
  lda songBank,x
  sta songPos+2
- lda rowReg13,x
- sta fullRateOffset+13
+ lda songStride,x
+ sta musicJob+7
+ lda rowMap,x
+ sta readOffset+1
+ lda profile,x
+ sta readProfile+1
  jsr gateMusic               // Gates off, A=0 even when switching during mute
  sta musicPhase
- // Restore the envelopes without modifying the SFX sustain/release.
- ldx #2
+ ldx #homeAD-regAD-1
 !envelope:
- ldy voiceOffset,x
- lda attacks,x
- sta $d425,y
- sta $d465,y
- lda drumAD,x
- sta $d405,y
- sta $d445,y
- lda pitchedSR,x
- sta $d426,y
- sta $d466,y
+ ldy regAD,x
+readProfile:
+ lda homeAD,x
+ sta $d400,y
+ sta $d440,y
  dex
  bpl !envelope-
  ldx songId
- lda snareSR,x
- sta $d40d
- sta $d44d
- lda songStride,x
- sta musicJob+7
- cmp #MUSIC_STRIDE
- lda #$35                    // LP on saw and pulse, dry triangle underneath
- bcc !filter+
- lda #0                      // No routing for the two 25 Hz songs
-!filter:
- sta $d437
- sta $d477
- and #$10                    // LP enable when the filter is routed
- ora #10
- sta $d438
- sta $d478
- cpx #1
- bne !yard+
- lda #$b4                    // The short forest echo fades before peak attack
- sta $d433
- sta $d473
-!yard:
- cpx #2
- bne rewindSong
- lda #$52                    // Softer noise attacks in the courtyard only
- sta $d40c
- sta $d44c
 rewindSong:
  lda #0
  sta songPos
@@ -388,21 +359,23 @@ audioTick:
  CacheRun(musicJob)
  cpx #MUSIC_STRIDE
  beq !legacy+
- // All full-rate songs start with three pitched voices. The forest
- // ends with cutoff, the others also use one or two percussion voices.
+ // Byte 2 widens the right pulse in town. In the forest it offsets
+ // the right pad by two frequency units. The packer reserves headroom.
  ldx #0
 !fullRate:
+readOffset:
  ldy fullRateOffset,x
  lda sidRow,x
  sta $d400,y
+ cpx #2
+ bne !+
+ clc
+ adc #2
+!:
  sta $d440,y
  inx
  cpx musicJob+7
  bcc !fullRate-
- lda sidRow+2
- clc
- adc #2
- sta $d463
  jmp !advance+
 !legacy:
  // Opposing pulse widths. 24-byte stride cycles the low byte in 32 rows.
@@ -456,8 +429,11 @@ audioTick:
  rts
 sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
 rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
+// Melody, filtered pad (low byte at index 2), bass, second pad, echo, cutoff.
+forestOffset: .byte $20,$21,$2e,$2f,$32,$24, $27,$28,$2b, $07,$08,$0b, $0e,$0f,$12,$36
 fullRateOffset: .byte $20,$21,$23,$26,$24, $2e,$2f,$34,$32, $27,$28,$2d,$2b, $07,$08,$0b,$36
                 .byte $0e,$0f,$12
+.if ((forestOffset >> 8) != (fullRateOffset >> 8)) { .error "Music register map starts must share a page" }
 
 // Existing call sites pass a pitch in A. Keep X and Y for the collision
 // loops. A six-frame effect always leaves the ten music voices alone.

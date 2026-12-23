@@ -77,7 +77,8 @@ and return with both jump controls before laying out additional worlds.
 | [5c](stage5c.md) | Quieter calls for Ami, five land animal sounds and seven canopy hazards. Confirmed on physical MEGA65 hardware |
 | [5d](stage5d.md) | 50 Hz SID arrangement of *Auf Samtpfoten* in the courtyards. Confirmed on physical MEGA65 hardware |
 | [5e](stage5e.md) | 50 Hz SID arrangement of *Grüne Welle* in the street. Confirmed on physical MEGA65 hardware |
-| [5f](stage5f.md) | 50 Hz SID arrangement of *Blattlicht* in the forest. Ready for the PAL hardware test |
+| [5f](stage5f.md) | First 50 Hz SID arrangement of *Blattlicht* in the forest |
+| [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Ready for the PAL hardware test |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

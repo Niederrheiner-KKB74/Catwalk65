@@ -1,3 +1,21 @@
+# Stage 5f1 memory map
+
+[Forest music](stage5f1.md) | [PAL disk](../releases/stage5f1/CW65-5F1.D81)
+
+| Address | Use |
+|---|---|
+| $2010-$20A2 | Disk filenames and loader messages, one byte free before the profiles |
+| $2100-$69E5 | Resident game. 26 bytes remain before terrain |
+| $69E6-$72EE | Cold loader in the PRG. 17 bytes remain before the boot area |
+| $BF40-$BF57 | Shared SID row buffer. The forest uses the first 16 bytes |
+| $8180000-$818707F | 1,800 forest rows at 50 Hz |
+| $8187080-$81870FF | 128 padding bytes |
+| $8187100-$818CDF7 | 1,400 courtyard rows at 50 Hz, unchanged |
+
+The three audio members use 189,248 bytes before compression and
+66,884 bytes in CORE. Attic RAM still has 6,038,291 bytes free.
+The D81 uses 2,078 blocks and leaves 1,082 free.
+
 # Stage 5f memory map
 
 [Forest music](stage5f.md) | [PAL disk](../releases/stage5f/CW65-5F.D81)

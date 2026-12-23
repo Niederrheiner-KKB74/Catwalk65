@@ -15,7 +15,7 @@ ANIMAL_START = 0x818cf00
 ANIMAL_BYTES = 38 * 256
 ROW_BYTES = 24
 # The full-rate songs fit below the courtyard, animal bank and garden.
-ROW_SIZES = (ROW_BYTES, 14, 17, 20, ROW_BYTES)
+ROW_SIZES = (ROW_BYTES, 16, 17, 20, ROW_BYTES)
 SONGS = (('AUDIO', 0xa000, 1000), ('MUSIC12', 0, 1800), ('MUSIC12', 0x7100, 1400),
          ('MUSIC34', 0, 1600), ('MUSIC34', 0x8000, 1200))
 
@@ -174,7 +174,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5F', disk_id='5F')
+    assert image == d81.build_disk(entries, title='CATWALK65 5F1', disk_id='F1')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
