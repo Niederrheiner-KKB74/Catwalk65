@@ -1,9 +1,10 @@
-"""Windows Xemu Stage 5e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5f smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --calls pauses the music at the title, plays the two samples and resumes.
 --effects isolates all five bird cues and four scenery cues in order.
 --animals isolates the dog, fox, marten, rat and hedgehog in order.
+--forest-music records the forest theme from its first beat past the loop.
 --yard-music records the courtyard theme from its first beat past the loop.
 --street-music records the street theme from its first beat past the loop.
 Use --audio alone for the title or --audio --exit-play to check muting.
@@ -358,9 +359,11 @@ DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
 CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-return':2, 'garden-rail':4}
 # Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
-MUSIC_ROUTES = {'yard-music': (28, 8, 0x7100, 17), 'street-music': (32, 9, 0, 20)}
+MUSIC_ROUTES = {'forest-music': (36, 8, 0, 14), 'yard-music': (28, 8, 0x7100, 17),
+                'street-music': (32, 9, 0, 20)}
 STORY = {**DENS, **TIES, **CROSSINGS, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
-         'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4, 'yard-music': 2, 'street-music': 3,
+         'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
+         'forest-music': 1, 'yard-music': 2, 'street-music': 3,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
 
@@ -875,7 +878,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5E'
+    banner = b'CATWALK65 5F'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen

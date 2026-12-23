@@ -1,4 +1,4 @@
-// Stage 5e. Two pitched SID trios, mirrored percussion and two gameplay
+// Stage 5f. Two pitched SID trios, mirrored percussion and two gameplay
 // voices. Four independent DMA buffers, saved while IRQs are disabled.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
@@ -6,6 +6,8 @@
 .const AUDIO_BANK = $8040000
 .const AUDIO_BACKUP = $8240000
 .const MUSIC_STRIDE = 24
+.const FOREST_STRIDE = 14
+.const FOREST_TUNE = 1800*FOREST_STRIDE
 .const YARD_STRIDE = 17
 .const YARD_TUNE = 1400*YARD_STRIDE
 .const STREET_STRIDE = 20
@@ -14,8 +16,9 @@
 .const LONG_TUNE = 1200*MUSIC_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
-.if (STREET_TUNE > $8000 || STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Full-rate music exceeds its slot or row buffer" }
-.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE > $7100 || $7100+YARD_TUNE > $cf00) { .error "Audio payload overflow" }
+.if (FOREST_TUNE > $7100 || $7100+YARD_TUNE > $cf00 || STREET_TUNE > $8000) { .error "Full-rate music exceeds its slot" }
+.if (FOREST_STRIDE >= MUSIC_STRIDE || STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Invalid full-rate row size" }
+.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE) { .error "Audio payload overflow" }
 .if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
@@ -100,30 +103,6 @@ audioInit:
  sta $d454
  rts
 
-// Restore the normal instruments on every selection, including a
-// change of level during mute. Leave the SFX sustain/release untouched.
-instruments:
- lda #0
- sta $d437
- sta $d477
- lda #10
- sta $d438
- sta $d478
- ldx #2
-!envelope:
- ldy voiceOffset,x
- lda attacks,x
- sta $d425,y
- sta $d465,y
- lda drumAD,x
- sta $d405,y
- sta $d445,y
- lda pitchedSR,x
- sta $d426,y
- sta $d466,y
- dex
- bpl !envelope-
- rts
 voiceOffset: .byte 0,7,14
 attacks: .byte $15,$17,$08
 drumAD: .byte $04,$02,$05
@@ -297,19 +276,37 @@ currentChannel: .byte 0
 songMB: .byte $80,$81,$81,$81,$81
 songBank: .byte 4,8,8,9,9
 songPage: .byte $a0,0,$71,0,$80
-songStride: .byte MUSIC_STRIDE,MUSIC_STRIDE,YARD_STRIDE,STREET_STRIDE,MUSIC_STRIDE
+songStride: .byte MUSIC_STRIDE,FOREST_STRIDE,YARD_STRIDE,STREET_STRIDE,MUSIC_STRIDE
+// Byte 13 controls the filter in the forest and starts the drum in the other full-rate songs.
+rowReg13: .byte $07,$36,$07,$07,$07
 snareSR: .byte $01,$01,$01,$61,$01
-songEndLo: .byte <SHORT_TUNE,<LONG_TUNE,<YARD_TUNE,<STREET_TUNE,<LONG_TUNE
-songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+LONG_TUNE)
+songEndLo: .byte <SHORT_TUNE,<FOREST_TUNE,<YARD_TUNE,<STREET_TUNE,<LONG_TUNE
+songEndHi: .byte >($a000+SHORT_TUNE),>FOREST_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+LONG_TUNE)
 selectSong:
  stx songId
  lda songMB,x
  sta musicJob+2
  lda songBank,x
  sta songPos+2
- lda #0
+ lda rowReg13,x
+ sta fullRateOffset+13
+ jsr gateMusic               // Gates off, A=0 even when switching during mute
  sta musicPhase
- jsr instruments
+ // Restore the envelopes without modifying the SFX sustain/release.
+ ldx #2
+!envelope:
+ ldy voiceOffset,x
+ lda attacks,x
+ sta $d425,y
+ sta $d465,y
+ lda drumAD,x
+ sta $d405,y
+ sta $d445,y
+ lda pitchedSR,x
+ sta $d426,y
+ sta $d466,y
+ dex
+ bpl !envelope-
  ldx songId
  lda snareSR,x
  sta $d40d
@@ -317,13 +314,22 @@ selectSong:
  lda songStride,x
  sta musicJob+7
  cmp #MUSIC_STRIDE
- beq rewindSong
  lda #$35                    // LP on saw and pulse, dry triangle underneath
+ bcc !filter+
+ lda #0                      // No routing for the two 25 Hz songs
+!filter:
  sta $d437
  sta $d477
- lda #$1a
+ and #$10                    // LP enable when the filter is routed
+ ora #10
  sta $d438
  sta $d478
+ cpx #1
+ bne !yard+
+ lda #$b4                    // The short forest echo fades before peak attack
+ sta $d433
+ sta $d473
+!yard:
  cpx #2
  bne rewindSong
  lda #$52                    // Softer noise attacks in the courtyard only
@@ -365,17 +371,10 @@ audioTick:
 !:
  cpx songId
  beq !same+
- txa
- pha
- jsr gateMusic
- pla
- tax
  jsr selectSong
 !same:
  lda musicOff
- beq !+
- rts
-!:
+ bne !skip+
  ldx musicJob+7
  cpx #MUSIC_STRIDE
  bne !fetch+
@@ -383,13 +382,14 @@ audioTick:
  eor #1
  sta musicPhase
  bne !fetch+
+!skip:
  rts
 !fetch:
  CacheRun(musicJob)
  cpx #MUSIC_STRIDE
  beq !legacy+
- // The street appends a kick to the courtyard layout. Both streams
- // leave the two gameplay voices and both system pans untouched.
+ // All full-rate songs start with three pitched voices. The forest
+ // ends with cutoff, the others also use one or two percussion voices.
  ldx #0
 !fullRate:
  ldy fullRateOffset,x

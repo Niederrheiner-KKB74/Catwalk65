@@ -1,4 +1,5 @@
 """Run in build/. Play five complete SID loops and exercise all four DMA channels."""
+import re
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
 from verify_exit import ExitRam, AUDIO_REGS
@@ -58,12 +59,15 @@ def verify():
     def performance(world, song, base, size):
         # Independent register map for the 50 Hz performances. Two full
         # passes catch loop, mute and retrigger bugs as well as bank drift.
-        street = world == 3
-        rows = 1600 if street else 1400
-        pause = rows + (922 if street else 358)
+        forest, yard, street = world == 1, world == 2, world == 3
+        rows = {1: 1800, 2: 1400, 3: 1600}[world]
         offsets = (0x20,0x21,0x23,0x26,0x24,0x2e,0x2f,0x34,0x32,
-                   0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
-        voices = (0xd420,0xd427,0xd42e,0xd407)
+                   0x27,0x28,0x2d,0x2b)
+        voices = (0xd420,0xd427,0xd42e)
+        if not forest:
+            offsets += (0x07,0x08,0x0b)
+            voices += (0xd407,)
+        offsets += (0x36,)
         if street:
             offsets += (0x0e,0x0f,0x12)
             voices += (0xd40e,)
@@ -71,11 +75,20 @@ def verify():
         gates = [0]*len(voices)
         prev = (0,)*len(voices)
         assert size == len(offsets) and len(song) == rows*size
+        if forest:
+            # Mute halfway through the longest held pulse note, away from
+            # both its attack and its release, and check modulation while held.
+            held = max(re.finditer(rb'\x41+', song[4::size]),
+                       key=lambda note: note.end()-note.start(), default=None)
+            assert held and held.end()-held.start() >= 12
+            pause = rows + (held.start()+held.end())//2
+            assert len(set(song[2::size][held.start():held.end()])) > 1
+        else:
+            pause = rows + (922 if street else 358)
         for frame in range(2*rows):
             i = frame % rows
             if frame == pause:
-                # Pause during the yard bend or street bridge, then resume
-                # at the next frame while a six-frame jump is still sounding.
+                # Resume at the next frame while a six-frame jump is still sounding.
                 paused = base + i*size
                 key('s')
                 assert position() == paused
@@ -98,9 +111,15 @@ def verify():
                         value += 2
                     assert m[side+off] == value, (world, frame, hex(side+off), value, m[side+off])
                 assert (m[side+0x37], m[side+0x38]) == (0x35, 0x1a)
-                assert m[side+0x0c] == (0x02 if street else 0x52)
+                assert m[side+0x0c] == (0x52 if yard else 0x02)
                 assert m[side+0x0d] == (0x61 if street else 0x01)
                 assert m[side+0x0a] == 8
+                assert m[side+0x33] == (0xb4 if forest else 0x08)
+                if forest:
+                    assert not m[side+0x0b] & 1
+                    for off, wave in ((0x24,0x40),(0x2b,0x10),(0x32,0x10)):
+                        if m[side+off] & 1:
+                            assert m[side+off] & 0xf0 == wave, (frame, hex(side+off))
                 if not street:
                     assert not m[side+0x12] & 1
             if pause <= frame < pause+3:
@@ -110,7 +129,7 @@ def verify():
                     assert not (m[0xd404] | m[0xd444]) & 1
             assert position() == base + ((i+1) % rows)*size
             curr = tuple(m[a+4]&1 for a in voices)
-            if not street:
+            if yard:
                 if i <= 200:
                     assert curr[0] == (i == 200)
                 if 535 <= i < 575:
@@ -121,7 +140,17 @@ def verify():
             prev = curr
             if i == rows-1:
                 assert not any(curr)
-        if street:
+        if forest:
+            assert gates == [120,80,180], gates
+            assert len(set(tune)) > 60
+            assert song[430*size+13] > song[600*size+13]  # Bright peak, then low register.
+            # At 18 s, the echo repeats the previous lead. Leave the final pickup alone.
+            assert song[900*size+8] == 0x11
+            assert abs(int.from_bytes(song[900*size+5:900*size+7], 'little')
+                       - int.from_bytes(song[880*size:880*size+2], 'little')) < 50
+            assert not any(v & 1 for v in song[1791*size+8::size])
+            print('Two 1,800-frame forest loops, pulse modulation, triangle bass and echo, pause and jump OK')
+        elif street:
             assert gates == [104,166,84,64,80], gates
             assert len(set(tune)) > 150
             assert [song[i*size+15] for i in range(22,27)] == [0x81,0x41,0x41,0x81,0x80]
@@ -140,7 +169,7 @@ def verify():
             m[s['worldId']] = world
         size = ROW_SIZES[world]
         song = files[name][base:base+rows*size]
-        if world in (2, 3):
+        if world in (1, 2, 3):
             melodies.add(performance(world, song, base, size))
             continue
         melody = []
@@ -152,6 +181,7 @@ def verify():
             if i == 0:
                 for sid in (0xd420, 0xd460):
                     assert m[sid+23] == 0 and m[sid+24] == 10
+                    assert m[sid+19] == 0x08
                     assert m[sid-0x20+12] == 0x02
                     assert m[sid-0x20+13] == 0x01
                     assert tuple(m[sid+j] for j in (6,13,20)) == (0x63,0xa4,0x44)
@@ -169,15 +199,25 @@ def verify():
         assert len(set(melody)) > 3
         melodies.add(tuple(melody))
         # The armchair and garden have only pitched voices.
-        expected_voices = controls[:6] if world in (0, 4) else controls
-        assert active == set(expected_voices), (world, active)
+        assert active == set(controls[:6]), (world, active)
     assert len(melodies) == len(SONGS)
+    # Switch while the street kick is live. Forest rows omit the drum
+    # registers, so they cannot silence a leftover gate on their own.
+    m[s['worldId']] = 3
+    call('audioTick')
+    assert m[0xd412] & m[0xd452] & 1
+    m[s['worldId']] = 1
+    call('audioTick')
+    for side in (0xd400,0xd440):
+        assert not (m[side+0x0b] | m[side+0x12]) & 1
+        assert m[side+0x36] == files['MUSIC12'][13]
+    assert position() == ROW_SIZES[1]
     m[s['homeMode']] = 3
     call('audioTick')
     assert position() == SONGS[0][1] + ROW_BYTES
     call('audioTick')
     assert m[0xd419] == 0xba
-    print('Five distinct SID tracks, 6,400 rows, ten music voices, homecoming and POT X OK')
+    print('Five distinct SID tracks, 7,000 rows, ten music voices, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -298,9 +338,10 @@ def verify():
         paused = SONGS[world][1]
         assert position() == paused and all(not m[addr+4] for addr in controls)
         for sid in (0xd420,0xd460):
-            assert m[sid+23] == (0x35 if world in (2, 3) else 0)
-            assert m[sid+24] == (0x1a if world in (2, 3) else 10)
+            assert m[sid+23] == (0x35 if world in (1, 2, 3) else 0)
+            assert m[sid+24] == (0x1a if world in (1, 2, 3) else 10)
             assert m[sid-0x20+12] == (0x52 if world == 2 else 0x02)
+            assert m[sid-0x20+13] == (0x61 if world == 3 else 0x01)
         call('requestHiss')
         # A nearby pigeon or platform loses to the enemy or bridge in either order.
         if world % 2:

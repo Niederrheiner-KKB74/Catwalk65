@@ -10,8 +10,7 @@ from struct import pack
 SID_CLOCK = 985248
 ROW_BYTES = 24
 # filename, capture slices, register rows, SID lead waveform
-SCORES = (('home', 256, 1000, 0x10), ('homeward', 192, 1200, 0x40),
-          ('garden', 384, 1200, 0x40))
+SCORES = (('home', 256, 1000, 0x10), ('garden', 384, 1200, 0x40))
 # Channel order and cue numbers are shared with src/audio.asm.
 # Each slot is reused only after stopping its own hardware channel.
 CHANNELS = (
@@ -75,10 +74,68 @@ def score(source, name, count, rows, lead):
     return song
 
 
+FOREST_FRAMES = 36 * 50
+FOREST_BYTES = 14
 YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
 STREET_BYTES = 20
+
+
+def forest(source):
+    """Convert the Blattlicht measurements to three pitched voices and a low-pass sweep.
+
+    The third voice takes the fading upper notes and, in their gaps, the
+    weaker broken chords from the recording. Keep the final pickup clear.
+    """
+    parts = {k: [None]*FOREST_FRAMES for k in ('lead', 'bass', 'answer')}
+    with (source/'blattlicht.csv').open(encoding='ascii', newline='') as f:
+        last = -1
+        for row in csv.DictReader(f):
+            t = int(row['frame'])
+            if not last < t < FOREST_FRAMES:
+                raise ValueError(f'Unordered forest event at frame {t}')
+            last = t
+            for part, track in parts.items():
+                length = int(row[part+'_frames'])
+                hz = float(row[part+'_hz'])
+                level = int(row[part+('_level' if part == 'answer' else '_peak')])
+                drift = list(map(float, row['drift_hz'].split())) if part == 'lead' else []
+                if not (length or hz or level or drift):
+                    continue
+                if (length < 1 or t+length >= FOREST_FRAMES or track[t-1]
+                        or not 40 <= hz < 900 or not 0 < level < 200
+                        or drift and (len(drift) != length or any(abs(v-hz) > 5 for v in drift))):
+                    raise ValueError(f'Bad forest {part} event at frame {t}')
+                for age in range(length):
+                    track[t+age] = (drift[age] if drift else hz, age, level)
+
+    data = bytearray()
+    lead = bass = answer = 0
+    pulse, cutoff = 4, 20
+    top_sr, low_sr, echo_sr = 4, 3, 3
+    for top, bottom, echo in zip(parts['lead'], parts['bass'], parts['answer']):
+        if top:
+            lead, age, peak = top
+            top_sr = (min(9, 2+peak//10) << 4) | 4
+            # Slowly widen the pulse on held notes, with the right SID
+            # two steps ahead. Open the filter as the melody climbs.
+            phase = age % 68
+            pulse = 4 + min(phase, 68-phase)//10
+            target = 16 + round((lead-320)/19)
+            cutoff += (target > cutoff) - (target < cutoff)
+        if bottom:
+            bass, _, peak = bottom
+            low_sr = (min(10, 3+peak//16) << 4) | 3
+        if echo:
+            answer, _, level = echo
+            echo_sr = (min(5, 1+level//7) << 4) | 3
+        data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
+        data.extend(pack('<HBB', frequency(answer), echo_sr, 0x10 | bool(echo)))
+        data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
+        data.append(cutoff)
+    assert len(data) == FOREST_FRAMES*FOREST_BYTES <= 0x7100
+    return bytes(data)
 
 
 def courtyard(source):
@@ -233,9 +290,8 @@ def street(source):
 
 
 def build(source, gen):
-    songs = [score(source, *params) for params in SCORES]
-    songs.insert(2, courtyard(source))
-    songs.insert(3, street(source))
+    home, garden = (score(source, *params) for params in SCORES)
+    songs = [home, forest(source), courtyard(source), street(source), garden]
     pcm = bytearray()
     cues = []
     # The first two scores use the lower part of MUSIC12. Place the new
@@ -275,4 +331,4 @@ def build(source, gen):
         (gen/(name+'.bin')).write_bytes(bank)
     print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
           f'{len(songs)} SID scores ({sum(s[2] for s in SCORES)} rows at 25 Hz, '
-          f'{YARD_FRAMES+STREET_FRAMES} at 50 Hz)')
+          f'{FOREST_FRAMES+YARD_FRAMES+STREET_FRAMES} at 50 Hz)')

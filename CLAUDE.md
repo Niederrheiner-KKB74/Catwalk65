@@ -1,3 +1,11 @@
+# Stage 5f hardware test
+
+Stage 5e is the hardware baseline. The forest uses 1,800 PAL frames of
+14 bytes each. The last byte controls the cutoff. Keep the courtyard
+at $8187100 and the animal calls at $818CF00. Run the Stage 5e checks
+plus --forest, --forest-music, --forest-end, --lily and --forest-web.
+Record --forest-music alone. See docs/stage5f.md and releases/stage5f.
+
 # Stage 5e stable
 
 Stage 5e is the hardware baseline. The street uses the first 32,000

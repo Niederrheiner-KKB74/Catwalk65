@@ -1,5 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 5f hardware test](releases/stage5f)** | [CW65-5F.D81](releases/stage5f/CW65-5F.D81) | [Stereo preview](docs/audio/Catwalk65-5F.wav) | [Listening guide](docs/stage5f.md)
+
+Press **1** at the armchair for *Blattlicht* or follow Ami through
+the cat flap. A pulse melody rises above the forest, with a quiet
+triangle voice echoing the descending phrase around 18 seconds.
+The theme loops after 36 seconds. Stage 5e remains the hardware baseline.
+
 **[Stage 5e stable](releases/stage5e)** | [CW65-5E.D81](releases/stage5e/CW65-5E.D81) | [Stereo preview](docs/audio/Catwalk65-5E.wav) | [Listening guide](docs/stage5e.md)
 
 Press **3** at the armchair for *Grüne Welle*. The street theme pairs
