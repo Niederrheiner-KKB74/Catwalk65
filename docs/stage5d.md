@@ -77,4 +77,5 @@ resumes at the first row and checks the position after the wrap.
 4. Return to the armchair with **M** and try the other worlds. Check
    that the courtyard filter has cleared. Exit with **X**.
 
-Stage 5c is the last version confirmed on a physical MEGA65.
+Confirmed on a physical MEGA65 at [48ec9f9](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/48ec9f923c5bac07f29d52b2ef9adf774ee686d2).
+The owner approved the sound of *Auf Samtpfoten* and its fit for the courtyards.
