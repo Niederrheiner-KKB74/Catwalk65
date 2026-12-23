@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 4e6](stage4e6.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 4f](stage4f.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -58,7 +58,7 @@ the two data files and the revised game rules.
 | [4e4](stage4e4.md) | Moving platforms and Toffi in the opening and closing scenes. Confirmed on hardware |
 | [4e5](stage4e5.md) | Smoother platform rides and revised routes. Confirmed on hardware |
 | [4e6](stage4e6.md) | Four 4,096-pixel worlds with two rides and two paw releases each. Confirmed on hardware |
-| [4f](stage4f.md) | Smaller street and terrain maps, compact boot loader and regression tests. Hardware test pending |
+| [4f](stage4f.md) | Smaller street and terrain maps, compact boot loader and regression tests. Confirmed on hardware |
 
 ### Level design pass
 

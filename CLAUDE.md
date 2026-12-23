@@ -1,6 +1,6 @@
-# Stage 4f PAL hardware test
+# Stage 4f stable
 
-Stage 4e6 is the hardware baseline. See docs/stage4f.md and the first
+Stage 4f is the hardware baseline. See docs/stage4f.md and the first
 section of docs/memory_map.md. Build with tools/build.py. The release
 disk uses CWLV v7 with 34 CORE members, five LEVEL1 members, and a
 431-byte header. Keep the 16-slot gameplay record layout for now.

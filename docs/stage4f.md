@@ -2,8 +2,7 @@
 
 [CW65-4F.D81](../releases/stage4f/CW65-4F.D81) | [Build and controls](../releases/stage4f/README.md) | [Memory map](memory_map.md) | [Stage 4e6 routes](stage4e6.md)
 
-Stage 4f is ready for PAL MEGA65 testing. Stage 4e6 remains the
-hardware-confirmed baseline. The four routes, their 6:30 clocks,
+Stage 4f is confirmed on a physical PAL MEGA65. The four routes, their 6:30 clocks,
 two rides and two paw releases per world are unchanged.
 
 ## Space recovered
