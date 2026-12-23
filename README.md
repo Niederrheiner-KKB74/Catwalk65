@@ -8,6 +8,12 @@ armchair press **S** to pause the music, then **T** five times for
 the dog, fox, marten, rat and hedgehog. Use **A** and **F** to hear
 Ami's quieter calls. Stage 5c was confirmed on a physical MEGA65.
 
+**[Four music sketches](docs/audio/entwuerfe/README.md)** | [Offline listening comparison](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/docs/audio/entwuerfe/Catwalk65-Hoerprobe.zip)
+
+Extract the ZIP and open `index.html` to compare each proposal with
+the current game and try its sound effects. The sketches are audio
+previews. The music on the Stage 5c disk is unchanged.
+
 **[Stage 5b stable](releases/stage5b)** | [CW65-5B.D81](releases/stage5b/CW65-5B.D81) | [Stereo preview](docs/audio/Catwalk65-5B.wav) | [Listening guide](docs/stage5b.md)
 
 Each world has its own SID theme. The armchair melody returns when Ami
