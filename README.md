@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5a PAL hardware test](releases/stage5a)** | [CW65-5A.D81](releases/stage5a/CW65-5A.D81) | [Stereo preview](docs/audio/Catwalk65-5A.wav) | [Music and test notes](docs/stage5a.md)
+**[Stage 5a stable](releases/stage5a)** | [CW65-5A.D81](releases/stage5a/CW65-5A.D81) | [Stereo preview](docs/audio/Catwalk65-5A.wav) | [Music and test notes](docs/stage5a.md)
 
 The four SIDs play *Homeward* and the gameplay effects. Ami meows
 when she wakes up and hisses in a fight. Press **S** to pause or
@@ -10,7 +10,7 @@ plays the hiss. Both cat calls are replaceable samples.
 **[Stage 4f stable](releases/stage4f)** | [CW65-4F.D81](releases/stage4f/CW65-4F.D81) | [Memory savings and route comparison](docs/stage4f.md)
 
 The street now stores only the 4,096 playable pixels. All four worlds
-use smaller collision maps. Stage 4f is the latest build confirmed
+use smaller collision maps. Stage 4f was confirmed
 on a physical MEGA65.
 
 **[Stage 4e6 stable](releases/stage4e6)** | [CW65-4E6.D81](releases/stage4e6/CW65-4E6.D81) | [Screenshots and route tests](docs/stage4e6.md)

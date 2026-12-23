@@ -1,5 +1,7 @@
 # Stage 5a - Homeward
 
+Confirmed on a physical MEGA65 at [fa60272](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/fa60272061dbe8d435e1903a8b378aaf22574492).
+
 [PAL disk](../releases/stage5a/CW65-5A.D81) | [Stereo preview](audio/Catwalk65-5A.wav) | [Build](../releases/stage5a/README.md) | [Memory map](memory_map.md)
 
 The preview joins two excerpts captured directly from Xemu. Listen

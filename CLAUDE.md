@@ -1,6 +1,6 @@
-# Stage 5a PAL hardware test
+# Stage 5a stable
 
-Stage 4f is the hardware baseline. See docs/stage5a.md and the first
+Stage 5a is the hardware baseline. See docs/stage5a.md and the first
 section of docs/memory_map.md. Build with tools/build.py. The new AUDIO
 member is last in CORE. Keep all five LEVEL1 members in their previous
 order. Use the same PRG and disk from releases/stage5a.
