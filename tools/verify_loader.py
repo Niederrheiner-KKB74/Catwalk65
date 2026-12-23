@@ -436,7 +436,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 5B - ATTIC OK' in text
+        assert 'CATWALK65 5C - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -664,4 +664,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 5b loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 5c loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

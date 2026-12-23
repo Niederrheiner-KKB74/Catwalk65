@@ -1,3 +1,36 @@
+# Stage 5c memory map
+
+[Animal sounds and forest](stage5c.md) | [PAL disk](../releases/stage5c/CW65-5C.D81)
+
+The game has **131 bytes** before terrain and the complete PRG has
+**122 bytes** before the boot area. The loader still has 247 bytes
+before the actors. Its directory uses 252 of the 255 indexable bytes.
+
+| Address | Use |
+|---|---|
+| $1400-$1FFF | Physical RAM for channel 3, land animals, saved before play |
+| $2100-$697C | Resident game, audio driver, DMA descriptors and installer |
+| $697D-$7285 | Cold loader image in the PRG |
+| $7300-$7C08 | Boot overlay during initial loading |
+| $8410-$847F | Seven columns of 16 PCM parameters, installed from DENS before the first frame |
+| $9C00-$9D03 | Trail palette, 13 object records and padding. Home and street load their own overlays here |
+| $B602-$B68A | Loot, scenery, guides and bonus state after WZ decompression |
+| $B690-$B6B6 | Thirteen object states, picture cache and damage flags |
+| $BF40-$BF57 | One SID row |
+| $BF58-$BF99 | Four saved channel register sets, opposite levels and master control |
+| $C000-$FFFF | Physical buffers for Ami, birds and scenery, unchanged from 5b |
+| $8040000-$804FDBF | Eleven original samples and the armchair theme |
+| $8180000-$818707F and $8187100-$818CEBF | Forest and courtyard themes |
+| $818CF00-$818F4FF | Five land animal clips in the remaining space of MUSIC12 |
+| $8190000-$8195DBF and $8198000-$819F07F | Street and garden themes |
+| $8240000-$8244BFF | Backup of the four physical sample buffers for BASIC |
+| $82A8400-$82AC9FF | Ten precomposited pictures per canopy chestnut in TREE |
+
+The three audio members use 189,248 bytes before compression and
+60,868 bytes on disk. The D81 uses 2,055 blocks and leaves 1,105 free.
+Attic RAM uses 2,350,317 bytes and leaves 6,038,291 free, including
+4,922,240 contiguous bytes at the end.
+
 # Stage 5b memory map
 
 [Listening guide](stage5b.md) | [PAL disk](../releases/stage5b/CW65-5B.D81)

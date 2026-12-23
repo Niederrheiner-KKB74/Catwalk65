@@ -10,10 +10,12 @@ from verify_loader import BUNDLES, CORE, LEVEL, SLOTS, HEADER, disk_members, sym
 AUDIO = 0x8040000
 BACKUP = 0x8240000
 PCM_SIZE = 0x4000
-PCM_BUFFERS = {0xc000: 0x2600, 0xe600: 0xf00, 0xf500: 0xb00}
+PCM_BUFFERS = {0xc000: 0x2600, 0xe600: 0xf00, 0xf500: 0xb00, 0x1400: 0xc00}
+ANIMAL_START = 0x818cf00
+ANIMAL_BYTES = 38 * 256
 ROW_BYTES = 24
 # Member, bank-relative start, and number of 25 Hz rows in story order.
-SONGS = (('AUDIO', 0xa000, 1000), ('MUSIC12', 0, 1200), ('MUSIC12', 0x8000, 1000),
+SONGS = (('AUDIO', 0xa000, 1000), ('MUSIC12', 0, 1200), ('MUSIC12', 0x7100, 1000),
          ('MUSIC34', 0, 1000), ('MUSIC34', 0x8000, 1200))
 
 
@@ -25,7 +27,7 @@ class AudioDMA:
         self.attic = attic
         self.ram = bytearray([0xa5])*PCM_SIZE
         self.jobs = {labels[name]: name for name in
-                     ('audioSave', 'clipJob', 'audioRestore', 'musicJob')}
+                     ('audioSave', 'clipJob', 'audioRestore', 'musicJob', 'animalSave', 'animalRestore')}
         self.saved = False
 
     def transfer(self, cpu_ram, job):
@@ -48,19 +50,30 @@ class AudioDMA:
             assert n == ROW_BYTES and dst == 0xbf40
             cpu_ram[dst:dst+n] = [self.attic[src+i] for i in range(n)]
         elif name == 'clipJob':
-            assert self.saved and AUDIO <= src < src+n <= AUDIO+SONGS[0][1]
-            assert src % 256 == n % 256 == 0 and n <= PCM_BUFFERS[dst]
+            assert self.saved and src % 256 == n % 256 == 0 and 0 < n <= PCM_BUFFERS[dst]
             channel = tuple(PCM_BUFFERS).index(dst)
             assert cpu_ram[0xd720+16*channel] == 2, 'Stop DMA before replacing PCM'
-            start = dst-0xc000
-            self.ram[start:start+n] = bytes(self.attic[src+i] for i in range(n))
+            if channel == 3:
+                assert ANIMAL_START <= src < src+n <= ANIMAL_START+ANIMAL_BYTES
+                cpu_ram[dst:dst+n] = [self.attic[src+i] for i in range(n)]
+            else:
+                assert AUDIO <= src < src+n <= AUDIO+SONGS[0][1]
+                start = dst-0xc000
+                self.ram[start:start+n] = bytes(self.attic[src+i] for i in range(n))
+        elif name == 'animalSave':
+            assert self.saved and (src, dst, n) == (0x1400, BACKUP+PCM_SIZE, 0xc00)
+            self.attic.update(enumerate(cpu_ram[src:src+n], dst))
+        elif name == 'animalRestore':
+            assert self.saved and (src, dst, n) == (BACKUP+PCM_SIZE, 0x1400, 0xc00)
+            assert cpu_ram[0xd750] == 2
+            cpu_ram[dst:dst+n] = [self.attic[src+i] for i in range(n)]
         elif name == 'audioSave':
             assert (src, dst, n) == (0xc000, BACKUP, PCM_SIZE)
             self.attic.update(enumerate(self.ram, dst))
             self.saved = True
         else:
             assert self.saved and (src, dst, n) == (BACKUP, 0xc000, PCM_SIZE)
-            assert all(cpu_ram[0xd720+16*i] == 2 for i in range(3))
+            assert all(cpu_ram[0xd720+16*i] == 2 for i in range(4))
             self.ram[:] = bytes(self.attic[src+i] for i in range(n))
             self.saved = False
         return True
@@ -160,7 +173,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5B', disk_id='5B')
+    assert image == d81.build_disk(entries, title='CATWALK65 5C', disk_id='5C')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -177,12 +190,15 @@ def verify():
     for bank, address in zip(CORE[-3:], (AUDIO, 0x8180000, 0x8190000)):
         assert SLOTS[bank][:2] == (address, None)
         end = max(start + rows*ROW_BYTES for name, start, rows in SONGS if name == bank)
+        if bank == 'MUSIC12':
+            assert address + end <= ANIMAL_START
+            end = ANIMAL_START - address + ANIMAL_BYTES
         assert len(raw[bank]) == end <= 65535
-    print(f'Audio: {SONGS[0][1]} bytes for samples and {sum(r for _,_,r in SONGS)} SID rows of {ROW_BYTES} bytes')
+    print(f'Audio: {SONGS[0][1]+ANIMAL_BYTES} bytes for samples and {sum(r for _,_,r in SONGS)} SID rows of {ROW_BYTES} bytes')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
     spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7300),
-                            (BACKUP, BACKUP+PCM_SIZE),
+                            (BACKUP, BACKUP+PCM_SIZE+0xc00),
                             (0x828c300, 0x828ca40)])
     cursor, used = 0x8000000, 0
     for start,end in spans:
@@ -199,7 +215,8 @@ def verify():
         assert data[0xc000:0xc300] == bytes(0x300)
         verify_collision(data[0xc300:0xc700], name)
         top = raw[{'WOOD':'TREE','COURT':'LOFT','GROVE':'ROSE'}[name]]
-        assert len(top)==0x8400
+        # TREE also stores seven ten-frame canopy drops after the pickups.
+        assert len(top) == 0x8400 + (7*10*256 if name == 'WOOD' else 0)
         source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()
         width = 4096
         assert len(source) == width*768

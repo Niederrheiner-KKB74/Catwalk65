@@ -1,14 +1,17 @@
-"""Windows Xemu Stage 5b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5c smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --calls pauses the music at the title, plays the two samples and resumes.
 --effects isolates all five bird cues and four scenery cues in order.
+--animals isolates the dog, fox, marten, rat and hedgehog in order.
 Use --audio alone for the title or --audio --exit-play to check muting.
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
 --forest-end and --yard-end test the first two transitions.
 --cradle rides the first street platform. --market stops by the clock.
 --watch shows Toffi facing the flap just before the flash. --lily rides a pad.
+--chestnut catches the canopy warning. --chestnut-hit waits for the impact.
+--chestnut-ledge stands beneath a fixed chestnut until a drop would be over.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
 --finish continues into the gardens through the street passage.
@@ -351,7 +354,7 @@ def street_keys(t, mode):
 
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
-CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'yard-return':2, 'garden-rail':4}
+CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-return':2, 'garden-rail':4}
 STORY = {**DENS, **TIES, **CROSSINGS, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
@@ -389,7 +392,8 @@ def story_play(hwnd, mode):
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = {'chestnut':76, 'chestnut-hit':86, 'yard-return':1565, 'garden-rail':1565, 'lily':158, 'yard-rail':276, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':FINISH[4]-56, 'forest-deck':700,
+        ticks = {'chestnut':62, 'chestnut-hit':62, 'chestnut-ledge':90,
+                 'yard-return':1565, 'garden-rail':1565, 'lily':158, 'yard-rail':276, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':FINISH[4]-56, 'forest-deck':700,
                  'forest-den':585, 'yard-den':693, 'garden-den':663,'garden-clear':663}.get(mode,FINISH[level]+12)
         # Separate the two joystick axes at the first trellis. Xemu can
         # sample a diagonal when two key events share a single frame.
@@ -399,10 +403,10 @@ def story_play(hwnd, mode):
         if level == 1:
             if ticks > 1121:
                 schedule[1041:1121] = [None]*3 + [1041]*84 + [None]*3
-            if ticks > 110 or mode == 'chestnut-hit':
-                # The hit test waits under the branch. Capture the warning
-                # before the bank wait in the shorter chestnut test.
+            if ticks > 110:
                 schedule[110:110] = [None]*113
+            if mode in ('chestnut-hit', 'chestnut-ledge'):
+                schedule.extend([None]*24)
         if level == 2:
             if ticks > 2022:
                 schedule[1966:2022] = [None]*3 + [1966]*60 + [None]*3
@@ -429,6 +433,9 @@ def story_play(hwnd, mode):
                 new = 0
             else:
                 new = trail_keys(level,t) if t < FINISH[level] else 8
+            if mode in ('chestnut', 'chestnut-hit') and t is not None and 42 <= t < 46:
+                # Jump onto the first branch beneath the canopy at x=128.
+                new |= 1
             if t is not None and level == 2 and ticks > 535 and 447 <= t < 467:
                 new = 8 | int(t < 451)
             if t is not None and level == 2 and 807 <= t < 841:
@@ -547,8 +554,8 @@ def play(hwnd, mode):
         'slide': (wall_keys, 4, 75),
         'trellis': (trellis_keys, True, 165),
         'trellis-top': (trellis_keys, False, 245),
-        'quiet': (dog_keys, True, 482),
-        'alarm': (dog_keys, False, 425),
+        'quiet': (dog_keys, True, 740),
+        'alarm': (dog_keys, False, 740),
         'duck-crow': (crow_keys, 4, 304),
         'collect': (collect_keys, 5, 180),
         'injured': (lambda t, _: 8 if t < 96 else 0, None, 144),
@@ -564,7 +571,7 @@ def play(hwnd, mode):
         start = time.monotonic()
         old = 8
         schedule = list(range(duration))
-        if mode in NAP_ROUTES:
+        if mode in (*NAP_ROUTES, 'quiet', 'alarm'):
             schedule[260:281] = []
         for elapsed,t in enumerate(schedule):
             time.sleep(max(0, start + elapsed/GAME_HZ - time.monotonic()))
@@ -685,7 +692,8 @@ def check_audio(raw, mode):
         # Ignore startup and disk activity. Exit routes include the time
         # spent typing PRINT 12345 after holding X for a quarter second.
         window = 6 if exiting or mode == 'calls' else 2
-        src.seek(4*max(0, frames - (8 if mode == 'effects' else window)*rate))
+        window = {'effects': 8, 'animals': 5}.get(mode, window)
+        src.seek(4*max(0, frames - window*rate))
         samples = array('h', src.read())
 
     def ac_rms(channel):
@@ -711,7 +719,7 @@ def check_audio(raw, mode):
         floor = min(segment(t/10, t/10-.12) for t in (41,42,43,44))
         assert floor < 25 and min(meow, hiss, segment(.9,.2)) > 150, (floor, meow, hiss)
         print(f'Muted floor {floor:.1f}, meow {meow:.1f}, hiss {hiss:.1f}, score resumed')
-    if mode == 'effects':
+    if mode in ('effects', 'animals'):
         # Find complete calls between silences, independently of host
         # scheduling. Exclude any title music before the first gap.
         n = rate//50
@@ -727,8 +735,12 @@ def check_audio(raw, mode):
             if bursts:
                 bursts[-1] = max(bursts[-1], round(level))
             quiet = 0
-        print('Birds and scenery, peak 20 ms RMS:', bursts)
-        assert len(bursts) == 9 and min(bursts) > 80, bursts
+        print(mode, 'peak 20 ms RMS:', bursts)
+        if mode == 'effects':
+            assert len(bursts) == 9 and min(bursts) > 80, bursts
+        else:
+            assert len(bursts) == 5 and min(bursts) > 60, bursts
+            assert max(bursts[3:]) < min(bursts[:3]), bursts
 
 
 def run(args, temp):
@@ -764,8 +776,9 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            if args.mode == 'effects':
-                for letter, scan in [('S',0x1f)] + [('V',0x2f)]*5 + [('G',0x22)]*4:
+            if args.mode in ('effects','animals'):
+                cues = [('T',0x14)]*5 if args.mode == 'animals' else [('V',0x2f)]*5 + [('G',0x22)]*4
+                for letter, scan in [('S',0x1f)] + cues:
                     send_key(hwnd, ord(letter), scan)
                     time.sleep(.09)
                     send_key(hwnd, ord(letter), scan, True)
@@ -838,7 +851,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5B'
+    banner = b'CATWALK65 5C'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1589,12 +1602,17 @@ def scene_check(mode, ram, labels, files):
             else:
                 assert (word('worldX'),word('feet')) == (268,608)
             check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
-        if mode == 'chestnut':
-            assert 144 <= word('worldX') <= 160 and get('hp') == 9
-            assert ram[labels['fruitState']+3] >= 128
-        if mode == 'chestnut-hit':
-            assert 168 <= word('worldX') <= 180 and get('hp') == 8
-            assert ram[labels['fruitState']+3] == 9
+        if mode == 'chestnut-ledge':
+            assert 172 <= word('worldX') <= 188 and word('feet') == 744
+            assert get('hp') == 9 and not ram[labels['fruitState']+3]
+        if mode in ('chestnut', 'chestnut-hit'):
+            assert 116 <= word('worldX') <= 132 and word('feet') == 696
+            assert not ram[labels['fruitState']+3]  # neighbouring ledge
+            state = ram[labels['fruitState']+6]
+            if mode == 'chestnut':
+                assert state >= 226 and get('hp') == 9
+            else:
+                assert state == 9 and get('hp') == 8
         if mode in ('yard-return', 'garden-rail'):
             assert get('grounded') and get('rideId') == (5 if leg==2 else 7)
             assert word('feet') == 696
@@ -1639,7 +1657,7 @@ def main():
     parser.add_argument('--audio', action='store_true', help='check and save stereo output from SDL')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in (*STORY, *STREET_STOPS, 'calls', 'effects', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+    for mode in (*STORY, *STREET_STOPS, 'calls', 'effects', 'animals', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
@@ -1647,7 +1665,7 @@ def main():
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
-    if args.mode in ('calls','effects'):
+    if args.mode in ('calls','effects','animals'):
         args.audio = True
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')
@@ -1659,9 +1677,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
-    if args.mode in ('calls','effects'):
-        assert ram[labels['musicOff']] == (args.mode == 'effects')
-        assert not any(ram[labels[q]] for q in ('sampleRequest','birdRequest','sceneRequest'))
+    if args.mode in ('calls','effects','animals'):
+        assert ram[labels['musicOff']] == (args.mode != 'calls')
+        assert not any(ram[labels[q]] for q in ('sampleRequest','birdRequest','sceneRequest','animalRequest'))
         scene_check('title', ram, labels, files)
         return
     print('Peak PAL raster span (modulo one frame):', peak)
@@ -1775,10 +1793,11 @@ def main():
         assert get('room') == 0 and camera > 0 and get('face') == 5, 'No return crossing'
         assert get('pan') == 255 and abs(centre-176) <= 2, 'Left look-ahead missing'
     if args.mode in ('reverse', 'quiet', 'alarm'):
-        # The first crow should still exist after the successful swat.
+        # The first crow survives. The two dog routes also collect loot
+        # on the approach to the construction site and the far awning.
         crow = ram[labels['rats']+1] + 256*ram[labels['ratHi']+1]
         assert ram[labels['foeKind']+1] == 2 and crow != 0xffff
-        assert word('points') == (100 if args.mode == 'reverse' else 50), 'Unexpected stun points'
+        assert word('points') == (100 if args.mode == 'reverse' else 310), 'Unexpected route score'
     # The keypad sends no POTX events. Either fixed input level must
     # read as released, including Xemu with sound disabled.
     assert not (get('keys') & 32), 'Idle fire 2 detected as pressed'
@@ -1828,9 +1847,8 @@ def main():
         assert get('grounded') and get('hp') > 0 and word('feet') == GROUND
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
     if args.mode in ('quiet', 'alarm'):
-        # Both routes stop beyond the same dog, well before the next
-        # puddle. No attack, damage flash or held direction should remain.
-        assert abs(world_x-726) <= 6 and world_x == word('prevX') and get('room') == 1
+        # Both routes finish back at the landing spot next to the dog.
+        assert abs(world_x-704) <= 8 and world_x == word('prevX') and get('room') == 1
         assert not digital and get('grounded') and word('feet') == GROUND
         assert not any(get(k) for k in ('hurt', 'attack', 'pan', 'climbing'))
         assert get('hp') == (9 if args.mode == 'quiet' else 8), 'Unexpected dog damage'

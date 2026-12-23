@@ -164,15 +164,21 @@ _POSES = {1: _CHESTNUT, 2: _POT, 4: _APPLE}
 # The lower ledge catches the fall. Each approach has at least 46px
 # on either side of the trigger within the same X page.
 AUTO = {
-    1: [(184,696,744), (2208,584,640), (3744,592,696)],
+    1: [(128,640,696), (1104,624,696), (1464,536,584), (2400,592,640),
+        (2672,536,584), (3512,536,584), (3976,592,640)],
     2: [(568,640,696), (1600,584,640), (3744,640,696)],
     4: [(672,608,696), (1600,584,696), (3744,592,696)],
 }
 
 
+def slots(n):
+    """Sites in the same 352px padded viewport need distinct chip slots."""
+    return (0,1,2,3,4,5) + ((5,0,2,3,2,4,0) if n == 1 else ())
+
+
 def pose(n, site, frame):
     """Falling objects lean during the warning, then tumble and shatter."""
-    assert 0 <= site < 6 and 0 <= frame <= (10 if site < 3 else 9)
+    assert 0 <= site < len(slots(n)) and 0 <= frame <= (10 if site < 3 else 9)
     if site >= 3 and frame >= 8:
         frame += 1
     rows = _POSES[n][frame % 2 if frame < 9 else frame-7]
@@ -190,7 +196,7 @@ def pose(n, site, frame):
         for x, y in ((2,1), (1,2), (3,2), (2,3)):
             im.putpixel((x, y), 23)
         im.putpixel((2, 2), 42)
-    if frame == 1 and site >= 3:
+    if frame == 1 and site >= (6 if n == 1 else 3):
         # Two flashes at the lip of the ledge reinforce the leaning pose.
         for x,y in ((1,1),(2,2),(3,3),(15,0),(14,1),(13,2)):
             im.putpixel((x,y), 23)
@@ -202,13 +208,14 @@ def pose(n, site, frame):
 def address(n, site):
     """Return Attic bank and first 256-byte sprite page.
 
-    All nine manual falls, followed by the first four hazards, fit after
-    the webs in TRICKS. The other five hazards follow the garden props in
-    EXTRAS. No 16x16 frame crosses a bank boundary.
+    Preserve the original eighteen sites in TRICKS and EXTRAS. The seven
+    canopy falls follow the four pickup phases in TREE.
     """
     level = (1, 2, 4).index(n)
     if site < 3:
         return 14, 0x70 + 11*(3*level+site)
+    if n == 1 and site >= 6:
+        return 0x2a, 0x84 + 10*(site-6)
     k = 3*level + site-3
     if k < 4:
         return 14, 0xd3 + 10*k
@@ -237,6 +244,6 @@ def composite(target, image, n, site, coords):
 
 
 def add_drops(extras, n, image):
-    for site,coords in enumerate(AUTO[n],3):
+    for site,coords in enumerate(AUTO[n],6 if n == 1 else 3):
         if address(n,site)[0] == 13:
             composite(extras,image,n,site,coords)

@@ -33,6 +33,7 @@ def pose(a, n, slot, phase, side):
 def encounter(a, n, i, side, swat, offset):
     x = i*256 + a.get('ratStart', i)
     start(a, n, x+side*44, 744, i)
+    a.set('animalRequest', 0)
     assert a.get('ratHi', i) == i and a.get('rats', i) == x % 256
     assert a.get('ratY', i) + 256*a.get('ratYHi', i) == 744
     assert all(material(a, u, 744) for u in range(x-48, x+72, 8))
@@ -45,11 +46,14 @@ def encounter(a, n, i, side, swat, offset):
     a.call('enemies')
     assert not a.get('foePhase', i)
     a.set('ducked', 0)
+    assert not a.get('animalRequest')
     for t in range(1, 157 if swat else 94):
         a.set('attack', 10 if swat and t == 24 else 0)
         # Shift the sleep animation by one pose on the second trial.
         a.set('timer', t+offset)
         a.call('enemies')
+        assert a.get('animalRequest') == ({1:13, 2:12, 4:14}[n] if t == 13 else 0)
+        a.set('animalRequest', 0)
         a.put('prevX', a.word('worldX'))
         phase = a.get('foePhase', i)
         if swat and t >= 24:

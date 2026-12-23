@@ -42,9 +42,11 @@ def verify():
         # A paw cannot clear a hidden rat. An occupied exit stays safe
         # even after the timer expires. The other hole still opens.
         game.place(x, 744)
+        game.set('animalRequest', 0)
         tick(PAW)
         tick(repeat=49)
         assert get('ratHi', slot) == 0x80 and get('hp') == 9
+        assert not get('animalRequest')
         for i in range(2):
             if i != quarter:
                 assert pos(7+8*i) == 2048*i+1942
@@ -55,6 +57,7 @@ def verify():
         game.place(x-42, 744)
         tick(repeat=2)
         assert pos(slot) == x-2 and get('hp') == 9
+        assert get('animalRequest') == 15
         game.place(x-20, 744)
         tick(PAW)
         assert pos(slot) == 0xffff

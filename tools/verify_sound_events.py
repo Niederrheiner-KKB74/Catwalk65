@@ -4,13 +4,14 @@ The simulation runs without audioTick. Read and consume each pending cue
 after a tick so consecutive requests cannot hide behind an unchanged byte.
 """
 from verify_route import Street, DOWN, PAW
+from verify_pace import dog_keys
 
 
 def start(a, world):
     a.reset()
     a.cpu.a = world
     a.call('startWorld')
-    for label in ('sampleRequest', 'hissLock', 'birdRequest', 'sceneRequest'):
+    for label in ('sampleRequest', 'hissLock', 'birdRequest', 'sceneRequest', 'animalRequest'):
         a.set(label, 0)
 
 
@@ -21,17 +22,29 @@ def take(a, label):
 
 
 def encounters(a, world):
-    birds = small = 0
-    for i in range(16 if world == 3 else 24):
+    birds = small = hunters = 0
+    slots = range(16 if world == 3 else 24)
+    for i in slots:
         start(a, world)
         if a.get('ratHi', i) == 255:
             continue
         x = a.get('rats', i) + 256*a.get('ratHi', i)
         y = a.get('ratY', i) + 256*a.get('ratYHi', i)
+        for j in slots:
+            if j != i:
+                a.ram[a.s['ratHi']+j] = 255
+        a.set('timer', 1)
         if a.get('foeKind', i) == 0:
+            # Approach from outside both boundaries, then stay in reach.
+            for dx, dy in ((73, 0), (-73, 0), (-16, 25), (-16, -25)):
+                a.place(x+dx, y+dy)
+                a.call('enemies')
+                assert not a.get('animalRequest'), (world, i, dx, dy)
             # Stand just outside the damage box, then hit a rat or hedgehog.
             a.place(x-16, y)
-            a.set('timer', 1)
+            a.call('enemies')
+            cue = 16 if world in (1, 4) else 15
+            assert take(a, 'animalRequest') == cue, (world, i)
             a.call('enemies')
             assert not a.get('sampleRequest') and a.get('ratHi', i) != 255
             a.set('attack', 10)
@@ -39,8 +52,22 @@ def encounters(a, world):
             assert a.get('ratHi', i) == 255 and take(a, 'sampleRequest') == 2, (world, i)
             assert a.get('hissLock') == 40
             a.call('enemies')
-            assert not a.get('sampleRequest')
+            assert not a.get('sampleRequest') and not a.get('animalRequest')
+            a.call('spawn')
+            a.place(x-16, y)
+            a.call('enemies')
+            assert take(a, 'animalRequest') == cue, (world, i, 'retry')
             small += 1
+        elif a.get('foeKind', i) == 1:
+            a.place(x-44, y)
+            a.put('prevX', x-46)
+            for tick in range(1, 94):
+                a.call('enemies')
+                cue = (13, 12, 12, 14)[world-1] if tick == 13 else 0
+                assert take(a, 'animalRequest') == cue, (world, i, tick)
+                a.put('prevX', x-44)
+            assert not a.get('foePhase', i)
+            hunters += 1
         elif a.get('foeKind', i) == 2:
             # Above EIS the extra warning and half steps make phase 13
             # last two ticks. The return and cooldown must stay quiet.
@@ -53,8 +80,25 @@ def encounters(a, world):
                 assert take(a, 'birdRequest') == expected, (world, i, tick)
             assert a.get('foePhase', i) == 1, (world, i)
             birds += 1
-    assert birds == (5, 6, 6, 4)[world-1] and small > 0
-    print(f'World {world}: {birds} single takeoff calls and {small} small-enemy hits OK')
+    assert (birds, hunters, small) == ((5, 3, 6), (6, 3, 6), (6, 4, 6), (4, 3, 8))[world-1]
+    print(f'World {world}: {birds} takeoffs, {hunters} first steps, {small} single squeaks and hits OK')
+
+
+def dog_approach(a):
+    # Follow the same path as Xemu across the first street lift. Both
+    # approaches reach the same X on the same side of the sleeping dog.
+    for quiet in (True, False):
+        start(a, 3)
+        sounds = []
+        for t in range(740):
+            a.tick(dog_keys(t, quiet))
+            cue = take(a, 'animalRequest')
+            if cue:
+                sounds.append((t, cue))
+        assert sounds == ([(15, 15)] if quiet else [(15, 15), (599, 12)]), sounds
+        assert (a.word('worldX'), a.word('feet'), a.word('points')) == (704, 744, 310)
+        assert a.get('hp') == (9 if quiet else 8)
+    print('Street: single rat squeak, silent sneak and one bark on approach OK')
 
 
 def pigeons(a):
@@ -119,4 +163,5 @@ if __name__ == '__main__':
         bridges(game, level)
         rides(game, level)
     print('Eight bridge impacts and eight rides, in view and off screen, OK')
+    dog_approach(game)
     pigeons(game)

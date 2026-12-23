@@ -13,8 +13,8 @@ VIC = (0xd011, 0xd015, 0xd016, 0xd020, 0xd021, 0xd030, 0xd031,
        *range(0xd048, 0xd050), 0xd051, 0xd054, *range(0xd058, 0xd05f),
        *range(0xd060, 0xd066), 0xd070, 0xd07a, 0xd07b)
 PALETTE = frozenset(base + i for base in (0xd100, 0xd200, 0xd300) for i in range(60))
-AUDIO_REGS = (0xd711, 0xd71c, 0xd71d, 0xd71e, *range(0xd720, 0xd72d),
-              *range(0xd730, 0xd73d), *range(0xd740, 0xd74d))
+AUDIO_REGS = (0xd711, *range(0xd71c,0xd720),
+              *(base+i for base in range(0xd720,0xd760,16) for i in range(13)))
 SAVED = (*VIC, *PALETTE, 0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614, *AUDIO_REGS)
 
 
@@ -24,6 +24,7 @@ class ExitRam(list):
         prg = files['CATWALK']
         assert prg[:2] == b'\x01\x20'
         self[0x2001:0x2001+len(prg)-2] = prg[2:]
+        self[0x8000:0x8500] = files['DENS'][0xf200:0xf700]
         self.sym = symbols()
         attic = {}
         for name in ('AUDIO', 'MUSIC12', 'MUSIC34'):
@@ -113,12 +114,15 @@ def verify():
             assert not m.keys
             original = bytes((i*17 + mode*31 + key) & 255 for i in range(PCM_SIZE))
             m.audio.ram[:] = original
+            work = [(i*97 + mode + key) & 255 for i in range(0xc00)]
+            m[0x1400:0x2000] = work
             cpu.pc = s['audioInit']
             cpu.stPushWord(0xffd)
             until(0xffe)
             assert m.audio.saved and m.audio.ram == original
-            # Simulate playback having replaced data in all three buffers.
+            # Simulate playback having replaced data in all four buffers.
             m.audio.ram[:] = bytes(PCM_SIZE)
+            m[0x1400:0x2000] = [0]*0xc00
             for a in SAVED:
                 if a != 0xd614:
                     list.__setitem__(m, a, expected[a] ^ 0xff)
@@ -154,6 +158,7 @@ def verify():
             until(0xfff)
             assert m[s['loaderImage']:s['prgEnd']] == m.image
             assert not m.audio.saved and m.audio.ram == original
+            assert m[0x1400:0x2000] == work
             assert cpu.sp == initial_sp
             assert not (cpu.p & cpu.INTERRUPT)
             assert not m.keys and not m.held

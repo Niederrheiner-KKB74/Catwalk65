@@ -6,6 +6,50 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack
 from verify_loader import HEADER, assets, symbols
+from verify_route import Street
+
+
+def check_workspace():
+    """Reclaim WZ history with arbitrary contents, as on a warm RUN."""
+    game = Street(1, campaign=True)
+    s, ram = game.s, game.ram
+    fields = (('lootPhase', 46), ('escapeStep', 4), ('spent', 16), ('covered', 24),
+              ('birdTime', 16), ('guideTime', 4), ('alleyTime', 4), ('cartonFrame', 4),
+              ('cartonTime', 4), ('lidTicks', 8), ('lineWon', 4), ('goldTaken', 3))
+    cursor = s['peakLines'] + 2
+    for name, count in fields:
+        assert s[name] == cursor, name
+        cursor += count
+    assert 0xb602 == s['lootPhase'] < cursor <= s['fruitWorkspace'] < 0xb700
+
+    def dirty():
+        ram[0xb600:cursor] = [0xa5]*(cursor-0xb600)
+
+    def check(loot, retry=False):
+        assert game.word('peakLines') == 0xa5a5
+        for name, count in fields:
+            value = loot if name == 'lootPhase' else int(name == 'covered')
+            if retry and name in ('escapeStep', 'spent', 'covered', 'lineWon', 'goldTaken'):
+                value = 0xa5
+            assert ram[s[name]:s[name]+count] == [value]*count, name
+
+    dirty()
+    game.call('initLootFrames')
+    game.call('beginRound')
+    check(0)
+    for world in (3, 1, 2, 4):
+        dirty()
+        game.set('selectWorld', world)
+        game.call('homeTick')
+        assert game.get('worldId') == world and not game.get('homeMode')
+        check(0xff)
+        dirty()
+        game.call('spawn')
+        check(0xa5, retry=True)
+        game.call('returnTitle')
+        assert game.get('homeMode') == 1
+        check(0xa5)
+    print('Reclaimed WZ page, title, direct starts and retry persistence OK')
 
 
 def check_directory(files, labels):
@@ -68,15 +112,23 @@ def verify():
             assert stream == packed[name], name
     assert pos == len(a)
     print('Archived 4d10 art, gameplay records and terrain match 4d9')
+    check_workspace()
     check_directory(files, labels)
     assert files['HEADER'][4] == 7 and HEADER == 431
     assert labels['collisionIndex'] == 0x6a00+0x280
     assert 0x6a00+len(files['L1COL']) == 0x6e00
     assert labels['levelHeader'] == 0x6e15
-    assert labels['levelRecords'] == 0x6e4c and labels['fruitX'] == 0x6e00
+    assert labels['levelRecords'] == 0x6e4c
     assert labels['levelHeader']+HEADER <= 0x7000
     assert labels['patrolData'] == 0x8500+29*192 == 0x9ac0
     assert labels['patrolData']+320 == 0x9c00
+    assert labels['fruitX'] == labels['trailPalette']+36 == 0x9c24
+    assert labels['fruitY'] == labels['fruitX']+9*13
+    assert labels['fruitY']+8*13 == labels['lastFruit'] == labels['firstHazard']-1
+    assert labels['firstHazard'] < 0x9c00+260 <= 0x9e00
+    assert labels['fruitState'] == labels['fruitWorkspace']
+    assert labels['fruitState']+13 == labels['fruitFrame'] == labels['fruitDanger']-13
+    assert labels['fruitDanger']+13 <= 0xb700
     assert 0x40000+288*64 < 0x54800
     assert len(files['LOOT']) == 164*64 + 288*64 + 24*80 + 3*144*64 < 65536
     print('CWLV v7 directory bounds, header, patrols and cellar layout OK')

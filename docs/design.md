@@ -1,3 +1,23 @@
+# Stage 5c - Animals and chestnuts
+
+[Listening and play test](stage5c.md) | [Memory map](memory_map.md)
+
+The fourth audio DMA channel carries the land animals. The first
+running step after the warning starts the dog, fox or marten sample.
+The return trip and recovery from a swat are silent. A small patrol
+uses its spare riseTick byte to remember whether it has squeaked this
+life. The local encounter loop checks a range of 72 pixels horizontally
+and 24 vertically. Hidden rats cannot trigger it. A running predator
+has priority if both events coincide.
+
+The first six forest objects are paw targets. Seven more hang from
+branches and warn for 30 simulation ticks on an approach below them.
+Canopy animation advances on three ticks out of four. Damage is still
+checked on every tick. A swat during the warning makes the fall safe.
+All thirteen objects keep their own state while sharing six picture
+slots. The asset generator checks simultaneous visibility and cache
+keys for each pair sharing a slot.
+
 # Stage 5b - Music on the way home
 
 [Listening guide](stage5b.md) | [Memory map](memory_map.md)

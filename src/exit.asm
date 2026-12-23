@@ -114,33 +114,32 @@ poll_exit:
  rts
 
 !birds:
- cmp #$56                     // V cycles through the five bird calls.
- bne !scenery+
- lda previewBird
- sta birdRequest
- cmp #7
+ // V birds, G scenery, T land animals. Select the corresponding DMA
+ // request slot and wrap each group independently on its final cue.
+ ldx #2
+!find:
+ cmp auditionKey,x
+ beq !play+
+ dex
+ bpl !find-
+ jmp !menuKey-
+!play:
+ lda previewBird,x
+ sta birdRequest,x
+ cmp lastCue,x
  bcc !+
- lda #2
+ lda firstCueMinusOne,x
 !:
  clc
  adc #1
- sta previewBird
+ sta previewBird,x
  jmp poll_exit
-!scenery:
- cmp #$47                     // G previews wood, metal, wind and wheels.
- bne !menuKey-
- lda previewScene
- sta sceneRequest
- cmp #11
- bcc !+
- lda #7
-!:
- clc
- adc #1
- sta previewScene
- jmp poll_exit
+auditionKey: .byte $56,$47,$54
+firstCueMinusOne: .byte 2,7,11
+lastCue: .byte 7,11,16
 previewBird: .byte 3
 previewScene: .byte 8
+previewAnimal: .byte 12
 exit_to_basic:
  jsr audioExit
  // X is matrix key 23. Wait for key-up using the direct keyboard

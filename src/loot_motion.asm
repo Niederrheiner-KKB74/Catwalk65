@@ -5,7 +5,6 @@
 .const MOTION_SRC = CELLAR_SRC+CELLAR_BYTES
 .if ((MOTION_SRC & $ffff)+3*LOOT_FRAME_BYTES > $10000) { .error "Loot bank overflow" }
 .if ((LOOT & $ff) != 0 || ITEM_COUNT != 46) { .error "Loot offset layout" }
-lootPhase: .fill ITEM_COUNT,0
 lootFrameLo: .byte <LOOT_SOURCE,<MOTION_SRC,<(MOTION_SRC+LOOT_FRAME_BYTES),<(MOTION_SRC+2*LOOT_FRAME_BYTES)
 lootFrameHi: .byte >LOOT_SOURCE,>MOTION_SRC,>(MOTION_SRC+LOOT_FRAME_BYTES),>(MOTION_SRC+2*LOOT_FRAME_BYTES)
 motionJob: FromAttic(LOOT_SOURCE, LOOT, 128)

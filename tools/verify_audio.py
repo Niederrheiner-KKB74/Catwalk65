@@ -1,4 +1,4 @@
-"""Run in build/. Play five complete SID loops and exercise all three DMA channels."""
+"""Run in build/. Play five complete SID loops and exercise all four DMA channels."""
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
 from verify_exit import ExitRam, AUDIO_REGS
@@ -108,11 +108,15 @@ def verify():
     assert position() == paused
     root = Path(__file__).resolve().parents[1]/'assets/audio'
     clips = ('meow','hiss','owl','magpie','crow','jay','pigeon','wood','metal','wind','clack')
-    rates = (9000,8300,8000,8000,9000,10000,6200,7600,7200,5000,9700)
+    clips += ('dog','fox','marten','rat','hedgehog')
+    rates = (9000,8300,8000,8000,9000,10000,6200,7600,7200,5000,9700,7200,8000,8100,9200,12800)
+    levels = (156,96,59,132,88,110,39,143,137,38,72,92,99,105,39,31)
+    queues = ('sampleRequest','birdRequest','sceneRequest','animalRequest')
 
     def play(*requests):
         # If several effects coincide, every channel must keep its own clip.
-        queues = ('sampleRequest','birdRequest','sceneRequest')
+        if len(requests) == 3:
+            requests += (0,)
         assert tuple(m[s[q]] for q in queues) == requests
         m.events.clear()
         call('audioTick')
@@ -131,11 +135,10 @@ def verify():
             end = word(base+7)
             assert word(base+1) == start and not m[base+12] and not m[base+3]
             assert start == tuple(PCM_BUFFERS)[channel] and end == start+len(body)+4 <= 0xffff
-            assert m.audio.ram[start-0xc000:end-0xc000] == body+bytes(4), sample
+            data = bytes(m[start:end]) if channel == 3 else m.audio.ram[start-0xc000:end-0xc000]
+            assert data == body+bytes(4), sample
             assert word(base+4) == round(rates[index-1]*(1<<24)/40500000) and not m[base+6]
-            assert m[other] == m[base+9] > 0
-            if not channel:
-                assert m[other] == (173, 107)[index-1]
+            assert m[other] == m[base+9] == levels[index-1]
             assert writes[0] == (base, 2) and writes[-1] == (base, 0x82)
             assert [a-base for a,_ in writes if base+10 <= a <= base+12] == [10,11,12]
         m.events.clear()
@@ -152,14 +155,17 @@ def verify():
     for k, index in zip("GgGgG", (8,9,10,11,8)):
         key(k)
         play(0, 0, index)
+    for k, index in zip("TtTtTt", (12,13,14,15,16,12)):
+        key(k)
+        play(0, 0, 0, index)
     key('S')
     call('audioTick')
     call('audioTick')
     assert position() == paused + ROW_BYTES
     m[s['state']] = 1
-    for ch in 'aFvG':
+    for ch in 'aFvGt':
         key(ch)
-        assert not any(m[s[q]] for q in ('sampleRequest','birdRequest','sceneRequest'))
+        assert not any(m[s[q]] for q in queues)
     cpu.x, cpu.y, cpu.a = 71, 36, 10
     call('beep')
     assert (cpu.x, cpu.y) == (71,36)
@@ -209,16 +215,19 @@ def verify():
             call('requestClack')
         call('requestBird')
         call('bridgeHit')
+        m[s['foeKind']] = 1
+        cpu.x, cpu.a = 0, 13
+        call('moveFoe')
         if not world % 2:
             call('requestPigeon')
             call('requestWind')
-        play(2, world+2, material)
+        play(2, world+2, material, (13,12,12,14)[world-1])
     call('requestPigeon')
     call('requestClack')
     play(0, 7, 11)
     call('requestWind')
     play(0, 0, 10)
-    print('Eleven PCM clips, per-world species and bridge material, simultaneous cat/bird/scenery playback OK')
+    print('Sixteen PCM clips, correct species and bridge, four simultaneous channels OK')
     call('audioExit')
     assert all(m[0xd418+i] == 0 for i in range(0,128,32))
     assert not m.audio.saved and m.audio.ram == bytes([0xa5])*PCM_SIZE

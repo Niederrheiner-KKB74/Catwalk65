@@ -1,19 +1,24 @@
-// Each trail has three loose objects and three overhead hazards. All
-// their 16x16 cels lie on Y page 2. The header occupies 75 of 76 bytes.
-.label fruitX = levelRecords-76
-.label fruitPage = fruitX+6
-.label fruitFeet = fruitPage+6
-.label fruitArt = fruitFeet+6
-.label fruitY = fruitArt+6
-.label fruitBank = fruitY+48
-fruitState: .fill 6,0      // 0 intact, negative warning, positive falling/debris
-fruitFrame: .fill 6,0      // last DMA source page, zero invalidates the slot
-fruitDanger: .fill 6,0     // written at release, zero for a deliberate strike
-fruitOffset: .byte 0,8,16,24,32,40
-fruitEnd: .byte 10,10,10,9,9,9
+// The trail palette is followed by 13 object records in the forest,
+// six on other trails. State survives death but not a fresh level.
+.label fruitX = trailPalette+36
+.label fruitPage = fruitX+13
+.label fruitFeet = fruitPage+13
+.label fruitArt = fruitFeet+13
+.label fruitBank = fruitArt+13
+.label fruitMB = fruitBank+13
+.label fruitSlot = fruitMB+13
+.label fruitOffset = fruitSlot+13
+.label fruitEnd = fruitOffset+13
+.label fruitY = fruitEnd+13
+.label lastFruit = fruitY+13*8
+.label firstHazard = lastFruit+1
+.label fruitState = fruitWorkspace   // 0 intact, negative warning, positive falling/debris
+.label fruitFrame = fruitState+13    // last DMA page per shared slot, zero invalidates
+.label fruitDanger = fruitFrame+13   // zero for a deliberate strike
+.if (fruitDanger+13 > WALL_BASE || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 
 stepFruit:
- ldx #5
+ ldx lastFruit
 !site:
  jsr moveFruit
  dex
@@ -25,6 +30,15 @@ moveFruit:
  bmi !swat+
  cmp fruitEnd,x
  bcs !done+
+ // Skip one in four movement ticks for canopy drops. The warning
+ // remains 30 ticks and collisions are checked even on a held pose.
+ cpx #6
+ bcc !move+
+ lda timer
+ and #3
+ beq !test+
+ lda fruitState,x
+!move:
  inc fruitState,x
  // The previous frame number plus two equals the end at impact.
  clc
@@ -87,7 +101,7 @@ moveFruit:
 !under:
  // Trigger only on an approach below the perch and no more than four
  // pixels below the landing. A player on the floor beneath stays safe.
- cpx #3
+ cpx firstHazard
  bcc !done-
  cpy #93
  bcs !warning+
@@ -158,7 +172,7 @@ fruitHeight:
 // Cache the four precomposited cells until the pose changes.
 fruitJob: FromAttic($80e7000, LOOT+48*64, 256)
 drawFruit:
- ldx #5
+ ldx lastFruit
 !site:
  lda fruitPage,x
  sta actionPage
@@ -174,26 +188,25 @@ drawFruit:
  beq !pose+
  lda #1
 !pose:
+ ldy fruitSlot,x
  clc
  adc fruitArt,x
- cmp fruitFrame,x
+ cmp fruitFrame,y
  beq !ready+
- sta fruitFrame,x
+ sta fruitFrame,y
  sta fruitJob+10
- lda #14
- cpx #3
- bcc !+
- lda fruitBank-3,x
-!:
+ lda fruitMB,x
+ sta fruitJob+2
+ lda fruitBank,x
  sta fruitJob+11
- txa
+ tya
  clc
  adc #>(LOOT+48*64)
  sta fruitJob+13
  CacheRun(fruitJob)
 !ready:
  stx index
- txa
+ tya
  asl
  asl
  adc #(256+48-144)          // drawPiece takes a slot relative to 144

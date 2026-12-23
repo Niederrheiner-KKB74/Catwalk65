@@ -63,6 +63,10 @@ def detour(game, level, t):
     for keys, duration in inputs:
         alt.tick(keys, duration)
     assert alt.get('got', slot) and alt.get('hp') == 9, (level, slot)
+    if level == 1 and slot == 0:
+        # The first branch is optional. Its chestnut falls while Ami
+        # springs to the fish, leaving the low path clear.
+        assert alt.get('fruitState', 6) == 9 and alt.get('fruitDanger', 6)
     return slot
 
 
@@ -83,6 +87,7 @@ def visit(a, n):
     assert get('trailBank') == (0 if n == 3 else n+5)
     crossed = set()
     rides, reached = set(), set()
+    warnings = [0]*7
     pickups = {*range(16), 20, 21, *range(30,37)}
     kicks = climb = t = 0
     drops = []
@@ -117,6 +122,15 @@ def visit(a, n):
         assert get('state') == 1 and get('lives') == 3
         assert get('hp') == 9 and get('surface') != 3, (n, t, word('worldX'), feet)
         if get('phase'):
+            if n == 1:
+                # Count simulation ticks with a fully visible warning,
+                # including camera interpolation during the approach.
+                for i in range(6,13):
+                    if get('fruitState',i) >= 226:
+                        u = get('fruitX',i) + 256*get('fruitPage',i) - left
+                        v = 512 + get('fruitFeet',i) - 16 - top
+                        if 0 <= u <= 304 and 8 <= v <= 184:
+                            warnings[i-6] += 1
             if not keys and before and get('grounded') and word('worldX') != x:
                 rides.add(get('rideId'))
             kicks += get('kickTicks') == 13
@@ -127,6 +141,10 @@ def visit(a, n):
     if n in CLIMBS:
         assert crossed == {0,1}, (n, 'bridge skipped', crossed)
         assert reached == pickups, (n, 'unreachable', pickups-reached)
+    if n == 1:
+        # The six through-route warnings must leave at least the 0.6 s
+        # reaction window tested with left/right input in verify_fruit.
+        assert warnings[0] == 0 and min(warnings[1:]) >= 24, warnings
     # Each landing needs the full eight-pixel strip on the last grounded frame.
     assert drops and min(drops) >= 8 and max(drops) <= 192, (n, drops)
     assert t == FINISH.get(n, STREET_TICKS), (n, t)

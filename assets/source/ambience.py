@@ -406,6 +406,6 @@ def generate(out, prefix):
                          ('flockY', [y for x,y in flocks])):
         table(name, [v & 255 for v in coords])
         table(name+'Hi', [v >> 8 for v in coords])
-    assert len(layout) <= 0x480
-    (out/'sites.bin').write_bytes(layout.ljust(0x480, b'\0'))
+    assert len(layout) <= 0x410
+    (out/'sites.bin').write_bytes(layout.ljust(0x410, b'\0'))
     (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

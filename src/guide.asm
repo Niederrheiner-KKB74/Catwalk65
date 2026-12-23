@@ -16,8 +16,6 @@
 // Keep the eight-byte timer block cleared by spawn. Only the first
 // two slots of each array have reachable positions on this street.
 .if (CITY_WIDTH != 4096) { .error "Check Toffi routes for new street width" }
-guideTime: .fill 4,0
-alleyTime: .fill 4,0
 guideStart: .byte 64,128
 guideMid: .byte 120,184
 guidePage: .byte 0,14

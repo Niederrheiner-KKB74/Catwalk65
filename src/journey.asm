@@ -17,7 +17,7 @@ homeLight: .byte 0
 .const TRAIL_BASE = $826c000
 .const STREET_COPY = $828c000
 .if (HOME_MAP+8*1920 > $813fc00 || CW_LEN_HOME != $ffc0 || ATLAS+895*64 > LOOT) { .error "Home atlas overflow" }
-.if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400 || CW_LEN_LOFT != $8400 || CW_LEN_ROSE != $8400 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
+.if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400+7*10*256 || CW_LEN_LOFT != $8400 || CW_LEN_ROSE != $8400 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
 .if (levelSum+2 > ACTOR_WORK || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
 
 // Skip the former first three pages of each terrain snapshot.
@@ -32,7 +32,10 @@ streetTerrain: LdJob(COLLISION,STREET_COPY+$300,$600)
 streetActors: LdJob(patrolData,STREET_COPY+$900,320)
 trailTerrain: FromAttic(TRAIL_BASE+$300,COLLISION,$600)
 trailActors: FromAttic(TRAIL_BASE+$900,patrolData,320)
-trailColors: FromAttic(TRAIL_BASE+$a40,SCRATCH,36)
+// Portrait flight, city pots and trail records use this area in disjoint
+// scenes. Each entry below reloads the required overlay before drawing.
+.label trailPalette = $9c00
+trailColors: FromAttic(TRAIL_BASE+$a40,trailPalette,260)
 // Trail pickups stop at slot 107. Slots 108..151 hold the four break
 // poses, a recoiling spring and the local folding bridge. Street re-entry invalidates all pickup cels.
 trailTiles: FromAttic($80d9000, LOOT+108*64, 44*64)
@@ -112,7 +115,7 @@ startWorld:
  ldx #11
 !colour:
  .for (var c=0; c<3; c++) {
- lda SCRATCH+c*12,x
+ lda trailPalette+c*12,x
  sta $d130+c*256,x
  }
  dex

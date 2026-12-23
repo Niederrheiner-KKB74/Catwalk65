@@ -1,5 +1,5 @@
-// Stage 5b. Two pitched SID trios, mirrored percussion and two gameplay
-// voices. Three independent DMA buffers share the RAM under ROM and I/O.
+// Stage 5c. Two pitched SID trios, mirrored percussion and two gameplay
+// voices. Four independent DMA buffers, saved while IRQs are disabled.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
 // The player runs on the PAL frame, independently of Ami's simulation.
@@ -10,14 +10,16 @@
 .const LONG_TUNE = 1200*MUSIC_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
-.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 != $8000+SHORT_TUNE || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE >= $8000) { .error "Audio payload overflow" }
-.if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+49 > $c000) { .error "Music row overlaps actors or PCM" }
+.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE > $7100 || $7100+SHORT_TUNE > $cf00) { .error "Audio payload overflow" }
+.if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
 // requested sample, in whole pages, while its audio channel is stopped.
 audioSave: LdJob($c000,AUDIO_BACKUP,$4000)
+animalSave: LdJob($1400,AUDIO_BACKUP+$4000,$c00)
 clipJob: FromAttic(AUDIO_BANK,$c000,256)
 audioRestore: FromAttic(AUDIO_BACKUP,$c000,$4000)
+animalRestore: FromAttic(AUDIO_BACKUP+$4000,$1400,$c00)
 musicJob: FromAttic(AUDIO_BANK+$a000,sidRow,MUSIC_STRIDE)
 .label songPos = musicJob+9
 musicOff: .byte 0
@@ -26,6 +28,7 @@ songId: .byte 0
 sampleRequest: .byte 0
 birdRequest: .byte 0
 sceneRequest: .byte 0
+animalRequest: .byte 0
 hissLock: .byte 0
 effectPitch: .byte 0
 effectBend: .byte 0
@@ -47,6 +50,7 @@ audioInit:
  sta sampleRequest
  sta birdRequest
  sta sceneRequest
+ sta animalRequest
  sta hissLock
  tax
  jsr selectSong
@@ -54,9 +58,11 @@ audioInit:
  sta previewBird
  lda #8
  sta previewScene
+ lda #12
+ sta previewAnimal
  lda $d711
- sta savedAudio+48
- ldx #2
+ sta savedAudio+65
+ ldx #3
 !stop:
  ldy channelOffset,x
  lda $d720,y
@@ -64,19 +70,20 @@ audioInit:
  lda #2
  sta $d720,y
  lda $d71c,x
- sta savedAudio+45,x
+ sta savedAudio+61,x
  dex
  bpl !stop-
  ldx #12
 !save:
- .for (var c=0; c<3; c++) {
+ .for (var c=0; c<4; c++) {
  lda $d720+16*c,x
  sta savedAudio+16*c,x
  }
  dex
  bne !save-
  CacheRun(audioSave)
- lda savedAudio+48
+ CacheRun(animalSave)
+ lda savedAudio+65
  and #8
  ora #$80
  sta $d711
@@ -117,22 +124,24 @@ audioExit:
  sta $d720
  sta $d730
  sta $d740
+ sta $d750
+ CacheRun(animalRestore)
  CacheRun(audioRestore)
  // Restore each address in ascending order, with bank last, while stopped.
  ldx #1
 !restore:
- .for (var c=0; c<3; c++) {
+ .for (var c=0; c<4; c++) {
  lda savedAudio+16*c,x
  sta $d720+16*c,x
  }
  inx
  cpx #13
  bne !restore-
- lda savedAudio+48
+ lda savedAudio+65
  sta $d711
- ldx #2
+ ldx #3
 !start:
- lda savedAudio+45,x
+ lda savedAudio+61,x
  sta $d71c,x
  ldy channelOffset,x
  lda savedAudio,y
@@ -192,15 +201,20 @@ requestClack:
 
 // One-based cue IDs, one queue per channel. A bank write latches
 // the full current address. Leave unrelated channels untouched.
-channelOffset: .byte 0,16,32
-bufferPage: .byte $c0,$e6,$f5
+channelOffset: .byte 0,16,32,48
+bufferPage: .byte $c0,$e6,$f5,$14
+clipMB: .byte $80,$80,$80,$81
+clipBank: .byte 4,4,4,8
 #import "../build/gen/audio.inc"
+.if (flockYHi+16 > clipPage || callLevel+16 > seatX) { .error "Audio tables overlap scenery" }
 
 playCalls:
- ldx #2
+ ldx #3
 !loop:
  lda sampleRequest,x
- beq !next+
+ bne !+
+ jmp !next+
+!:
  ldy channelOffset,x
  pha
  lda #0
@@ -220,6 +234,10 @@ playCalls:
  sta $d723,y
  sta $d72c,y
  sta $d726,y
+ lda clipMB,x
+ sta clipJob+2
+ lda clipBank,x
+ sta clipJob+11
  pla
  stx currentChannel
  tax
@@ -244,7 +262,9 @@ playCalls:
  sta $d720,y
 !next:
  dex
- bpl !loop-
+ bmi !done+
+ jmp !loop-
+!done:
  rts
 currentChannel: .byte 0
 
@@ -252,9 +272,9 @@ currentChannel: .byte 0
 // keep the current world and its position in the score.
 songMB: .byte $80,$81,$81,$81,$81
 songBank: .byte 4,8,8,9,9
-songPage: .byte $a0,0,$80,0,$80
+songPage: .byte $a0,0,$71,0,$80
 songEndLo: .byte <SHORT_TUNE,<LONG_TUNE,<SHORT_TUNE,<SHORT_TUNE,<LONG_TUNE
-songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($8000+SHORT_TUNE),>SHORT_TUNE,>($8000+LONG_TUNE)
+songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($7100+SHORT_TUNE),>SHORT_TUNE,>($8000+LONG_TUNE)
 selectSong:
  stx songId
  lda songMB,x

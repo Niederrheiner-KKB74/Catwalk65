@@ -4,6 +4,7 @@ The distances between trunks vary. The bark, tree crowns and distant
 clearings repeat on 8-pixel boundaries so the whole forest fits two banks.
 """
 from PIL import Image, ImageDraw
+from breakables import AUTO
 from trail_layout import WIDTH
 
 
@@ -344,6 +345,36 @@ def arch(d, x):
     fern(d, x+31, 741)
 
 
+def lower_crowns(art):
+    """Reuse the upper canopy's leaf clusters, with a vine above each burr."""
+    # The forest only has room for a handful of new 8x8 cells. Narrow
+    # an existing crown by splicing out its centre and rounding the tip.
+    crown = Image.new("L", (64, 40), 48)
+    crown.paste(art.crop((848, 416, 880, 424)), (16, 0))
+    crown.paste(art.crop((816, 432, 840, 440)), (0, 8))
+    crown.paste(art.crop((848, 424, 864, 432)), (24, 8))
+    crown.paste(art.crop((864, 432, 888, 440)), (40, 8))
+    for src, dst in ((816, 0), (864, 32)):
+        crown.paste(art.crop((src, 440, src+32, 448)), (dst, 16))
+        crown.paste(art.crop((src, 456, src+32, 472)), (dst, 24))
+    d = ImageDraw.Draw(crown)
+    for y in range(8, 40):
+        for u in range(16):
+            radius2 = (u-16)**2 + (y-22)**2
+            if radius2 > 156:
+                d.point((63-u, y), 56 if radius2 > 225 else 48)
+    for u, v in ((11, 11), (54, 14), (51, 31)):
+        d.line((u-2, v-2, u+2, v), 51, 2)
+        d.line((u+2, v, u+4, v-1), 50)
+        d.point((u, v-1), 52)
+    # Offset the tuft towards the nearest trunk.
+    for i, (x, upper, _) in enumerate(AUTO[1]):
+        shift = (8, 0, 0, -8, 8, 0, -8)[i]
+        art.paste(crown.crop((16, 0, 48, 8)), (x-8+shift, upper-48))
+        art.paste(crown.crop((0, 8, 64, 32)), (x-24, upper-40))
+        art.paste(crown.crop((8, 32, 56, 40)), (x-16, upper-16))
+
+
 def draw(layout):
     """Build the whole playfield using the authoritative collision intervals."""
     art = Image.new('L', (WIDTH, 768), 0)
@@ -426,4 +457,5 @@ def draw(layout):
         pillar(d, left, right, top, bottom)
     nest(d, WIDTH//2, 744)
     arch(d, WIDTH-36)
+    lower_crowns(art)
     return art

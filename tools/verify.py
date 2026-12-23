@@ -1,4 +1,4 @@
-"""Run Stage 5b from build/ with py65 and an independent pixel reference.
+"""Run Stage 5c from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -189,7 +189,7 @@ class Ram(list):
             s['streetActors']: (0x9ac0, 0x828c900, 320),
             s['trailTerrain']: (base+0x300, 0x6a00, 0x600),
             s['trailActors']: (base+0x900, 0x9ac0, 320),
-            s['trailColors']: (base+0xa40, 0x7c00, 36),
+            s['trailColors']: (base+0xa40, 0x9c00, 260),
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
@@ -993,6 +993,9 @@ def home_trip():
             cpu.a = world
             call('startWorld')
         assert get('worldId') == world and not get('homeMode')
+        # The same DMA replaces the intro's flight path with the trail
+        # palette and site tables. Check the latter after the world reset.
+        assert bytes(m[0x9c24:0x9d04]) == files[bank][0xca64:0xcb44]
         for c, base in enumerate((0xd100, 0xd200, 0xd300)):
             assert bytes(m[base:base+48]) == pal[c*48:(c+1)*48]
             start = 0xca40+12*c

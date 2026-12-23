@@ -1,9 +1,9 @@
-"""Test all 18 trail breakables with the assembled campaign. Run from build/."""
+"""Test all 25 trail breakables with the assembled campaign. Run from build/."""
 import struct
 import sys
 from pathlib import Path
 
-from verify_route import Street, DOWN, PAW
+from verify_route import Street, UP, DOWN, LEFT, RIGHT, PAW
 from verify_trail_actions import material, project, start
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
@@ -35,12 +35,15 @@ def render(a, n, site, frame, collected=False):
     x, upper, lower = (SITES[n]+breakables.AUTO[n])[site]
     duration = 9 if site < 3 else 8
     top = upper-16 + 8*round((lower-upper)*min(frame,duration)**2/(8*duration**2))
-    cell = project(a, min(x-128, 3776), lower-192, 'drawFruit')
+    cell = project(a, max(0, min(x-128, 3776)), lower-192, 'drawFruit')
 
     def slots(y):
         return [cell(x+8*(j%2), y+8*(j//2)) for j in range(4)]
 
-    slot = 48+4*site
+    # Distant sites may reuse any of the six gaps in the biscuit bank.
+    # Confirm all four consecutive cells and the actual image in that slot.
+    slot = slots(top)[0]
+    assert slot in range(48, 72, 4), (n, site, frame, slot)
     assert slots(top) == list(range(slot, slot+4)), (n, site, frame, slots(top))
     bg = background(a.files, n, x, top)
     art = pickups.cells(breakables.pose(n, site, frame).tobytes())
@@ -62,16 +65,21 @@ def render(a, n, site, frame, collected=False):
         expected = bytes(f or b for f, b in zip(biscuit, pixels))
         pos = LOOT+64*slot
         assert bytes(a.ram[pos:pos+256]) == expected, (n, site, 'biscuit DMA')
+    return slots(top)[0]
 
 
 def check(a, n, site):
     x, upper, lower = SITES[n][site]
+    end = 10 if site < 3 else 9
     start(a, n, x-4, lower)
-    assert not any(a.get('fruitState', j) for j in range(3))
+    assert not any(a.get('fruitState', j) for j in range(len(SITES[n])))
     assert material(a, x+8, upper) == 1
     assert not any(material(a, x+8, y) for y in range(upper+8, lower, 8))
     assert material(a, x+8, lower) in (1, 2)
-    a.tick()
+    # Waiting underneath any forest ledge must leave the object in place,
+    # including the three sites which used to trigger automatically.
+    a.tick(repeat=50 if n == 1 else 1)
+    assert not a.get('fruitState', site) and a.get('hp') == 9
     assert a.get('grounded') and not a.get('treats') and not a.word('points')
     render(a, n, site, 0)
 
@@ -87,18 +95,18 @@ def check(a, n, site):
     a.set('face', 5 if site == 1 else 0)
     a.tick()
     assert a.get('grounded') and a.word('feet') == upper
-    for frame in range(1, 11):
+    for frame in range(1, end+1):
         a.tick(PAW if frame == 1 else 0)
         assert a.get('fruitState', site) == frame and a.word('points') == 10
-        assert all(j == site or not a.get('fruitState', j) for j in range(3))
+        assert all(j == site or not a.get('fruitState', j) for j in range(len(SITES[n])))
         render(a, n, site, frame)
 
     # Wait through a full biscuit rotation and keep swatting the old spot.
     for _ in range(4):
         a.tick(PAW)
         a.tick(repeat=7)
-        assert a.get('fruitState', site) == 10 and a.word('points') == 10
-        render(a, n, site, 10)
+        assert a.get('fruitState', site) == end and a.word('points') == 10
+        render(a, n, site, end)
     # Drop through the ledge from the actual paw position to reach the loot.
     a.set('hp', 7)
     a.tick(DOWN | PAW)
@@ -111,7 +119,7 @@ def check(a, n, site):
     assert a.get('treats') == reward and a.get('hp') == 7+reward
     assert [a.get('got', i) for i in (20,21)] == [site == 0, site == 1]
     assert a.word('points') == 10+300*reward
-    render(a, n, site, 10, collected=True)
+    render(a, n, site, end, collected=True)
 
     # A life restart preserves both the broken object and the pickup flag.
     a.call('spawn')
@@ -119,22 +127,26 @@ def check(a, n, site):
         a.ram[a.s['ratHi']+i] = 255
     a.place(x-4, lower)
     a.tick()
-    assert a.get('fruitState', site) == 10 and a.word('points') == 10+300*reward
-    render(a, n, site, 10, collected=True)
+    assert a.get('fruitState', site) == end and a.word('points') == 10+300*reward
+    render(a, n, site, end, collected=True)
 
 
 def hazard(a, n, site):
-    x, upper, lower = breakables.AUTO[n][site-3]
+    x, upper, lower = breakables.AUTO[n][site-len(SITES[n])]
 
     def reset():
         start(a, n, x-4, lower)
-        for i in range(24):
-            a.ram[a.s['ratHi']+i] = 255
-        assert not any(a.get('fruitState', j) for j in range(6))
+        assert not any(a.get('fruitState', j) for j in range(len(SITES[n])+len(breakables.AUTO[n])))
 
     reset()
+    if n == 1:
+        # The map itself must show foliage above the chestnut, even
+        # after it has fallen.
+        leaves = background(a.files, n, x, upper-32)
+        assert sum(48 <= p <= 55 for p in leaves) >= 128, (site,'missing crown')
     for u in (x,x+8):
-        assert material(a,u,upper) == 1 and material(a,u,lower) in (1,2)
+        assert material(a,u,upper) == (0 if n == 1 else 1)
+        assert material(a,u,lower) in (1,2)
         assert not any(material(a,u,y) for y in range(upper+8,lower,8))
     render(a,n,site,0)
     for u, y in ((x-51,lower),(x+43,lower),(x-4,upper),
@@ -148,13 +160,26 @@ def hazard(a, n, site):
         a.tick()
         state = a.get('fruitState',site)
         assert state == 226+t and a.get('hp') == 9, (n,site,t,state)
+        if n == 1:
+            # The entire chestnut must be visible below the HUD.
+            assert 8 <= upper-16-a.word('cameraY') <= 184
         poses.add(int(bool(state & 4)))
         render(a,n,site,int(bool(state & 4)))
     assert poses == {0,1}
-    for frame in range(2,10):
+    # One held tick in four reduces the canopy speed to 75%. Other
+    # hazards continue advancing every tick. Vary the starting phase
+    # by site to cover all four alignments with the simulation timer.
+    a.set('timer', site)
+    frame = 2
+    for t in range(11):
         a.tick()
-        assert a.get('fruitState',site) == frame
+        if t and (n != 1 or a.get('timer') % 4):
+            frame += 1
+        assert a.get('fruitState',site) == frame, (n,site,t,frame)
         render(a,n,site,frame)
+        if frame == 9:
+            break
+    assert frame == 9 and (t in (9,10) if n == 1 else t == 7)
     assert a.get('hp') == 8 and a.get('hurt') and not a.word('points')
     # A life retry cannot restore a spent hazard. Even after immunity
     # has expired, a return to the same spot is safe.
@@ -172,15 +197,25 @@ def hazard(a, n, site):
         a.place(x-4+side*46,lower)
         a.call('stepFruit')
         assert a.get('fruitState',site) == 226
-        for t in range(1,38):
+        for t in range(1, 41 if n == 1 else 38):
             a.place(x-4+side*(46-2*t),lower)
+            a.set('timer',t)
             a.call('stepFruit')
         assert a.get('hp') == 9 and a.get('fruitState',site) == 9
+        if n == 1:
+            # Even after 0.6 seconds of hesitation, ten joystick ticks
+            # to either side must give a safe landing on the actual map.
+            reset()
+            a.tick(repeat=24)
+            a.tick(LEFT if side < 0 else RIGHT, 10)
+            a.tick(repeat=14)
+            assert a.get('hp') == 9 and a.get('fruitState',site) == 9
+            assert a.get('grounded') and a.get('surface') in (1,2), (site,side)
     reset()
     a.set('hurt',64)
-    a.tick(repeat=40)
+    a.tick(repeat=48)
     assert a.get('hp') == 9 and a.get('fruitState',site) == 9
-    # An intentional strike on the lip wins on the last warning tick.
+    # An intentional strike wins on the last warning tick.
     # No damage or extra points even if Ami lands beneath it immediately.
     reset()
     a.tick(repeat=30)
@@ -189,17 +224,63 @@ def hazard(a, n, site):
     a.call('stepFruit')
     assert a.word('points') == 10 and a.get('fruitState',site) == 1
     a.place(x-4,lower)
-    for _ in range(16):
+    for t in range(18):
+        a.set('timer',t)
         a.call('stepFruit')
     assert a.get('hp') == 9 and a.get('fruitState',site) == 9
     assert a.word('points') == 10 and not a.get('treats')
+    if n == 1:
+        # A held animation frame must still collide. Enter the hit box
+        # on the stationary tick just before impact.
+        reset()
+        a.tick(repeat=31)
+        a.place(x-22,lower)
+        for t in range(2,8):
+            a.set('timer',t)
+            a.call('stepFruit')
+        assert a.get('fruitState',site) == 7 and a.get('hp') == 9
+        a.place(x-20,lower)
+        a.set('timer',8)
+        a.call('stepFruit')
+        assert a.get('fruitState',site) == 7 and a.get('hp') == 8
+        # Reach the canopy from the actual landing with jump and paw.
+        # A nearby fish may have paid out on approach.
+        reset()
+        a.place(x-10,lower)
+        a.tick(repeat=14)
+        points = a.word('points')
+        a.tick(UP | PAW)
+        a.tick(repeat=38)
+        assert a.get('grounded') and a.get('hp') == 9
+        assert a.get('fruitState',site) == 9 and not a.get('fruitDanger',site)
+        assert a.word('points') == points+10, site
+
+
+def cache(a):
+    """Revisit all forest objects intact, with a different DMA user in between."""
+    start(a,1,0,744)
+    sites = SITES[1]+breakables.AUTO[1]
+    slots = [render(a,1,i,0) for i in range(len(sites))]
+    for i in reversed(range(len(sites))):
+        assert render(a,1,i,0) == slots[i]
+    for i, site in enumerate(sites):
+        for j in range(i):
+            # project accepts a 352px window starting at paddedX.
+            if abs(site[0]-sites[j][0]) < 352:
+                assert slots[i] != slots[j], (i,j,'visible objects aliasing one slot')
 
 
 if __name__ == '__main__':
     game = Street(1, campaign=True)
+    assert {x for x,_,_ in SITES[1]} == {184,464,960,2208,2344,3744}
     for world in WORLDS:
-        for i in range(3):
+        fixed, falling = (6, 7) if world == 1 else (3, 3)
+        assert len(SITES[world]) == fixed and len(breakables.AUTO[world]) == falling
+        assert len(set(SITES[world]+breakables.AUTO[world])) == fixed + falling
+        for i in range(fixed):
             check(game, world, i)
-            hazard(game, world, i+3)
-        print(f'{world}: three paw sites, three hazards, 63 poses, warnings, '
+        for i in range(fixed, fixed+falling):
+            hazard(game, world, i)
+        print(f'{world}: {fixed} paw sites, {falling} hazards, warnings, '
               f'swats, two biscuits, one-hit damage, retries and DMA OK')
+    cache(game)

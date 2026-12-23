@@ -25,13 +25,21 @@ def awning_keys(t, hold=1):
 
 
 def dog_keys(t, quiet=True):
-    """Jump the first puddle and pass the street 2 dog without swatting it."""
-    if t < 266:
-        return awning_keys(t, hold=4)
-    # From x=532 to x=726 either sneak for 194 ticks or run for 97.
-    if quiet:
-        return 10 if t < 460 else 0
-    return 8 if t < 363 else 0
+    """Ride the first cradle and approach the sleeping dog from the right."""
+    from verify_route import route_keys, LEFT, DOWN, PAW, RIGHT
+    if t < 553:
+        return route_keys(t)
+    # Drop through the last awning beyond the dog's wake-up range.
+    if t < 575:
+        return DOWN | PAW*(558 <= t < 563)
+    # Step towards the dog, pause until the dog turns, then
+    # withdraw to the landing spot without waking it a second time.
+    steps = 38 if quiet else 19
+    if 580 <= t < 580+steps:
+        return LEFT | DOWN*quiet
+    if 643 <= t < 643+steps:
+        return RIGHT | DOWN*quiet
+    return 0
 
 
 def ride_pose(clock, phase, garden=False):

@@ -15,5 +15,8 @@ import toffi
 with (gen/'ami_sneak.bin').open('ab') as stream:
     stream.write(toffi.pack())
 
+import pack_audio
+pack_audio.build(base / 'assets/audio', gen)
+
 import journey
 journey.build(gen)

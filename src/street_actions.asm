@@ -2,12 +2,9 @@
 // motion together. All other sites keep their own persistent state.
 .if (SCREEN+PAGE_BYTES > $9c00 || PAGE < $9f00) { .error "Pot buffer overlap" }
 #import "../build/gen/ambience.asm"
-escapeStep: .fill 4,0
 scatter: .byte 0
 potPhase: .byte 0
 dangerIndex: .byte 0
-spent: .fill N_DANGER,0
-covered: .fill N_POTS,1
 rewardPhase: .byte 0
 rewardIndex: .byte 0
 rewardDir: .byte 0
@@ -20,7 +17,7 @@ clayFall: .byte 0,0,0,1,2,3,4,5,7,9,10,12,14,17,20,24,28,32,36,41,46,51,57,63
 
 resetStreet:
  lda #0
- ldx #5
+ ldx #12
 !fruit:
  sta fruitState,x
  sta fruitFrame,x

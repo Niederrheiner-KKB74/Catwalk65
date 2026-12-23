@@ -1,9 +1,5 @@
 // Stage 4d11. Four quarters, two bin sites per quarter.
 // The underlying furniture remains walkable after a carton folds.
-cartonFrame: .fill 4,0
-cartonTime:  .fill 4,0
-lidTicks:    .fill 8,0
-lineWon:     .fill 4,0
 lineSide:    .byte 0
 
 resetBonuses:
@@ -31,7 +27,6 @@ resetProps:
  dex
  bpl !clear-
  rts
-.if (cartonTime != cartonFrame+4) { .error "Carton state layout" }
 
 stepProps:
  ldx #7

@@ -68,7 +68,8 @@ PERCHES = {
 # Per-page hunter centre, in world pixels. Runs follow the dog's 48px limits.
 HUNTERS = {1:{2:600,10:2624,11:2992}, 2:{2:648,7:1944,11:2992}, 4:{0:160,7:1888,11:2992}}
 # Left edge, ledge, first supporting surface below the ledge.
-SITES = {1:[(464,640,696),(2344,584,640),(960,648,744)],
+SITES = {1:[(464,640,696),(2344,584,640),(960,648,744),
+            (184,696,744),(2208,584,640),(3744,592,696)],
          2:[(200,640,744),(1864,584,640),(960,592,744)],
          4:[(208,576,744),(2096,584,696),(1184,640,744)]}
 
@@ -105,7 +106,13 @@ def records(n):
         assert 32 <= x%256 <= 232 and upper>=528
         assert supported(x,upper,16) and supported(x,lower,16), (n,x)
         assert not any(supported(x,y,16) for y in range(upper+8,lower,8)), (n,x)
-        assert j == 2 or biscuits[j] == (x,lower)
+        assert j >= 2 or biscuits[j] == (x,lower)
+    if n == 1:
+        for x,upper,lower in breakables.AUTO[n]:
+            assert upper-16 >= min(lower-86,568)+8, (x, 'warning under HUD')
+            assert supported(x,lower,16)
+            for u in (x,x+8):
+                assert not any(supported(u,y,8) for y in range(upper-16,lower,8))
     raw = bytearray()
     for field in zip(*layout['vines']):
         vals = list(field)+[0]*8
@@ -207,23 +214,33 @@ def pack_swing(gen, image):
 
 
 def pack_objects(image, n, tricks):
-    headers, positions, debris, banks = [], bytearray(), [], bytearray()
-    for site,(x,upper,lower) in enumerate(SITES[n]+breakables.AUTO[n]):
+    headers, positions, debris = [], bytearray(), []
+    sites = SITES[n]+breakables.AUTO[n]
+    slots = breakables.slots(n)
+    assert len(sites) == len(slots) <= 13
+    for site,(x,upper,lower) in enumerate(sites):
         bank,page = breakables.address(n,site)
-        headers.append((x&255,x>>8,upper&255,page))
+        # A slot's page number doubles as a cache key. Neither visible
+        # regions nor possible source page numbers may alias that key.
+        for i in range(site):
+            if slots[i] == slots[site]:
+                assert abs(x-sites[i][0]) >= 352
+                assert abs(page-headers[i][3]) >= 11
+        headers.append((x&255,x>>8,upper&255,page,bank&15,0x80+(bank>>4),
+                        slots[site],8*site,10 if site < 3 else 9))
         # Frames 0 and 1 sit on the upper ledge, while frame 10 shares
         # its landing with frame 9. Eight heights per site suffice.
         positions.extend(breakables.height(site,upper,lower,f)&255 for f in range(2,10))
         if site >= 3:
             assert 56 <= x%256 <= 200 and 528 <= upper < lower <= 744
-            banks.append(bank)
         if bank == 14:
             tiles = breakables.composite(tricks,image,n,site,(x,upper,lower))
             if site < 3:
                 debris.append(tiles)
-    header = b''.join(map(bytes,zip(*headers)))+positions+banks
-    assert len(header) == 75
-    return header.ljust(76,bytes([0])),debris
+    header = b''.join(bytes(field).ljust(13,b'\0') for field in zip(*headers))
+    header += positions.ljust(13*8,b'\0') + bytes([len(sites)-1,len(SITES[n])])
+    assert len(header) == 223
+    return header,debris
 
 
 def pack_trail(gen, n, prefix, name, image, colors, tricks):
@@ -260,10 +277,11 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     raw.extend(bytes(0x300))
     raw.extend(terrain(TRAILS[n]))
     assert len(raw) == 0xc700
-    raw.extend(header+data)
+    raw.extend(bytes(76)+data)
     raw = raw.ljust(0xc900,b'\0') + foes
     assert len(raw)==0xca40 and len(colors)==12
     raw.extend(((v&15)<<4)|(v>>4) for component in zip(*colors) for v in component)
+    raw.extend(header)
     raw = raw.ljust(0xcc00,b'\0')
     # Compact visible pickup cels into 17 pages per phase. Preserve the
     # established slot numbers in chip RAM for hit tests and animation.
@@ -279,6 +297,10 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
                     bg = debris[i-20][j:j+64]
                 upper.extend(a or b for a,b in zip(frame[j:j+64],bg))
     assert len(raw)==0xcc00 and len(upper)==0x8400
+    if n == 1:
+        upper.extend(bytes(len(breakables.AUTO[n])*10*256))
+        for site,coords in enumerate(breakables.AUTO[n], len(SITES[n])):
+            breakables.composite(upper,image,n,site,coords)
     (gen/({1:'tree',2:'loft',4:'rose'}[n]+'.bin')).write_bytes(upper)
     (gen/(name+'.bin')).write_bytes(raw)
     (gen/(name+'.pixels')).write_bytes(image.tobytes())
@@ -367,6 +389,8 @@ def build(gen):
         extras[off:off+len(props)] = props
     dens.extend(prologue().ljust(512,bytes([0])))
     dens.extend((gen/'sites.bin').read_bytes())
+    dens.extend((gen/'cue_tables.bin').read_bytes())
+    assert len(dens) == 0xf680
     dens.extend(seat)
     assert len(dens)==0xf700 and len(tricks)==0xffc0
     (gen/'tricks.bin').write_bytes(tricks)

@@ -16,11 +16,14 @@ SCORES = (('home', 256, 1000, 0x10), ('homeward', 192, 1200, 0x40),
 # Channel order and cue numbers are shared with src/audio.asm.
 # Each slot is reused only after stopping its own hardware channel.
 CHANNELS = (
-    (0xc000, 0xe600, [('meow', 9000, 173), ('hiss', 8300, 107)]),
+    (0xc000, 0xe600, [('meow', 9000, 156), ('hiss', 8300, 96)]),
     (0xe600, 0xf500, [('owl', 8000, 59), ('magpie', 8000, 132),
                       ('crow', 9000, 88), ('jay', 10000, 110), ('pigeon', 6200, 39)]),
     (0xf500, 0xffff, [('wood', 7600, 143), ('metal', 7200, 137),
                       ('wind', 5000, 38), ('clack', 9700, 72)]),
+    (0x1400, 0x2000, [('dog', 7200, 92), ('fox', 8000, 99),
+                      ('marten', 8100, 105), ('rat', 9200, 39),
+                      ('hedgehog', 12800, 31)]),
 )
 
 
@@ -74,7 +77,13 @@ def build(source, gen):
     songs = [score(source, *params) for params in SCORES]
     pcm = bytearray()
     cues = []
-    for address, limit, channel in CHANNELS:
+    # The first two scores use the lower part of MUSIC12. Place the new
+    # animal samples after the second score, on a fresh page.
+    music12 = bytearray(songs[1].ljust(0x7100, b'\0') + songs[2])
+    assert len(music12) <= 0xcf00
+    music12.extend(bytes(0xcf00-len(music12)))
+    for channel_id, (address, limit, channel) in enumerate(CHANNELS):
+        target = music12 if channel_id == 3 else pcm
         for name, rate, volume in channel:
             clip = (source/(name+'.s8')).read_bytes()
             if not clip or clip[0] or clip[-1] or not any(clip):
@@ -85,19 +94,22 @@ def build(source, gen):
             if end > limit or address + pages*256 > ((limit+255) & ~255):
                 raise ValueError(f'{name} exceeds the DMA buffer')
             step = round(rate * (1 << 24) / 40500000)
-            cues.append((len(pcm)//256, pages, end & 255, end >> 8, step & 255, step >> 8, volume))
-            pcm.extend(clip.ljust(pages*256, b'\0'))
+            cues.append((len(target)//256, pages, end & 255, end >> 8, step & 255, step >> 8, volume))
+            target.extend(clip.ljust(pages*256, b'\0'))
     if len(pcm) > 0xa000:
         raise ValueError('Sample pool overlaps the title score')
     fields = ['clipPage','clipPages','endLo','endHi','rateLo','rateHi','callLevel']
-    tables = [field+': .byte '+','.join(map(str, column))
-              for field, column in zip(fields, zip(*cues))]
+    # saveStreet installs these columns once with the street tables.
+    # Use the gap between the last pigeon and the seat trajectory.
+    assert len(cues) == 16 and len(fields)*len(cues) == 0x70
+    tables = [f'.label {field} = ${0x8410+i*len(cues):04x}' for i, field in enumerate(fields)]
+    (gen/'cue_tables.bin').write_bytes(b''.join(map(bytes,zip(*cues))))
     (gen/'audio.inc').write_text('\n'.join(tables)+'\n', encoding='ascii')
     banks = {'audio': pcm.ljust(0xa000, b'\0') + songs[0],
-             'music12': songs[1].ljust(0x8000, b'\0') + songs[2],
+             'music12': music12,
              'music34': songs[3].ljust(0x8000, b'\0') + songs[4]}
     for name, bank in banks.items():
         assert len(bank) < 65536
         (gen/(name+'.bin')).write_bytes(bank)
-    print(f'Audio: {len(cues)} clips ({len(pcm)} bytes), '
+    print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
           f'{len(songs)} SID scores ({sum(map(len,songs))//ROW_BYTES} rows)')

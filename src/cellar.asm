@@ -6,7 +6,6 @@
 .const CELLAR_ROW = PAGE+PITCH+2*STREET_SLOT
 .if (ATLAS+288*64 > LOOT || (CELLAR_SRC & $ffff)+CELLAR_BYTES > $10000) { .error "Cellar bank overflow" }
 inCellar: .byte 0
-goldTaken: .fill 3,0
 outsideX: .word 0
 outsideCamera: .word 0
 cellarTiles: FromAttic(CELLAR_SRC, ATLAS, 288*64)

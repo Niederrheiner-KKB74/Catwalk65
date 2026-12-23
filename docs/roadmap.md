@@ -74,6 +74,7 @@ and return with both jump controls before laying out additional worlds.
 |---|---|
 | [5a](stage5a.md) | Four-SID music and effects, two sampled calls for Ami. Confirmed on physical MEGA65 hardware |
 | [5b](stage5b.md) | Four world themes, a calmer home theme, animal calls, bridges and moving platforms. Confirmed on physical MEGA65 hardware |
+| [5c](stage5c.md) | Quieter calls for Ami, five land animal sounds and seven canopy hazards. Awaiting hardware test |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

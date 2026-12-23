@@ -73,7 +73,11 @@ def verify(reference):
     assert old[2] == new[2] and len(old[2]) == 1024
     assert d81.read_file(disk, 'LEVEL1')[:431] == files['HEADER']
     assert (reference/'gen/street_records.bin').read_bytes()[342:] == files['PATROLS']
-    assert (reference/'gen/dens.bin').read_bytes() == files['DENS']
+    # Only the former padding at $8410..$847f now carries PCM descriptors.
+    dens = bytearray((reference/'gen/dens.bin').read_bytes())
+    assert dens[0xf610:0xf680] == bytes(112)
+    dens[0xf610:0xf680] = Path('gen/cue_tables.bin').read_bytes()
+    assert dens == files['DENS']
     total = 0
     # The left wall ends above the deck. On the right Ami can slide
     # until landing, so the last possible kick is on a different frame.

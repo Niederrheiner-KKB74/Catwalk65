@@ -348,6 +348,7 @@ spawn:
  ldx #(2*CW_ROOMS-1)
 !initPair:
  lda #0
+ sta riseTick,x
  sta foePhase,x
  sta foeFrame,x
  lda homeY,x
@@ -1064,6 +1065,23 @@ potIdle: .byte 0
 // restarts. The high-water mark survives X, and is reset on RUN.
 .label peakLines = $b600
 .if (peakLines <= savedFb || peakLines+2 > WALL_BASE) { .error "Timing slot overlaps the BASIC snapshot" }
+// After loading, reuse this page of WZ history for arrays that the
+// game always initializes. Keep the two pairs cleared by a single loop
+// contiguous (guideTime/alleyTime and cartonFrame/cartonTime).
+.label lootPhase = peakLines+2           // initLootFrames, then startWorld
+.label escapeStep = lootPhase+ITEM_COUNT // resetStreet
+.label spent = escapeStep+4
+.label covered = spent+N_DANGER
+.label birdTime = covered+N_POTS         // spawn
+.label guideTime = birdTime+16
+.label alleyTime = guideTime+4
+.label cartonFrame = alleyTime+4         // resetProps
+.label cartonTime = cartonFrame+4
+.label lidTicks = cartonTime+4
+.label lineWon = lidTicks+8              // resetBonuses
+.label goldTaken = lineWon+4
+.label fruitWorkspace = $b690
+.if (goldTaken+3 > fruitWorkspace || fruitWorkspace >= WALL_BASE) { .error "Level state overlaps fruit or wall buffer" }
 sampleRaster:
  lda $d012
  ldx $d011

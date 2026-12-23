@@ -5,7 +5,6 @@
 .const LIST = $9e00
 .if (ATLAS+CACHE_COLS*2048 > SCENE_BUFFER || SCENE_BUFFER+72*64 > LOOT) { .error "Ambience buffer overlap" }
 .if (LIST < $9e00 || LIST+192 > PAGE) { .error "Ambience scratch overlap" }
-birdTime: .fill 16,0
 sceneSlot: .byte 0
 sceneSite: .byte 0
 scenePart: .byte 0

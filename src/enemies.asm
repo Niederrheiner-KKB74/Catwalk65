@@ -213,7 +213,9 @@ setCrowY:
 
 noticeFoe:
  lda foeKind,x
- beq !skip+
+ bne !large+
+ jmp smallVoice
+!large:
  lda foePhase,x
  bne !skip+
  lda worldX+1
@@ -330,6 +332,15 @@ moveFoe:
  ldy foeKind,x
  cpy #DOG
  bne moveCrow
+ cmp #13
+ bne !+
+ // Bark, yip or chatter on the first step, never during the warning,
+ // the turn, or the walk back from a stun.
+ ldy worldId
+ lda hunterCue-1,y
+ sta animalRequest
+ jmp foeStep
+!:
  cmp #37
  beq !turn+
  cmp #61
@@ -674,5 +685,57 @@ selectFoe:
  bpl !done+
  clc
  adc #6
+!done:
+ rts
+
+hunterCue: .byte 13,12,12,14
+smallCue: .byte 16,15,15,16
+
+// One quiet squeak per small patrol and life. Only larger enemies
+// need riseTick for dive timing and recovery. No sound from a hidden
+// rat or from a different floor. Allow both X and Y to cross a page.
+smallVoice:
+ lda riseTick,x
+ bne !done+
+ lda animalRequest
+ bne !done+
+ sec
+ lda worldX
+ sbc rats,x
+ sta gap
+ lda worldX+1
+ sbc ratHi,x
+ tay
+ lda gap
+ clc
+ adc #72
+ sta gap
+ tya
+ adc #0
+ bne !done+
+ lda gap
+ cmp #145
+ bcs !done+
+ lda feet
+ sec
+ sbc ratY,x
+ sta gap
+ lda feet+1
+ sbc ratYHi,x
+ tay
+ lda gap
+ clc
+ adc #24
+ sta gap
+ tya
+ adc #0
+ bne !done+
+ lda gap
+ cmp #49
+ bcs !done+
+ ldy worldId
+ lda smallCue-1,y
+ sta animalRequest
+ inc riseTick,x
 !done:
  rts
