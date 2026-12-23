@@ -1,3 +1,20 @@
+# Stage 5e memory map
+
+[Street music](stage5e.md) | [PAL disk](../releases/stage5e/CW65-5E.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$69EF | Resident game. 16 bytes remain before terrain |
+| $69F0-$72F8 | Cold loader in the PRG. 7 bytes remain before the boot area |
+| $BF40-$BF57 | Shared SID row buffer. The street uses the first 20 bytes |
+| $8190000-$8197CFF | 1,600 street rows at 50 Hz |
+| $8197D00-$8197FFF | 768 padding bytes |
+| $8198000-$819F07F | 1,200 garden rows at 25 Hz, unchanged |
+
+The three audio members use 189,248 bytes before compression and
+64,987 bytes in CORE. Attic RAM still has 6,038,291 bytes free.
+The D81 uses 2,071 blocks and leaves 1,089 free.
+
 # Stage 5d memory map
 
 [Courtyard player](stage5d.md) | [PAL disk](../releases/stage5d/CW65-5D.D81)

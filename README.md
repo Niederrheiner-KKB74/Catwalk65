@@ -1,5 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 5e hardware test](releases/stage5e)** | [CW65-5E.D81](releases/stage5e/CW65-5E.D81) | [Stereo preview](docs/audio/Catwalk65-5E.wav) | [Listening guide](docs/stage5e.md)
+
+Press **3** at the armchair for *Grüne Welle*. The street theme pairs
+a pulsing lead with a triangle bass, rapid arpeggios and two percussion
+voices on each side. Listen for the longer bends at 14 seconds and the
+return of the full beat at 21 seconds. The loop lasts 32 seconds.
+Stage 5d remains the hardware baseline.
+
 **[Stage 5d stable](releases/stage5d)** | [CW65-5D.D81](releases/stage5d/CW65-5D.D81) | [Stereo preview](docs/audio/Catwalk65-5D.wav) | [Listening guide](docs/stage5d.md)
 
 Press **2** at the armchair for *Auf Samtpfoten*. The courtyard bass

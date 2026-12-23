@@ -1,10 +1,11 @@
-"""Windows Xemu Stage 5d smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5e smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --calls pauses the music at the title, plays the two samples and resumes.
 --effects isolates all five bird cues and four scenery cues in order.
 --animals isolates the dog, fox, marten, rat and hedgehog in order.
 --yard-music records the courtyard theme from its first beat past the loop.
+--street-music records the street theme from its first beat past the loop.
 Use --audio alone for the title or --audio --exit-play to check muting.
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
@@ -159,15 +160,15 @@ def exit_game(hwnd, rerun):
 
 
 def crow_keys(t, hold):
-    # Clear the works barrier on the upper route, stop on the awning
-    # and drop to the pavement before ducking under the incoming bird.
+    # Drop through the awning and the lower platform. A single drop
+    # stops at y=640, above the bicycle-rack crow's trigger zone.
     if t < 163:
         return route_keys(t)
     if t < 187:
         return 8
     if t < 193:
         return 0
-    return 2 | (16 if 195 <= t < 195+hold else 0)
+    return 2 | (16 if 195 <= t < 195+hold or 217 <= t < 217+hold else 0)
 
 
 def collect_keys(t, hold, stop=156):
@@ -356,8 +357,10 @@ def street_keys(t, mode):
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
 CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-return':2, 'garden-rail':4}
+# Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
+MUSIC_ROUTES = {'yard-music': (28, 8, 0x7100, 17), 'street-music': (32, 9, 0, 20)}
 STORY = {**DENS, **TIES, **CROSSINGS, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
-         'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4, 'yard-music': 2,
+         'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4, 'yard-music': 2, 'street-music': 3,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
 
@@ -373,7 +376,7 @@ def story_play(hwnd, mode):
         send_key(hwnd, 0x65, 0x4c)
         time.sleep(.12)
         send_key(hwnd, 0x65, 0x4c, True)
-    if mode == 'yard-music':
+    if mode in MUSIC_ROUTES:
         # Separate the title from the first beat with silence. Changing
         # worlds while muted selects the new song but leaves it at row 0.
         for mute in (True, False):
@@ -383,9 +386,9 @@ def story_play(hwnd, mode):
             if mute:
                 time.sleep(.6)
                 select_leg(hwnd, STORY[mode])
-        # The SDL disk clock can lag behind the game. Allow margin for
-        # 32 seconds of sound, including the return of the opening bass.
-        time.sleep(36)
+        # Allow extra time for the return of the opening phrase and
+        # for drift of the SDL disk clock relative to the PAL timer.
+        time.sleep(MUSIC_ROUTES[mode][0]+8)
         return
     if mode in ('intro','watch','skip','forest'):
         fire()
@@ -571,7 +574,7 @@ def play(hwnd, mode):
         'trellis-top': (trellis_keys, False, 245),
         'quiet': (dog_keys, True, 740),
         'alarm': (dog_keys, False, 740),
-        'duck-crow': (crow_keys, 4, 304),
+        'duck-crow': (crow_keys, 4, 326),
         'collect': (collect_keys, 5, 180),
         'injured': (lambda t, _: 8 if t < 96 else 0, None, 144),
         'heal': (heal_keys, 5, 295),
@@ -707,7 +710,9 @@ def check_audio(raw, mode):
         # Ignore startup and disk activity. Exit routes include the time
         # spent typing PRINT 12345 after holding X for a quarter second.
         window = 6 if exiting or mode == 'calls' else 2
-        window = {'effects': 8, 'animals': 5, 'yard-music': 32}.get(mode, window)
+        window = {'effects': 8, 'animals': 5}.get(mode, window)
+        if mode in MUSIC_ROUTES:
+            window = MUSIC_ROUTES[mode][0]+4
         src.seek(4*max(0, frames - window*rate))
         samples = array('h', src.read())
 
@@ -723,10 +728,10 @@ def check_audio(raw, mode):
           f'{clipped} clipped samples, stereo difference {left != right}')
     assert min(rms) > 8, 'Missing game audio on one or both channels'
     assert clipped*1000 < len(samples), 'Excessive clipping in the game mix'
-    if mode == 'yard-music':
-        assert len(left) == 32*rate and not clipped and left != right
+    if mode in MUSIC_ROUTES:
+        assert len(left) == window*rate and not clipped and left != right
         for i in range(0, len(left), 2*rate):
-            assert min(ac_rms(c[i:i+2*rate]) for c in (left, right)) > 8, ('Silent courtyard', i/rate)
+            assert min(ac_rms(c[i:i+2*rate]) for c in (left, right)) > 8, ('Silent channel', mode, i/rate)
     if exiting:
         assert max(ac_rms(c[-rate//4:]) for c in (left, right)) < 8, 'Audio still playing after X'
     if mode == 'calls':
@@ -870,7 +875,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5D'
+    banner = b'CATWALK65 5E'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1648,17 +1653,20 @@ def scene_check(mode, ram, labels, files):
             f = get('swingFrame')
             assert get('grounded') and get('rideId') == 0 and word('feet') == 736
             assert -24 <= word('worldX')+12-(256+ram[labels['seatX']+f]) < 24
-        if mode == 'yard-music':
-            assert get('songId') == 2 and not get('musicOff')
+        if mode in MUSIC_ROUTES:
+            seconds, bank, start, stride = MUSIC_ROUTES[mode]
+            assert get('songId') == leg and not get('musicOff')
             assert (word('worldX'), word('feet'), get('hp')) == (0, GROUND, 9)
             elapsed = LEVEL_SECONDS - word('timeLeft')
-            assert elapsed >= 32, ('Courtyard capture too short', elapsed)
+            assert elapsed >= seconds+4, ('Capture too short', mode, elapsed)
             # The disk audio driver's clock can drift. Check the actual
             # sequencer position against the independently running level timer.
-            frame, offset = divmod(word('songPos')-0x7100, 17)
-            assert not offset and 0 <= frame < 1400
-            assert abs(1400 + frame - elapsed*50) <= 75, (frame, elapsed)
-            print('Seconds at the courtyard entrance:', elapsed, 'frame after wrap:', frame)
+            assert ram[labels['musicJob']+2] == 0x81 and ram[labels['songPos']+2] == bank
+            assert ram[labels['musicJob']+7] == stride
+            frame, offset = divmod(word('songPos')-start, stride)
+            assert not offset and 0 <= frame < seconds*50
+            assert abs(seconds*50 + frame - elapsed*50) <= 75, (frame, elapsed)
+            print(mode, 'seconds at the entrance:', elapsed, 'frame after wrap:', frame)
         if mode == 'yard-rail':
             f = get('swingFrame')
             assert get('grounded') and get('rideId') == 2 and word('feet') == 696
@@ -1695,7 +1703,7 @@ def main():
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
-    if args.mode in ('calls','effects','animals','yard-music'):
+    if args.mode in ('calls','effects','animals',*MUSIC_ROUTES):
         args.audio = True
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')

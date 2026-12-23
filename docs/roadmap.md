@@ -76,6 +76,7 @@ and return with both jump controls before laying out additional worlds.
 | [5b](stage5b.md) | Four world themes, a calmer home theme, animal calls, bridges and moving platforms. Confirmed on physical MEGA65 hardware |
 | [5c](stage5c.md) | Quieter calls for Ami, five land animal sounds and seven canopy hazards. Confirmed on physical MEGA65 hardware |
 | [5d](stage5d.md) | 50 Hz SID arrangement of *Auf Samtpfoten* in the courtyards. Confirmed on physical MEGA65 hardware |
+| [5e](stage5e.md) | 50 Hz SID arrangement of *Grüne Welle* in the street. Ready for the PAL hardware test |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

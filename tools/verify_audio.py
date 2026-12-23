@@ -55,22 +55,30 @@ def verify():
     assert m[0xd711] & 128 and all(m[0xd418+i] for i in range(0,128,32))
     assert m.audio.saved and position() == SONGS[0][1]
 
-    def yard(song, base, size):
-        # Independent register map for the 50 Hz performance. Two full
+    def performance(world, song, base, size):
+        # Independent register map for the 50 Hz performances. Two full
         # passes catch loop, mute and retrigger bugs as well as bank drift.
+        street = world == 3
+        rows = 1600 if street else 1400
+        pause = rows + (922 if street else 358)
         offsets = (0x20,0x21,0x23,0x26,0x24,0x2e,0x2f,0x34,0x32,
                    0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
+        voices = (0xd420,0xd427,0xd42e,0xd407)
+        if street:
+            offsets += (0x0e,0x0f,0x12)
+            voices += (0xd40e,)
         tune = []
-        gates = [0]*4
-        prev = (0,)*4
-        assert size == len(offsets) and len(song) == 1400*size
-        for frame in range(2*1400):
-            i = frame % 1400
-            if frame == 1758:
-                # A pause in a bent tone must resume at the next frame,
-                # without resetting envelopes on either gameplay voice.
+        gates = [0]*len(voices)
+        prev = (0,)*len(voices)
+        assert size == len(offsets) and len(song) == rows*size
+        for frame in range(2*rows):
+            i = frame % rows
+            if frame == pause:
+                # Pause during the yard bend or street bridge, then resume
+                # at the next frame while a six-frame jump is still sounding.
+                paused = base + i*size
                 key('s')
-                paused = position()
+                assert position() == paused
                 assert all(not m[a+4] for a in controls)
                 cpu.a = 26
                 call('beep')
@@ -78,35 +86,51 @@ def verify():
                     call('stepEffect')
                     call('audioTick')
                     assert position() == paused and m[0xd404] & m[0xd444] & 1
+                    assert all(not m[a+4] for a in controls)
                 key('s')
+            effects = m[0xd400:0xd407] + m[0xd440:0xd447]
             call('audioTick')
+            assert effects == m[0xd400:0xd407] + m[0xd440:0xd447], (world, frame)
             row = song[size*i:size*(i+1)]
             for side in (0xd400,0xd440):
                 for off, value in zip(offsets, row):
                     if side == 0xd440 and off == 0x23:
                         value += 2
-                    assert m[side+off] == value, (frame, hex(side+off), value, m[side+off])
+                    assert m[side+off] == value, (world, frame, hex(side+off), value, m[side+off])
                 assert (m[side+0x37], m[side+0x38]) == (0x35, 0x1a)
-                assert m[side+0x0c] == 0x52
-                assert not m[side+0x12] & 1
-            if frame in range(1758,1761):
+                assert m[side+0x0c] == (0x02 if street else 0x52)
+                assert m[side+0x0d] == (0x61 if street else 0x01)
+                assert m[side+0x0a] == 8
+                if not street:
+                    assert not m[side+0x12] & 1
+            if pause <= frame < pause+3:
                 assert m[0xd404] & m[0xd444] & 1
                 call('stepEffect')
-            assert position() == base + ((i+1) % 1400)*size
-            curr = tuple(m[a+4]&1 for a in (0xd420,0xd427,0xd42e,0xd407))
-            if i <= 200:
-                assert curr[0] == (i == 200)
-            if 535 <= i < 575:
-                assert not any(curr[:3])
+                if frame == pause+2:
+                    assert not (m[0xd404] | m[0xd444]) & 1
+            assert position() == base + ((i+1) % rows)*size
+            curr = tuple(m[a+4]&1 for a in voices)
+            if not street:
+                if i <= 200:
+                    assert curr[0] == (i == 200)
+                if 535 <= i < 575:
+                    assert not any(curr[:3])
             if curr[0]:
                 tune.append(word(0xd420))
             gates = [n+int(g and not p) for n,g,p in zip(gates,curr,prev)]
             prev = curr
-            if i == 1399:
+            if i == rows-1:
                 assert not any(curr)
-        assert gates == [106,180,180,116], gates
-        assert len(set(tune)) > 60
-        print('Two 1,400-frame yard loops, 53 lead attacks, 90 bass steps, 58 ticks, pause and jump OK')
+        if street:
+            assert gates == [104,166,84,64,80], gates
+            assert len(set(tune)) > 150
+            assert [song[i*size+15] for i in range(22,27)] == [0x81,0x41,0x41,0x81,0x80]
+            assert [i for i in range(rows) if song[i*size+8] & 2] == [1100,1101,1102]
+            print('Two 1,600-frame street loops, five voice pairs, bridge pause and jump OK')
+        else:
+            assert gates == [106,180,180,116], gates
+            assert len(set(tune)) > 60
+            print('Two 1,400-frame yard loops, 53 lead attacks, 90 bass steps, 58 ticks, pause and jump OK')
         return tuple(tune)
 
     melodies = set()
@@ -116,8 +140,8 @@ def verify():
             m[s['worldId']] = world
         size = ROW_SIZES[world]
         song = files[name][base:base+rows*size]
-        if world == 2:
-            melodies.add(yard(song, base, size))
+        if world in (2, 3):
+            melodies.add(performance(world, song, base, size))
             continue
         melody = []
         active = set()
@@ -129,6 +153,7 @@ def verify():
                 for sid in (0xd420, 0xd460):
                     assert m[sid+23] == 0 and m[sid+24] == 10
                     assert m[sid-0x20+12] == 0x02
+                    assert m[sid-0x20+13] == 0x01
                     assert tuple(m[sid+j] for j in (6,13,20)) == (0x63,0xa4,0x44)
             for addr, part in zip(controls, (0,1,2,3,4,5,6,6,7,7)):
                 start = ROW_BYTES*i+3*part
@@ -152,7 +177,7 @@ def verify():
     assert position() == SONGS[0][1] + ROW_BYTES
     call('audioTick')
     assert m[0xd419] == 0xba
-    print('Five distinct SID tracks, 5,800 rows, ten music voices, homecoming and POT X OK')
+    print('Five distinct SID tracks, 6,400 rows, ten music voices, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -273,8 +298,9 @@ def verify():
         paused = SONGS[world][1]
         assert position() == paused and all(not m[addr+4] for addr in controls)
         for sid in (0xd420,0xd460):
-            assert m[sid+23] == (0x35 if world == 2 else 0)
-            assert m[sid+24] == (0x1a if world == 2 else 10)
+            assert m[sid+23] == (0x35 if world in (2, 3) else 0)
+            assert m[sid+24] == (0x1a if world in (2, 3) else 10)
+            assert m[sid-0x20+12] == (0x52 if world == 2 else 0x02)
         call('requestHiss')
         # A nearby pigeon or platform loses to the enemy or bridge in either order.
         if world % 2:

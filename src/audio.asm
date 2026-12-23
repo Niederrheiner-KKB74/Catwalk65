@@ -1,4 +1,4 @@
-// Stage 5d. Two pitched SID trios, mirrored percussion and two gameplay
+// Stage 5e. Two pitched SID trios, mirrored percussion and two gameplay
 // voices. Four independent DMA buffers, saved while IRQs are disabled.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
@@ -8,11 +8,14 @@
 .const MUSIC_STRIDE = 24
 .const YARD_STRIDE = 17
 .const YARD_TUNE = 1400*YARD_STRIDE
+.const STREET_STRIDE = 20
+.const STREET_TUNE = 1600*STREET_STRIDE
 .const SHORT_TUNE = 1000*MUSIC_STRIDE
 .const LONG_TUNE = 1200*MUSIC_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
-.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE > $7100 || $7100+YARD_TUNE > $cf00 || YARD_STRIDE > MUSIC_STRIDE) { .error "Audio payload overflow" }
+.if (STREET_TUNE > $8000 || STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Full-rate music exceeds its slot or row buffer" }
+.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE > $7100 || $7100+YARD_TUNE > $cf00) { .error "Audio payload overflow" }
 .if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
@@ -90,14 +93,11 @@ audioInit:
  lda #8
  sta $d418
  sta $d458
- ldx #2
-!drums:
- ldy voiceOffset,x
- lda drumSR,x
- sta $d406,y
- sta $d446,y
- dex
- bpl !drums-
+ sta $d40a                   // Half-width pulse inside the street snare
+ sta $d44a
+ lda #$32
+ sta $d414
+ sta $d454
  rts
 
 // Restore the normal instruments on every selection, including a
@@ -128,7 +128,6 @@ voiceOffset: .byte 0,7,14
 attacks: .byte $15,$17,$08
 drumAD: .byte $04,$02,$05
 pitchedSR: .byte $63,$a4,$44
-drumSR: .byte 0,$01,$32
 
 // X visits offsets 1..12 of each stopped channel in bank-latch order.
 // The carry flag marks the end of the last block.
@@ -298,8 +297,10 @@ currentChannel: .byte 0
 songMB: .byte $80,$81,$81,$81,$81
 songBank: .byte 4,8,8,9,9
 songPage: .byte $a0,0,$71,0,$80
-songEndLo: .byte <SHORT_TUNE,<LONG_TUNE,<YARD_TUNE,<SHORT_TUNE,<LONG_TUNE
-songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($7100+YARD_TUNE),>SHORT_TUNE,>($8000+LONG_TUNE)
+songStride: .byte MUSIC_STRIDE,MUSIC_STRIDE,YARD_STRIDE,STREET_STRIDE,MUSIC_STRIDE
+snareSR: .byte $01,$01,$01,$61,$01
+songEndLo: .byte <SHORT_TUNE,<LONG_TUNE,<YARD_TUNE,<STREET_TUNE,<LONG_TUNE
+songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+LONG_TUNE)
 selectSong:
  stx songId
  lda songMB,x
@@ -310,21 +311,24 @@ selectSong:
  sta musicPhase
  jsr instruments
  ldx songId
- lda #MUSIC_STRIDE
- cpx #2
- bne !stride+
+ lda snareSR,x
+ sta $d40d
+ sta $d44d
+ lda songStride,x
+ sta musicJob+7
+ cmp #MUSIC_STRIDE
+ beq rewindSong
  lda #$35                    // LP on saw and pulse, dry triangle underneath
  sta $d437
  sta $d477
  lda #$1a
  sta $d438
  sta $d478
- lda #$52                    // Short noise gates finish during the attack
+ cpx #2
+ bne rewindSong
+ lda #$52                    // Softer noise attacks in the courtyard only
  sta $d40c
  sta $d44c
- lda #YARD_STRIDE
-!stride:
- sta musicJob+7
 rewindSong:
  lda #0
  sta songPos
@@ -372,9 +376,9 @@ audioTick:
  beq !+
  rts
 !:
- ldx songId
- cpx #2
- beq !fetch+
+ ldx musicJob+7
+ cpx #MUSIC_STRIDE
+ bne !fetch+
  lda musicPhase
  eor #1
  sta musicPhase
@@ -382,19 +386,19 @@ audioTick:
  rts
 !fetch:
  CacheRun(musicJob)
- cpx #2
- bne !legacy+
- // The courtyard stream contains one complete register set per PAL
- // frame. Keep the two gameplay voices and both system pans untouched.
+ cpx #MUSIC_STRIDE
+ beq !legacy+
+ // The street appends a kick to the courtyard layout. Both streams
+ // leave the two gameplay voices and both system pans untouched.
  ldx #0
-!yard:
- ldy yardOffset,x
+!fullRate:
+ ldy fullRateOffset,x
  lda sidRow,x
  sta $d400,y
  sta $d440,y
  inx
- cpx #YARD_STRIDE
- bcc !yard-
+ cpx musicJob+7
+ bcc !fullRate-
  lda sidRow+2
  clc
  adc #2
@@ -452,7 +456,8 @@ audioTick:
  rts
 sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
 rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
-yardOffset: .byte $20,$21,$23,$26,$24, $2e,$2f,$34,$32, $27,$28,$2d,$2b, $07,$08,$0b,$36
+fullRateOffset: .byte $20,$21,$23,$26,$24, $2e,$2f,$34,$32, $27,$28,$2d,$2b, $07,$08,$0b,$36
+                .byte $0e,$0f,$12
 
 // Existing call sites pass a pitch in A. Keep X and Y for the collision
 // loops. A six-frame effect always leaves the ten music voices alone.

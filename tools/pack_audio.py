@@ -1,6 +1,6 @@
 """Translate the recorded performances to PAL SID register rows.
 
-The CSV columns hold four fundamentals (Hz) and two transient strengths.
+The CSVs hold frequency and transient measurements from the sketches.
 The SIDs generate all music. Only the short game cues use signed PCM.
 """
 import csv
@@ -11,7 +11,6 @@ SID_CLOCK = 985248
 ROW_BYTES = 24
 # filename, capture slices, register rows, SID lead waveform
 SCORES = (('home', 256, 1000, 0x10), ('homeward', 192, 1200, 0x40),
-          ('street', 384, 1000, 0x20),
           ('garden', 384, 1200, 0x40))
 # Channel order and cue numbers are shared with src/audio.asm.
 # Each slot is reused only after stopping its own hardware channel.
@@ -78,6 +77,8 @@ def score(source, name, count, rows, lead):
 
 YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
+STREET_FRAMES = 32 * 50
+STREET_BYTES = 20
 
 
 def courtyard(source):
@@ -135,7 +136,7 @@ def courtyard(source):
             pluck = age < (3 if peak < 80 else 5)
             if pluck:
                 cutoff = max(cutoff, (36, 27, 19, 13, 10)[age])
-        # Byte order follows yardOffset. Always write SR before opening a gate.
+        # Byte order follows fullRateOffset. Write SR before opening a gate.
         data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
         data.extend(pack('<HBB', frequency(bass), pluck_sr, 0x20 | pluck))
         data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
@@ -145,9 +146,96 @@ def courtyard(source):
     return bytes(data)
 
 
+def street(source):
+    """Translate Gruene Welle to one register row per PAL frame.
+
+    The fill column has two kinds of measurements. Cycle simultaneous
+    chord peaks at 50 Hz. Spread the high runs across their measured span.
+    Keep the gate open across pitch changes within either kind of fill.
+    """
+    parts = {k: [None]*STREET_FRAMES for k in ('bass', 'lead', 'fill')}
+    kicks, snares = [0]*STREET_FRAMES, [0]*STREET_FRAMES
+    with (source/'gruene_welle.csv').open(encoding='ascii', newline='') as f:
+        last = -1
+        for row in csv.DictReader(f):
+            t = int(row['frame'])
+            if not last < t < STREET_FRAMES:
+                raise ValueError(f'Unordered street event at frame {t}')
+            last = t
+            kicks[t], snares[t] = int(row['kick_peak']), int(row['snare_peak'])
+            for part, track in parts.items():
+                length = int(row[part+'_frames'])
+                level = int(row[part+'_peak'])
+                pitches = list(map(float, row[part+'_hz'].split()))
+                bend = list(map(float, row['bend_hz'].split())) if part == 'lead' else []
+                if not length and not level and pitches == [0] and not bend:
+                    continue
+                if (not 1 <= len(pitches) <= length or t+length >= STREET_FRAMES
+                        or track[t-1] or not 0 < level < 300
+                        or not all(40 <= x < 3800 for x in pitches)
+                        or (part != 'fill' and len(pitches) != 1)
+                        or (bend and len(bend) != length)):
+                    raise ValueError(f'Bad street {part} event at frame {t}')
+                for age in range(length):
+                    if bend:
+                        hz = bend[age]
+                        if not .65*pitches[0] < hz < 1.35*pitches[0]:
+                            raise ValueError(f'Bad street bend at frame {t+age}')
+                    elif pitches[0] >= 600:
+                        hz = pitches[age*len(pitches)//length]
+                    else:
+                        hz = pitches[age % len(pitches)]
+                    track[t+age] = (hz, age, level)
+
+    data = bytearray()
+    lead = bass = fill = 0
+    pulse, top_sr, low_sr, fill_sr = 5, 2, 2, 1
+    kick_age = snare_age = 8
+    kick = snare = 0
+    for t, (top, bottom, answer) in enumerate(zip(parts['lead'], parts['bass'], parts['fill'])):
+        cutoff = 12
+        if top:
+            lead, age, level = top
+            top_sr = (min(10, 4+level//9) << 4) | 2
+            phase = age % 30
+            pulse = 3 + min(phase, 30-phase)//4
+            cutoff = max(31, 57-4*age)
+        if bottom:
+            bass, age, level = bottom
+            low_sr = (min(15, 5+level//15) << 4) | 2
+        if answer:
+            fill, age, level = answer
+            fill_sr = (min(6, 2+level//9) << 4) | 1
+            # Open up for the high runs, close quickly on short stabs.
+            cutoff = max(cutoff, 38+round(fill/35) if fill >= 600 else 48-5*age)
+        if kicks[t]:
+            kick_age, kick = 0, kicks[t]
+        if snares[t]:
+            snare_age, snare = 0, snares[t]
+        # The first 17 bytes use the courtyard register map. The second
+        # percussion voice carries a separate falling triangle kick.
+        data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
+        # Briefly sync the first returning stab to the dry bass after the bridge.
+        sync = 2 if 1100 <= t < 1103 else 0
+        data.extend(pack('<HBB', frequency(fill), fill_sr, 0x20 | sync | bool(answer)))
+        data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
+        if snare_age in (1, 2):
+            data.extend(voice(173 if snare_age == 1 else 140, 0x40, True))
+        else:
+            data.extend(voice(1850+snare*32 if not snare_age else 1750, 0x80, snare_age < 4))
+        data.append(cutoff)
+        sweep = (110+kick, 110, 75, 63, 56)
+        data.extend(voice(sweep[min(kick_age, 4)], 0x10, kick_age < (4 if kick > 110 else 3)))
+        kick_age += 1
+        snare_age += 1
+    assert len(data) == STREET_FRAMES*STREET_BYTES <= 0x8000
+    return bytes(data)
+
+
 def build(source, gen):
     songs = [score(source, *params) for params in SCORES]
     songs.insert(2, courtyard(source))
+    songs.insert(3, street(source))
     pcm = bytearray()
     cues = []
     # The first two scores use the lower part of MUSIC12. Place the new
@@ -187,4 +275,4 @@ def build(source, gen):
         (gen/(name+'.bin')).write_bytes(bank)
     print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
           f'{len(songs)} SID scores ({sum(s[2] for s in SCORES)} rows at 25 Hz, '
-          f'{YARD_FRAMES} at 50 Hz)')
+          f'{YARD_FRAMES+STREET_FRAMES} at 50 Hz)')
