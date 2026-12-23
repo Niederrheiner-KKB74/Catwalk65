@@ -1,3 +1,17 @@
+# Stage 5b PAL hardware test
+
+Stage 5a is the hardware baseline. Build with tools/build.py. The new
+disk and PRG are in releases/stage5b. See docs/stage5b.md and the first
+section of docs/memory_map.md. The six-byte loader table uses 252 of
+255 indexable bytes. CORE ends with AUDIO, MUSIC12 and MUSIC34.
+Keep the five LEVEL1 members together. Check the program and loader
+bounds before extending either part.
+
+From build/ run verify_audio.py, verify_sound_events.py, verify_exit.py
+and verify_storage.py. Include Xemu --effects and --calls in the PAL
+checks. Capture through SDL's isolated disk driver. Leave system audio
+settings unchanged.
+
 # Stage 5a stable
 
 Stage 5a is the hardware baseline. See docs/stage5a.md and the first

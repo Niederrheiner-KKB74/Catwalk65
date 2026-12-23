@@ -10,20 +10,23 @@ from verify_loader import BUNDLES, CORE, LEVEL, SLOTS, HEADER, disk_members, sym
 AUDIO = 0x8040000
 BACKUP = 0x8240000
 PCM_SIZE = 0x4000
-ROW_BYTES = 40
-SONG_ROWS = 1200
+PCM_BUFFERS = {0xc000: 0x2600, 0xe600: 0xf00, 0xf500: 0xb00}
+ROW_BYTES = 24
+# Member, bank-relative start, and number of 25 Hz rows in story order.
+SONGS = (('AUDIO', 0xa000, 1000), ('MUSIC12', 0, 1200), ('MUSIC12', 0x8000, 1000),
+         ('MUSIC34', 0, 1000), ('MUSIC34', 0x8000, 1200))
 
 
 class AudioDMA:
     """Model the physical RAM underneath the CPU's ROM and I/O mappings."""
 
     def __init__(self, labels, attic):
+        self.labels = labels
         self.attic = attic
         self.ram = bytearray([0xa5])*PCM_SIZE
         self.jobs = {labels[name]: name for name in
-                     ('audioSave', 'audioInstall', 'audioRestore', 'musicJob')}
+                     ('audioSave', 'clipJob', 'audioRestore', 'musicJob')}
         self.saved = False
-        self.installed = False
 
     def transfer(self, cpu_ram, job):
         name = self.jobs.get(job)
@@ -38,21 +41,28 @@ class AudioDMA:
         src = int.from_bytes(desc[9:12], 'little') + (desc[2] << 20)
         dst = int.from_bytes(desc[12:15], 'little') + (desc[4] << 20)
         if name == 'musicJob':
-            row, offset = divmod(src-AUDIO-PCM_SIZE, ROW_BYTES)
-            assert self.installed and 0 <= row < SONG_ROWS and offset == 0
+            world = 0 if cpu_ram[self.labels['homeMode']] else cpu_ram[self.labels['worldId']]
+            bank, start, rows = SONGS[world]
+            row, offset = divmod(src-SLOTS[bank][0]-start, ROW_BYTES)
+            assert self.saved and 0 <= row < rows and offset == 0, (world, hex(src))
             assert n == ROW_BYTES and dst == 0xbf40
             cpu_ram[dst:dst+n] = [self.attic[src+i] for i in range(n)]
+        elif name == 'clipJob':
+            assert self.saved and AUDIO <= src < src+n <= AUDIO+SONGS[0][1]
+            assert src % 256 == n % 256 == 0 and n <= PCM_BUFFERS[dst]
+            channel = tuple(PCM_BUFFERS).index(dst)
+            assert cpu_ram[0xd720+16*channel] == 2, 'Stop DMA before replacing PCM'
+            start = dst-0xc000
+            self.ram[start:start+n] = bytes(self.attic[src+i] for i in range(n))
         elif name == 'audioSave':
             assert (src, dst, n) == (0xc000, BACKUP, PCM_SIZE)
             self.attic.update(enumerate(self.ram, dst))
             self.saved = True
-            self.installed = False
         else:
-            restore = name == 'audioRestore'
-            assert self.saved and self.installed == restore
-            assert (src, dst, n) == (BACKUP if restore else AUDIO, 0xc000, PCM_SIZE)
+            assert self.saved and (src, dst, n) == (BACKUP, 0xc000, PCM_SIZE)
+            assert all(cpu_ram[0xd720+16*i] == 2 for i in range(3))
             self.ram[:] = bytes(self.attic[src+i] for i in range(n))
-            self.saved = self.installed = not restore
+            self.saved = False
         return True
 
 
@@ -150,7 +160,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5A', disk_id='5A')
+    assert image == d81.build_disk(entries, title='CATWALK65 5B', disk_id='5B')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -163,9 +173,12 @@ def verify():
     assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
     assert raw['REEDS'][0xc000:0xfc00] == bytes(0x3c00)
     verify_collision(raw['L1COL'], 'Street')
-    assert SLOTS['AUDIO'][:2] == (AUDIO, None) and CORE[-1] == 'AUDIO'
-    assert len(raw['AUDIO']) == PCM_SIZE + ROW_BYTES*SONG_ROWS <= 65535
-    print(f'Audio: {PCM_SIZE} bytes for samples and {SONG_ROWS} SID rows of {ROW_BYTES} bytes')
+    assert CORE[-3:] == ('AUDIO', 'MUSIC12', 'MUSIC34')
+    for bank, address in zip(CORE[-3:], (AUDIO, 0x8180000, 0x8190000)):
+        assert SLOTS[bank][:2] == (address, None)
+        end = max(start + rows*ROW_BYTES for name, start, rows in SONGS if name == bank)
+        assert len(raw[bank]) == end <= 65535
+    print(f'Audio: {SONGS[0][1]} bytes for samples and {sum(r for _,_,r in SONGS)} SID rows of {ROW_BYTES} bytes')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
     spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7300),

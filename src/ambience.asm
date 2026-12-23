@@ -61,6 +61,21 @@ startleBirds:
  bcs !next+
 !run:
  inc birdTime,x
+ // First airborne frame is four ticks after each site's delay.
+ ldy birdTime,x
+ txa
+ and #3
+ bne !single+
+ cpy #12
+ beq !call+
+ cpy #24
+ beq !call+
+ bne !next+
+!single:
+ cpy #10
+ bne !next+
+!call:
+ jsr requestPigeon
 !next:
  dex
  bpl !clock-

@@ -99,6 +99,9 @@ streetActions:
  cmp #10
  bcs !pots+
  inc escapeStep,x
+ cmp #9                       // A still holds the old step. Land once at 10.
+ bne !pots+
+ jsr bridgeHit
  jmp !pots+
 !knot:
  lda worldX+1

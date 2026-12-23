@@ -91,7 +91,7 @@ poll_exit:
  jmp poll_exit
 !hiss:
  cmp #$46
- bne !menuKey+
+ bne !birds+
  jsr requestHiss
  jmp poll_exit
 !menuKey:
@@ -113,6 +113,34 @@ poll_exit:
  clc
  rts
 
+!birds:
+ cmp #$56                     // V cycles through the five bird calls.
+ bne !scenery+
+ lda previewBird
+ sta birdRequest
+ cmp #7
+ bcc !+
+ lda #2
+!:
+ clc
+ adc #1
+ sta previewBird
+ jmp poll_exit
+!scenery:
+ cmp #$47                     // G previews wood, metal, wind and wheels.
+ bne !menuKey-
+ lda previewScene
+ sta sceneRequest
+ cmp #11
+ bcc !+
+ lda #7
+!:
+ clc
+ adc #1
+ sta previewScene
+ jmp poll_exit
+previewBird: .byte 3
+previewScene: .byte 8
 exit_to_basic:
  jsr audioExit
  // X is matrix key 23. Wait for key-up using the direct keyboard

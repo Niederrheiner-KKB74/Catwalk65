@@ -1,7 +1,8 @@
-"""Windows Xemu Stage 5a smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5b smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --calls pauses the music at the title, plays the two samples and resumes.
+--effects isolates all five bird cues and four scenery cues in order.
 Use --audio alone for the title or --audio --exit-play to check muting.
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
@@ -683,7 +684,8 @@ def check_audio(raw, mode):
             out.writeframesraw(chunk)
         # Ignore startup and disk activity. Exit routes include the time
         # spent typing PRINT 12345 after holding X for a quarter second.
-        src.seek(4*max(0, frames - (6 if exiting or mode == 'calls' else 2)*rate))
+        window = 6 if exiting or mode == 'calls' else 2
+        src.seek(4*max(0, frames - (8 if mode == 'effects' else window)*rate))
         samples = array('h', src.read())
 
     def ac_rms(channel):
@@ -709,6 +711,24 @@ def check_audio(raw, mode):
         floor = min(segment(t/10, t/10-.12) for t in (41,42,43,44))
         assert floor < 25 and min(meow, hiss, segment(.9,.2)) > 150, (floor, meow, hiss)
         print(f'Muted floor {floor:.1f}, meow {meow:.1f}, hiss {hiss:.1f}, score resumed')
+    if mode == 'effects':
+        # Find complete calls between silences, independently of host
+        # scheduling. Exclude any title music before the first gap.
+        n = rate//50
+        quiet = 0
+        bursts = []
+        for i in range(0, len(left)-n, n):
+            level = max(ac_rms(c[i:i+n]) for c in (left,right))
+            if level < 50:
+                quiet += 1
+                continue
+            if quiet >= 5:
+                bursts.append(0)
+            if bursts:
+                bursts[-1] = max(bursts[-1], round(level))
+            quiet = 0
+        print('Birds and scenery, peak 20 ms RMS:', bursts)
+        assert len(bursts) == 9 and min(bursts) > 80, bursts
 
 
 def run(args, temp):
@@ -744,7 +764,13 @@ def run(args, temp):
         try:
             time.sleep(args.wait)
             hwnd = game_window(proc)
-            if args.mode == 'calls':
+            if args.mode == 'effects':
+                for letter, scan in [('S',0x1f)] + [('V',0x2f)]*5 + [('G',0x22)]*4:
+                    send_key(hwnd, ord(letter), scan)
+                    time.sleep(.09)
+                    send_key(hwnd, ord(letter), scan, True)
+                    time.sleep(.68)
+            elif args.mode == 'calls':
                 for letter, scan, delay in [('S',0x1f,.65), ('A',0x1e,1.42),
                                              ('F',0x21,1.17), ('S',0x1f,1.30)]:
                     send_key(hwnd, ord(letter), scan)
@@ -812,7 +838,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5A'
+    banner = b'CATWALK65 5B'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1613,7 +1639,7 @@ def main():
     parser.add_argument('--audio', action='store_true', help='check and save stereo output from SDL')
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='title')
-    for mode in (*STORY, *STREET_STOPS, 'calls', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
+    for mode in (*STORY, *STREET_STOPS, 'calls', 'effects', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
                  'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', 'finish', 'score-finish', 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
@@ -1621,7 +1647,7 @@ def main():
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
         modes.add_argument('--'+mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
-    if args.mode == 'calls':
+    if args.mode in ('calls','effects'):
         args.audio = True
     if os.name != 'nt' or not __debug__:
         parser.error('Run with Windows Python and enabled assertions')
@@ -1633,8 +1659,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
-    if args.mode == 'calls':
-        assert not ram[labels['musicOff']] and not ram[labels['sampleRequest']]
+    if args.mode in ('calls','effects'):
+        assert ram[labels['musicOff']] == (args.mode == 'effects')
+        assert not any(ram[labels[q]] for q in ('sampleRequest','birdRequest','sceneRequest'))
         scene_check('title', ram, labels, files)
         return
     print('Peak PAL raster span (modulo one frame):', peak)

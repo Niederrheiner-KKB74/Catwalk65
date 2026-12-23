@@ -477,6 +477,8 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $82b0000, CW_LEN_LOFT, CW_SUM_LOFT, CW_PACK_LOFT)
     LdFile(LD_ATTIC_ONLY, $82d0000, CW_LEN_ROSE, CW_SUM_ROSE, CW_PACK_ROSE)
     LdFile(LD_ATTIC_ONLY, AUDIO_BANK, CW_LEN_AUDIO, CW_SUM_AUDIO, CW_PACK_AUDIO)
+    LdFile(LD_ATTIC_ONLY, $8180000, CW_LEN_MUSIC12, CW_SUM_MUSIC12, CW_PACK_MUSIC12)
+    LdFile(LD_ATTIC_ONLY, $8190000, CW_LEN_MUSIC34, CW_SUM_MUSIC34, CW_PACK_MUSIC34)
 ld_level_table:
     LdFile(LD_ATTIC_ONLY, $8030000, 0, 0, 0)
     LdFile(LD_ATTIC_ONLY, $8200000, 0, 0, 0)
@@ -494,7 +496,7 @@ ld_targets:
 }
 .if ((*-ld_targets)*2 != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
 .if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.if (ld_level_table-ld_table != 35*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table != 37*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -509,7 +511,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 5A - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 5B - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

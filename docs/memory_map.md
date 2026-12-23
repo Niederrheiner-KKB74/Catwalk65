@@ -1,3 +1,34 @@
+# Stage 5b memory map
+
+[Listening guide](stage5b.md) | [PAL disk](../releases/stage5b/CW65-5B.D81)
+
+The resident game has **138 bytes** before terrain. The complete PRG
+has **129 bytes** before the boot area. The loader has 247 bytes before
+the actors. Its six-byte table uses 252 bytes for 37 CORE and five
+LEVEL1 members. A further member would overflow the eight-bit index.
+
+| Address | Use |
+|---|---|
+| $2100-$6975 | Resident game, audio driver, DMA descriptors and installer |
+| $6976-$727E | Cold loader image in the PRG |
+| $7300-$7C08 | Boot overlay during initial loading |
+| $BF40-$BF57 | One SID row after the WZ history is retired |
+| $BF58-$BF88 | Three saved channel register sets, opposite levels and master control |
+| $C000-$E5FF | Channel 0, Ami |
+| $E600-$F4FF | Channel 1, birds |
+| $F500-$FFFF | Channel 2, bridges and rides |
+| $8040000-$8049FFF | Eleven page-aligned signed PCM samples with zero tails |
+| $804A000-$804FDBF | Home score |
+| $8180000-$818707F and $8188000-$818DDBF | Forest and courtyard scores |
+| $8190000-$8195DBF and $8198000-$819F07F | Street and garden scores |
+| $8240000-$8243FFF | Backup of the physical 16 KiB sample area for BASIC |
+| $8300800-$8301108 | Pristine loader image for X and error recovery |
+
+The three audio members total 183,296 bytes before packing and 53,092
+bytes on disk. The D81 uses 1,999 blocks and leaves 1,161 free.
+Attic RAM uses 2,323,117 bytes and leaves 6,065,491 free, with
+4,922,240 contiguous bytes at the end.
+
 # Stage 5a memory map
 
 [Music, effects and hardware test](stage5a.md) | [PAL disk](../releases/stage5a/CW65-5A.D81)

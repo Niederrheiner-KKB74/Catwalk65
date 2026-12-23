@@ -1,4 +1,4 @@
-"""Stage 5a CWLV v7. The loader owns all DMA destinations.
+"""Stage 5b CWLV v7. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.
@@ -12,7 +12,7 @@ SHARED_ART = {'L1GFX': 'tiles.bin', 'L1GFX2': 'tiles2.bin', 'L1GFX3': 'tiles3.bi
 CORE_MEMBERS = ('ACTORS', 'AMIRRB', 'AMIWALL', 'AMISNEAK', 'FOES', *SHARED_ART, 'L1BACK')
 JOURNEY = ('FORESTA', 'FORESTB', 'YARDA', 'YARDB', 'GARDENA', 'GARDENB', 'HOME', 'WOOD', 'COURT', 'GROVE', 'DENS', 'EXTRAS',
            'TRICKS', 'SWINGA', 'SWINGB', 'SWINGC', 'SWINGD',
-           'POND', 'REEDS', 'RAIL', 'CRADLE', 'FERRY', 'TREE', 'LOFT', 'ROSE', 'AUDIO')
+           'POND', 'REEDS', 'RAIL', 'CRADLE', 'FERRY', 'TREE', 'LOFT', 'ROSE', 'AUDIO', 'MUSIC12', 'MUSIC34')
 CORE_MEMBERS += JOURNEY
 LEVEL_IDS = (1,)
 LEVEL_SOURCES = {

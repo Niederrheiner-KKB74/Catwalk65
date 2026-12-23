@@ -484,6 +484,7 @@ returnFromEnding:
  jmp returnTitle
 play:
  lda trailBank
+ ora inCellar
  bne !+
  jsr startleBirds
 !:

@@ -5,15 +5,16 @@ Xemu and hardware tests are needed for real timing and the BASIC prompt.
 """
 from py65.devices.mpu6502 import MPU
 
-from verify_loader import assets, symbols
-from verify_storage import AUDIO, AudioDMA, PCM_SIZE
+from verify_loader import assets, symbols, SLOTS
+from verify_storage import AudioDMA, PCM_SIZE
 
 
 VIC = (0xd011, 0xd015, 0xd016, 0xd020, 0xd021, 0xd030, 0xd031,
        *range(0xd048, 0xd050), 0xd051, 0xd054, *range(0xd058, 0xd05f),
        *range(0xd060, 0xd066), 0xd070, 0xd07a, 0xd07b)
 PALETTE = frozenset(base + i for base in (0xd100, 0xd200, 0xd300) for i in range(60))
-AUDIO_REGS = (0xd711, 0xd71c, *range(0xd720, 0xd72d))
+AUDIO_REGS = (0xd711, 0xd71c, 0xd71d, 0xd71e, *range(0xd720, 0xd72d),
+              *range(0xd730, 0xd73d), *range(0xd740, 0xd74d))
 SAVED = (*VIC, *PALETTE, 0xfa, 0xfb, 0xdc00, 0xdc02, 0xd614, *AUDIO_REGS)
 
 
@@ -24,7 +25,10 @@ class ExitRam(list):
         assert prg[:2] == b'\x01\x20'
         self[0x2001:0x2001+len(prg)-2] = prg[2:]
         self.sym = symbols()
-        self.audio = AudioDMA(self.sym, dict(enumerate(files['AUDIO'], AUDIO)))
+        attic = {}
+        for name in ('AUDIO', 'MUSIC12', 'MUSIC34'):
+            attic.update(enumerate(files[name], SLOTS[name][0]))
+        self.audio = AudioDMA(self.sym, attic)
         self.image = list(prg[2+self.sym['loaderImage']-0x2001:])
         self.raster = 247
         self.keys = []
@@ -112,7 +116,9 @@ def verify():
             cpu.pc = s['audioInit']
             cpu.stPushWord(0xffd)
             until(0xffe)
-            assert m.audio.installed and m.audio.ram == files['AUDIO'][:PCM_SIZE]
+            assert m.audio.saved and m.audio.ram == original
+            # Simulate playback having replaced data in all three buffers.
+            m.audio.ram[:] = bytes(PCM_SIZE)
             for a in SAVED:
                 if a != 0xd614:
                     list.__setitem__(m, a, expected[a] ^ 0xff)

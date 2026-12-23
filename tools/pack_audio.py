@@ -1,40 +1,45 @@
-"""Convert the measured tracks of Homeward to native PAL SID register rows.
+"""Translate measured instrumental tracks to 25 Hz PAL SID register rows.
 
-The CSV holds fundamentals (Hz) and two transient strengths from the
-instrumental source. A source row spans 1/4 second. No PCM music is used.
+The CSV columns hold four fundamentals (Hz) and two transient strengths.
+The SIDs generate all music. Only the short game cues use signed PCM.
 """
 import csv
 from math import log2
 from struct import pack
 
-PCM_BYTES = 0x4000
 SID_CLOCK = 985248
-ROWS = 1200
-ROW_BYTES = 40
+ROW_BYTES = 24
+# filename, capture slices, register rows, SID lead waveform
+SCORES = (('home', 256, 1000, 0x10), ('homeward', 192, 1200, 0x40),
+          ('yard', 256, 1000, 0x40), ('street', 384, 1000, 0x20),
+          ('garden', 384, 1200, 0x40))
+# Channel order and cue numbers are shared with src/audio.asm.
+# Each slot is reused only after stopping its own hardware channel.
+CHANNELS = (
+    (0xc000, 0xe600, [('meow', 9000, 173), ('hiss', 8300, 107)]),
+    (0xe600, 0xf500, [('owl', 8000, 59), ('magpie', 8000, 132),
+                      ('crow', 9000, 88), ('jay', 10000, 110), ('pigeon', 6200, 39)]),
+    (0xf500, 0xffff, [('wood', 7600, 143), ('metal', 7200, 137),
+                      ('wind', 5000, 38), ('clack', 9700, 72)]),
+)
 
 
 def pitch(hz):
-    # Quantize small frequency measurement errors to concert pitch.
     return round(12*log2(hz/440)) if hz else None
 
 
-def sid(hz):
-    return min(65535, round(hz * (1 << 24) / SID_CLOCK))
+def voice(hz, waveform, gate):
+    f = min(65535, round(hz * (1 << 24) / SID_CLOCK))
+    return pack('<HB', f, waveform | int(gate))
 
 
-def voice(hz, width, sr, waveform, gate):
-    # Attack/decay is fixed per instrument. Gate is always written last.
-    return pack('<HBBB', sid(hz), width, sr, waveform | int(gate))
-
-
-def registers(tracks):
-    # 25 updates/sec, 100 updates per 16 eighth notes. Round absolute
-    # times to avoid cumulative drift. Hold ties and reserve one gate-off
-    # update before each new note, including the wrap back to row zero.
+def registers(tracks, length, waveform):
+    # Round absolute times. Keep ties and reserve one gate-off update
+    # before each new note, including the wrap back to row zero.
     last = [0.0]*4
     for i, row in enumerate(tracks):
         next_row = tracks[(i+1) % len(tracks)]
-        start, stop = round(i*25/4), round((i+1)*25/4)
+        start, stop = round(i*length/len(tracks)), round((i+1)*length/len(tracks))
         for t in range(start, stop):
             age = t - start
             gates = []
@@ -45,44 +50,54 @@ def registers(tracks):
                 tied = key == pitch(next_row[part])
                 gates.append(key is not None and (t+1 < stop or tied))
             lead, bass, low, high = last
-            # Opposing pulse widths widen the lead. Keep the bass centred.
-            motion = abs(t % 20 - 10) // 3
             for sign, chord, gate in ((1, high, gates[3]), (-1, low, gates[2])):
-                yield voice(lead*(1+sign*0.001), 7+motion*sign, 0x63, 0x40, gates[0])
-                yield voice(bass, 0, 0xa4, 0x10, gates[1])
-                yield voice(chord, 0, 0x44, 0x10, gate)
-            # Restore the two recorded transient bands with the SID's
-            # noise and triangle generators. Both sides share the accents.
+                yield voice(lead*(1+sign*0.001), waveform, gates[0])
+                yield voice(bass, 0x10, gates[1])
+                yield voice(chord, 0x10, gate)
             knock, tick = row[4:]
-            yield voice(2900 if tick < 270 else 3500, 0, 0x01, 0x80,
-                        age == 0 and tick >= 175)
-            yield voice((233, 124, 75)[min(age, 2)], 0, 0x32, 0x10,
-                        age < 2 and knock >= 160)
+            yield voice(2900 if tick < 270 else 3500, 0x80, age == 0 and tick >= 175)
+            yield voice((233, 124, 75)[min(age, 2)], 0x10, age < 2 and knock >= 160)
 
 
-def build(source, gen):
-    with (source/'homeward.csv').open(encoding='ascii', newline='') as f:
+def score(source, name, count, rows, lead):
+    with (source/(name+'.csv')).open(encoding='ascii', newline='') as f:
         reader = csv.reader(f)
         assert next(reader) == ['lead_hz','bass_hz','chord_lo_hz','chord_hi_hz','knock','tick']
         tracks = [tuple(map(int, row)) for row in reader]
-    assert len(tracks) == 192 and all(len(r) == 6 and min(r) >= 0 for r in tracks)
-    song = b''.join(registers(tracks))
-    assert len(song) == ROW_BYTES*ROWS
+    assert len(tracks) == count and all(len(r) == 6 and min(r) >= 0 for r in tracks)
+    song = b''.join(registers(tracks, rows, lead))
+    assert len(song) == ROW_BYTES*rows < 0x8000
+    return song
+
+
+def build(source, gen):
+    songs = [score(source, *params) for params in SCORES]
     pcm = bytearray()
-    constants = []
-    for name, rate in [('meow', 9000), ('hiss', 8300)]:
-        clip = (source/(name+'.s8')).read_bytes()
-        if not clip or clip[0] or clip[-1] or not any(clip):
-            raise ValueError(f'{name} must be signed 8-bit mono with zero endpoints')
-        start = 0xc000 + len(pcm)
-        pcm.extend(clip)
-        pcm.extend(bytes(4))
-        end = 0xc000 + len(pcm)
-        step = round(rate * (1 << 24) / 40500000)
-        for field, value in [('START',start), ('END',end), ('STEP',step)]:
-            constants.append(f'.const {name.upper()}_{field} = {value}')
-    if len(pcm) >= PCM_BYTES:
-        raise ValueError('Sample end must fit a 16-bit DMA comparator')
-    (gen/'audio.inc').write_text('\n'.join(constants)+'\n', encoding='ascii')
-    (gen/'audio.bin').write_bytes(pcm.ljust(PCM_BYTES, b'\0') + song)
-    print(f'Audio: {len(pcm)} bytes of cat calls, {ROWS} SID rows ({ROWS/25:g} s)')
+    cues = []
+    for address, limit, channel in CHANNELS:
+        for name, rate, volume in channel:
+            clip = (source/(name+'.s8')).read_bytes()
+            if not clip or clip[0] or clip[-1] or not any(clip):
+                raise ValueError(f'{name} must be signed 8-bit mono with zero endpoints')
+            size = len(clip) + 4
+            end = address + size
+            pages = (size + 255) // 256
+            if end > limit or address + pages*256 > ((limit+255) & ~255):
+                raise ValueError(f'{name} exceeds the DMA buffer')
+            step = round(rate * (1 << 24) / 40500000)
+            cues.append((len(pcm)//256, pages, end & 255, end >> 8, step & 255, step >> 8, volume))
+            pcm.extend(clip.ljust(pages*256, b'\0'))
+    if len(pcm) > 0xa000:
+        raise ValueError('Sample pool overlaps the title score')
+    fields = ['clipPage','clipPages','endLo','endHi','rateLo','rateHi','callLevel']
+    tables = [field+': .byte '+','.join(map(str, column))
+              for field, column in zip(fields, zip(*cues))]
+    (gen/'audio.inc').write_text('\n'.join(tables)+'\n', encoding='ascii')
+    banks = {'audio': pcm.ljust(0xa000, b'\0') + songs[0],
+             'music12': songs[1].ljust(0x8000, b'\0') + songs[2],
+             'music34': songs[3].ljust(0x8000, b'\0') + songs[4]}
+    for name, bank in banks.items():
+        assert len(bank) < 65536
+        (gen/(name+'.bin')).write_bytes(bank)
+    print(f'Audio: {len(cues)} clips ({len(pcm)} bytes), '
+          f'{len(songs)} SID scores ({sum(map(len,songs))//ROW_BYTES} rows)')

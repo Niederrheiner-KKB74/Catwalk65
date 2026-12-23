@@ -1,4 +1,4 @@
-"""Run Stage 5a from build/ with py65 and an independent pixel reference.
+"""Run Stage 5b from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -13,7 +13,7 @@ from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
 from verify_loader import assets, boot, expand_collision, symbols
-from verify_storage import AudioDMA, PCM_SIZE
+from verify_storage import AudioDMA
 from verify_pace import awning_keys, view, ride_pose, ride_tile, cradle_pairs
 from verify_pickups import LEVEL1, LEVEL2
 import verify_perf
@@ -917,9 +917,10 @@ def game_start(street_start=True):
     m.tile_count = 0
     m.projected.clear()
     m.pinned.clear()
+    before = bytes(m.audio.ram)
     cpu.pc = s['game_start']
     run_until(s['loop'])
-    assert m.audio.installed and m.audio.ram == files['AUDIO'][:PCM_SIZE]
+    assert m.audio.saved and m.audio.ram == before
     assert get('state') == get('room') == camera() == 0
     assert get('homeMode') == 1 and (value16('worldX'), value16('feet')) == (68, 707)
     assert get('timer') == get('sound') == 0 and get('last') == 28

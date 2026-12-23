@@ -114,6 +114,60 @@ stepSwing:
  sta grounded
  sta edge
 !done:
+ // Only outdoor simulation ticks reach here. Both sound patterns
+ // fall on multiples of eight, including the two fastest passes.
+ lda swingClock
+ and #7
+ bne !quiet+
+ // Test the seat centre against the playfield below the HUD.
+ ldx swingFrame
+ sec
+ lda seatY,x
+ sbc cameraY
+ tay
+ lda #2
+ sbc cameraY+1
+ bne !quiet+
+ cpy #8
+ bcc !quiet+
+ cpy #200
+ bcs !quiet+
+ // The 64 centres store only low bytes. Recover the page on wrap.
+ ldy rideId
+ lda seatX,x
+ cmp rideLo,y
+ lda ridePage,y
+ bcs !+
+ adc #1
+!:
+ pha
+ sec
+ lda seatX,x
+ sbc camera
+ tax
+ pla
+ sbc camera+1
+ cmp #1
+ bcc !visible+
+ bne !quiet+
+ cpx #64
+ bcs !quiet+
+!visible:
+ lda swingClock
+ cpy #2
+ bcc !wind+                   // the two lilies
+ cpy #4
+ beq !wind+                   // garden swing
+ and #15
+ cmp #8
+ bne !quiet+
+ jmp requestClack
+!wind:
+ and #63
+ cmp #32
+ bne !quiet+
+ jmp requestWind
+!quiet:
  rts
 
 // Bound the foot centre on both sides before comparing low bytes.

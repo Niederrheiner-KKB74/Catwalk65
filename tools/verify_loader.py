@@ -47,6 +47,8 @@ SLOTS = {
     'LOFT': (0x82b0000, None, 'loft.bin'),
     'ROSE': (0x82d0000, None, 'rose.bin'),
     'AUDIO': (0x8040000, None, 'audio.bin'),
+    'MUSIC12': (0x8180000, None, 'music12.bin'),
+    'MUSIC34': (0x8190000, None, 'music34.bin'),
     'LOCAL': (0x8030000, None, 'local.bin'),
     'L1MAP':  (0x8200000, None, 'maps.bin'),
     'L1LOW':  (0x8210000, None, 'lower.bin'),
@@ -434,7 +436,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     text = output.decode('ascii')
     assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 5A - ATTIC OK' in text
+        assert 'CATWALK65 5B - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -662,4 +664,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 5a loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 5b loader OK, {len(faults)+1+count+rejected} simulated errors rejected')

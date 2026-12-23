@@ -81,7 +81,7 @@ routing. Xemu and hardware can differ in stereo balance and pitch.
   lily pad, courtyard rail, street cradle, garden ending, X to BASIC
   and a fresh RUN. The nine recordings had signal on both sides and
   no samples at digital full scale. These checks use Xemu's audio
-  output. Physical confirmation is pending.
+  output. The owner subsequently confirmed the build on a physical MEGA65.
 
 Run the following checks from build/ after assembly. Replace REF with
 the absolute path to the build directory of a separate checkout built

@@ -1,3 +1,24 @@
+# Stage 5b - Music on the way home
+
+[Listening guide](stage5b.md) | [Memory map](memory_map.md)
+
+The audio player picks the home score while homeMode is nonzero and
+otherwise uses the current world. The intro flows on from the title.
+The same level music continues through bonus rooms and retries. Changing
+worlds while muted selects the new first row without playing a note.
+
+One 24-byte transfer every second PAL frame supplies eight frequency
+and control triples. The driver sets the envelopes at startup and moves
+the two lead pulse widths in opposite directions. The two percussion
+parts are mirrored when present. Two voices remain free for gameplay.
+
+Three one-shot queues carry Ami, birds and scenery. An attacking bird
+wins over a pigeon in the same frame and a bridge wins over a ride.
+Each event stops only its assigned channel and copies the requested
+pages from Attic RAM into that channel's buffer. The bank write commits
+the current pointer. The game restores all three channels and the
+original 16 KiB on exit. The system mixer stays untouched.
+
 # Stage 5a - Homeward
 
 [Player, controls and hardware test](stage5a.md) | [Memory map](memory_map.md)

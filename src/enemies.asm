@@ -13,22 +13,22 @@
 
 swatFoe:
  lda foeKind,x
- beq !rat+
- lda #STUN
- sta foePhase,x
- jsr awardFoe
- // Hiss only at the larger opponents and birds. A single swat may
- // hit more than one enemy, so the first press owns the sample.
- lda hissLock
- bne !sound+
- lda #100
- sta hissLock
- jsr requestHiss
- jmp !sound+
-!rat:
+ bne !stun+
  lda #255
  sta rats,x
  sta ratHi,x
+ bne !hiss+
+!stun:
+ lda #STUN
+ sta foePhase,x
+ jsr awardFoe
+!hiss:
+ // One swat may hit several foes. Let Ami finish the first hiss.
+ lda hissLock
+ bne !sound+
+ lda #40
+ sta hissLock
+ jsr requestHiss
 !sound:
  lda #6
  jmp beep
@@ -369,6 +369,10 @@ moveCrow:
  bcs !bank+
  sec
  sbc #13
+ bne !arc+
+ jsr requestBird             // First airborne pose, once per dive.
+ lda #0
+!arc:
  jsr crowArc
  lda crowPaths,y
  jmp !height+

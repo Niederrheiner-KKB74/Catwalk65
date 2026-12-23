@@ -1,28 +1,31 @@
-// Stage 5a. Mixer layout from ShooterMega65 Stage 19 and WorldFight65
-// Stage 5. Each side has three pitched parts, two drums and one FX voice.
-// DMA start latch order from Vyper_for_Mega65 Stage 10a6 audio core.
+// Stage 5b. Two pitched SID trios, mirrored percussion and two gameplay
+// voices. Three independent DMA buffers share the RAM under ROM and I/O.
+// SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
+// DMA address latch order from Vyper_for_Mega65 Stage 10a6.
 // The player runs on the PAL frame, independently of Ami's simulation.
-#import "../build/gen/audio.inc"
 .const AUDIO_BANK = $8040000
 .const AUDIO_BACKUP = $8240000
-.const SONG_BEGIN = $4000
-.const MUSIC_STRIDE = 40
-.const SONG_END = SONG_BEGIN+1200*MUSIC_STRIDE
+.const MUSIC_STRIDE = 24
+.const SHORT_TUNE = 1000*MUSIC_STRIDE
+.const LONG_TUNE = 1200*MUSIC_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
-.if (CW_LEN_AUDIO != SONG_END || SONG_END > $ffff || HISS_END > $ffff || MEOW_START != $c000 || HISS_START != MEOW_END) { .error "Audio payload overflow" }
-.if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+15 > $c000) { .error "Music row overlaps actors or PCM" }
+.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 != $8000+SHORT_TUNE || CW_LEN_MUSIC34 != $8000+LONG_TUNE || LONG_TUNE >= $8000) { .error "Audio payload overflow" }
+.if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+49 > $c000) { .error "Music row overlaps actors or PCM" }
 
-// Physical chip RAM under the CPU's ROM and I/O mappings. The F018A
-// bank bytes never set the I/O bit. Keep BASIC's original contents.
+// F018A jobs use physical RAM with the I/O bit clear. Copy only the
+// requested sample, in whole pages, while its audio channel is stopped.
 audioSave: LdJob($c000,AUDIO_BACKUP,$4000)
-audioInstall: FromAttic(AUDIO_BANK,$c000,$4000)
+clipJob: FromAttic(AUDIO_BANK,$c000,256)
 audioRestore: FromAttic(AUDIO_BACKUP,$c000,$4000)
-musicJob: FromAttic(AUDIO_BANK+SONG_BEGIN,sidRow,MUSIC_STRIDE)
+musicJob: FromAttic(AUDIO_BANK+$a000,sidRow,MUSIC_STRIDE)
 .label songPos = musicJob+9
 musicOff: .byte 0
 musicPhase: .byte 0
+songId: .byte 0
 sampleRequest: .byte 0
+birdRequest: .byte 0
+sceneRequest: .byte 0
 hissLock: .byte 0
 effectPitch: .byte 0
 effectBend: .byte 0
@@ -41,33 +44,43 @@ clearSids:
 audioInit:
  jsr clearSids
  sta musicOff
- sta musicPhase
  sta sampleRequest
+ sta birdRequest
+ sta sceneRequest
  sta hissLock
- sta songPos
- lda #>SONG_BEGIN
- sta songPos+1
+ tax
+ jsr selectSong
+ lda #3
+ sta previewBird
+ lda #8
+ sta previewScene
  lda $d711
- sta savedAudio+13
- lda $d71c
- sta savedAudio+14
- lda $d720
- sta savedAudio
+ sta savedAudio+48
+ ldx #2
+!stop:
+ ldy channelOffset,x
+ lda $d720,y
+ sta savedAudio,y
  lda #2
- sta $d720
+ sta $d720,y
+ lda $d71c,x
+ sta savedAudio+45,x
+ dex
+ bpl !stop-
  ldx #12
 !save:
- lda $d720,x
- sta savedAudio,x
+ .for (var c=0; c<3; c++) {
+ lda $d720+16*c,x
+ sta savedAudio+16*c,x
+ }
  dex
  bne !save-
  CacheRun(audioSave)
- CacheRun(audioInstall)
- lda savedAudio+13
+ lda savedAudio+48
  and #8
  ora #$80
  sta $d711
- // Keep the user's output routing. No writes to the mixer or POT X.
+ // Keep system output routing. No writes to the mixer or POT X.
  lda #8
  sta $d418
  sta $d458
@@ -83,35 +96,49 @@ audioInit:
  lda drumAD,x
  sta $d405,y
  sta $d445,y
+ lda pitchedSR,x
+ sta $d426,y
+ sta $d466,y
+ lda drumSR,x
+ sta $d406,y
+ sta $d446,y
  dex
  bpl !envelope-
  rts
 voiceOffset: .byte 0,7,14
 attacks: .byte $15,$17,$08
 drumAD: .byte $04,$02,$05
+pitchedSR: .byte $63,$a4,$44
+drumSR: .byte 0,$01,$32
 
 audioExit:
  jsr clearSids
  lda #2
  sta $d720
- lda #0
- sta $d729
- sta $d71c
+ sta $d730
+ sta $d740
  CacheRun(audioRestore)
- // Restore the address in ascending order, with bank last, while stopped.
+ // Restore each address in ascending order, with bank last, while stopped.
  ldx #1
 !restore:
- lda savedAudio,x
- sta $d720,x
+ .for (var c=0; c<3; c++) {
+ lda savedAudio+16*c,x
+ sta $d720+16*c,x
+ }
  inx
  cpx #13
  bne !restore-
- lda savedAudio+14
- sta $d71c
- lda savedAudio+13
+ lda savedAudio+48
  sta $d711
- lda savedAudio
- sta $d720
+ ldx #2
+!start:
+ lda savedAudio+45,x
+ sta $d71c,x
+ ldy channelOffset,x
+ lda savedAudio,y
+ sta $d720,y
+ dex
+ bpl !start-
  rts
 
 requestMeow:
@@ -123,61 +150,132 @@ requestHiss:
  sta sampleRequest
  rts
 
-// One-shot signed mono. Hardware latches the full position on D72C.
-// Trigger on an event only, with no polling or wait for completion.
-playCall:
- ldx sampleRequest
- beq !done+
- lda #0
- sta sampleRequest
- bit $d711
- bpl !done+
- dex
- lda #2
- sta $d720
- lda #0
- sta $d729
- sta $d71c
- lda callLo,x
- sta $d721
- sta $d72a
- lda callHi,x
- sta $d722
- sta $d72b
- lda #0
- sta $d723
- sta $d72c
- lda endLo,x
- sta $d727
- lda endHi,x
- sta $d728
- lda rateLo,x
- sta $d724
- lda rateHi,x
- sta $d725
- lda #0
- sta $d726
- lda callLevel,x
- sta $d729
- sta $d71c
- lda #$82
- sta $d720
+// Preserve X/Y for the actor loops. On simultaneous events the
+// attacking bird wins over pigeons and a bridge wins over a ride.
+requestPigeon:
+ lda birdRequest
+ bne !done+
+ lda #7
+ bne !bird+
+requestBird:
+ lda worldId
+ clc
+ adc #2
+!bird:
+ sta birdRequest
 !done:
  rts
-callLo: .byte <MEOW_START,<HISS_START
-callHi: .byte >MEOW_START,>HISS_START
-endLo: .byte <MEOW_END,<HISS_END
-endHi: .byte >MEOW_END,>HISS_END
-rateLo: .byte <MEOW_STEP,<HISS_STEP
-rateHi: .byte >MEOW_STEP,>HISS_STEP
-callLevel: .byte 192,119
 
-// Pause only the score. Voice one on SIDs 1 and 3 belongs to gameplay.
+bridgeHit:
+ lda worldId
+ cmp #2
+ bcc !wood+
+ cmp #4
+ bcs !wood+
+ lda #9
+ bne !scene+
+!wood:
+ lda #8
+ bne !scene+
+requestWind:
+ lda #10
+ bne !ride+
+requestClack:
+ lda #11
+!ride:
+ ldy sceneRequest
+ bne !done+
+!scene:
+ sta sceneRequest
+!done:
+ rts
+
+// One-based cue IDs, one queue per channel. A bank write latches
+// the full current address. Leave unrelated channels untouched.
+channelOffset: .byte 0,16,32
+bufferPage: .byte $c0,$e6,$f5
+#import "../build/gen/audio.inc"
+
+playCalls:
+ ldx #2
+!loop:
+ lda sampleRequest,x
+ beq !next+
+ ldy channelOffset,x
+ pha
+ lda #0
+ sta sampleRequest,x
+ lda #2
+ sta $d720,y
+ lda #0
+ sta $d729,y
+ sta $d71c,x
+ sta $d721,y
+ sta $d72a,y
+ lda bufferPage,x
+ sta clipJob+13
+ sta $d722,y
+ sta $d72b,y
+ lda #0
+ sta $d723,y
+ sta $d72c,y
+ sta $d726,y
+ pla
+ stx currentChannel
+ tax
+ lda clipPage-1,x
+ sta clipJob+10
+ lda clipPages-1,x
+ sta clipJob+8
+ CacheRun(clipJob)
+ lda endLo-1,x
+ sta $d727,y
+ lda endHi-1,x
+ sta $d728,y
+ lda rateLo-1,x
+ sta $d724,y
+ lda rateHi-1,x
+ sta $d725,y
+ lda callLevel-1,x
+ ldx currentChannel
+ sta $d729,y
+ sta $d71c,x
+ lda #$82
+ sta $d720,y
+!next:
+ dex
+ bpl !loop-
+ rts
+currentChannel: .byte 0
+
+// The title, departure and homecoming share track 0. Bonus rooms
+// keep the current world and its position in the score.
+songMB: .byte $80,$81,$81,$81,$81
+songBank: .byte 4,8,8,9,9
+songPage: .byte $a0,0,$80,0,$80
+songEndLo: .byte <SHORT_TUNE,<LONG_TUNE,<SHORT_TUNE,<SHORT_TUNE,<LONG_TUNE
+songEndHi: .byte >($a000+SHORT_TUNE),>LONG_TUNE,>($8000+SHORT_TUNE),>SHORT_TUNE,>($8000+LONG_TUNE)
+selectSong:
+ stx songId
+ lda songMB,x
+ sta musicJob+2
+ lda songBank,x
+ sta songPos+2
+ lda #0
+ sta musicPhase
+rewindSong:
+ lda #0
+ sta songPos
+ lda songPage,x
+ sta songPos+1
+ rts
+
 switchMusic:
  lda musicOff
  eor #1
  sta musicOff
  beq !done+
+gateMusic:
  lda #0
  ldx #9
 !gate:
@@ -193,7 +291,17 @@ audioTick:
  beq !+
  dec hissLock
 !:
- jsr playCall
+ jsr playCalls
+ ldx #0
+ lda homeMode
+ bne !+
+ ldx worldId
+!:
+ cpx songId
+ beq !same+
+ jsr selectSong
+ jsr gateMusic
+!same:
  lda musicOff
  bne !done+
  lda musicPhase
@@ -201,6 +309,21 @@ audioTick:
  sta musicPhase
  beq !done+
  CacheRun(musicJob)
+ // Opposing pulse widths. 24-byte stride cycles the low byte in 32 rows.
+ lda songPos
+ and #$78
+ cmp #64
+ bcc !+
+ eor #$78
+!:
+ lsr
+ lsr
+ lsr
+ lsr
+ ora #4
+ sta $d423
+ eor #15
+ sta $d463
  ldx #9
 !voice:
  ldy sidOffset,x
@@ -213,10 +336,6 @@ audioTick:
  lda sidRow+1,x
  sta $d401,y
  lda sidRow+2,x
- sta $d403,y
- lda sidRow+3,x
- sta $d406,y
- lda sidRow+4,x
  sta $d404,y
  pla
  tax
@@ -229,19 +348,17 @@ audioTick:
  bcc !check+
  inc songPos+1
 !check:
- cmp #<SONG_END
+ ldx songId
+ cmp songEndLo,x
  bne !done+
  lda songPos+1
- cmp #>SONG_END
+ cmp songEndHi,x
  bne !done+
- lda #<SONG_BEGIN
- sta songPos
- lda #>SONG_BEGIN
- sta songPos+1
+ jmp rewindSong
 !done:
  rts
 sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
-rowOffset: .byte 0,5,10,15,20,25,30,30,35,35
+rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
 
 // Existing call sites pass a pitch in A. Keep X and Y for the collision
 // loops. A six-frame effect always leaves the ten music voices alone.
