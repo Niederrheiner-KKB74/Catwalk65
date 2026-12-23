@@ -107,4 +107,4 @@ python ../tools/verify_wall_timing.py REF
 4. Use **M** to revisit the title. Try **X**, type `PRINT 12345` at
    the BASIC prompt and start another `RUN` with the same disk.
 
-Physical MEGA65 confirmation is pending. Stage 5b remains stable.
+Confirmed on a physical MEGA65 at [47977ac](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/47977ac7213d7098d430c5ea81171f82e0d33339).

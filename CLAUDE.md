@@ -1,7 +1,7 @@
-# Stage 5c hardware test
+# Stage 5c stable
 
-Stage 5b remains the hardware baseline. Build with tools/build.py.
-The test images are in releases/stage5c. See docs/stage5c.md and
+Stage 5c is the hardware baseline. Build with tools/build.py.
+The release images are in releases/stage5c. See docs/stage5c.md and
 docs/memory_map.md. Build the cue tables before packing DENS.
 After decompression, the game reuses part of the WZ history for
 per-level arrays. Keep those arrays clear of the BASIC snapshot.

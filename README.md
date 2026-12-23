@@ -1,12 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5c hardware test](releases/stage5c)** | [CW65-5C.D81](releases/stage5c/CW65-5C.D81) | [Stereo preview](docs/audio/Catwalk65-5C.wav) | [Forest and sound checks](docs/stage5c.md)
+**[Stage 5c stable](releases/stage5c)** | [CW65-5C.D81](releases/stage5c/CW65-5C.D81) | [Stereo preview](docs/audio/Catwalk65-5C.wav) | [Forest and sound checks](docs/stage5c.md)
 
 Seven chestnuts now shake in the tree crowns before falling more
 slowly. Ami can knock the six on ledges down with her paw. At the
 armchair press **S** to pause the music, then **T** five times for
 the dog, fox, marten, rat and hedgehog. Use **A** and **F** to hear
-Ami's quieter calls. Stage 5b remains the hardware baseline.
+Ami's quieter calls. Stage 5c was confirmed on a physical MEGA65.
 
 **[Stage 5b stable](releases/stage5b)** | [CW65-5B.D81](releases/stage5b/CW65-5B.D81) | [Stereo preview](docs/audio/Catwalk65-5B.wav) | [Listening guide](docs/stage5b.md)
 

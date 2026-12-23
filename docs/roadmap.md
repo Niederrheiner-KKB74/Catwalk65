@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 5b](stage5b.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 5c](stage5c.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -74,7 +74,7 @@ and return with both jump controls before laying out additional worlds.
 |---|---|
 | [5a](stage5a.md) | Four-SID music and effects, two sampled calls for Ami. Confirmed on physical MEGA65 hardware |
 | [5b](stage5b.md) | Four world themes, a calmer home theme, animal calls, bridges and moving platforms. Confirmed on physical MEGA65 hardware |
-| [5c](stage5c.md) | Quieter calls for Ami, five land animal sounds and seven canopy hazards. Awaiting hardware test |
+| [5c](stage5c.md) | Quieter calls for Ami, five land animal sounds and seven canopy hazards. Confirmed on physical MEGA65 hardware |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 
