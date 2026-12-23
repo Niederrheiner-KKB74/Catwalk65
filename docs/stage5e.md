@@ -77,4 +77,4 @@ the position in the music bank with the level timer after the wrap.
    then **2** and **4** to compare the courtyard and garden on separate
    visits. Check that the street percussion stops. Exit with **X**.
 
-Stage 5d remains the hardware baseline pending confirmation of 5e.
+Confirmed on a physical MEGA65 at [f0ced96](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/f0ced96a42a1a5c59d395ab5fd285b18439c50cc).

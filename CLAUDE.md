@@ -1,6 +1,6 @@
-# Stage 5e hardware test
+# Stage 5e stable
 
-Stage 5d is the hardware baseline. The street uses the first 32,000
+Stage 5e is the hardware baseline. The street uses the first 32,000
 bytes of MUSIC34. Keep the garden at $8198000. Each street row uses
 the 17 courtyard registers and three kick registers at 50 Hz.
 Run the Stage 5d checks plus --duck-crow and --street-music. Use a
