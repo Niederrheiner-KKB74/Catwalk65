@@ -1,6 +1,6 @@
-# Stage 6a hardware test
+# Stage 6a stable
 
-Stage 5h remains the hardware baseline. The title uses spare HOME
+Stage 6a is the hardware baseline. The title uses spare HOME
 tiles and the gaps before the path tables in RAIL, CRADLE and FERRY.
 Keep the POND and CRADLE map offsets identical. The room replaces the
 title on the first intro frame. Leave ACTORS unchanged for CWLV v7.

@@ -1,10 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6a hardware test](releases/stage6a)** | [CW65-6A.D81](releases/stage6a/CW65-6A.D81) | [Title, controls and hardware checks](docs/stage6a.md)
+**[Stage 6a stable](releases/stage6a)** | [CW65-6A.D81](releases/stage6a/CW65-6A.D81) | [Title, controls and hardware checks](docs/stage6a.md)
 
 Press **fire 1** for the story. Move left or right to choose a chapter
 at the armchair. Up, down or **H** opens two pages of German controls
 and tips. Fire 1 closes the guide and keeps your choice.
+Stage 6a was confirmed on a physical MEGA65.
 
 ![Ami and Toffi asleep beneath the title, with Geschichte selected](docs/img/stage6a-title.png)
 

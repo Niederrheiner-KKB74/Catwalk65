@@ -131,4 +131,4 @@ the camera during each prompt, and holds fire through the restart.
    The street and Ami should stay in place. Press fire 1 once to
    return to **Geschichte**. Holding it should leave the title visible.
 
-Stage 6a awaits a physical MEGA65 test.
+Stage 6a was confirmed on a physical MEGA65.
