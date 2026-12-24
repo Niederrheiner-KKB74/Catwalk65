@@ -1,0 +1,31 @@
+name: PAL build check
+on:
+  push:
+    branches: [build/stage6d-pal]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the project assembler
+        run: |
+          git clone --quiet --depth=1 --branch 5.25 https://gitlab.com/jespergravgaard/kickassembler65ce02.git "$RUNNER_TEMP/ka"
+          find "$RUNNER_TEMP/ka/release" -type f | tail -25
+          jar=$(find "$RUNNER_TEMP/ka/release" -type f -iname 'KickAss65CE02-5.25.jar' -print -quit)
+          echo "5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847  $jar" | sha256sum -c
+          echo "KICKASS_JAR=$jar" >> "$GITHUB_ENV"
+      - name: Reproduce 6c with the release toolchain
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip -q install Pillow py65
+          python tools/build.py
+          cmp build/CATWALK.PRG releases/stage6c/CATWALK.PRG
+          cmp build/CATWALK65.D81 releases/stage6c/CATWALK65.D81
+          cd build
+          python ../tools/verify_audio.py
