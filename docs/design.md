@@ -1,3 +1,20 @@
+# Stage 6c - Two courtyard mixes from one performance
+
+[Listening test](stage6c.md) | [SID comparison](sid-shooter65.md) | [Memory map](memory_map.md)
+
+The packer marks the two silent frames before each detached attack
+in the existing courtyard rows. It checks rests across the loop boundary.
+Bits 4, 5 and 6 of pulse width high select the melody, bass transient
+and bass respectively. Both mixes strip the flags from the row copy.
+Only the new mix clears the selected ADSR pairs during those rests.
+The player restores the next envelope before the gate opens.
+
+The same melody gate advances the pulse sweep in both modes. B only
+changes which settings reach the SIDs on the next audible frame. S
+freezes the playhead and the sweep. Changing scenes resets the selection
+and clears both low pulse bytes. Other music, effects and PCM transfers
+keep their existing paths.
+
 # Stage 6b and 6b1 - Chapter signs and courtyard warnings
 
 [Card flow](stage6b.md) | [Artwork and test route](stage6b1.md) | [Memory map](memory_map.md)

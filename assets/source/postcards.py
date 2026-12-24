@@ -36,11 +36,10 @@ def footsteps(step):
     return image
 
 
-def rosette(d, x, portrait=False):
+def rosette(d, x):
     for radius, colour in ((25, 1), (24, 26), (23, 8), (22, 2), (21, 30)):
         d.ellipse((x-radius, 31-radius, x+radius, 31+radius), colour)
-    r = 26 if portrait else 22
-    for k in (x-r, x+r):
+    for k in (x-22, x+22):
         title.star(d, k, 31, 2)
 
 
@@ -139,8 +138,10 @@ def scene(card, step=0):
             b(x+(0 if i else 64-w), y+2, w, 60-2*y, 2)
     for x, y, r in ((9, 14, 1), (25, 9, 0), (50, 8, 2), (60, 21, 1),
                     (55, 47, 1), (39, 54, 2), (71, 50, 2)):
-        title.star(d, x, y, r)
-        title.star(d, 319-x, y, r)
+        if card <= 3 or x >= 64:
+            title.star(d, x, y, r)
+        if card != 9 or x >= 64:
+            title.star(d, 319-x, y, r)
     if card <= 3:
         # The chapter number sits on the left. A glimpse of the next
         # destination fills the opposite end of the little panorama.
@@ -151,11 +152,15 @@ def scene(card, step=0):
         else:
             houses(d, 256, card == 2)
     else:
-        rosette(d, 30, True)
-        rosette(d, 289, card == 9)
-        portraits.stamp(d, 30, 11)
+        # Leave room for the fluffy cheeks and the tips of the ears.
+        for x in ((30, 289) if card == 9 else (30,)):
+            for dx, dy in ((-26, 11), (26, 53), (26, 14), (-25, 55)):
+                title.star(d, x+dx, dy, 1)
+        if card != 9:
+            rosette(d, 289)
+        portraits.stamp(d, 30, 6)
         if card == 9:
-            portraits.stamp(d, 289, 9, darker=True)
+            portraits.stamp(d, 289, 5, darker=True)
         elif card in (6, 7):
             # A brass clock, both hands at twelve.
             d.ellipse((276, 18, 302, 44), 25)

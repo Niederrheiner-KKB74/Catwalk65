@@ -78,6 +78,11 @@ poll_exit:
  jmp poll_exit
 !letter:
  and #$df
+ cmp #$42                     // B compares the two courtyard mixes
+ bne !+
+ jsr compareYard
+ jmp poll_exit
+!:
  cmp #$53                     // S toggles the score, keeping effects
  bne !preview+
  jsr switchMusic

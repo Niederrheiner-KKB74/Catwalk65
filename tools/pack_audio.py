@@ -238,6 +238,16 @@ def courtyard(source):
         data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
         data.extend(voice(1800+click*180, 0x80, bool(click)))
         data.append(cutoff)
+    # Keep the original pulse width in bits 0..3. The player strips the
+    # flags before writing PW HI to either SID.
+    # Use three bits for two-frame envelope resets on detached attacks.
+    # A one-frame rest is too short. Never cut into a sounding gate.
+    for gate, flag in ((4, 0x10), (8, 0x20), (12, 0x40)):
+        controls = data[gate::YARD_BYTES]
+        for i, control in enumerate(controls):
+            if control & 1 and ((controls[i-1] | controls[i-2]) & 1) == 0:
+                for j in (i-2, i-1):
+                    data[j*YARD_BYTES+2] |= flag
     assert len(data) == YARD_FRAMES*YARD_BYTES
     return bytes(data)
 

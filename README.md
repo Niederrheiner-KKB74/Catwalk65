@@ -1,5 +1,14 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 6c PAL test](releases/stage6c)** | [CW65-6C.D81](releases/stage6c/CW65-6C.D81) | [Screenshots and test route](docs/stage6c.md)
+
+Press **2** at the armchair and tap **B** in the courtyards to compare
+the new sound of *Auf Samtpfoten* with the previous mix. The playhead
+keeps moving. Listen to the matched [6c](docs/audio/Catwalk65-6C-Samtpfoten.mp3)
+and [6b1](docs/audio/Catwalk65-6B1-Samtpfoten.mp3) recordings.
+
+![Ami and Toffi with round eyes and small smiles above the armchair](docs/img/stage6c-home.png)
+
 **[Stage 6b1 stable](releases/stage6b1)** | [CW65-6B1.D81](releases/stage6b1/CW65-6B1.D81) | [Screenshots and test route](docs/stage6b1.md) | [SID comparison](docs/sid-shooter65.md)
 
 In the courtyards, watch the flowerpot above the far side of the

@@ -1,5 +1,6 @@
 """Run in build/. Play five complete SID loops and exercise all four DMA channels."""
 import csv
+import hashlib
 import re
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
@@ -11,15 +12,37 @@ from verify_storage import PCM_BUFFERS, PCM_SIZE, ROW_BYTES, ROW_SIZES, SONGS
 class Trace(ExitRam):
     def __init__(self, files):
         self.events = []
+        self.sid = []
         super().__init__(files)
 
     def __setitem__(self, addr, value):
         if isinstance(addr, int):
             if 0xd400 <= addr < 0xd480:
                 assert addr % 32 < 25, hex(addr)
+                self.sid.append(addr)
             if addr in AUDIO_REGS:
                 self.events.append((addr, value))
         super().__setitem__(addr, value)
+
+
+def yard_reference(song):
+    """Recover the approved 6b1 performance and check every cyclic rest."""
+    original = bytearray(song)
+    original[2::17] = bytes(v & 15 for v in song[2::17])
+    assert hashlib.sha256(original).hexdigest() == (
+        'c3a4969b6426683f74b81c844b4cfcaa931faddb1ee6efc8fa22983c0d47991d')
+    flags = bytearray(1400)
+    for gate, bit, count in ((4, 16, 25), (8, 32, 90), (12, 64, 44)):
+        # A detached attack follows at least two quiet frames. This
+        # includes the pickup at the wrap, but excludes one-frame gaps.
+        on = bytes(v & 1 for v in original[gate::17])
+        starts = [i for i in range(1400) if on[i] and not on[i-1] and not on[i-2]]
+        assert len(starts) == count
+        for i in starts:
+            flags[i-1] |= bit
+            flags[i-2] |= bit
+    assert flags == bytes(v & 0xf0 for v in song[2::17])
+    return original, flags
 
 
 def verify():
@@ -49,6 +72,13 @@ def verify():
 
     def position():
         return word(s['songPos'])
+
+    def compare(ch, expected):
+        cursor = position(), m[s['yardPhase']], m[s['yardPulse']]
+        m.sid.clear()
+        key(ch)
+        assert not m.sid and m[s['yardOriginal']] == expected
+        assert cursor == (position(), m[s['yardPhase']], m[s['yardPulse']])
 
     controls = (0xd420,0xd427,0xd42e,0xd460,0xd467,0xd46e,0xd407,0xd447,0xd40e,0xd44e)
     root = Path(__file__).resolve().parents[1]/'assets/audio'
@@ -96,14 +126,29 @@ def verify():
             starts = [[] for _ in voices]
         else:
             pause = rows + (922 if street else 358)
-        for frame in range(2*rows):
+        if yard:
+            original, flags = yard_reference(song)
+            age = width = 0
+            # Compare during a long bend, while paused, then through an
+            # entire extra pass of the hardware-approved original mix.
+            switches = {rows+346: 'B', rows+351: 'b', pause: 'B',
+                        rows+365: 'b', 2*rows: 'B'}
+            legacy = False
+        passes = 3 if yard else 2
+        for frame in range(passes*rows):
             i = frame % rows
+            if yard and frame in switches and frame != pause:
+                legacy = not legacy
+                compare(switches[frame], legacy)
             if frame == pause:
                 # Resume at the next frame while a six-frame jump is still sounding.
                 paused = base + i*size
                 key('s')
                 assert position() == paused
                 assert all(not m[a+4] for a in controls)
+                if yard:
+                    legacy = not legacy
+                    compare(switches[frame], legacy)
                 cpu.a = 26
                 call('beep')
                 for _ in range(3):
@@ -113,9 +158,34 @@ def verify():
                     assert all(not m[a+4] for a in controls)
                 key('s')
             effects = m[0xd400:0xd407] + m[0xd440:0xd447]
+            m.sid.clear()
             call('audioTick')
             assert effects == m[0xd400:0xd407] + m[0xd440:0xd447], (world, frame)
             row = song[size*i:size*(i+1)]
+            if yard:
+                row = original[size*i:size*(i+1)]
+                if row[4] & 1:
+                    width = 0x380 + 64*(16-abs(16-age%32))
+                    age += 1
+                else:
+                    age = 0
+                assert m[s['yardOriginal']] == legacy and m[s['yardPhase']] == age%32
+                ads = [0x15,0x08,0x17]   # lead, pluck, bass
+                if not legacy:
+                    ads = [0x24,0x04,0x16]
+                    if width:
+                        row[2] = width >> 8
+                    if row[16] >= 24:
+                        row[16] -= 4
+                    for j, sr in enumerate((3,7,11)):
+                        if flags[i] & (16 << j):
+                            ads[j] = row[sr] = 0
+            if street and frame == 0:
+                # Leaving the yard in original mode resets both the
+                # comparison and the low byte of the pulse on both SIDs.
+                compare('b', False)
+                assert not any(m[s[a]] for a in ('yardPhase','yardPulse'))
+                assert not m[0xd422] and not m[0xd462]
             for side in (0xd400,0xd440):
                 for off, value in zip(offsets, row):
                     if side == 0xd440 and off == offsets[2]:
@@ -141,7 +211,17 @@ def verify():
                     assert m[side+0x0c] == (0x52 if yard else 0x02)
                     assert m[side+0x0d] == (0x61 if street else 0x01)
                     assert word(side+0x13) == 0x3205
-                    assert (m[side+0x25],m[side+0x2c],m[side+0x33]) == (0x15,0x17,0x08)
+                    if street:
+                        assert (m[side+0x25],m[side+0x2c],m[side+0x33]) == (0x15,0x17,0x08)
+                    else:
+                        assert m[side+0x22] == (0 if legacy else width & 255)
+                        for ad, off in zip(ads, (0x25,0x33,0x2c)):
+                            addr = side + off
+                            assert m[addr] == ad, (frame, hex(addr), ad)
+                            # selectSong first gates and installs its profile.
+                            # Every row must then write AD and SR before CTRL.
+                            writes = [a-addr for a in m.sid if abs(a-addr) <= 1]
+                            assert writes[-3:] == [0,1,-1] and writes.count(-1) == 1+(frame == 0), (frame, writes)
                 if yard or garden:
                     assert not m[side+0x12] & 1
             if pause <= frame < pause+3:
@@ -193,9 +273,9 @@ def verify():
             assert [i for i in range(rows) if song[i*size+8] & 2] == [1100,1101,1102]
             print('Two 1,600-frame street loops, five voice pairs, bridge pause and jump OK')
         else:
-            assert gates == [106,180,180,116], gates
+            assert gates == [53*passes,90*passes,90*passes,58*passes], gates
             assert len(set(tune)) > 60
-            print('Two 1,400-frame yard loops, 53 lead attacks, 90 bass steps, 58 ticks, pause and jump OK')
+            print('Three yard loops, 6b1 reference, 159 detached attacks, stereo pulse, B, pause and jump OK')
         return tuple(tune)
 
     melodies = set()

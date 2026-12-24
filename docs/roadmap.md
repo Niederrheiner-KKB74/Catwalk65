@@ -84,6 +84,7 @@ and return with both jump controls before laying out additional worlds.
 | [6a](stage6a.md) | Presentation and game flow. Title, chapter selection and two pages of controls and tips. Confirmed on physical MEGA65 hardware |
 | [6b](stage6b.md) | Illustrated chapter transitions, retries, game over and homecoming. Confirmed on physical MEGA65 hardware |
 | [6b1](stage6b1.md) | Courtyard pot warning, finer lettering and homecoming portraits. Confirmed on physical MEGA65 hardware |
+| [6c](stage6c.md) | Revised portraits and live comparison of two courtyard SID mixes. PAL hardware test pending |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

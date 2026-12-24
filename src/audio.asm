@@ -1,5 +1,4 @@
-// Stage 5g. Two pitched SID trios, four music and two gameplay
-// voices. Four independent DMA buffers, saved while IRQs are disabled.
+// Four SID chips and four independent DMA buffers, saved with IRQs off.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
 // The player runs on the PAL frame, independently of Ami's simulation.
@@ -286,6 +285,7 @@ gardenAD: .byte $86,$63, $26,$a4, $a6,$44, $a1,$04, $05,$32, $04,$15,$1a
 .if ((homeAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId
+ jsr resetYardMix
  lda songMB,x
  sta musicJob+2
  lda songBank,x
@@ -361,6 +361,11 @@ audioTick:
  CacheRun(musicJob)
  cpx #MUSIC_STRIDE
  beq !legacy+
+ lda songId
+ cmp #2
+ bne !+
+ jsr mixYardRow
+!:
  // Byte 2 widens the right pulse in town. In the forest it offsets
  // the right pad by two frequency units. The packer reserves headroom.
  ldx #0

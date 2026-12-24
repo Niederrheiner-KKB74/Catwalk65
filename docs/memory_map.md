@@ -1,3 +1,23 @@
+# Stage 6c memory map
+
+[Portrait and sound checks](stage6c.md) | [PAL disk](../releases/stage6c/CW65-6C.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6F62 | Resident game. 925 bytes remain before $7300 |
+| $6DD3-$6DD5 | Original mix flag, held pulse width and sweep position |
+| $6F63-$786B | Original 2,313-byte loader image, relocated before terrain is loaded |
+| $BF40-$BF50 | Working copy of a courtyard row within the 24-byte SID buffer |
+| $12000-$1C9FF | 680 card tiles while a sign is visible. Restore 43,520 bytes on dismissal |
+| $8187100-$818CDF7 | MUSIC12, 1,400 courtyard rows of 17 bytes. Both mixes share this space |
+| $818CDF8-$818CEFF | 264 bytes of padding before the animal samples |
+| $82B8400-$82BFFBF | LOFT, first 495 card tiles |
+| $82D8400-$82DB23F | ROSE, remaining 185 tiles |
+
+The portraits add 30 tiles, or 1,920 bytes. Attic RAM holds 2,427,253
+bytes with 5,961,355 free, including 4,922,240 contiguous bytes at the
+end. The disk uses 2,232 blocks and has 928 free.
+
 # Stage 6b1 memory map
 
 [Art and warning changes](stage6b1.md) | [PAL disk](../releases/stage6b1/CW65-6B1.D81)
