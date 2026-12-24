@@ -1,6 +1,6 @@
-# Stage 6b1 PAL test
+# Stage 6b1 stable
 
-Stage 6b remains the hardware baseline. Keep GUIDE_IMAGE available
+Stage 6b1 is the hardware baseline. Keep GUIDE_IMAGE available
 for the warning in world 2. Only one automatic pot can be visible
 there. The street uses the same motion and its own strip buffer.
 Run the 6b checks plus verify_fruit.py, verify_storage.py and the

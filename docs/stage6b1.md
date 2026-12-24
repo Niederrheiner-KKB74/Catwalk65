@@ -72,4 +72,4 @@ The screenshots above are from the disk identified in the checksums.
    **WIEDER ZU HAUSE**. Fire 1 should return to the title. Try **X**
    and then `RUN` to check a second launch.
 
-Physical MEGA65 confirmation is pending.
+Stage 6b1 was confirmed on a physical MEGA65.

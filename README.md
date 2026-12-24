@@ -1,10 +1,11 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6b1 PAL test](releases/stage6b1)** | [CW65-6B1.D81](releases/stage6b1/CW65-6B1.D81) | [Screenshots and test route](docs/stage6b1.md) | [SID comparison](docs/sid-shooter65.md)
+**[Stage 6b1 stable](releases/stage6b1)** | [CW65-6B1.D81](releases/stage6b1/CW65-6B1.D81) | [Screenshots and test route](docs/stage6b1.md) | [SID comparison](docs/sid-shooter65.md)
 
 In the courtyards, watch the flowerpot above the far side of the
 first moving platform. It rocks sideways before falling. The chapter
 signs have new lettering. Two new portraits frame the homecoming.
+Stage 6b1 was confirmed on a physical MEGA65.
 
 ![Ami and Toffi asleep under their portraits](docs/img/stage6b1-home.png)
 
