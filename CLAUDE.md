@@ -1,6 +1,6 @@
-# Stage 6c PAL test
+# Stage 6c stable
 
-Stage 6b1 is the hardware baseline. The courtyard player masks the
+Stage 6c is the hardware baseline. The courtyard player masks the
 flags in byte 2 before writing pulse width. Keep the 17-byte stride
 and the 6b1 reference available for B. Run verify_audio.py,
 verify_sound_events.py and verify_exit.py from build/ and the 6b1

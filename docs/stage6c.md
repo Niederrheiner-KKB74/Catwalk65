@@ -74,4 +74,4 @@ the exact 6b1 MUSIC12 contents, including the forest and animal calls.
    eyes and the corners of their mouths at normal viewing distance.
 4. Return to the armchair with fire 1. Try **X** and another `RUN`.
 
-Physical MEGA65 confirmation is pending.
+Stage 6c was confirmed on a physical MEGA65.
