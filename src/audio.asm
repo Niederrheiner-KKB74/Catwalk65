@@ -285,7 +285,7 @@ gardenAD: .byte $86,$63, $26,$a4, $a6,$44, $a1,$04, $05,$32, $04,$15,$1a
 .if ((homeAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId
- jsr resetYardMix
+ jsr resetMix
  lda songMB,x
  sta musicJob+2
  lda songBank,x
@@ -362,9 +362,10 @@ audioTick:
  cpx #MUSIC_STRIDE
  beq !legacy+
  lda songId
+ and #$fe                   // Only 2 and 3 share the comparison format.
  cmp #2
  bne !+
- jsr mixYardRow
+ jsr mixSidRow
 !:
  // Byte 2 widens the right pulse in town. In the forest it offsets
  // the right pad by two frequency units. The packer reserves headroom.

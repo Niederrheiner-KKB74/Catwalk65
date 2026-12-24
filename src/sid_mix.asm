@@ -1,50 +1,67 @@
-// Auf Samtpfoten. The measured gate, pitch and noise data are shared
+// Auf Samtpfoten and Gruene Welle. Gate, pitch and drum data are shared
 // by both mixes. Only the register copy in sidRow is ever edited.
-yardOriginal: .byte 0
-yardPulse:    .byte 0
-yardPhase:    .byte 0
+mixOriginal: .byte 0
+mixPulse:    .byte 0
+mixPhase:    .byte 0
 
-resetYardMix:
+resetMix:
  lda #0
- sta yardOriginal
- sta yardPhase
- sta yardPulse
+ sta mixOriginal
+ sta mixPhase
+ sta mixPulse
  sta $d422
  sta $d462
  rts
 
 // Switch at the current position. Do not retrigger any voices.
 // On a muted player the first row after S installs the chosen sound.
-compareYard:
+compareMix:
  lda songId
+ and #$fe
  cmp #2
  bne !done+
- lda yardOriginal
+ lda mixOriginal
  eor #1
- sta yardOriginal
+ sta mixOriginal
 !done:
  rts
 
 // Sweep the pulse smoothly across the longer bends. Low and
 // high bytes together avoid an audible jump between coarse widths.
 // Keep this phase current in both mixes for a live comparison.
-mixYardRow:
+mixSidRow:
  lda sidRow+4
  and #1
  beq !release+
- ldx yardPhase
+ ldx mixPhase
+ lda songId
+ cmp #3
+ beq !street+
  lda yardWidths,x
- sta yardPulse
+ bne !save+
+!street:
+ lda streetWidths,x
+!save:
+ sta mixPulse
  inx
  cpx #32
  bcc !+
  ldx #0
 !:
- stx yardPhase
+ stx mixPhase
  jmp !profile+
 !release:
+ // One-frame gaps connect most street phrases. Hold the pulse there
+ // and reset its phase only in a gap marked for a fresh attack.
+ lda songId
+ cmp #3
+ bne !reset+
+ lda sidRow+2
+ and #$10
+ beq !profile+
+!reset:
  lda #0
- sta yardPhase
+ sta mixPhase
 !profile:
  lda sidRow+2
  and #$70
@@ -52,11 +69,12 @@ mixYardRow:
  lda sidRow+2
  and #15
  sta sidRow+2
- lda yardOriginal
+ lda mixOriginal
  beq !new+
  lda #0
  sta $d422
  sta $d462
+ // The three pitched AD bytes are identical in the two original profiles.
  lda yardAD
  sta $d425
  sta $d465
@@ -69,14 +87,14 @@ mixYardRow:
  rts
 
 !new:
- lda yardPulse
+ lda mixPulse
  beq !tone+
  lsr
  lsr
  lsr
  lsr
  sta sidRow+2
- lda yardPulse
+ lda mixPulse
  asl
  asl
  asl
@@ -84,13 +102,30 @@ mixYardRow:
  sta $d422
  sta $d462
 !tone:
- // A softer sustained lead, a shorter saw transient and a rounded
- // triangle bass. Retain the measured sustain levels and bends.
+ // Keep the 6c courtyard response. On the street, taper the higher
+ // filter openings gradually so the quick answers retain their contour.
+ ldx songId
  lda sidRow+16
+ cpx #3
+ beq !streetFilter+
  cmp #24
  bcc !envelopes+
- sec
  sbc #4
+ jmp !cutoff+
+!streetFilter:
+ cmp #31
+ bcc !envelopes+
+ cmp #58
+ bcc !middle+
+ sbc #58
+ lsr
+ clc
+ adc #52
+ jmp !cutoff+
+!middle:
+ sec
+ sbc #5
+!cutoff:
  sta sidRow+16
 !envelopes:
  // Y contains the three independent flags from the row packer.
@@ -103,7 +138,7 @@ mixYardRow:
  sta sidRow+3
  beq !leadAD+
 !lead:
- lda #$24
+ lda mixLeadAD-2,x
 !leadAD:
  sta $d425
  sta $d465
@@ -114,7 +149,7 @@ mixYardRow:
  sta sidRow+7
  beq !pluckAD+
 !pluck:
- lda #$04
+ lda mixSawAD-2,x
 !pluckAD:
  sta $d433
  sta $d473
@@ -125,15 +160,25 @@ mixYardRow:
  sta sidRow+11
  beq !bassAD+
 !bass:
- lda #$16
+ lda mixBassAD-2,x
 !bassAD:
  sta $d42c
  sta $d46c
  rts
+
+// Indexed by songId 2 (courtyard) or 3 (street). The street's
+// saw carries whole runs rather than just the bass transient.
+mixLeadAD: .byte $24,$25
+mixSawAD:  .byte $04,$15
+mixBassAD: .byte $16,$15
 
 // 12-bit pulse widths in steps of 16. The normal row writer adds
 // $200 on the right, matching the stereo offset in the original.
 yardWidths:
  .for (var i=0; i<32; i++) {
     .byte $38 + 4*min(i,32-i)
+ }
+streetWidths:
+ .for (var i=0; i<32; i++) {
+    .byte $40 + 3*min(i,32-i)
  }

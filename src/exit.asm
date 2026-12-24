@@ -78,9 +78,9 @@ poll_exit:
  jmp poll_exit
 !letter:
  and #$df
- cmp #$42                     // B compares the two courtyard mixes
+ cmp #$42                     // B compares mixes in the yard and street
  bne !+
- jsr compareYard
+ jsr compareMix
  jmp poll_exit
 !:
  cmp #$53                     // S toggles the score, keeping effects

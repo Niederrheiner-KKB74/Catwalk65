@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6c smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6d smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -12,6 +12,7 @@
 --forest-music records the forest theme from its first beat past the loop.
 --yard-music records the courtyard theme from its first beat past the loop.
 --yard-original uses B to compare the 6b1 mix at the same entrance.
+--street-original presses B for the 6c street mix while the playhead is paused.
 --street-music records the street theme from its first beat past the loop.
 --garden-music records the garden theme from its first beat past the loop.
 Use --audio alone for the title or --audio --exit-play to check muting.
@@ -384,6 +385,7 @@ CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-pot':2, '
 MUSIC_ROUTES = {'forest-music': (36, 8, 0, 16), 'yard-music': (28, 8, 0x7100, 17),
                 'street-music': (32, 9, 0, 20), 'garden-music': (36, 9, 0x8000, 17)}
 MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-music']
+MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-music']
 # Keypad joystick presses. No simulated top-row chapter shortcuts.
 TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 2), 'tips': (8, 6),
               'choose': (6, 6, 2, 5, 5)}
@@ -396,7 +398,8 @@ CARDS = {'forest-end': 1, 'yard-end': 2, 'finish': 3, 'retry': 4,
 STORY = {**DENS, **TIES, **CROSSINGS, **dict.fromkeys(TITLE_PAGES, 0), 'choose': 2,
          'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
-         'forest-music': 1, 'yard-music': 2, 'yard-original': 2, 'street-music': 3, 'garden-music': 4,
+         'forest-music': 1, 'yard-music': 2, 'yard-original': 2, 'street-music': 3,
+         'street-original': 3, 'garden-music': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
 
@@ -438,7 +441,7 @@ def story_play(hwnd, mode):
             if mute:
                 time.sleep(.6)
                 select_leg(hwnd, STORY[mode])
-                if mode == 'yard-original':
+                if mode.endswith('-original'):
                     time.sleep(.45)
                     send_key(hwnd, ord('B'), 0x30)
                     time.sleep(.09)
@@ -950,7 +953,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6C'
+    banner = b'CATWALK65 6D'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1918,7 +1921,7 @@ def scene_check(mode, ram, labels, files):
         if mode in MUSIC_ROUTES:
             seconds, bank, start, stride = MUSIC_ROUTES[mode]
             assert get('songId') == leg and not get('musicOff')
-            assert get('yardOriginal') == (mode == 'yard-original')
+            assert get('mixOriginal') == mode.endswith('-original')
             assert (word('worldX'), word('feet'), get('hp')) == (0, GROUND, 9)
             elapsed = LEVEL_SECONDS - word('timeLeft')
             assert elapsed >= seconds+4, ('Capture too short', mode, elapsed)
