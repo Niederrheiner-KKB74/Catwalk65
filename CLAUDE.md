@@ -1,6 +1,6 @@
-# Stage 5g hardware test
+# Stage 5g stable
 
-Stage 5f1 is the hardware baseline. The forest shares YARDA with the
+Stage 5g is the hardware baseline. The forest shares YARDA with the
 courtyard. Keep their tile ranges disjoint and run verify_storage.py,
 verify_fruit.py and verify_4f.py after changes to either atlas. The
 garden uses 1,800 rows of 17 bytes at $8198000. Preserve the street

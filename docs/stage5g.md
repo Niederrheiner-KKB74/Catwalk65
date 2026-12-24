@@ -113,4 +113,4 @@ plays directly on the SIDs.
 3. Press **S** on a long note, jump, then resume with **S**. Check
    the switch to the armchair music and use **X** to return to BASIC.
 
-Stage 5f1 remains the hardware baseline.
+Stage 5g was confirmed on a physical MEGA65.
