@@ -1,6 +1,6 @@
-# Stage 6b PAL test
+# Stage 6b stable
 
-Stage 6a remains the hardware baseline. The new postcard renderer
+Stage 6b is the hardware baseline. The new postcard renderer
 temporarily borrows the start of AMIRRB. Restore it before normal
 play, title and BASIC. Keep the 84 resident poses reproducible from
 Attic RAM, with the extra zero guard after the fourth strip.

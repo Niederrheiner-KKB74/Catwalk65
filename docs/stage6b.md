@@ -74,4 +74,4 @@ separately before replaying the original gameplay frames.
    portraits. Check **M**, then try **X** during a retry and enter
    `RUN` again from BASIC. Check Ami's outlines and the title graphics.
 
-Stage 6b awaits confirmation on a physical MEGA65.
+Stage 6b was confirmed on a physical MEGA65.
