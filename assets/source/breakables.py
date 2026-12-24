@@ -176,17 +176,21 @@ def slots(n):
     return (0,1,2,3,4,5) + ((5,0,2,3,2,4,0) if n == 1 else ())
 
 
-def pose(n, site, frame):
+def pose(n, site, frame, tilt=0):
     """Falling objects lean during the warning, then tumble and shatter."""
     assert 0 <= site < len(slots(n)) and 0 <= frame <= (10 if site < 3 else 9)
     if site >= 3 and frame >= 8:
         frame += 1
     rows = _POSES[n][frame % 2 if frame < 9 else frame-7]
     im = Image.new('L', (16, 16))
-    for y, row in enumerate(rows, 15-len(rows)):
-        for x, ink in enumerate(row, 1):
+    for v, row in enumerate(rows, 15-len(rows)):
+        for u, ink in enumerate(row, 1):
             if ink == '.':
                 continue
+            # The courtyard warning tips only the rim and flowers. Keep
+            # the foot level and all four outline neighbours in the cel.
+            x = u + tilt*(v < 5)
+            y = v + tilt*(1 < v < 14)*((u >= 11)-(u <= 4))
             for dx, dy in ((0,-1), (-1,0), (1,0), (0,1)):
                 if not im.getpixel((x+dx, y+dy)):
                     im.putpixel((x+dx, y+dy), 32)
@@ -244,6 +248,16 @@ def composite(target, image, n, site, coords):
 
 
 def add_drops(extras, n, image):
+    if n == 2:
+        # The street has its own props. Use the corresponding gap here
+        # for the courtyard pot's three transparent, guarded RRB poses.
+        assert not any(extras[0xb000:0xb600])
+        for i, tilt in enumerate((0, -1, 1)):
+            cel = pose(2, 3, 0, tilt)
+            offset = 0xb000 + i*512
+            for x in (0, 8):
+                extras[offset+64:offset+192] = cel.crop((x, 0, x+8, 16)).tobytes()
+                offset += 256
     for site,coords in enumerate(AUTO[n],6 if n == 1 else 3):
         if address(n,site)[0] == 13:
             composite(extras,image,n,site,coords)

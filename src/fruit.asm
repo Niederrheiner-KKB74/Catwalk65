@@ -171,7 +171,10 @@ fruitHeight:
 // Six spare trail biscuit slots (48..71) each hold one 2x2 image.
 // Cache the four precomposited cells until the pose changes.
 fruitJob: FromAttic($80e7000, LOOT+48*64, 256)
+yardWarning: .byte 0
 drawFruit:
+ lda #0
+ sta yardWarning
  ldx lastFruit
 !site:
  lda fruitPage,x
@@ -184,6 +187,14 @@ drawFruit:
 !visible:
  lda fruitState,x
  bpl !pose+
+ ldy worldId
+ cpy #2
+ bne !lean+
+ // Courtyard hazards are sites 3..5, separated by > one viewport.
+ // Leave the background untouched. Emit the moving pot after the actors.
+ stx yardWarning
+ jmp !next+
+!lean:
  and #4                       // alternate intact and leaning while warning
  beq !pose+
  lda #1
@@ -240,5 +251,34 @@ drawFruit:
  dex
  bmi !done+
  jmp !site-
+!done:
+ rts
+
+// The courtyard has no guide actor. Its input buffer is available
+// after map projection, without touching the live trail data at $9c00.
+.if (GUIDE_IMAGE != $7900 || GUIDE_IMAGE+512 > SCRATCH) { .error "Courtyard pot buffer" }
+yardPotJob: FromAttic($80db000,GUIDE_IMAGE,512)
+drawYardWarning:
+ ldx yardWarning
+ beq !done+
+ sec
+ lda fruitX,x
+ sbc viewX
+ sta potToken
+ lda fruitPage,x
+ sbc viewX+1
+ sta potToken+1
+ clc
+ lda potToken
+ adc #BIAS
+ sta potToken
+ bcc !+
+ inc potToken+1
+!:
+ ldy #66
+ lda fruitState,x
+ clc
+ adc #30                       // -30..-1 maps to steps 0..29
+ jmp potWobble
 !done:
  rts

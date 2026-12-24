@@ -438,6 +438,34 @@ def toffi_pose(d, phase):
         d.point(pos, ink)
 
 
+def homecoming(d):
+    """Fine stitching and warm glints visible below the ending banner."""
+    b = d.box
+    # Scalloped stitching on the cushion and a little jacquard throw.
+    for x in range(55, 105, 6):
+        d.line((x, 134, x+2, 132, x+4, 134), 6)
+        b(x+2, 134, 1, 1, 7)
+    for x in range(50, 109, 8):
+        d.line((x, 145, x+4, 141, x+8, 145, x+4, 149, x, 145), 28)
+        b(x+3, 144, 3, 3, 25)
+        b(x+4, 145, 1, 1, 7)
+    for x in (37, 113):
+        for y in range(129, 147, 4):
+            b(x, y, 1, 2, 6)
+            b(x+10, y, 1, 2, 27)
+    # A flowering plant at the window, with a warm rim on the leaves.
+    for x, y, light in ((169, 84, 6), (176, 89, 8), (186, 92, 7)):
+        d.line((x, y, 175, 99), 18)
+        for dx, dy in ((0,-2), (-2,0), (2,0), (0,2)):
+            b(x+dx-1, y+dy-1, 3, 3, 28)
+            b(x+dx, y+dy-1, 2, 2, light)
+        b(x, y, 1, 1, 47)
+    # A little of the portal light lingers around the brass frame.
+    for x,y,r in ((219,133,2), (221,151,1), (232,118,1), (257,119,2),
+                  (278,126,1), (276,147,2), (266,169,1), (224,170,1)):
+        star(d, x, y, r, 47, 9)
+
+
 def scene(phase):
     """Render the flap, flash, return and two waking poses."""
     if phase not in range(8):
@@ -450,6 +478,8 @@ def scene(phase):
     chair(d)
     side_table(d)
     door(d)
+    if phase == 5:
+        homecoming(d)
     toffi_pose(d, phase)
     passage(d, {6: 2, 7: 3}.get(phase, phase))
     return world

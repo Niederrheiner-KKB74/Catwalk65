@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6b1 smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -21,6 +21,7 @@ Use --audio alone for the title or --audio --exit-play to check muting.
 --watch shows Toffi facing the flap just before the flash. --lily rides a pad.
 --chestnut catches the canopy warning. --chestnut-hit waits for the impact.
 --chestnut-ledge stands beneath a fixed chestnut until a drop would be over.
+--yard-pot catches the first pot in the courtyard during its RRB warning.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
 --finish captures the garden chapter card after the street passage.
@@ -377,7 +378,7 @@ def street_keys(t, mode):
 
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
-CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-return':2, 'garden-rail':4}
+CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-pot':2, 'yard-return':2, 'garden-rail':4}
 # Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
 MUSIC_ROUTES = {'forest-music': (36, 8, 0, 16), 'yard-music': (28, 8, 0x7100, 17),
                 'street-music': (32, 9, 0, 20), 'garden-music': (36, 9, 0x8000, 17)}
@@ -459,7 +460,7 @@ def story_play(hwnd, mode):
         select_leg(hwnd, level)
         old = 0
         start = time.monotonic()
-        ticks = {'chestnut':62, 'chestnut-hit':62, 'chestnut-ledge':90,
+        ticks = {'chestnut':62, 'chestnut-hit':62, 'chestnut-ledge':90, 'yard-pot':348,
                  'yard-return':1565, 'garden-rail':1565, 'lily':158, 'yard-rail':276, 'forest-web':640, 'garden-cord':720, 'forest-shaft':410, 'garden-swing':520,'garden-flap':FINISH[4]-56, 'forest-deck':700,
                  'forest-den':585, 'yard-den':693, 'garden-den':663,'garden-clear':663}.get(mode,FINISH[level]+12)
         # Separate the two joystick axes at the first trellis. Xemu can
@@ -535,7 +536,7 @@ def story_play(hwnd, mode):
                 send_key(hwnd,0x64,0x4b)
                 time.sleep(123/GAME_HZ)
                 send_key(hwnd,0x64,0x4b,True)
-        time.sleep(.12 if mode == 'chestnut' else .50)
+        time.sleep(.12 if mode in ('chestnut', 'yard-pot') else .50)
         return
     select_leg(hwnd, STORY[mode])
 
@@ -942,7 +943,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6B'
+    banner = b'CATWALK65 6B1'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1866,6 +1867,20 @@ def scene_check(mode, ram, labels, files):
             else:
                 assert (word('worldX'),word('feet')) == (268,608)
             check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
+        if mode == 'yard-pot':
+            site = get('yardWarning')
+            assert site == 3 and word('feet') == 696 and get('hp') == 9
+            phase = ram[labels['fruitState']+site] - 226
+            assert 0 <= phase < 30
+            shift = (0,1,2,3,2,1,0,-1,-2,-3,-2,-1)[phase%12]
+            start = 0xb000 + (1 if shift < 0 else 2 if shift else 0)*512
+            assert ram[0x7900:0x7b00] == files['EXTRAS'][start:start+512]
+            token = 0x1000 | (568-word('viewX')+ORIGIN+shift)
+            row = (624-word('coarseY'))//8
+            for j in range(3):
+                offset = SCREEN+(row+j)*STRIDE+172
+                assert struct.unpack_from('<3H', ram, offset) == (token,0x1e5+j,0x1e9+j)
+            print('Courtyard pot: both guarded strips and three RRB rows OK, X offset', shift)
         if mode == 'chestnut-ledge':
             assert 172 <= word('worldX') <= 188 and word('feet') == 744
             assert get('hp') == 9 and not ram[labels['fruitState']+3]

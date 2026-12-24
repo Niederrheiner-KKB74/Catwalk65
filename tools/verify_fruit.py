@@ -134,6 +134,49 @@ def check(a, n, site):
     render(a, n, site, end, collected=True)
 
 
+def courtyard_warning(a, site, tick, left, top):
+    """Check the emitted transparent pot and guard cells, including clipping."""
+    x, upper, _ = breakables.AUTO[2][site-3]
+    shake = (0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1)[tick % 12]
+    token = x-left+7+shake
+    phase = 1 if shake < 0 else 2 if shake > 0 else 0
+    art = breakables.pose(2, site, 0, (0, -1, 1)[phase])
+    strips = b''.join(bytes(64)+art.crop((u, 0, u+8, 16)).tobytes()+bytes(64)
+                      for u in (0, 8))
+    src = 0xb000+512*phase
+    assert a.files['EXTRAS'][src:src+512] == strips
+    records = a.ram[0x9c00:0x9d04]
+    a.set('fineY', top % 8)
+    cell = project(a, left, top & ~7, 'drawFruit')
+    assert a.get('yardWarning') == site
+    if left <= x < left+304:
+        # A second, precomposited pot would show through the moving outline.
+        for u in (x, x+8):
+            for v in (upper-16, upper-8):
+                assert cell(u, v) == -LOOT//64
+    a.call('streetTokens')
+    a.call('drawYardWarning')
+    assert a.ram[0x9c00:0x9d04] == records
+    first = (upper-16-(top & ~7))//8
+    for row in range(1, 26):
+        pos = 0x8500+row*192+2*86
+        words = struct.unpack('<3H', bytes(a.ram[pos:pos+6]))
+        part = row-first
+        if not (0 <= part < 3 and -8 <= token < 327):
+            assert words == (0x113f, 0x16a3, 0x16a3), (row, words, token)
+            continue
+        clipped = token < 0
+        pair = (0x1e9+part, 0x16a3) if clipped else (0x1e5+part, 0x1e9+part)
+        assert words == (0x1000+token+8*clipped, *pair), (site, tick, words, token)
+        for col, word in enumerate(pair, int(clipped)):
+            if word == 0x16a3:
+                continue
+            i = 256*col+64*(part+1)
+            cut = (top%8)*8 if row == 1 else 0
+            expected = bytes(cut)+strips[i+cut:i+64]
+            assert bytes(a.ram[64*word:64*word+64]) == expected, (site, tick, row)
+
+
 def hazard(a, n, site):
     x, upper, lower = breakables.AUTO[n][site-len(SITES[n])]
 
@@ -166,9 +209,17 @@ def hazard(a, n, site):
         if n == 1:
             # The entire chestnut must be visible below the HUD.
             assert 8 <= upper-16-a.word('cameraY') <= 184
-        poses.add(int(bool(state & 4)))
-        render(a,n,site,int(bool(state & 4)))
-    assert poses == {0,1}
+        if n == 2:
+            courtyard_warning(a, site, t, x-128-t%8, lower-192+t%8)
+            if site == 4:
+                # The highest pot sits in row zero at the bottom of the map.
+                for left in (x+10, x+15, x-318, x-321):
+                    courtyard_warning(a, site, t, left, 560+t%8)
+                courtyard_warning(a, site, t, x-128, 568)
+        else:
+            poses.add(int(bool(state & 4)))
+            render(a,n,site,int(bool(state & 4)))
+    assert n == 2 or poses == {0,1}
     # One held tick in four reduces the canopy speed to 75%. Other
     # hazards continue advancing every tick. Vary the starting phase
     # by site to cover all four alignments with the simulation timer.
@@ -180,6 +231,7 @@ def hazard(a, n, site):
             frame += 1
         assert a.get('fruitState',site) == frame, (n,site,t,frame)
         render(a,n,site,frame)
+        assert not a.get('yardWarning')
         if frame == 9:
             break
     assert frame == 9 and (t in (9,10) if n == 1 else t == 7)

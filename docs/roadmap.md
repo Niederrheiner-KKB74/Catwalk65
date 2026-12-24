@@ -83,6 +83,7 @@ and return with both jump controls before laying out additional worlds.
 | [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. Confirmed on physical MEGA65 hardware |
 | [6a](stage6a.md) | Presentation and game flow. Title, chapter selection and two pages of controls and tips. Confirmed on physical MEGA65 hardware |
 | [6b](stage6b.md) | Illustrated chapter transitions, retries, game over and homecoming. Confirmed on physical MEGA65 hardware |
+| [6b1](stage6b1.md) | Courtyard pot warning, finer lettering and homecoming portraits. PAL hardware test pending |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

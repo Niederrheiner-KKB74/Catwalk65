@@ -1,4 +1,4 @@
-"""Run Stage 6b from build/ with py65 and an independent pixel reference.
+"""Run Stage 6b1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -214,6 +214,14 @@ class Ram(list):
         if j in (s['titleArtA'], s['titleArtB']):
             assert self[s['homeMode']] == 1
             self.title_loads.append(j)
+        elif j == s['yardPotJob']:
+            site = self[s['yardWarning']]
+            assert world == 2 and 3 <= site <= 5
+            phase = self[s['fruitState']+site] - 226
+            assert 0 <= phase < 30
+            shake = (0,1,2,3,2,1,0,-1,-2,-3,-2,-1)[phase%12]
+            angle = 1 if shake < 0 else 2 if shake else 0
+            jobs[j] = (0x80db000+angle*512, 0x7900, 512)
         elif j == s['cardStrip']:
             col = self[j+13]-0x9c
             assert 0 <= col < 4 and cpu.x < 84
@@ -256,7 +264,7 @@ class Ram(list):
             self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
             if j == s['mapJob']:
                 assert bytes(self[dst:dst+size]) == projection[row][col:col+size]
-            elif j not in (s['swingList'],s['swingArt'],s['seatJob'],s['cardArtA'],
+            elif j not in (s['swingList'],s['swingArt'],s['seatJob'],s['yardPotJob'],s['cardArtA'],
                            s['cardArtB'],s['cardUndo'],s['cardPaws'],s['cardStrip'],s['cardRow']):
                 self.last_rect = None
 
@@ -375,7 +383,7 @@ class Ram(list):
                   s['titleArtA'], s['titleArtB'],
                   s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
                   s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
-                  s['swingList'], s['swingArt'], s['projectJob'], s['mapJob']):
+                  s['swingList'], s['swingArt'], s['yardPotJob'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
             return
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):

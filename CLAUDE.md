@@ -1,3 +1,12 @@
+# Stage 6b1 PAL test
+
+Stage 6b remains the hardware baseline. Keep GUIDE_IMAGE available
+for the warning in world 2. Only one automatic pot can be visible
+there. The street uses the same motion and its own strip buffer.
+Run the 6b checks plus verify_fruit.py, verify_storage.py and the
+Xemu routes --yard-pot, --yard-rail, --shake, --pot and --miss.
+See docs/stage6b1.md and releases/stage6b1.
+
 # Stage 6b stable
 
 Stage 6b is the hardware baseline. The new postcard renderer

@@ -635,6 +635,7 @@ pieceY:
 potToken: .word 0
 potPart: .byte 0
 potClip: .byte 0
+potGlyph: .word 0
 potJob: FromAttic(FOE_SOURCE,$9c00,512)
 potShake: .byte 0,1,2,3,2,1,0,-1,-2,-3,-2,-1
 
@@ -689,6 +690,7 @@ drawDangerRRB:
  bcs !drop+
  sec
  sbc #1
+potWobble:
 !loop:
  cmp #12
  bcc !shake+
@@ -736,9 +738,17 @@ drawDangerRRB:
  jmp !height+
 !rest:
  lda #0
+ ldx trailBank
+ beq !height+
+ ldx yardWarning
+ lda fruitFeet,x
+ sec
+ sbc #16
+ jmp !project+
 !height:
  clc
  adc #<568
+!project:
  sec
  sbc coarseY
  sta potPart
@@ -774,10 +784,27 @@ drawDangerRRB:
  cmp #64+BIAS
  bcs !done-
 !load:
+ lda trailBank
+ beq !street+
+ tya
+ asl
+ adc #($b0-2*66)
+ sta yardPotJob+10
+ CacheRun(yardPotJob)
+ lda #<((GUIDE_IMAGE>>6)+1)
+ sta potGlyph
+ lda #>((GUIDE_IMAGE>>6)+1)
+ bne !glyph+
+!street:
  tya
  asl
  sta potJob+10
  CacheRun(potJob)
+ lda #$71
+ sta potGlyph
+ lda #2
+!glyph:
+ sta potGlyph+1
  lda potPart
  and #7
  tax
@@ -793,7 +820,7 @@ drawDangerRRB:
  sta potPart
 !row:
  cpx #26
- bcs !done-
+ bcs !end+
  cpx #1
  bcc !next+
  bne !write+
@@ -806,11 +833,21 @@ drawDangerRRB:
  asl
  tay
  lda #0
+ ldx trailBank
+ beq !mask+
+!yardMask:
+ sta GUIDE_IMAGE+63,y
+ sta GUIDE_IMAGE+319,y
+ dey
+ bne !yardMask-
+ ldx #1
+ bne !write+
 !mask:
  sta $9c3f,y
  sta $9d3f,y
  dey
  bne !mask-
+ ldx #1
 !write:
  lda rowLo,x
  sta $fa
@@ -824,10 +861,12 @@ drawDangerRRB:
  sta ($fa),y
  lda potClip
  bne !second+
- lda #$71
+ lda potGlyph
  jsr potWord
 !second:
- lda #$75
+ lda potGlyph
+ clc
+ adc #4
  jsr potWord
 !next:
  inx
@@ -835,6 +874,7 @@ drawDangerRRB:
  lda potPart
  cmp #3
  bne !row-
+!end:
  rts
 
 potWord:
@@ -843,6 +883,6 @@ potWord:
  adc potPart
  sta ($fa),y
  iny
- lda #2
+ lda potGlyph+1
  sta ($fa),y
  rts

@@ -1,3 +1,22 @@
+# Stage 6b1 memory map
+
+[Art and warning changes](stage6b1.md) | [PAL disk](../releases/stage6b1/CW65-6B1.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6E4A | Resident game. 1,205 bytes remain before $7300 |
+| $6E4B-$7753 | Original 2,313-byte loader image, relocated before terrain is loaded |
+| $7900-$7AFF | GUIDE_IMAGE holds one guarded pot frame during a courtyard warning |
+| $12000-$1C27F | 650 card cells. Restore 41,600 bytes from AMIRRB on dismissal |
+| $80DB000-$80DB5FF | Three pairs of guarded strips in unused EXTRAS space |
+| $82B8400-$82BFFBF | LOFT, first 495 card tiles |
+| $82D8400-$82DAABF | ROSE, remaining 155 tiles |
+
+The map and paw offsets in REEDS stay as in 6b. HOME uses 815 room
+and 384 title cells with 65 spare. Attic RAM holds 2,425,333 bytes
+with 5,963,275 free, including 4,922,240 contiguous bytes at the end.
+The D81 uses 2,227 blocks and has 933 free.
+
 # Stage 6b memory map
 
 [Chapter and result cards](stage6b.md) | [PAL disk](../releases/stage6b/CW65-6B.D81)

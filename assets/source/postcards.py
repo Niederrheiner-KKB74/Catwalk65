@@ -2,8 +2,8 @@
 import struct
 
 from PIL import Image
-import ami_rrb
-import toffi
+import portraits
+import sign_type
 import title
 from facades import Painter
 
@@ -24,22 +24,6 @@ CARDS = (
 )
 
 
-def lettering(d, name):
-    """Raised ivory letters, with a warm bevel along the baseline."""
-    x = 161 - 6*len(name)
-    for shadow in (True, False):
-        for k, char in enumerate(name):
-            for j, bits in enumerate(bytes.fromhex(title.LETTERS[char])):
-                for i in range(5):
-                    if bits & (16 >> i):
-                        u, v = x + k*12 + i*2, 24 + j*2
-                        if shadow:
-                            d.box(u-1, v-1, 4, 6, 1)
-                        else:
-                            d.box(u, v+2, 2, 2, 25)
-                            d.box(u, v, 2, 2, 41 if j < 5 else 8)
-
-
 def footsteps(step):
     image = Image.new('L', (32, 8), 2)
     d = Painter(image)
@@ -52,18 +36,11 @@ def footsteps(step):
     return image
 
 
-def face(d, x, y, cat=False):
-    mask, ink = (toffi.FACE, toffi.INK) if cat else (ami_rrb.MASK, ami_rrb.INK)
-    for j, row in enumerate(mask):
-        for i, pixel in enumerate(row):
-            if pixel != '.':
-                d.box(x+2*i, y+2*j, 2, 2, ink[pixel])
-
-
-def rosette(d, x):
-    for radius, colour in ((25, 1), (23, 26), (22, 8), (21, 2), (19, 30)):
+def rosette(d, x, portrait=False):
+    for radius, colour in ((25, 1), (24, 26), (23, 8), (22, 2), (21, 30)):
         d.ellipse((x-radius, 31-radius, x+radius, 31+radius), colour)
-    for k in (x-21, x+21):
+    r = 26 if portrait else 22
+    for k in (x-r, x+r):
         title.star(d, k, 31, 2)
 
 
@@ -161,28 +138,24 @@ def scene(card, step=0):
             w = min(21, 2+y, 2+(y*2)//3)
             b(x+(0 if i else 64-w), y+2, w, 60-2*y, 2)
     for x, y, r in ((9, 14, 1), (25, 9, 0), (50, 8, 2), (60, 21, 1),
-                    (55, 47, 1), (39, 54, 2), (86, 13, 1), (71, 50, 2)):
+                    (55, 47, 1), (39, 54, 2), (71, 50, 2)):
         title.star(d, x, y, r)
         title.star(d, 319-x, y, r)
     if card <= 3:
         # The chapter number sits on the left. A glimpse of the next
         # destination fills the opposite end of the little panorama.
         rosette(d, 30)
-        for j, bits in enumerate(bytes.fromhex(title.LETTERS[str(card+1)])):
-            for k in range(5):
-                if bits & (16 >> k):
-                    b(21+k*4, 20+j*4, 4, 4, 25)
-                    b(21+k*4, 18+j*4, 4, 4, 8 if j < 5 else 47)
+        sign_type.number(d, str(card+1))
         if card == 3:
             garden(d, 256)
         else:
             houses(d, 256, card == 2)
     else:
-        rosette(d, 30)
-        rosette(d, 289)
-        face(d, 14, 16)
+        rosette(d, 30, True)
+        rosette(d, 289, card == 9)
+        portraits.stamp(d, 30, 11)
         if card == 9:
-            face(d, 270, 16, True)
+            portraits.stamp(d, 289, 9, darker=True)
         elif card in (6, 7):
             # A brass clock, both hands at twelve.
             d.ellipse((276, 18, 302, 44), 25)
@@ -200,7 +173,7 @@ def scene(card, step=0):
     title.label(d, x, 10, caption, 47)
     for u in (x-19, 320-x+18):
         title.star(d, u, 13, 2)
-    lettering(d, name)
+    sign_type.lettering(d, name)
     for x in (88, 184):
         b(x, 51, 48, 1, 31)
         b(x+16, 51, 16, 1, 26)

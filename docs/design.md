@@ -1,3 +1,20 @@
+# Stage 6b and 6b1 - Chapter signs and courtyard warnings
+
+[Card flow](stage6b.md) | [Artwork and test route](stage6b1.md) | [Memory map](memory_map.md)
+
+While a sign is visible the renderer borrows the start of AMIRRB.
+It streams Ami's pose separately. It writes the card only to the
+display page and restores the borrowed strips before leaving the sign.
+The lettering and portraits are part of the compiled maps. Only the
+four paw cells change between frames.
+
+Courtyard pots used to switch between two poses at the same location.
+During a warning, drawFruit now skips the normal stamp and records the
+visible site. The RRB pass uses the street's 12-step rocking motion,
+with the courtyard's own height, tiles and remaining warning time.
+The guide buffer is idle in the courtyards. The trail data stays live.
+As soon as the pot drops the normal fruit renderer takes over.
+
 # Stage 6a - Choosing a starting point
 
 [Title and controls](stage6a.md) | [Memory map](memory_map.md)

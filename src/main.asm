@@ -769,9 +769,11 @@ readMsg:
 !ami:
  jsr streetTokens
  lda trailBank
- bne !+
+ bne !trail+
  jsr drawDangerRRB
-!:
+ jmp drawAmi
+!trail:
+ jsr drawYardWarning
  jmp drawAmi
 
 #import "status.asm"
