@@ -1,3 +1,24 @@
+# Stage 6b memory map
+
+[Chapter and result cards](stage6b.md) | [PAL disk](../releases/stage6b/CW65-6B.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6D98 | Resident game. 1,383 bytes remain before $7300 |
+| $6D99-$76A1 | Original 2,313-byte loader image, relocated before terrain is loaded |
+| $12000-$1B9FF | 616 card cells only while a card is on screen. The first four cells animate |
+| $59C00-$5A03F | Current Ami pose and final guard. Also used for the normally resident poses during cards |
+| $814C000-$814D67F | REEDS, nine maps of 320 little-endian screen words |
+| $814E000-$814E4FF | REEDS, five steps of four paw tiles. The path still starts at $814FC00 |
+| $82B8400-$82BFFBF | LOFT, first 495 card tiles after the courtyard pickups |
+| $82D8400-$82DA23F | ROSE, last 121 card tiles after the garden pickups |
+| $8302000-$830F63F | Original AMIRRB, unchanged. The renderer restores the borrowed 39,424 bytes in one transfer |
+
+The two new tails bring Attic use to 2,423,157 bytes. Of the 5,965,451
+bytes free, 4,922,240 are contiguous at the end. The disk uses 2,206
+data blocks and has 954 free. CORE and LEVEL1 keep their existing
+directory entries and the CWLV v7 structure.
+
 # Stage 6a memory map
 
 [Title and chapter selection](stage6a.md) | [PAL disk](../releases/stage6a/CW65-6A.D81)

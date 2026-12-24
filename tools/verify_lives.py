@@ -256,17 +256,19 @@ def verify():
 
     # On the last tick the timer must take priority over an
     # otherwise fatal puddle tick and a simultaneous step through the door.
-    for x, remaining in ((320, 1), (6094, 0)):
+    for x, remaining in ((320, 1), (4046, 0)):
         place(x)
         ram[s['hp']] = 1
-        ram[s['hurt']] = 0
+        ram[s['hurt']] = 0 if remaining else 4  # Timeout during a blink.
         ram[s['timeLeft']:s['timeLeft']+2] = [1, 0]
         ram[s['subSecond']] = 39
         tick(RIGHT)
         assert clock() == (0, 0)
         assert status() == (RETRY if remaining else LOST, remaining, 0)
-        assert word('worldX') == x
-        tick(count=60)
+        assert word('worldX') == x and not get('hurt')
+        still = scene()
+        tick(DOWN, count=60)
+        assert scene() == still
         assert clock() == (0, 0) and get('lives') == remaining
         tick(FIRE1)
         if not remaining:

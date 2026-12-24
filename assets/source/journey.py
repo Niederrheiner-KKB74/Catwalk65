@@ -12,6 +12,7 @@ import hideouts
 import hedgehog
 import home
 import title
+import postcards
 import pickups
 import trail_props
 import yards
@@ -427,9 +428,11 @@ def build(gen):
     (gen/'tricks.bin').write_bytes(tricks)
     (gen/'dens.bin').write_bytes(dens)
     (gen/'extras.bin').write_bytes(extras)
+    card_data = postcards.pack(gen, art_cells)
     # Ride poses end before $c000. Position tables begin at $fc00.
     for name, data in (('rail', cells[895*64:1024*64]),
-                       ('cradle', title_maps), ('ferry', cells[1024*64:])):
+                       ('cradle', title_maps), ('ferry', cells[1024*64:]),
+                       ('reeds', card_data)):
         path = gen/(name+'.bin')
         bank = bytearray(path.read_bytes())
         assert len(bank) == 0xfc80 and not any(bank[0xc000:0xfc00])

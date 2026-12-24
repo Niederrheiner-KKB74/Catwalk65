@@ -1,3 +1,15 @@
+# Stage 6b PAL test
+
+Stage 6a remains the hardware baseline. The new postcard renderer
+temporarily borrows the start of AMIRRB. Restore it before normal
+play, title and BASIC. Keep the 84 resident poses reproducible from
+Attic RAM, with the extra zero guard after the fourth strip.
+
+Run the Stage 6a checks plus verify_chapters.py and verify.py with
+--quick --cards. In Xemu check --forest-end, --yard-end, --finish,
+--score-finish, --chapter-skip, --retry, --exit-retry and --exit-loss.
+See docs/stage6b.md and releases/stage6b.
+
 # Stage 6a stable
 
 Stage 6a is the hardware baseline. The title uses spare HOME

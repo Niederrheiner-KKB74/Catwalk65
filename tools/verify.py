@@ -1,4 +1,4 @@
-"""Run Stage 6a from build/ with py65 and an independent pixel reference.
+"""Run Stage 6b from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -96,6 +96,9 @@ for first in (132, 150):
         assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[first+i+9].tobytes()
 wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(92)}
 assert len(wall_ids) == 92
+card_ids = {b''.join(expected_rrb[(w-0x481)*64:(w-0x481)*64+256] for w in words)
+            + bytes(64): i for words, i in pose_ids.items()}
+assert len(card_ids) == 84
 pose_words.extend([wall_words]*92)
 # The wicker front remains visible under the sleeping cat.
 assert all(im.getbbox()[3] == 21 for im in ami_frames[168:])
@@ -200,6 +203,10 @@ class Ram(list):
             s['homeTiles']: (0x80b2000, 0x40000, 895*64),
             s['titleArtA']: (0x815c000, 0x4dfc0, 129*64),
             s['titleArtB']: (0x817c000, 0x50000, 240*64),
+            s['cardArtA']: (0x82b8400, 0x12000, 0x7bc0),
+            s['cardArtB']: (0x82d8400, 0x19bc0, len(files['ROSE'])-0x8400),
+            s['cardUndo']: (0x8302000, 0x12000, 0x7bc0+len(files['ROSE'])-0x8400),
+            s['cardPaws']: (0x814e000+self[s['cardStep']]*256, 0x12000, 256),
             s['seatJob']: (0x80cf680 if ride == 4 else bank+0xfc00,0x8480,128),
             s['swingList']: (pose,0x9e00,128),
             s['swingArt']: (pose+128,0x54800,61*64),
@@ -207,6 +214,14 @@ class Ram(list):
         if j in (s['titleArtA'], s['titleArtB']):
             assert self[s['homeMode']] == 1
             self.title_loads.append(j)
+        elif j == s['cardStrip']:
+            col = self[j+13]-0x9c
+            assert 0 <= col < 4 and cpu.x < 84
+            jobs[j] = (0x8302000+(pose_words[cpu.x][col]-0x481)*64, WALL_BUFFER+col*256, 320)
+        elif j == s['cardRow']:
+            top, card = self[s['cardTop']], self[s['cardShown']]
+            assert top in (2, 16) and top <= cpu.x < top+8 and 1 <= card <= 9
+            jobs[j] = (0x814c000+(card-1)*640+(cpu.x-top)*80, SCREEN+cpu.x*STRIDE+FG, 80)
         elif j == s['projectJob']:
             row = self[s['ringRow']]
             assert row < 32 and bytes(self[0x7c00:0x7c00+ROW_BYTES]) == projection[row], row
@@ -241,7 +256,8 @@ class Ram(list):
             self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
             if j == s['mapJob']:
                 assert bytes(self[dst:dst+size]) == projection[row][col:col+size]
-            elif j not in (s['swingList'],s['swingArt'],s['seatJob']):
+            elif j not in (s['swingList'],s['swingArt'],s['seatJob'],s['cardArtA'],
+                           s['cardArtB'],s['cardUndo'],s['cardPaws'],s['cardStrip'],s['cardRow']):
                 self.last_rect = None
 
     def attic_dma(self, j):
@@ -357,6 +373,7 @@ class Ram(list):
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['titleArtA'], s['titleArtB'],
+                  s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
                   s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
@@ -504,7 +521,12 @@ def check_cache():
         base = 0xc000+page*1920
         for row in range(24):
             off = SCREEN+(row+1)*STRIDE+FG
-            assert bytes(m[off:off+80]) == files[bank][base+80*row:base+80*(row+1)]
+            expected = files[bank][base+80*row:base+80*(row+1)]
+            assert bytes(m[off+PAGE-SCREEN:off+PAGE-SCREEN+80]) == expected
+            if get('cardShown') and get('cardTop') <= row+1 < get('cardTop')+8:
+                pos = 0xc000 + 640*8 + 80*(row+1-get('cardTop'))
+                expected = files['REEDS'][pos:pos+80]
+            assert bytes(m[off:off+80]) == expected
         return
     if get('inCellar'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
@@ -831,7 +853,8 @@ def pot_rrb(image=None):
         addr = SCREEN + row*STRIDE + 2*86
         words = unpack('<3H', bytes(m[addr:addr+6]))
         part = row-start
-        if not (-8 <= x < 327 and 0 <= part <= 2):
+        covered = get('cardShown') and get('cardTop') <= row < get('cardTop')+8
+        if covered or not (-8 <= x < 327 and 0 <= part <= 2):
             assert words == (0x113f, 0x16a3, 0x16a3), (row, words, x, y)
             continue
         clipped = x < 0
@@ -875,13 +898,18 @@ def rrb(image=None):
         assert token == 0x1000 | x | offset << 13, (row, hex(token), x, y)
         if row == start:
             if tuple(words) == wall_words:
-                index = wall_ids.get(bytes(m[WALL_BUFFER:WALL_BUFFER+1088]))
-                assert index == get('wallCache'), 'Stale or corrupt wall image'
+                data = bytes(m[WALL_BUFFER:WALL_BUFFER+1088])
+                if get('cardShown') and not get('wallCache'):
+                    index = card_ids.get(data)
+                else:
+                    index = wall_ids.get(data)
+                    assert index == get('wallCache'), 'Stale or corrupt wall image'
             else:
                 index = pose_ids.get(tuple(words))
             assert index is not None, ('unknown combination of Ami strips', words)
         for col, word in enumerate(words):
-            assert word == pose_words[index][col]+row-start, (row, col, hex(word))
+            base = wall_words if get('cardShown') else pose_words[index]
+            assert word == base[col]+row-start, (row, col, hex(word))
             if image is not None:
                 # FCM with Y offset reads into the preceding glyph in this column.
                 src = word*64 - 8*(token >> 13)
@@ -923,16 +951,21 @@ def snap(render=True):
     count = 40 if left == RIGHT or get('inCellar') or get('homeMode') else 41
     for row in range(1, 25 if top == BOTTOM else 26):
         offset = row*STRIDE+FG
-        assert m.word(SCREEN+offset-2) == 0x1000 + 7-fx
-        for col in range(count):
+        card = get('cardShown') and get('cardTop') <= row < get('cardTop')+8
+        dx = 0 if card else fx
+        assert m.word(SCREEN+offset-2) == 0x1000 + 7-dx
+        for col in range(40 if card else count):
             word = m.word(SCREEN+offset+col*2)
-            assert word in cache or word in dynamic or word in pickups, (row, col, hex(word))
+            if card:
+                assert 0x480 <= word < 0x480+len(expected_rrb)//64
+            else:
+                assert word in cache or word in dynamic or word in pickups, (row, col, hex(word))
             # Read the physical VIC-IV glyph, never the source atlas.
             glyph = Image.frombytes('L', (8, 8), bytes(m[word*64:word*64+64]))
             if row == 1:
                 assert m.colour[offset-2:offset] == bytes([0x98, (255 << fy) & 255])
                 glyph = glyph.crop((0, fy, 8, 8))
-            image.paste(glyph, (col*8-fx, row*8-(fy if row != 1 else 0)), glyph.point(alpha))
+            image.paste(glyph, (col*8-dx, row*8-(fy if row != 1 else 0)), glyph.point(alpha))
 
     if not get('homeMode'):
         pot_rrb(image)
@@ -1003,6 +1036,7 @@ def home_trip():
     """Compare menu, departure and homecoming with the original indexed art."""
     import home
     import title
+    import postcards
 
     rooms = [home.scene(k) for k in range(8)]
     pages = [title.scene(k) for k in range(7)]
@@ -1027,6 +1061,9 @@ def home_trip():
             phase = get('homeLight')
             observed.add(phase)
             expected = rooms[phase].copy()
+            if get('homeMode') == 3:
+                assert get('cardShown') == 9 and get('cardTop') == 2
+                expected.paste(postcards.scene(9, get('cardStep')), (0, 8))
         if pose != 255:
             ink = ami_frames[pose]
             pos = value16('worldX')-4, value16('feet')-576-24
@@ -1135,10 +1172,14 @@ def home_trip():
             assert bytes(m[base+48:base+60]) == files[bank][start:start+12]
     call('nextWorld')
     call('palFrame')
-    call('render')
+    call('presentFrame')
     check_hud()
     assert get('homeMode') == 3 and get('state') == 2
     compare()
+    cpu.pc = s['loop']
+    for _ in range(20):
+        frame(255, 255)
+        compare()
     assert observed == set(range(8)), observed
     assert len(m.title_loads) == loads
     cpu.pc = s['loop']
@@ -1151,6 +1192,56 @@ def home_trip():
 
 if '--home' in sys.argv:
     home_trip()
+    sys.exit(0)
+
+
+def card_trip():
+    """Keep Ami's real pose and the clean page across all retry states."""
+    import postcards
+    game_start()
+    for card in range(4, 9):
+        # A non-aligned camera checks the foreground token and all fine
+        # offsets. At 111 pixels the sign must move below the player.
+        for fine in range(8):
+            setup(318, 181, 480+fine)
+            high = fine % 2 == 0
+            set_word('feet', 480+fine+(111 if high else 112))
+            m[s['face']] = fine % 2
+            m[s['attack']] = 4 if fine in (0, 1) else 0
+            m[s['climbing']] = int(fine in (2, 3))
+            m[s['ducked']] = int(fine in (4, 5))
+            m[s['rested']] = int(card in (5, 7))
+            set_word('timeLeft', 0 if card in (6, 7) else 123)
+            m[s['lives']] = 1 if card == 8 else 2
+            m[s['hp']] = 0
+            call('loseLife')
+            call('choosePose')
+            pose = cpu.a
+            call('presentFrame')
+            check_cache()
+            check_hud()
+            assert get('cardShown') == card and rrb() == pose
+            row = 16 if high else 2
+            y = row*8-fine
+            assert get('cardTop') == row
+            image = snap(False).crop((0, y, 320, y+64))
+            assert image.tobytes() == postcards.scene(card).tobytes()
+            cpu.pc = s['loop']
+            frame(239, 255)
+            assert not get('cardShown') and bytes(m[0x12000:0x12000+len(expected_rrb)]) == expected_rrb
+            if card == 8:
+                assert get('homeMode') == 1
+                frame(255, 255)
+                select_street(255)
+            else:
+                assert value16('worldX') == (BASKET if card in (5, 7) else 0)
+                assert value16('timeLeft') == (390 if card in (6, 7) else 123)
+    print('All retry and game-over cards, both heights, eight fine offsets, '
+          'Ami poses, clock, basket and restored actor RAM OK')
+
+
+if '--cards' in sys.argv:
+    card_trip()
     sys.exit(0)
 
 

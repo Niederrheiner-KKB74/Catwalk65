@@ -90,6 +90,11 @@ drawAmi:
  tax
  cpx #84
  bcs !wall+
+ lda cardShown
+ beq !resident+
+ jsr cardPose
+ jmp !ready+
+!resident:
  ldy #0
  .for(var col=0;col<4;col++) {
  lda amiColumns+84*col,x

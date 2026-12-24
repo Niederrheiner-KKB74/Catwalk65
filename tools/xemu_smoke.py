@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6a smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6b smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -16,14 +16,16 @@
 Use --audio alone for the title or --audio --exit-play to check muting.
 --roof-dodge, --roof-safe and --scan exercise a long DOWN hold and release.
 --intro catches the walk to the cat flap. --forest waits for the full sequence.
---forest-end and --yard-end test the first two transitions.
+--forest-end and --yard-end capture the courtyard and street chapter cards.
 --cradle rides the first street platform. --market stops by the clock.
 --watch shows Toffi facing the flap just before the flash. --lily rides a pad.
 --chestnut catches the canopy warning. --chestnut-hit waits for the impact.
 --chestnut-ledge stands beneath a fixed chestnut until a drop would be over.
 --forest-web and --garden-cord stop just before the two paw strikes.
 --garden-swing rides the seat. --garden-clear checks all three fish backgrounds.
---finish continues into the gardens through the street passage.
+--finish captures the garden chapter card after the street passage.
+--score-finish waits for the garden card to expire before walking.
+--chapter-skip walks into the gardens while holding the dismissing fire press.
 --cellar enters the hidden room. --cellar-back collects all fish and returns.
 --line climbs the drainpipe and stops on the laundry line.
 --carton crushes the top box. --spring reaches the upper landing from a bin.
@@ -383,6 +385,11 @@ MUSIC_ROUTES = {'forest-music': (36, 8, 0, 16), 'yard-music': (28, 8, 0x7100, 17
 TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 2), 'tips': (8, 6),
               'choose': (6, 6, 2, 5, 5)}
 TITLE_PAGES = {'chapters': (2, 0), 'help-page': (4, 5), 'help-key': (0, 5), 'tips': (0, 6)}
+ARRIVALS = ('forest-end', 'yard-end', 'finish')
+CONTINUE = ('score-finish', 'chapter-skip')
+STREET_END = ('finish', *CONTINUE)
+CARDS = {'forest-end': 1, 'yard-end': 2, 'finish': 3, 'retry': 4,
+         'nap-retry': 5, 'timeout': 6, 'loss': 8, 'home': 9}
 STORY = {**DENS, **TIES, **CROSSINGS, **dict.fromkeys(TITLE_PAGES, 0), 'choose': 2,
          'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
@@ -674,12 +681,20 @@ def play(hwnd, mode):
             elif t-5 in jumps:
                 key(8, 0x48, True)
         return
-    if mode in ('seam', 'finish', 'score-finish', 'passage', 'cradle', 'market'):
+    if mode in ('seam', *STREET_END, 'passage', 'cradle', 'market'):
         stop = {'passage': STREET_TICKS-48, 'market': HALF+1024,
                 'cradle': 393, 'seam': HALF+22}
         run_street(stop.get(mode, STREET_TICKS+24))
         key(5, 0x4c, True)
         key(6, 0x4d, True)
+        if mode in CONTINUE:
+            if mode == 'chapter-skip':
+                time.sleep(.10)  # Let the release reach the PAL input scan.
+                key(5, 0x4c)
+            else:
+                time.sleep(2.2)  # More than 100 PAL frames with neutral input.
+            key(6, 0x4d)
+            time.sleep(.16)  # Shorter than a paw strike, well inside the skip window.
         return
     if mode in ('bin', 'bin-jump', 'sneak'):
         # Walk off the descent and approach the stand from its east side.
@@ -927,7 +942,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6A'
+    banner = b'CATWALK65 6B'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -964,6 +979,18 @@ def ami_lookup(strips, streamed, frames):
     return poses
 
 
+def card_pose(ram):
+    """Resolve the four copied strips from the original 32 by 24 poses."""
+    data = ram[WALL_BUFFER:WALL_BUFFER+1088]
+    assert all(not any(data[i:i+64]) for i in range(0, 1088, 256)), 'Ami strip guards'
+    pixels = b''.join(data[64+x*256+y*8:72+x*256+y*8] for y in range(24) for x in range(4))
+    frames = Path('gen/ami_frames.bin').read_bytes()
+    for pose in range(RESIDENT_POSES):
+        if pixels == frames[pose*768:(pose+1)*768]:
+            return pose
+    raise AssertionError('No complete resident Ami pose in the card buffer')
+
+
 def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
     # The street and Ami use the same fine X. The sky has its own token.
     x = max(0, world_x + dx - 4 - (camera & ~7)) - camera % 8
@@ -981,7 +1008,12 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
         assert goto == token, ('Ami GOTOX', row, hex(goto), hex(token))
         if relative == 0:
             first = tuple(glyphs)
-            if first == WALL_WORDS:
+            if get('cardShown'):
+                assert first == WALL_WORDS, 'Ami still points to card artwork'
+            if first == WALL_WORDS and not get('wallCache'):
+                assert get('cardShown')
+                pose = card_pose(ram)
+            elif first == WALL_WORDS:
                 pose = get('wallCache')
                 assert RESIDENT_POSES <= pose < POSES, ('Streamed pose', pose)
                 start = (pose-RESIDENT_POSES)*1024
@@ -994,7 +1026,7 @@ def check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed):
     return x, y - top % 8, pose
 
 
-def check_ami_pixels(image, colors, frames, ami, blinking, files):
+def check_ami_pixels(image, colors, frames, ami, blinking, files, card_y):
     # A screenshot can predate the final RAM dump. Match the silhouette
     # and every coloured pixel against a single complete pose, even in
     # motion. Find Ami by her unique colours, then check the shared
@@ -1010,7 +1042,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking, files):
     art += files['AMISNEAK'][44*1024+64:44*1024+64+21*34*26]
     shared = set(art) & set(ink.values())
     assert len(ink)-len(shared) >= 8
-    pixels = [(x, y, ink[c]) for y in range(200) for x in range(320)
+    pixels = [(x, y, ink[c]) for y in range(200) if y not in card_y for x in range(320)
               if (c := image.getpixel((80+2*x, 88+2*y))) in ink and ink[c] not in shared]
     if blinking and not pixels:
         return
@@ -1116,14 +1148,15 @@ def check_stun(mode, ram, labels, frames, camera, top, matches):
     raise AssertionError(('Wrong enemy after paw strike', mode, pose))
 
 
-def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, frames):
+def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, frames, card_rows):
     # PAL screenshot has a doubled 320x200 field at (80,88). Sample the
     # first physical pixel in each pair. The VIC drops red bit zero here.
     image = Image.open(f'xemu-{mode}.png').convert('RGB')
     palette = Path('gen/palette.bin').read_bytes()
     colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
     gfx = files['L1GFX']
-    shown = check_ami_pixels(image, colors, frames, ami, blinking, files)
+    card_y = range(card_rows.start*8-top%8, card_rows.stop*8-top%8)
+    shown = check_ami_pixels(image, colors, frames, ami, blinking, files, card_y)
     if mode in ('duck', 'sneak', 'duck-crow', 'eis', 'eis-return', 'roof-dodge', 'scan', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
@@ -1251,6 +1284,8 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
         # A few representative rows first reject an adjacent wrong pose.
         probes = (48, 65, 92, 113, 127)
         for y in (*probes, *(j for j in range(8, 200) if j not in probes)):
+            if y in card_y:
+                continue  # check_card compares these pixels independently with the disk.
             v = y + y0 - (top & ~7)
             if v < 8 or v >= (200 if top == BOTTOM else 208):
                 continue  # Exposed strip outside the RAM frame.
@@ -1285,7 +1320,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                         continue
                     return x, y, colors[index], image.getpixel((80+2*x, 88+2*y))
         # Tall facades can cover either rear span completely.
-        assert sky_count + city_count + front_count > 320*130
+        assert sky_count + city_count + front_count > 320*(130-len(card_y))
         print('Fixed sky, half-speed city and street verified at', left, y0,
               'pixels', sky_count, city_count, front_count)
         if fixed:
@@ -1309,13 +1344,14 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     raise AssertionError(('No matching parallax view, first mismatch at RAM view', first))
 
 
-def check_layers(ram, backdrop, camera, top):
+def check_layers(ram, backdrop, camera, top, card_rows):
     # The assembly selects 41 contiguous FCM words from a 256-byte
     # row. Decode the X and Y displacement directly in screen pixels.
     for row in range(1, 26):
         addr = SCREEN + row*STRIDE
         front = struct.unpack_from('<H', ram, addr+44*2)[0]
-        assert front == 0x1000 + ORIGIN - camera % 8, ('Street GOTOX', row, hex(front))
+        shift = 0 if row in card_rows else camera % 8
+        assert front == 0x1000 + ORIGIN - shift, ('Street GOTOX', row, hex(front))
         if row == 1:
             continue  # The first row contains the wrapped HUD.
         sx, sy = (0, 0) if row < 7 else (camera//2, top//2-252)
@@ -1559,7 +1595,7 @@ def check_cellar(ram, files, phase, world=3, cleared=False):
           'Cellar atlas, 960 cells and all three golden fish match disk')
 
 
-def check_cache(ram, files, labels, camera, top):
+def check_cache(ram, files, labels, camera, top, card_rows):
     # At the two final stops the spare column or row would be outside
     # the world. Else check all 41 x 25 cells, even the clipped edges.
     count = 40 if camera == RIGHT else 41
@@ -1587,6 +1623,8 @@ def check_cache(ram, files, labels, camera, top):
             expected = 0x1000 + slot
             actual, = struct.unpack_from('<H', ram, page+2*col)
             assert actual == expected, ('Wrong clean page cell', x, y, hex(actual), hex(expected))
+            if row in card_rows and col < 40:
+                continue  # Replaced only on SCREEN, never on PAGE or in the tile cache.
             visible, = struct.unpack_from('<H', ram, screen+2*col)
             expected = overlays.get((x, y), expected)
             assert visible == expected, ('Wrong foreground cell', x, y, hex(visible), hex(expected))
@@ -1704,6 +1742,62 @@ def check_pickups(ram, labels, mode):
     print('Fish, biscuits and coils', *counts, 'points', points, 'clock', clock)
 
 
+def check_card(mode, ram, labels, files):
+    """Read the actual disk map and check both VIC memory and the PAL image."""
+    def get(label):
+        return ram[labels[label]]
+
+    card = CARDS.get(mode, 0)
+    assert get('cardShown') == card, ('Unexpected card', mode, get('cardShown'))
+    base = SLOTS['AMIRRB'][1]
+    original = files['AMIRRB']
+    if not card:
+        assert ram[base:base+len(original)] == original, 'Ami strips not restored'
+        return range(0)
+
+    atlas = files['LOFT'][0x8400:] + files['ROSE'][0x8400:]
+    reeds = files['REEDS']
+    steps = [reeds[pos:pos+256] for pos in range(0xe000, 0xe500, 256)]
+    step = get('cardStep')
+    assert step < len(steps), ('Card animation step', step)
+    expected = steps[step] + atlas[256:] + original[len(atlas):]
+    assert ram[base:base+len(original)] == expected, 'Card atlas, animation or Ami tail'
+    assert get('cardTop') in (2, 16)
+    rows = range(get('cardTop'), get('cardTop')+8)
+    start = 0xc000 + 640*(card-1)
+    image = Image.open(f'xemu-{mode}.png').convert('RGB')
+    palette = Path('gen/palette.bin').read_bytes()
+    colors = [tuple(v % 16*16 + v//16 for v in palette[i::48]) for i in range(48)]
+    # A screenshot can predate the final RAM dump. Match all four
+    # animated glyphs to a single frame, never to a mix of frames.
+    possible = set(range(len(steps)))
+    for i, row in enumerate(rows):
+        off = STREET + row*STRIDE
+        assert struct.unpack_from('<H', ram, off-2)[0] == 0x1000 + ORIGIN
+        wanted = reeds[start+i*80:start+(i+1)*80]
+        assert ram[off:off+80] == wanted, ('Card row', card, row)
+        assert struct.unpack_from('<H', ram, AMI+row*STRIDE)[0] == 0x113f, 'Card covers Ami'
+        for col, word in enumerate(struct.unpack('<40H', wanted)):
+            offset = 64*word-base
+            assert 0 <= offset < len(atlas)
+            for j in range(64):
+                x, y = col*8+j%8, row*8+j//8-get('fineY')
+                rgb = image.getpixel((80+2*x, 88+2*y))
+                pos = offset+j
+                if pos < 256:
+                    possible = {k for k in possible if all(abs(a-b) <= 1
+                                for a, b in zip(rgb, colors[steps[k][pos]]))}
+                    assert possible, ('Torn card animation', card, x, y)
+                else:
+                    assert all(abs(a-b) <= 1 for a, b in zip(rgb, colors[atlas[pos]])), (
+                        'Card pixel', card, x, y, rgb, colors[atlas[pos]])
+    if mode in ARRIVALS:
+        assert not get('wallCache') and card_pose(ram) == 0, 'Chapter arrival pose'
+        assert step == (100-get('chapterFrames'))//14 % 5, 'Chapter animation out of sync'
+    print('Card', card, 'all 320 cells and 20480 pixels match, step', step)
+    return rows
+
+
 def check_title_page(mode, ram, labels, files):
     """Compare the live 40 by 24 FCM screen with the selected disk page."""
     choice, help_page = TITLE_PAGES.get(mode, (0, 0))
@@ -1733,7 +1827,7 @@ def scene_check(mode, ram, labels, files):
     if mode.startswith('exit-'):
         check_basic(ram, labels, mode, screen, files['CATWALK'])
         return
-    leg = 3 if mode in ('passage','cradle','market') else 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
+    leg = 3 if mode in ('passage','cradle','market') else 4 if mode in STREET_END else STORY.get(mode, 0)
     if mode == 'home' or not leg:
         assert get('homeMode') == (3 if mode=='home' else 2 if mode in ('intro','watch') else 1)
         assert get('state') == (2 if mode=='home' else 0)
@@ -1828,8 +1922,16 @@ def scene_check(mode, ram, labels, files):
             assert not get('escapeStep') and 1140 <= word('worldX') <= 1240
         if mode == 'forest-deck':
             assert get('escapeStep') == 10 and word('feet') == 584
-        if mode in ('forest-end', 'yard-end', 'finish', 'score-finish'):
+        if mode in (*ARRIVALS, *CONTINUE):
             assert word('points') > 0
+        if mode in ARRIVALS:
+            assert 0 < get('chapterFrames') <= 100
+            assert (word('worldX'), word('feet'), get('phase')) == (0, GROUND, 0)
+            assert (word('timeLeft'), get('subSecond')) == (LEVEL_SECONDS, 0)
+        if mode in CONTINUE:
+            assert word('worldX') > 0 and not get('attack')
+            assert get('keys') & 31 == (24 if mode == 'chapter-skip' else 8)
+            assert word('timeLeft') < LEVEL_SECONDS or get('subSecond')
     print('Xemu OK: room, controls and chapter data')
 
 
@@ -1843,7 +1945,7 @@ def main():
     parser.set_defaults(mode='title')
     for mode in (*STORY, *STREET_STOPS, 'calls', 'effects', 'animals', 'start', 'play', 'scroll', 'reverse', 'turn', 'settle', 'wall', 'slide',
                  'trellis', 'trellis-top', 'duck', 'sneak', 'quiet', 'alarm', 'duck-crow', 'collect', 'climb', 'summit',
-                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', 'finish', 'score-finish', 'restart', 'loss',
+                 'vertical', 'fall', 'awning', 'bin', 'bin-jump', 'seam', 'passage', 'cradle', 'market', *STREET_END, 'restart', 'loss',
                  'exit-title', 'exit-play', 'loss-title',
                  'injured', 'heal', 'retry', 'respawn', 'exit-retry', 'exit-win', 'exit-loss', 'rerun',
                  'timeout', *NAP_ROUTES, *FOE_ROUTES):
@@ -1860,7 +1962,9 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    card_rows = check_card(args.mode, ram, labels, files)
     if not args.mode.startswith('exit-'):
+        assert bool(ram[labels['chapterFrames']]) == (args.mode in ARRIVALS), 'Unexpected chapter pause'
         check_composites(ram, labels, files)
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     if args.mode in ('calls','effects','animals'):
@@ -1870,11 +1974,13 @@ def main():
         return
     print('Peak PAL raster span (modulo one frame):', peak)
     assert 0 < peak < 312, peak
-    if args.mode in (*STORY, *TITLES, 'passage', 'cradle', 'market', 'exit-title', 'exit-play', 'finish', 'score-finish', 'restart', 'exit-win'):
+    if args.mode in (*STORY, *TITLES, 'passage', 'cradle', 'market', 'exit-title', 'exit-play', *STREET_END, 'restart', 'exit-win'):
         scene_check(args.mode, ram, labels, files)
         return
     for name, (_, chip, _) in SLOTS.items():
         if chip is not None:
+            if name == 'AMIRRB':
+                continue  # check_card validates this region including all unborrowed bytes.
             data = files[name]
             if name == 'ACTORS':
                 # The two original rat poses now hold tables and the
@@ -1972,8 +2078,8 @@ def main():
     if args.mode == 'cellar':
         check_cellar(ram, files, get('timer')//8 % 4)
     else:
-        check_layers(ram, files['L1BACK'], camera, top)
-        check_cache(ram, files, labels, camera, top)
+        check_layers(ram, files['L1BACK'], camera, top, card_rows)
+        check_cache(ram, files, labels, camera, top, card_rows)
     if args.mode == 'play':
         assert world_x > 0 and word('feet') < GROUND and not get('grounded'), 'Jump not captured'
         assert camera == 0 and top == BOTTOM, 'Street jump moved the camera'
@@ -2200,7 +2306,7 @@ def main():
     streamed = wall[:-64] + files['AMISNEAK'][:44*1024+64]
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
-    check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames)
+    check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames, card_rows)
     if args.mode == 'cellar':
         print('Xemu OK: cellar entrance, room, fish, HUD, Ami, camera and input')
     else:

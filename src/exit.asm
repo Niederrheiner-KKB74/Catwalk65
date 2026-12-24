@@ -164,6 +164,7 @@ exit_to_basic:
  bne !border-
  lda #0
  sta $d011
+ jsr restoreCards
  jsr restoreLoader
  lda #0
  sta $d070

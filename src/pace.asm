@@ -3,6 +3,10 @@
 // presents the exact endpoint and keeps short presses for the next tick.
 palFrame:
  jsr sampleInput
+ lda chapterFrames
+ beq !+
+ jmp waitChapter
+!:
  lda state
  cmp #1
  bne !menu+

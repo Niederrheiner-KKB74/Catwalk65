@@ -17,7 +17,7 @@ homeLight: .byte 0
 .const TRAIL_BASE = $826c000
 .const STREET_COPY = $828c000
 .if (HOME_MAP+8*1920 > $813fc00 || CW_LEN_HOME != $ffc0 || ATLAS+895*64 > LOOT) { .error "Home atlas overflow" }
-.if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400+7*10*256 || CW_LEN_LOFT != $8400 || CW_LEN_ROSE != $8400 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
+.if (CW_LEN_WOOD != $cc00 || CW_LEN_TREE != $8400+7*10*256 || CW_LEN_COURT != CW_LEN_WOOD || CW_LEN_GROVE != CW_LEN_WOOD) { .error "Trail bank layout" }
 .if (levelSum+2 > GUIDE_IMAGE || savedFb >= peakLines) { .error "Campaign data overlaps resident state" }
 
 // Skip the former first three pages of each terrain snapshot.
@@ -53,7 +53,10 @@ nextWorld:
  beq !home+
  clc
  adc #1
- jmp startWorld
+ jsr startWorld
+ lda #100
+ sta chapterFrames
+ rts
 !home:
  jsr enterEnding
  lda #2

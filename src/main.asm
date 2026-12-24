@@ -223,6 +223,7 @@ setupDisplay:
  sta edge
  sta timer
  sta sound
+ sta cardShown
  sta resumeDisplay
  sta peakLines
  sta peakLines+1
@@ -257,7 +258,7 @@ loop:
  sta keys
  jsr audioTick
  jsr palFrame
- jsr render
+ jsr presentFrame
  lda resumeDisplay
  bne !resume+
  jsr sampleRaster
@@ -296,6 +297,7 @@ reset:
 resetLevel:
  jsr startClock
  lda #0
+ sta chapterFrames
  sta room
  sta score
  sta treats
@@ -397,10 +399,10 @@ tick:
  jmp homeTick
 !:
  lda state
- // A retry only responds to a fresh press. Consume other input without
- // advancing the patrols, animation or camera while the prompt is up.
- cmp #RETRY
- bne !active+
+ // Retry and game over only respond to a fresh press. Freeze the last
+ // view even when Down was held at the end of a flight or a climb.
+ cmp #3
+ bcc !active+
  lda edge
  and #16
  bne !active+
@@ -424,8 +426,8 @@ tick:
  lda #0
  sta edge
  ldx state
- cpx #RETRY
- bne !track+
+ cpx #3
+ bcc !track+
  // Complete the landing before freezing, even on a long fall into water.
  sta phase
  jmp follow
@@ -507,6 +509,7 @@ play:
  lda #0
  sta hp
  sta napTicks
+ sta hurt                   // Never freeze Ami in the invisible part of a blink.
  lda #3
  jsr beep
  jmp loseLife
@@ -1138,4 +1141,5 @@ currentLevel:   .byte 1
 #import "audio.asm"
 // Append new resident modules here to keep the SID tables on their pages.
 #import "title.asm"
+#import "postcards.asm"
 #import "stage2_loader.asm"

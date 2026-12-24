@@ -5,6 +5,7 @@ model handles level and room copies. Physics and transitions use real code.
 """
 from copy import copy
 
+from verify_chapters import wait_chapter
 from verify_pace import view
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, PAW, STREET_TICKS, route_keys
 
@@ -292,6 +293,7 @@ def verify():
             gone = True
     assert lights == set(range(5)) | {6,7} and watched == [6,7,4] and gone, lights
     for n in range(1, 5):
+        wait_chapter(a, n)
         score = a.word('points')
         visit(a, n)
         assert a.word('points') > score

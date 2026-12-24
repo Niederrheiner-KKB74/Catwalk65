@@ -82,7 +82,7 @@ and return with both jump controls before laying out additional worlds.
 | [5g](stage5g.md) | Redrawn forest canopy and the garden theme *Noch ein Zaun*. Confirmed on physical MEGA65 hardware |
 | [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. Confirmed on physical MEGA65 hardware |
 | [6a](stage6a.md) | Presentation and game flow. Title, chapter selection and two pages of controls and tips. Confirmed on physical MEGA65 hardware |
-| 6 (next) | Presentation of chapter transitions, retries and the end of the journey |
+| [6b](stage6b.md) | Illustrated chapter transitions, retries, game over and homecoming. Awaiting PAL hardware confirmation |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

@@ -18,7 +18,7 @@ def verify_release(stage, target):
     base = f'releases/{stage}/'
     names = {'CATWALK.PRG', 'CATWALK65.D81'}
     # These releases include a short, stage-specific download name.
-    if stage in ('stage4e', 'stage4e1', 'stage4e2', 'stage4e3', 'stage4e4', 'stage4e5', 'stage4e6', 'stage4f', 'stage5a', 'stage5b', 'stage5c', 'stage5d', 'stage5e', 'stage5f', 'stage5f1', 'stage5g', 'stage5h', 'stage6a'):
+    if stage in ('stage4e', 'stage4e1', 'stage4e2', 'stage4e3', 'stage4e4', 'stage4e5', 'stage4e6', 'stage4f', 'stage5a', 'stage5b', 'stage5c', 'stage5d', 'stage5e', 'stage5f', 'stage5f1', 'stage5g', 'stage5h', 'stage6a', 'stage6b'):
         names.add('CW65-' + stage.removeprefix('stage').upper() + '.D81')
     lines = git('show', f'{target}:{base}SHA256SUMS').decode('ascii').splitlines()
     digests = {}

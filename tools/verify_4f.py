@@ -76,6 +76,7 @@ def replay():
     sys.path.insert(0, str(Path.cwd().parent / 'tools'))
     from verify_route import Street, PAW, route_keys
     from verify_trails import trail_keys
+    from verify_chapters import wait_chapter
 
     a = Street(1, campaign=True)
     get, word = a.get, a.word
@@ -99,6 +100,10 @@ def replay():
     # This excludes pixel rendering and real DMA or PAL bus timing.
     cycles = {}
     for n, world in enumerate(WORLDS, 1):
+        # Stage 6b adds a pause between worlds. Check every frame of the
+        # pause separately, then compare the original gameplay windows.
+        if 'chapterFrames' in a.s:
+            wait_chapter(a, n)
         start_cycles = a.cpu.processorCycles
         assert (get('worldId'), get('state'), word('timeLeft')) == (n, 1, 390)
         ticks = TICKS[n-1]

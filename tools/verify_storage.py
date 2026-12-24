@@ -186,6 +186,35 @@ def verify_title(raw):
     print(f'Title: 7 maps, {len(used)-len(set(room))} additional tiles, {1264-len(used)} free')
 
 
+def verify_postcards(raw):
+    """Reconstruct each displayed card from the actual packed disk."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
+    import postcards
+    bank = raw['REEDS']
+    assert len(bank) == 0xfc80 and not any(bank[0xc000+9*640:0xe000])
+    assert not any(bank[0xe500:0xfc00])
+    atlas = raw['LOFT'][0x8400:] + raw['ROSE'][0x8400:]
+    assert len(raw['LOFT']) == 0xffc0 and len(atlas) <= len(raw['AMIRRB'])-64
+    assert atlas[:256] == bank[0xe000:0xe100]
+    assert len({bank[i:i+256] for i in range(0xe000,0xe500,256)}) == 5
+    used = set()
+    for i in range(9):
+        words = struct.unpack_from('<320H', bank, 0xc000+i*640)
+        used.update(words)
+        for step in range(5):
+            tiles = bank[0xe000+step*256:0xe100+step*256] + atlas[256:]
+            image = postcards.scene(i+1, step)
+            for n, word in enumerate(words):
+                y, x = divmod(n, 40)
+                pos = (word-0x480)*64
+                assert 0 <= pos < len(tiles)
+                assert tiles[pos:pos+64] == image.crop((x*8,y*8,x*8+8,y*8+8)).tobytes()
+    assert used == set(range(0x480, 0x480+len(atlas)//64))
+    assert 0 < min(atlas) <= max(atlas) < 48
+    print(f'Cards: 9 maps, 5 animation steps, {len(used)} tiles reconstructed')
+
+
 def verify():
     root = Path(__file__).resolve().parents[1]
     image = Path('CATWALK65.D81').read_bytes()
@@ -194,7 +223,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 6A', disk_id='6A')
+    assert image == d81.build_disk(entries, title='CATWALK65 6B', disk_id='6B')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -205,7 +234,7 @@ def verify():
     members = disk_members(image, symbols())
     raw = {name: unpack(data) for name,data in members.items()}
     assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
-    assert raw['REEDS'][0xc000:0xfc00] == bytes(0x3c00)
+    verify_postcards(raw)
     verify_title(raw)
     verify_collision(raw['L1COL'], 'Street')
     assert CORE[-3:] == ('AUDIO', 'MUSIC12', 'MUSIC34')
@@ -247,7 +276,10 @@ def verify():
         verify_collision(data[0xc300:0xc700], name)
         top = raw[{'WOOD':'TREE','COURT':'LOFT','GROVE':'ROSE'}[name]]
         # TREE also stores seven ten-frame canopy drops after the pickups.
-        assert len(top) == 0x8400 + (7*10*256 if name == 'WOOD' else 0)
+        if name == 'WOOD':
+            assert len(top) == 0x8400 + 7*10*256
+        else:
+            assert 0x8400 < len(top) < 65536 and len(top)%64 == 0
         source = (Path('gen')/(name.lower()+'.pixels')).read_bytes()
         width = 4096
         assert len(source) == width*768

@@ -1,5 +1,14 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 6b PAL test](releases/stage6b)** | [CW65-6B.D81](releases/stage6b/CW65-6B.D81) | [Chapter cards and hardware checks](docs/stage6b.md)
+
+Follow the paw prints into the next chapter. Press **fire 1** to skip
+the two-second pause. After a lost life the sign tells you whether
+Ami will wake up at the start or at her basket. The final card leaves
+both cats in view. Stage 6a remains the hardware baseline.
+
+![Ami arrives in the courtyards beneath the Hinterhöfe sign](docs/img/stage6b-forest-end.png)
+
 **[Stage 6a stable](releases/stage6a)** | [CW65-6A.D81](releases/stage6a/CW65-6A.D81) | [Title, controls and hardware checks](docs/stage6a.md)
 
 Press **fire 1** for the story. Move left or right to choose a chapter

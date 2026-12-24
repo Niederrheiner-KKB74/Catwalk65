@@ -1,4 +1,5 @@
 """Exercise sleep and the single midpoint checkpoint from the D81. Run in build/."""
+from verify_chapters import wait_chapter
 from verify_loader import TERRAIN, OBJECTS
 from verify_route import Street, JourneyRam, route_keys, HALF, BASKET_TICK, STREET_TICKS
 
@@ -226,6 +227,7 @@ def verify():
         assert get('hp') and get('lives') == lives and not get('rested')
         assert not get('napTicks') and not get('score') and word('timeLeft') == 390
         assert bytes(ram[TERRAIN.start:OBJECTS.stop]) == game.files['GROVE'][0xc300:0xc900]
+        wait_chapter(game, 4)
 
     def select_street():
         assert get('state') == 0 and get('homeMode') == 1 and not get('rested')
