@@ -1,3 +1,18 @@
+# Stage 5h - Shared memory during startup and play
+
+[Boot and drawing checks](stage5h.md) | [Memory map](memory_map.md)
+
+The loader uses part of the movement code only while BASIC owns
+the screen. The first tile cache slots preserve those bytes until
+the loader returns. A separate Attic copy keeps the original loader
+available for another RUN after the game replaces its tail with terrain.
+
+During play the cache projects each visible row from a fixed table
+in Attic RAM. Toffi and the enemies share a work area. Each actor's
+finished tiles are copied out before drawing the next one, so two
+overlapping actors can still sample the correct background. Ami's
+streamed poses have a separate slot and keep their leading guard tile.
+
 # Stage 5c - Animals and chestnuts
 
 [Listening and play test](stage5c.md) | [Memory map](memory_map.md)

@@ -1,3 +1,17 @@
+# Stage 5h hardware test
+
+Stage 5g is the hardware baseline. Keep the loader's save, install
+and restore descriptors outside $3000-$39FF. The borrowed game code
+must be back before initCache or a return to BASIC, even on errors.
+Only the on-disk loader image may overlap terrain. Append new resident
+modules before the stage2_loader import to preserve the SID table pages.
+
+After changes to the layout run verify_loader.py, verify_storage.py,
+verify_memory.py and verify.py from build/. Compare verify_4f.py and
+verify_wall_timing.py against a separate Stage 4f build. Repeat the
+Stage 5g routes plus --bakery, --alley, --slide, --wall, --exit-play
+and --rerun. See docs/stage5h.md and releases/stage5h.
+
 # Stage 5g stable
 
 Stage 5g is the hardware baseline. The forest shares YARDA with the

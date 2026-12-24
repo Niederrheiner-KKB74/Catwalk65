@@ -4,7 +4,7 @@ import struct
 
 import d81
 from lzpack import unpack
-from verify_loader import BUNDLES, CORE, LEVEL, SLOTS, HEADER, disk_members, symbols
+from verify_loader import BOOT, PROJECTION, BUNDLES, CORE, LEVEL, SLOTS, HEADER, disk_members, symbols
 
 
 AUDIO = 0x8040000
@@ -174,7 +174,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5G', disk_id='5G')
+    assert image == d81.build_disk(entries, title='CATWALK65 5H', disk_id='5H')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -200,7 +200,8 @@ def verify():
     print(f'Audio: {SONGS[0][1]+ANIMAL_BYTES} bytes for samples and {sum(r for _,_,r in SONGS)} SID rows, strides {ROW_SIZES}')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
-    spans = sorted(spans + [(0x8300800, 0x8300800+labels['loaderEnd']-0x7300),
+    spans = sorted(spans + [(PROJECTION, PROJECTION+32*41*4),
+                            (0x8300800, 0x8300800+labels['loaderEnd']-BOOT),
                             (BACKUP, BACKUP+PCM_SIZE+0xc00),
                             (0x828c300, 0x828ca40)])
     cursor, used = 0x8000000, 0

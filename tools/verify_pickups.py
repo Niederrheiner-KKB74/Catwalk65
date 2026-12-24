@@ -1,5 +1,6 @@
 """Exercise all 46 CWLV slots and the 23 playable street pickups from the D81."""
 
+from verify_loader import TERRAIN
 from verify_route import Street
 
 
@@ -30,7 +31,6 @@ def verify(level, slots):
     print('World 3 (street)')
     game = Street(level, campaign=True)
     s, files, cpu, ram = game.s, game.files, game.cpu, game.ram
-    terrain = slice(0x6a00, 0x6a00+len(files['L1COL']))
 
     street = files['L1COL']
     assert len(street) == 0x400
@@ -96,12 +96,12 @@ def verify(level, slots):
         # Inspect the old counters before the last step. The new map owns
         # fresh pickup flags but keeps Ami's health, lives and score.
         assert get('worldId') == 3 and word('worldX') == GOAL-2
-        assert bytes(ram[terrain]) == street
+        assert bytes(ram[TERRAIN]) == street
         run = get('lives'), get('hp'), word('points')
         tick(RIGHT)
         assert get('state') == 1 and get('worldId') == 4 and word('worldX') == 0
         assert (get('lives'), get('hp'), word('points')) == run
-        assert bytes(ram[terrain]) == files['GROVE'][0xc300:0xc300+len(files['L1COL'])]
+        assert bytes(ram[TERRAIN]) == files['GROVE'][0xc300:0xc300+len(files['L1COL'])]
         assert not any(get('got', i) for i in range(46))
         assert not any(get(name) for name in COUNTERS)
 
@@ -219,7 +219,7 @@ def verify(level, slots):
     ram[s['selectWorld']] = 3
     tick()
     assert get('state') == 1 and get('worldId') == 3 and word('worldX') == 0
-    assert bytes(ram[terrain]) == files['L1COL']
+    assert bytes(ram[TERRAIN]) == files['L1COL']
     check(set())
     print('Independent counters, no repeats, 8200 pickup points and restart OK')
 
@@ -364,7 +364,7 @@ def verify(level, slots):
             walk(464)
         else:
             walk(min(512, GOAL-2-base))
-        assert get('district') == 0 and bytes(ram[terrain]) == street
+        assert get('district') == 0 and bytes(ram[TERRAIN]) == street
         assert get('hp') and get('lives') == 3
         check({i for i, (n, _, _) in enumerate(slots) if n <= room})
     assert sum(get('got', i) for i in range(46)) == 23

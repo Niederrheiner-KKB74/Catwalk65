@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 5g smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 5h smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --calls pauses the music at the title, plays the two samples and resumes.
@@ -48,9 +48,9 @@ from PIL import Image
 
 import d81
 
-from verify_loader import SLOTS, assets, expand_collision, symbols
+from verify_loader import SLOTS, TERRAIN_BASE as COLLISION, assets, expand_collision, symbols
 from verify_route import HALF, SECOND, BASKET_TICK, STREET_TICKS, route_keys
-from verify_pace import awning_keys, dog_keys, trellis_keys, view, wall_keys
+from verify_pace import awning_keys, dog_keys, trellis_keys, view
 
 WIDTH, HEIGHT = 4096, 768
 RIGHT, BOTTOM = WIDTH-320, HEIGHT-200
@@ -74,8 +74,10 @@ FIRST_DUCK = FIRST_CLIMB + 16
 FIRST_NAP = FIRST_DUCK + 36
 POSES = FIRST_NAP + 8
 LEFT_SLIDE = range(92, 97)
-WALL_BUFFER = 0xb700
-WALL_WORDS = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
+ACTOR_FIRST = 0x1640
+WALL_BUFFER = 0x59c00
+WALL_WORDS = (0x1671, 0x1675, 0x1679, 0x167d)
+GUIDE_WORDS = (*range(0x1692, 0x16a0), *range(0x7d9, 0x7df))
 # Route timings count game ticks. Boot, key holds outside play and BASIC
 # still use wall-clock seconds independently of the gameplay rate.
 GAME_HZ = 40
@@ -232,11 +234,21 @@ STREET_STOPS = {'roof-dodge': 505, 'roof-safe': 568, 'scan': 399, 'eis-return': 
                 'carton': 388, 'spring': 626, 'van': 918, 'mousehole': 1122,
                 'catch': 112, 'launch': 187, 'drop': 229, 'roof': 595, 'hatch': 514,
                 'garden': 777, 'tower': HALF+500, 'shop': 106,
-                'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 466, 'alley': 443, 'grip': 416,
+                'miss': 155, 'shake': 121, 'pot': 155, 'sill': 285, 'reward': 333, 'biscuit': 401, 'look': 480, 'kick': 667, 'alley': 644, 'grip': 620,
                 'knot': 694, 'escape': 729}
 
 
 def street_keys(t, mode):
+    # Reach the first alley after the trolley. For the slide, jump
+    # into the left wall and hold it past the grip interval.
+    if mode in ('slide', 'grip'):
+        if t < 584:
+            return route_keys(t)
+        if t < 595:
+            return 0
+        return 5 if t < 599 else 4
+    if mode == 'wall':
+        return route_keys(t) if t < 656 else 0
     if mode == 'carton':
         return route_keys(t) if t < 310 else int(310 <= t < 314)
     if mode == 'spring':
@@ -348,7 +360,7 @@ def street_keys(t, mode):
         jump = 286 <= t < 291
         return 4*left | int(jump) | 8*(308 <= t < 312) | 16*(309 <= t < 315)
     # Hold still on the deck long enough to check Toffi's waiting pose.
-    stops = dict(pot=114, alley=383, grip=406, kick=455, knot=677, escape=701)
+    stops = dict(pot=114, alley=584, kick=656, knot=677, escape=701)
     if t >= stops[mode]:
         return 0
     if mode == 'pot' and t >= 100:
@@ -572,8 +584,8 @@ def play(hwnd, mode):
     routes = {
         **{name: (street_keys, name, ticks) for name, ticks in STREET_STOPS.items()},
         'awning': (awning_keys, 4, 828),
-        'wall': (wall_keys, 4, 116),
-        'slide': (wall_keys, 4, 75),
+        'wall': (street_keys, 'wall', 680),
+        'slide': (street_keys, 'slide', 656),
         'trellis': (trellis_keys, True, 165),
         'trellis-top': (trellis_keys, False, 245),
         'quiet': (dog_keys, True, 740),
@@ -593,12 +605,11 @@ def play(hwnd, mode):
         start = time.monotonic()
         old = 8
         schedule = list(range(duration))
-        if mode in (*NAP_ROUTES, 'quiet', 'alarm'):
+        if mode in (*NAP_ROUTES, 'quiet', 'alarm', 'alley', 'slide', 'wall', 'grip', 'kick'):
             schedule[260:281] = []
         for elapsed,t in enumerate(schedule):
             time.sleep(max(0, start + elapsed/GAME_HZ - time.monotonic()))
-            # Keep pressing left instead of triggering the rebound at tick 69.
-            new = 4 if mode == 'slide' and t >= 69 else route(t, option)
+            new = route(t, option)
             for bit, number, scan in ((4, 4, 0x4b), (8, 6, 0x4d), (16, 5, 0x4c),
                                       (1, 8, 0x48), (2, 2, 0x50)):
                 if (old ^ new) & bit:
@@ -836,7 +847,12 @@ def run(args, temp):
     return (temp / 'ram.bin').read_bytes()
 
 
-def check_basic(ram, labels, mode, screen):
+def check_basic(ram, labels, mode, screen, prg):
+    # X restores the original PRG tail, including any bytes that doubled
+    # as collision data while the game was running. RUN needs the full image.
+    start, end = labels['loaderImage'], labels['prgEnd']
+    load, = struct.unpack_from('<H', prg)
+    assert end == load + len(prg)-2 and ram[start:end] == prg[2+start-load:], 'Loader not restored'
     state = {'exit-title': 0, 'exit-play': 1, 'exit-nap': 1, 'exit-win': 2,
              'exit-loss': 3, 'exit-retry': 4}[mode]
     assert ram[labels['state']] == state, 'Unexpected game state before X'
@@ -879,7 +895,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5G'
+    banner = b'CATWALK65 5H'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1217,9 +1233,9 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
                     overlay = idle[(y-ay)*32+x-ax]
                 cell = STREET + STRIDE*(v//8) + 2*(u//8)
                 glyph = struct.unpack_from('<H', ram, cell)[0]
-                if not overlay and (0x1692 <= glyph < 0x16a0 or 0x7d9 <= glyph < 0x7df):
+                if not overlay and glyph in GUIDE_WORDS:
                     continue  # Toffi is checked separately, including his moving tail.
-                if not overlay and 0x1c0 <= glyph < 0x1f0:
+                if not overlay and ACTOR_FIRST <= glyph < ACTOR_FIRST+48:
                     continue  # An enemy may have advanced since the screenshot.
                 index = overlay or ram[64*glyph + 8*(v % 8) + u % 8]
                 if index:
@@ -1389,8 +1405,8 @@ def projected_objects(ram, labels, camera, top, data, cradle):
             p = labels[name]
             return ram[p]+256*ram[p+1]
         x, y = guide_pos('guideX'), guide_pos('guideFeet')-26
-        for n in range(20):
-            cells[x//8+n%5, y//8+n//5] = 0x1692+n if n < 14 else 0x7d9+n-14
+        for n, glyph in enumerate(GUIDE_WORDS):
+            cells[x//8+n%5, y//8+n//5] = glyph
     for kind, (start, stop) in enumerate(((0, 20), (20, 30), (30, 46))):
         height = 2 if kind else 1
         for slot in range(start, stop):
@@ -1410,8 +1426,78 @@ def projected_objects(ram, labels, camera, top, data, cradle):
             y = coord('ratY', 'ratYHi', i)
             if x != 0xffff:
                 # The transparent top row consumes no FCM words.
-                stamp(x, y-24, 4, 4, 0x1c0 + 12*(i % 4), skip=1)
+                stamp(x, y-24, 4, 4, ACTOR_FIRST + 12*(i % 4), skip=1)
     return cells
+
+
+def check_composites(ram, labels, files):
+    """Compare finished VIC glyphs to the disk artwork after scratch reuse."""
+    def get(label, i=0):
+        return ram[labels[label]+i]
+
+    def word(label):
+        return struct.unpack_from('<H', ram, labels[label])[0]
+
+    def painted(art, width, columns, x, y, glyphs):
+        # Both painters quantise horizontal movement to two pixels.
+        dx, dy = x & 6, y & 7
+        assert any(art)
+        for i, ink in enumerate(art):
+            if ink:
+                u, v = dx+i%width, dy+i//width
+                glyph = glyphs[columns*(v//8)+u//8]
+                assert ram[64*glyph+(v%8)*8+u%8] == ink, ('Composite pixel', hex(glyph), x, y, i)
+
+    # Ami can hold one pose across many frames with different enemies.
+    pose = get('wallCache')
+    if pose:
+        assert RESIDENT_POSES <= pose < POSES
+        first, bank = (84, 'AMIWALL') if pose < 132 else (132, 'AMISNEAK')
+        offset = (pose-first)*1024
+        assert ram[WALL_BUFFER:WALL_BUFFER+1088] == files[bank][offset:offset+1088], ('Ami buffer', pose)
+    if get('homeMode') or get('inCellar'):
+        return
+    if get('guideShown'):
+        pose = get('guidePose')
+        assert pose < 21
+        offset = 44*1024+64+pose*884
+        painted(files['AMISNEAK'][offset:offset+884], 34, 5,
+                word('guideX'), word('guideFeet')-26, GUIDE_WORDS)
+
+    # The street pins one slot per patrol. Other worlds allocate in
+    # drawing order, including a third (bird) patrol in each section.
+    world = get('worldId')
+    left, top = word('viewX') & ~7, word('viewY') & ~7
+    drawn = 0
+    for section in range(left//SECTION, min(left//SECTION+2, WIDTH//SECTION)):
+        actors = [2*section+1, 2*section]
+        if world != 3:
+            actors.append(16+section)
+        for i in actors:
+            x = get('rats', i)+256*get('ratHi', i)
+            y = get('ratY', i)+256*get('ratYHi', i)-24
+            if not (-24 <= x-left < 328 and 0 <= y-top < 208):
+                continue
+            slot = i%4 if world == 3 else drawn
+            if slot >= 4:
+                break
+            pose = get('foeFrame', i)
+            bank, frame = 'FOES', pose
+            if world != 3 and get('foeKind', i) == 2:
+                bird = (*range(16, 31), *range(39, 47)).index(pose)
+                bank, frame = 'EXTRAS', 24*(1, 2, 4).index(world)+bird
+            elif world in (1, 4):
+                if get('foeKind', i) == 1:
+                    hunter = (*range(16), *range(31, 39)).index(pose)
+                    bank, frame = 'TRICKS', 24*(world == 4)+hunter
+                else:
+                    assert 50 <= pose < 66
+                    bank, frame = 'HOME', pose-50
+            first = ACTOR_FIRST+12*slot
+            painted(files[bank][frame*512:frame*512+384], 24, 4, x, y, range(first, first+12))
+            drawn += 1
+    if world != 3:
+        assert drawn == get('drawnFoes')
 
 
 def check_cellar(ram, files, phase, world=3, cleared=False):
@@ -1597,7 +1683,7 @@ def scene_check(mode, ram, labels, files):
           'position', word('worldX'), word('feet'), 'points', word('points'), 'HP', get('hp'))
     screen = check_loads(ram, labels, mode)
     if mode.startswith('exit-'):
-        check_basic(ram, labels, mode, screen)
+        check_basic(ram, labels, mode, screen, files['CATWALK'])
         return
     leg = 3 if mode in ('passage','cradle','market') else 4 if mode in ('finish', 'score-finish') else STORY.get(mode, 0)
     if mode == 'home' or not leg:
@@ -1617,10 +1703,10 @@ def scene_check(mode, ram, labels, files):
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
         if leg==3:
-            assert not get('district') and ram[0x6a00:0x6e00] == files['L1COL']
+            assert not get('district') and ram[COLLISION:COLLISION+0x400] == files['L1COL']
         else:
             data = files[{1:'WOOD',2:'COURT',4:'GROVE'}[leg]]
-            assert ram[0x6a00:0x7000]==data[0xc300:0xc900]
+            assert ram[COLLISION:COLLISION+0x600] == data[0xc300:0xc900]
         if mode in DENS:
             cleared = mode == 'garden-clear'
             assert get('inCellar')
@@ -1718,6 +1804,8 @@ def main():
     labels = symbols()
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
+    if not args.mode.startswith('exit-'):
+        check_composites(ram, labels, files)
     peak, = struct.unpack_from('<H', ram, labels['peakLines'])
     if args.mode in ('calls','effects','animals'):
         assert ram[labels['musicOff']] == (args.mode != 'calls')
@@ -1737,6 +1825,11 @@ def main():
                 # active ride. Check their live sources as well as the HUD.
                 data = data[:768] + files['DENS'][0xf200:0xf680]
                 assert ram[0x8480:0x8500] == files['CRADLE'][0xfc00:0xfc80]
+            # The restored prefix is checked against the PRG by check_basic.
+            if name == 'L1COL' and args.mode.startswith('exit-'):
+                overlap = max(0, labels['prgEnd']-chip)
+                chip += overlap
+                data = data[overlap:]
             assert ram[chip:chip+len(data)] == data, name + ' differs in Xemu RAM'
     assert ram[labels['currentLevel']] == level, 'Unexpected level'
     if args.mode in (*TITLES, 'start'):
@@ -1745,7 +1838,7 @@ def main():
         assert ram[offset:offset+len(header)] == header, 'Stale level records'
     screen = check_loads(ram, labels, args.mode)
     if args.mode.startswith('exit-'):
-        check_basic(ram, labels, args.mode, screen)
+        check_basic(ram, labels, args.mode, screen, files['CATWALK'])
         return
     get = lambda name: ram[labels[name]]
     word = lambda name: struct.unpack_from('<H', ram, labels[name])[0]
@@ -1915,14 +2008,14 @@ def main():
         assert get('pan') == 0 and 116 <= centre <= 132, 'Camera drifted after short turn'
         assert camera > 0 and top == BOTTOM and world_x == word('prevX')
     if args.mode == 'wall':
-        assert 88 <= world_x+12 < 160 and word('feet') == 584, 'Missed wall jump'
-        assert get('grounded') and get('hp') == 9 and not get('score')
+        assert 784 <= world_x <= 826 and word('feet') == 472, 'Missed terrace'
+        assert get('grounded') and get('hp') == 9 and get('score') == 3
         assert not any(get(k) for k in ('kickTicks', 'lastWall', 'wallTime'))
     if args.mode == 'slide':
-        assert world_x == word('prevX') == 56 and digital == 4 and get('face') == 5
+        assert world_x == word('prevX') == 736 and digital == 4 and get('face') == 5
         assert get('wallTime') == 4 and get('wallDir') == 8 and not get('lastWall')
         assert not get('grounded') and get('hp') == 9 and not get('kickTicks')
-        assert word('feet') == word('old')+1 and 630 < word('feet') <= 656, 'Expected slow slide'
+        assert word('feet') == word('old')+1 and 574 < word('feet') < 616, 'Expected slow slide'
     if args.mode in ('trellis', 'trellis-top'):
         assert world_x == word('prevX') == 152 and not digital and not get('pan')
         assert get('hp') == 9 and not get('vy') and feet == word('feet')
@@ -1941,9 +2034,10 @@ def main():
         assert bool(get('grounded')) == (args.mode not in ('grip', 'catch'))
         if args.mode in ('eis', 'eis-return', 'roof-dodge', 'scan'):
             assert digital == 2 and bool(get('looking')) == (args.mode == 'scan')
+        elif args.mode == 'grip':
+            assert digital == 4 and get('last') & 31 == 4
         else:
-            assert not get('last') & 31
-            assert digital in ((0, 4) if args.mode == 'grip' else (0,))
+            assert not get('last') & 31 and not digital
         print('Street actions', get('potPhase'), get('covered'), get('escapeStep'))
         if args.mode == 'pigeons':
             assert 0 < get('birdTime') < 60 and get('hp') == 9

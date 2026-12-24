@@ -1,3 +1,37 @@
+# Stage 5h memory map
+
+[Loader, rendering and verification](stage5h.md) | [PAL disk](../releases/stage5h/CW65-5H.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6A52 | Resident game. The loader temporarily occupies $3000-$3908 during SYS |
+| $6A53-$735B | Original loader image in the PRG. The last 92 bytes overlap the start of terrain |
+| $6A53-$72FF | 2,221 bytes for future resident code. The loader image moves with the end of the game |
+| $7300-$76FF | Active collision dictionary, strips and index |
+| $7700-$78FF | World data. The 431-byte CWLV header starts at $7715 and its records at $774C |
+| $7900-$7C73 | One 884-byte Toffi pose, after the last map read |
+| $7C00-$7CFF | Temporary map row. The next read replaces the shared 116 bytes |
+| $7D00-$7FFF | Resident HUD, Ami tables and palette |
+| $8000-$BFFF | 16 KiB decompressor history until loading completes |
+| $B700-$BBFF | Temporary 20-cell guide or 12-cell enemy composite during play |
+| $BC00-$BD7F | 24 by 16 visible pixels of one enemy pose |
+| $40000-$40908 | Displaced program bytes until the loader returns. Then part of the 41 by 32 tile cache |
+| $59000-$59BFF | Four finished enemy composites, 768 bytes each |
+| $59C00-$5A03F | Ami's streamed pose, including one guard glyph |
+| $5A480-$5A7FF, $1F640-$1F7BF | Toffi's 14 and 6 finished glyphs |
+| $8259000-$825A47F | 32 rows of 41 duplicated 16-bit screen words |
+| $8300800-$8301108 | Backup of the original 2,313-byte loader for error recovery and X |
+
+The loader can grow another 247 bytes in its 2,560-byte window.
+Both limits allow the resident game to grow to the byte before $7300.
+The loader image must end before $7D00. The [5g](stage5g.md) scenery,
+samples and music keep their existing addresses.
+
+The projection uses 5,248 additional bytes of Attic RAM. Of 8,388,608
+bytes, 2,383,733 are occupied and 6,004,875 are free. The contiguous
+tail still measures 4,922,240 bytes. The disk uses 2,129 data blocks
+and leaves 1,031 free.
+
 # Stage 5g memory map
 
 [Forest canopy and garden music](stage5g.md) | [PAL disk](../releases/stage5g/CW65-5G.D81)

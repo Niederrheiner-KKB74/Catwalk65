@@ -2,7 +2,7 @@
 from statistics import median
 
 from py65.devices.mpu6502 import MPU
-from verify_loader import assets, install_level, symbols
+from verify_loader import TERRAIN, OBJECTS, assets, install_level, symbols
 from verify_pace import view
 
 UP, DOWN, LEFT, RIGHT, PAW, JUMP = 1, 2, 4, 8, 16, 32
@@ -83,7 +83,7 @@ class Street:
         self.files = files = assets(level)
         code, self.terrain = files['CATWALK'][2:], files['L1COL']
         self.ram[0x2001:0x2001+len(code)] = code
-        self.ram[0x6a00:0x6a00+len(self.terrain)] = self.terrain
+        self.ram[TERRAIN] = self.terrain
         install_level(self.ram, files, self.s, level)
         if campaign:
             self.cpu.memory = self.ram = JourneyRam(self, files)
@@ -134,7 +134,7 @@ class Street:
         # Both rides share a single terrain bank with the basket between them.
         self.cpu.a = 3
         self.call('startWorld')
-        original = bytes(self.ram[0x6e00:0x7000])
+        original = bytes(self.ram[OBJECTS])
         m = self.terrain
         for x,y in ((4095,744),(2720,488),(2048,744),(2047,744),(672,488),
                     (544,552),(2592,552),(0,744)):
@@ -143,8 +143,8 @@ class Street:
             self.cpu.x = 37
             hit = self.call('material')
             assert self.cpu.x == 37 and self.get('district') == 0
-            assert bytes(self.ram[0x6a00:0x6e00]) == m
-            assert bytes(self.ram[0x6e00:0x7000]) == original
+            assert bytes(self.ram[TERRAIN]) == m
+            assert bytes(self.ram[OBJECTS]) == original
             row = m[-384 + (y//16)*8 + x//512]
             offset = m[256+row*8+(x//64)%8]
             cell = m[offset+(x//16)%4]
@@ -200,7 +200,7 @@ class Street:
                 break
         assert t == STREET_TICKS-1 and get('lives') == 3 and kicks == 6, (t, kicks, word('worldX'), word('feet'), get('hp'))
         assert rides == bridges == {0, 1} and len(drops) >= 28
-        assert bytes(self.ram[0x6a00:0x6a00+len(self.terrain)]) == self.terrain
+        assert bytes(self.ram[TERRAIN]) == self.terrain
         assert get('hp') == 9
         high = sum(y < 72 for y in centres)
         print(f'PAL centre median Y={median(centres)}, upper third {high}/{len(centres)}')

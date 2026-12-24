@@ -15,7 +15,7 @@
 .label fruitState = fruitWorkspace   // 0 intact, negative warning, positive falling/debris
 .label fruitFrame = fruitState+13    // last DMA page per shared slot, zero invalidates
 .label fruitDanger = fruitFrame+13   // zero for a deliberate strike
-.if (fruitDanger+13 > WALL_BASE || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
+.if (fruitDanger+13 > ACTOR_WORK || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 
 stepFruit:
  ldx lastFruit

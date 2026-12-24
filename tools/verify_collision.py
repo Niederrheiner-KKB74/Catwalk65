@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"assets/source"))
 from street_layout import collision_map, compact_collision
-from verify_loader import expand_collision
+from verify_loader import TERRAIN_BASE as COLLISION, expand_collision
 from verify_route import Street
 from verify_pace import view
 
@@ -17,7 +17,6 @@ from verify_pace import view
 AIR, LEDGE, SOLID, WATER = range(4)
 LEFT, RIGHT, SWAT, JUMP = 4, 8, 16, 32
 SECTION, GROUND, GOAL = 512, 744, 4048
-COLLISION = 0x6a00
 
 
 def verify():

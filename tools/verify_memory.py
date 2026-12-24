@@ -5,7 +5,7 @@ import struct
 from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack
-from verify_loader import HEADER, assets, symbols
+from verify_loader import BOOT, HEADER, OBJECTS, TERRAIN, assets, symbols
 from verify_route import Street
 
 
@@ -58,8 +58,8 @@ def check_directory(files, labels):
     ram = cpu.memory
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
-    ram[0x7300:labels['loaderEnd']] = prg[labels['loaderImage']-0x2001:]
-    ram[0x6a00:0x6e00] = files['L1COL']
+    ram[BOOT:labels['loaderEnd']] = prg[labels['loaderImage']-0x2001:]
+    ram[TERRAIN] = files['L1COL']
     for i in (0, 255, 256, 383):
         pos = labels['collisionIndex']+i
         original = ram[pos]
@@ -115,11 +115,12 @@ def verify():
     check_workspace()
     check_directory(files, labels)
     assert files['HEADER'][4] == 7 and HEADER == 431
-    assert labels['collisionIndex'] == 0x6a00+0x280
-    assert 0x6a00+len(files['L1COL']) == 0x6e00
-    assert labels['levelHeader'] == 0x6e15
-    assert labels['levelRecords'] == 0x6e4c
-    assert labels['levelHeader']+HEADER <= 0x7000
+    assert TERRAIN.start == 0x7300 and TERRAIN.stop == OBJECTS.start == 0x7700
+    assert OBJECTS.stop == 0x7900 and labels['collisionIndex'] == TERRAIN.start+0x280
+    assert TERRAIN.start+len(files['L1COL']) == TERRAIN.stop
+    assert labels['levelHeader'] == 0x7715
+    assert labels['levelRecords'] == 0x774c
+    assert labels['levelHeader']+HEADER <= 0x7900
     assert labels['patrolData'] == 0x8500+29*192 == 0x9ac0
     assert labels['patrolData']+320 == 0x9c00
     assert labels['fruitX'] == labels['trailPalette']+36 == 0x9c24
@@ -134,9 +135,9 @@ def verify():
     print('CWLV v7 directory bounds, header, patrols and cellar layout OK')
     assert labels['prgEnd'] == 0x2001 + len(files['CATWALK']) - 2
     length = labels['prgEnd'] - labels['loaderImage']
-    assert 0 < length == labels['loaderEnd'] - 0x7300 <= 0xa00
-    assert labels['prgEnd'] <= 0x7300 and 0x8300800+length <= 0x8302000
-    free = min(0x6a00-labels['loaderImage'], 0x7300-labels['prgEnd'])
+    assert 0 < length == labels['loaderEnd'] - BOOT <= 0xa00
+    assert labels['prgEnd'] <= 0x7d00 and 0x8300800+length <= 0x8302000
+    free = min(0x7300-labels['loaderImage'], 0x7d00-labels['prgEnd'])
     assert free >= 0
     print(f'Contiguous program space {free} bytes')
 

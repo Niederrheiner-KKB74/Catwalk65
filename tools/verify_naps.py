@@ -1,4 +1,5 @@
 """Exercise sleep and the single midpoint checkpoint from the D81. Run in build/."""
+from verify_loader import TERRAIN, OBJECTS
 from verify_route import Street, JourneyRam, route_keys, HALF, BASKET_TICK, STREET_TICKS
 
 
@@ -12,7 +13,6 @@ def verify():
     ram, s = game.ram, game.s
     get, word, call = game.get, game.word, game.call
     start, tick = game.reset, game.tick
-    terrain = slice(0x6a00, 0x6a00+len(game.terrain))
 
     def place(x, y=GROUND):
         game.place(x, y)
@@ -225,14 +225,14 @@ def verify():
         assert word('worldX') == 0 and word('feet') == GROUND
         assert get('hp') and get('lives') == lives and not get('rested')
         assert not get('napTicks') and not get('score') and word('timeLeft') == 390
-        assert bytes(ram[0x6a00:0x7000]) == game.files['GROVE'][0xc300:0xc900]
+        assert bytes(ram[TERRAIN.start:OBJECTS.stop]) == game.files['GROVE'][0xc300:0xc900]
 
     def select_street():
         assert get('state') == 0 and get('homeMode') == 1 and not get('rested')
         game.set('selectWorld', 3)
         tick()
         assert get('worldId') == 3 and not get('homeMode')
-        assert bytes(ram[terrain]) == game.terrain
+        assert bytes(ram[TERRAIN]) == game.terrain
         check_spawn(0, 3)
 
     # The street basket is local to world 3. Sleep in the gardens too
@@ -283,7 +283,7 @@ def verify():
             assert word('worldX') == 2048+464
             tick(repeat=84)  # 12 + 32 + 84 = one full return
         if word('worldX') == GOAL-2:
-            assert get('rested') and bytes(ram[terrain]) == game.terrain
+            assert get('rested') and bytes(ram[TERRAIN]) == game.terrain
         tick(route_keys(t))
         if get('worldId') == 4:
             break
@@ -351,7 +351,7 @@ def verify():
     retry_at(BASKET, 1)
     travel(STREET_TICKS-BASKET_TICK-1, BASKET_TICK)
     assert get('worldId') == 3 and get('rested') and get('score') == 10
-    assert bytes(ram[terrain]) == game.terrain
+    assert bytes(ram[TERRAIN]) == game.terrain
     points = word('points')
     travel(1, STREET_TICKS-1)
     check_gardens(1)

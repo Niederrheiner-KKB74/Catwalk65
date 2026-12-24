@@ -1,7 +1,6 @@
 // Stage 3j. Two actors per 512-pixel section share 16-bit positions,
 // paw reach and the damage timer. X always stays within a page.
 // Flights cross Y=256 above tall roofs and Y=512 between windows.
-.const FOE_BASE = $bc00
 .if (CW_LEN_FOES <= 71*512 || CW_LEN_FOES >= $10000 || CW_RAT_TOP != 8 || CW_RAT_ROWS != 16) { .error "Enemy pose layout" }
 
 // Stage 3j. Preserve the usual rat removal. A dog or crow keeps

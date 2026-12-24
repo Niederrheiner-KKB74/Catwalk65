@@ -6,9 +6,10 @@
 .const ALLEY_SRC = GUIDE_SRC+21*GUIDE_BYTES
 .const GUIDE_A = $5a480
 .const GUIDE_B = $1f640
-.const GUIDE_IMAGE = $7500
-.if (WORLD+32*PROJ_BYTES > GUIDE_A || GUIDE_A+14*64 > BACKDROP || AMI_BASE+CW_LEN_RRB > GUIDE_B || GUIDE_B+6*64 > $1f800) { .error "Guide FCM overlap" }
-.if (GUIDE_IMAGE != ACTOR_WORK+20*64 || GUIDE_IMAGE+GUIDE_BYTES > SCRATCH || (ALLEY_SRC & $ffff)+224*5 > $ffff) { .error "Guide buffer overflow" }
+// After preparePage has consumed its final map row, the guide can
+// reuse the first 116 bytes of SCRATCH for the tail of the raw pose.
+.if (GUIDE_A+14*64 > BACKDROP || AMI_BASE+CW_LEN_RRB > GUIDE_B || GUIDE_B+6*64 > $1f800) { .error "Guide FCM overlap" }
+.if (GUIDE_IMAGE+GUIDE_BYTES > ACTOR_BASE || (ALLEY_SRC & $ffff)+224*5 > $ffff) { .error "Guide buffer overflow" }
 // 0 seated, 1..15 prepare, 16..44 hop, 45..63 rest (hold at 60).
 // Repeat at offset 64. After the second landing, turn back at 114,
 // hold at 116 if the sill is still hidden, then leave by tick 176.
@@ -403,7 +404,7 @@ guideProject:
  lda #0
  sta cell
  sta tileDst
- lda #$70
+ lda #>ACTOR_WORK
  sta tileDst+1
 !row:
  lda guideRow
@@ -509,8 +510,9 @@ guideProject:
  adc #26
  sta limit
 !scan:
+ // Feet stay even, so the 26 lines start at offset 0, 2, 4 or 6.
  // A five-tile row is 320 bytes. For a line in 0..31 its base
- // is $7000 + (line >> 3) * 256 + line * 8.
+ // is ACTOR_WORK + (line >> 3) * 256 + line * 8.
  lda line
  asl
  asl
@@ -520,7 +522,8 @@ guideProject:
  lsr
  lsr
  lsr
- ora #$70
+ clc
+ adc #>ACTOR_WORK
  sta guidePaint+2
  ldx shift
  ldy #0
@@ -530,7 +533,7 @@ guideRead:
  sty temp
  ldy column,x
 guidePaint:
- sta $7000,y
+ sta ACTOR_WORK,y
  ldy temp
 !clear:
  inx
@@ -574,14 +577,14 @@ guideSrcHi: .fill 21, >(GUIDE_SRC+i*GUIDE_BYTES)
 guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)
 guideHead:
  .byte $0a,0,0
- .word 14*64,$7000
+ .word 14*64,ACTOR_WORK
  .byte 0
  .word GUIDE_A & $ffff
  .byte GUIDE_A >> 16
  .word 0
 guideTail:
  .byte $0a,0,0
- .word 6*64,$7380
+ .word 6*64,ACTOR_WORK+14*64
  .byte 0
  .word GUIDE_B & $ffff
  .byte GUIDE_B >> 16

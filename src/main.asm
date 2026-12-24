@@ -15,12 +15,18 @@
 .const ENERGY = 9
 .const RETRY = 4
 .const PICKUPS = 48             // 46 items and two reserved flags
-.const WORLD = $59000
+// Stage 5h. The projection is DMA-only. Keep its 32 doubled rows in
+// Attic RAM and give the VIC the four finished composites in bank 5.
+.const WORLD = $8259000
 .const PROJ_BYTES = CACHE_COLS*4
-// Stage 2i. One collision byte per 16 x 16 pixel metatile.
-.const COLLISION = $6a00
-.const ACTOR_WORK = $7000
-.const BOOT_BASE = $7300
+.const ACTOR_TILES = $59000
+.const ACTOR_WORK = $b700
+.const FOE_BASE = $bc00
+.const WALL_BASE = $59c00
+.const COLLISION = $7300
+.const GUIDE_IMAGE = COLLISION+$600
+.const BOOT_BASE = $3000
+.const BOOT_SIZE = $a00
 .const WZ_BASE = $8000
 .const LOADER_SPARE = $8300800
 .const SCRATCH = $7c00
@@ -65,7 +71,10 @@
 .const FONT_HI = FONT >> 14
 .if (CW_ROOMS != 16 || CW_COLS != 512 || CW_ROWS != 96 || CW_LEN_MAP != 48*ROW_BYTES || CW_LEN_LOW != CW_LEN_MAP) { .error "Invalid street geometry" }
 .if (SCRATCH+256 > ACTOR_BASE || PROJ_BYTES > 256 || (SCRATCH & 255) != 0) { .error "Buffers overlap" }
-.if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29 || ACTOR_WORK+4*768 > SCRATCH) { .error "Check actor stride and guards" }
+.if (PITCH != 192 || PAGE-SCREEN != $1a00 || GUARD != 3 || BUFFER_ROWS < 29) { .error "Check actor stride and guards" }
+.if (ACTOR_WORK+20*64 > FOE_BASE || (ACTOR_WORK & 255) != 0) { .error "Actor workspace overflow or misalignment" }
+.if ((ACTOR_TILES & 255) != 0 || ACTOR_TILES+4*768 > WALL_BASE) { .error "Actor glyphs overlap or are misaligned" }
+.if ((ACTOR_TILES >> 14) != ((ACTOR_TILES+4*768-1) >> 14)) { .error "Actor slots must share a glyph page" }
 *=$2001
 .word end
 .word 10
@@ -81,6 +90,9 @@ start:
  sta state
  jsr unpackLoader
  jsr load_stage2
+ // Restore the displaced game code even on a failed Attic probe.
+ // LdRun saves the carry flag returned by the loader.
+ LdRun(restoreCodeJob)
  bcc game_start
  rts
 game_start:
@@ -753,9 +765,9 @@ readMsg:
 #import "status.asm"
 lastHud: .fill 11,0
 #import "ami_motion.asm"
-// Each 24x24 actor skips the empty top row. Address one page before
-// its first real tile, leaving four contiguous 12-tile buffers.
-dst: .byte $6f,$72,$75,$78
+// One 12-glyph slot per visible actor. Its page also gives the low
+// glyph byte after two shifts. The high glyph byte is shared.
+dst: .fill 4, >(ACTOR_TILES+i*768)
 address:
  lda yy
  lsr
@@ -776,26 +788,23 @@ address:
  rts
 // Composite the lower three tile rows over the street behind each enemy.
 actor:
- tax
- lda frameLo,x
+ lda #<FOE_BASE
  sta pixel+1
- lda frameHi,x
+ lda #>FOE_BASE
  sta pixel+2
  jsr address
- // The upper tile row is transparent at every fine Y.
- lda base
- clc
- adc #1
- sta tileDst+1
+ lda actorDest+1
  asl
  asl
  sta number
+ lda #>ACTOR_WORK
+ sta tileDst+1
  lda #0
  sta tileDst
  lda #4
  sta cell
 copy:
- // Physical byte address = FCM word << 6. A previous actor in bank 0
+ // Physical byte address = FCM word << 6. A previous actor in bank 5
  // can already be in this cell, so read the actual screen, not the map.
  ldx cell
  // The 192-byte stride wraps the low offset at rows two and three.
@@ -824,7 +833,7 @@ copy:
  lsr
  ror tileSrc+1
  sta tileSrc+2
- lda #1
+ lda #>(ACTOR_TILES>>6)
  sta ($fa),y
  lda #>tileJob
  sta $d701
@@ -859,7 +868,7 @@ scan:
  lsr
  lsr
  clc
- adc base
+ adc #>(ACTOR_WORK-256)     // Skip the transparent top row.
  sta paint+2
  txa
  and #7
@@ -870,7 +879,7 @@ scan:
  ldx shift
  ldy #0
 pixel:
- lda $8000,y
+ lda FOE_BASE,y
  beq !+
  sty temp
  ldy column,x
@@ -893,7 +902,16 @@ paint:
  lda line
  cmp limit
  bne scan
+ // Finish this slot before another actor samples the same background.
+ CacheRun(actorJob)
  rts
+actorJob:
+ .byte $0a,0,0
+ .word 12*64,ACTOR_WORK
+ .byte 0
+actorDest: .word ACTOR_TILES & $ffff
+ .byte ACTOR_TILES >> 16
+ .word 0
 clear:
  .byte $80,0,$81,$ff,$0a,0,3
  .word PAGE_BYTES,0
@@ -920,14 +938,10 @@ maskJob:
  .word $2000+PITCH+2*(STREET_SLOT-1)
  .byte 8
  .word 0
-mapJob:
- .byte $0a,0,0
-mapCount: .word 82
-mapSrc: .word 0
- .byte WORLD >> 16
-mapDst: .word 0
- .byte 0
- .word 0
+mapJob: FromAttic(WORLD,PAGE,82)
+.label mapCount = mapJob+7
+.label mapSrc = mapJob+9
+.label mapDst = mapJob+12
 pageJob:
  .byte $0a,0,0
  .word PAGE_BYTES,PAGE
@@ -954,10 +968,10 @@ tileDst: .word 0
 .label levelDirectory = levelHeader+16
 .label levelLibrary = levelDirectory+LEVEL_SLOTS*LEVEL_ENTRY
 .label levelRecords = levelLibrary+4
-.if (levelRecords != $6e4c) { .error "Mismatched trail records" }
+.if (levelRecords != COLLISION+$44c) { .error "Mismatched trail records" }
 .label patrolIDs = levelRecords+342
 .label levelSum = patrolIDs+32
-.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > ACTOR_WORK) { .error "Header buffer overlap" }
+.if (COLLISION+CW_LEN_COL > levelHeader || levelSum+2 > GUIDE_IMAGE) { .error "Header buffer overlap" }
 .label patrolData = SCREEN+PAGE_BYTES
 .if (patrolData+320 > $9c00) { .error "Patrols overlap pot buffers" }
 .label afterProfiles = *
@@ -976,12 +990,6 @@ tileDst: .word 0
 #import "exit.asm"
 msgLo: .byte <msg0,<msg1,<msg2,<msg3,<retryMsg
 msgHi: .byte >msg0,>msg1,>msg2,>msg3,>retryMsg
-// All animated actors use FOE_BASE. The retired static pair at $8000
-// now holds the street lookup tables and the swing path during play.
-.const RAT_PIXELS = $8000+24*CW_RAT_TOP
-.if (CW_RAT_TOP < 8 || CW_RAT_TOP+CW_RAT_ROWS > 24) { .error "Invalid rat crop" }
-frameLo: .byte <RAT_PIXELS,<(RAT_PIXELS+576),<FOE_BASE
-frameHi: .byte >RAT_PIXELS,>(RAT_PIXELS+576),>FOE_BASE
 offsets: .fill 16,<(floor(i/4)*PITCH+mod(i,4)*2)
 rowLo: .fill BUFFER_ROWS,<(SCREEN+i*PITCH)
 rowHi: .fill BUFFER_ROWS,>(SCREEN+i*PITCH)
@@ -1034,7 +1042,6 @@ delta: .byte 0
 pair: .byte 0
 xx: .byte 0
 yy: .byte 0
-base: .byte 0
 index: .byte 0
 number: .byte 0
 cell: .byte 0
@@ -1064,7 +1071,7 @@ potIdle: .byte 0
 // A 9-bit sample, modulo one frame. Exclude cold starts and blanked
 // restarts. The high-water mark survives X, and is reset on RUN.
 .label peakLines = $b600
-.if (peakLines <= savedFb || peakLines+2 > WALL_BASE) { .error "Timing slot overlaps the BASIC snapshot" }
+.if (peakLines <= savedFb || peakLines+2 > ACTOR_WORK) { .error "Timing slot overlaps the BASIC snapshot" }
 // After loading, reuse this page of WZ history for arrays that the
 // game always initializes. Keep the two pairs cleared by a single loop
 // contiguous (guideTime/alleyTime and cartonFrame/cartonTime).
@@ -1081,7 +1088,7 @@ potIdle: .byte 0
 .label lineWon = lidTicks+8              // resetBonuses
 .label goldTaken = lineWon+4
 .label fruitWorkspace = $b690
-.if (goldTaken+3 > fruitWorkspace || fruitWorkspace >= WALL_BASE) { .error "Level state overlaps fruit or wall buffer" }
+.if (goldTaken+3 > fruitWorkspace || fruitWorkspace >= ACTOR_WORK) { .error "Level state overlaps fruit or actor buffer" }
 sampleRaster:
  lda $d012
  ldx $d011
@@ -1111,8 +1118,7 @@ sampleRaster:
 !done:
  rts
 
-// Only the two level numbers are read during play. The disk code runs
-// in the actor workspace and is packed directly after the resident code.
+// The disk code temporarily replaces part of the game at boot.
 #import "journey.asm"
 #import "web.asm"
 #import "fruit.asm"
@@ -1121,4 +1127,5 @@ sampleRaster:
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 #import "audio.asm"
+// Append new resident modules here to keep the SID tables on their pages.
 #import "stage2_loader.asm"

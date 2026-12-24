@@ -52,7 +52,7 @@ SLOTS = {
     'LOCAL': (0x8030000, None, 'local.bin'),
     'L1MAP':  (0x8200000, None, 'maps.bin'),
     'L1LOW':  (0x8210000, None, 'lower.bin'),
-    'L1COL':  (0x8230000, 0x6a00, 'collision.bin'),
+    'L1COL':  (0x8230000, 0x7300, 'collision.bin'),
     'LOOT': (0x8340000, None, 'street_loot.bin'),
 }
 CORE, LEVEL = tuple(SLOTS)[:-5], tuple(SLOTS)[-5:]
@@ -60,6 +60,12 @@ BUNDLES = {'CORE': CORE, 'LEVEL1': LEVEL}
 HEADER = 431
 RECORDS = 55
 STRIDE = 6
+BOOT = 0x3000
+CODE_SAVE = 0x40000
+PROJECTION = 0x8259000
+TERRAIN_BASE = SLOTS['L1COL'][1]
+TERRAIN = slice(TERRAIN_BASE, TERRAIN_BASE+0x400)
+OBJECTS = slice(TERRAIN.stop, TERRAIN_BASE+0x600)
 
 
 def member_offset(labels, i):
@@ -109,9 +115,8 @@ def install_level(ram, files, labels, level=1):
     assert labels['levelRecords'] == start+RECORDS
     ram[start:start+HEADER] = data
     ram[labels['patrolData']:labels['patrolData']+320] = files['PATROLS']
-    for i in range(len(LEVEL)):
-        p = labels['ld_level_table'] + STRIDE*i
-        ram[p:p+6] = data[17+7*i:23+7*i]
+    # The descriptor table belongs to the loader, not to the running
+    # game. In 5h its execution address now contains movement code.
     ram[labels['currentLevel']] = level
     ram[labels['requestedLevel']] = level
 
@@ -210,6 +215,8 @@ class StartupRam(list):
         self.stream = None
         self.emitted = 0
         self.chrin = 0
+        self.code_jobs = []
+        self.loaded_overlay = None
 
     def __setitem__(self, key, value):
         super().__setitem__(key, value)
@@ -218,8 +225,8 @@ class StartupRam(list):
         assert self[0xd702] == self[0xd704] == 0
         j = self[0xd701] * 256 + value
         sym = self.overlay
-        resident = ('installJob','restoreJob')
-        assert j in (sym[k] for k in resident) or 0x7300 <= j <= sym['loaderEnd']-17
+        resident = ('saveCodeJob', 'installJob', 'restoreCodeJob', 'restoreJob')
+        assert j in (sym[k] for k in resident) or BOOT <= j <= sym['loaderEnd']-17
         b = self[j:j+17]
         assert b[:2] == [10, 128] and b[3] == 129 and b[5:7] == [0, 0]
         assert b[15:] == [0, 0]
@@ -227,15 +234,25 @@ class StartupRam(list):
         src = b[9] + (b[10] << 8) + (b[11] << 16) + (b[2] << 20)
         dst = b[12] + (b[13] << 8) + (b[14] << 16) + (b[4] << 20)
         assert n and b[11] < 16 and b[14] < 16
+        image = sym['loaderImage']
+        if j in (sym['saveCodeJob'], sym['installJob'], sym['restoreCodeJob']):
+            assert n == sym['loaderEnd']-BOOT == sym['prgEnd']-image
+            expected = ((sym['saveCodeJob'], BOOT, CODE_SAVE),
+                        (sym['installJob'], image, BOOT),
+                        (sym['restoreCodeJob'], CODE_SAVE, BOOT))
+            assert (j, src, dst) == expected[len(self.code_jobs)]
+            self.code_jobs.append(j)
+            if j == sym['restoreCodeJob']:
+                # Preserve the loader as executed, including descriptor
+                # updates, before the assembled program restores gameplay.
+                self.loaded_overlay = bytes(self[BOOT:BOOT+n])
+            self[dst:dst+n] = self[src:src+n]
+            return
         assert (dst+n <= 0x1f800 or 0x5a800 <= dst < dst+n <= 0x60000
                 or dst >= 0x8000000), 'Startup wrote outside the reserved slots'
-        image = sym['loaderImage']
-        if j in (sym['installJob'], sym['backupJob'], sym['restoreJob']):
-            assert n == sym['loaderEnd'] - 0x7300 == sym['prgEnd'] - image
-            if j == sym['installJob']:
-                assert (src, dst) == (image, 0x7300)
-                self[dst:dst+n] = self[src:src+n]
-            elif j == sym['backupJob']:
+        if j in (sym['backupJob'], sym['restoreJob']):
+            assert n == sym['loaderEnd'] - BOOT == sym['prgEnd'] - image
+            if j == sym['backupJob']:
                 assert self.fault != 'no attic' and (src, dst) == (image, 0x8300800)
                 self.attic.update(enumerate(self[src:src+n], dst))
             else:
@@ -312,9 +329,10 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         ram.overlay = labels
         program = files['CATWALK']
         assert program[:2] == b'\x01\x20' and program[6:11] == b'\x9e8448'
-        assert 0x2001+len(program)-2 == labels['prgEnd'] <= 0x7300
-        assert labels['load_stage2'] == 0x7300 and labels['loaderEnd'] <= 0x7d00
-        assert labels['loaderImage'] <= 0x6a00
+        assert 0x2001+len(program)-2 == labels['prgEnd'] <= 0x7d00
+        assert labels['load_stage2'] == BOOT and labels['loaderEnd'] <= 0x3a00
+        assert labels['loaderEnd'] <= labels['loaderImage'] <= TERRAIN_BASE
+        assert labels['levelHeader'] == 0x7715
         for i, name in enumerate(CORE):
             p = member_offset(labels, i)
             assert struct.unpack_from('<HHH', program, p) == (
@@ -326,6 +344,10 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         expected = tuple(SLOTS)
     else:
         ram = warm
+        # A diagnostic re-entry at ld_first skips both SYS and the
+        # installer. Reinstall the captured cold loader for this call only.
+        assert ram.loaded_overlay is not None
+        ram[BOOT:labels['loaderEnd']] = ram.loaded_overlay
         ram.chrin, ram.reads, ram.stream = 0, [], None
         ram.fault = fault
         ram[labels['requestedLevel']] = level
@@ -333,7 +355,8 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         bundles = [f'LEVEL{level}']
         expected = LEVEL
     ram.expected = files
-    before = ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000]
+    length = labels['loaderEnd']-BOOT
+    before = ram[CODE_SAVE+length:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000]
     cpu = MPU(memory=ram, pc=entry)
     if warm is not None:
         cpu.a = len(CORE)*STRIDE
@@ -434,9 +457,17 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         raise AssertionError('loader timeout')
     assert not active and not opened and not awaiting_status
     text = output.decode('ascii')
-    assert before == (ram[0x40000:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
+    assert before == (ram[CODE_SAVE+length:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000])
+    assert len(ram.code_jobs) == 3 and ram.loaded_overlay is not None
+    if warm is None:
+        overlay = ram.loaded_overlay
+        assert bytes(ram[CODE_SAVE:CODE_SAVE+length]) == program[BOOT-0x1fff:labels['loaderEnd']-0x1fff]
+    else:
+        overlay = bytes(ram[BOOT:labels['loaderEnd']])
+        ram[BOOT:labels['loaderEnd']] = ram[CODE_SAVE:CODE_SAVE+length]
+    assert ram[BOOT:labels['loaderEnd']] == ram[CODE_SAVE:CODE_SAVE+length], fault
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 5G - ATTIC OK' in text
+        assert 'CATWALK65 5H - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -460,8 +491,8 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     start = labels['patrolData']
     assert bytes(ram[start:start+320]) == files['PATROLS']
     for i, name in enumerate(LEVEL):
-        p = labels['ld_level_table'] + STRIDE*i
-        assert bytes(ram[p:p+6]) == files['HEADER'][17+7*i:23+7*i], name
+        p = labels['ld_level_table']-BOOT + STRIDE*i
+        assert overlay[p:p+6] == files['HEADER'][17+7*i:23+7*i], name
     reads = [(0x8000000, 1)] * (0 if warm is not None else 2)
     for name, (attic, chip, _) in SLOTS.items():
         data = files[name]
@@ -471,7 +502,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
             assert bytes(ram[chip:chip+len(data)]) == data
         assert bytes(ram.attic[attic+i] for i in range(len(data))) == data
     if warm is None:
-        saved = bytes(ram.attic[0x8300800+i] for i in range(labels['loaderEnd']-0x7300))
+        saved = bytes(ram.attic[0x8300800+i] for i in range(length))
         assert saved == program[2+labels['loaderImage']-0x2001:]
     assert ram.reads == reads, 'Wrong verification source, page order or partial page length'
     return ram
@@ -495,6 +526,46 @@ def fixture(files, labels, streams):
             p = 17 + 7*(i-len(CORE))
             metadata[p:p+6] = data
     return dict(files, CATWALK=bytes(program), HEADER=seal(metadata))
+
+
+def test_overlay_limit(files, labels, streams):
+    """Run the actual loader at the future resident limit with dirty game RAM."""
+    # Insert filler just before the loader image. The three jobs that
+    # point into the PRG must follow it. All execution addresses stay put.
+    image = SLOTS['L1COL'][1]
+    original = labels['loaderImage']
+    length = labels['loaderEnd'] - BOOT
+    padded = dict(labels, loaderImage=image, prgEnd=image+length)
+    program = bytearray(files['CATWALK'])
+    at = original-0x1fff
+    program[at:at] = b'\xa5' * (image-original)
+    for offset in (labels['installJob']+9, labels['restoreJob']+12,
+                   image+labels['backupJob']-BOOT+9):
+        assert struct.unpack_from('<H', program, offset-0x1fff)[0] == original
+        struct.pack_into('<H', program, offset-0x1fff, image)
+    # On a second RUN, writable bytes need not equal the original PRG.
+    dirty = bytes((i*73+19) & 255 for i in range(length))
+    program[BOOT-0x1fff:BOOT-0x1fff+length] = dirty
+    test = dict(files, CATWALK=bytes(program))
+    ram = boot(test, padded, streams=streams)
+    assert bytes(ram[image:image+1024]) == files['L1COL']
+    # The X path restores the pristine PRG from Attic RAM even after
+    # the tile cache has overwritten the temporary code backup.
+    ram[CODE_SAVE:CODE_SAVE+length] = [0x55]*length
+    ram[image:image+length] = [0x33]*length
+    cpu = MPU(memory=ram, pc=labels['restoreLoader'])
+    cpu.stPushWord(0xffe)
+    for _ in range(100):
+        cpu.step()
+        if cpu.pc == 0xfff:
+            break
+    assert cpu.pc == 0xfff and bytes(ram[image:image+length]) == program[-length:]
+    assert bytes(ram[BOOT:BOOT+length]) == dirty
+    # The collision copy has overwritten the beginning of the PRG image
+    # by the time the failing checksum sends control back to BASIC.
+    result = boot(test, padded, 'corrupt_L1COL', streams=streams)
+    assert 'CHECKSUM ERROR: LEVEL1' in result.splitlines()
+    print(f'Loader image at ${image:04X}, dirty code, X restore and late error recovery OK')
 
 
 def ext(n):
@@ -636,6 +707,7 @@ if __name__ == '__main__':
     streams = {name: header(len(files[name]))+b'\xf0'+ext(len(files[name])-15)
                + files[name]+bytes(2) for name in SLOTS}
     files = fixture(files, labels, streams)
+    test_overlay_limit(files, labels, streams)
     for device in (0, 9):
         boot(files, labels, device=device, streams=streams)
     faults = [('no attic', 'CATWALK65 REQUIRES ATTIC RAM'),
@@ -664,4 +736,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 5g loader OK, {len(faults)+1+count+rejected} simulated errors rejected')
+    print(f'Stage 5h loader OK, {len(faults)+2+count+rejected} simulated errors rejected')

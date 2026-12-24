@@ -4,8 +4,8 @@
 .const RING_BYTES = CACHE_COLS*2
 .label projection = SCRATCH
 .if (ATLAS != $40000 || CACHE_COLS < 41 || CW_ROWS != 96) { .error "Check ring geometry" }
-.if (ATLAS + CACHE_COLS*32*64 > LOOT || FONT+64*64 > WORLD) { .error "Cache overlaps pinned glyphs" }
-.if (WORLD+32*PROJ_BYTES > BACKDROP) { .error "Projection overflow" }
+.if (ATLAS + CACHE_COLS*32*64 > LOOT || FONT+64*64 > ACTOR_TILES) { .error "Cache overlaps pinned glyphs" }
+.if (WORLD < $8250000 || WORLD+32*PROJ_BYTES > $8260000) { .error "Projection overflow" }
 
 // Use the same enhanced F018A layout as the checked Stage 2 loader.
 .macro FromAttic(source,dest,count) {
@@ -313,13 +313,8 @@ rowPage: .byte 0
 ringByte: .byte 0
 slotByte: .byte 0
 tileLoads: .word 0
-projectJob:
- .byte $0a,0,0
- .word PROJ_BYTES,projection
- .byte 0
-projectDst: .word WORLD & $ffff
- .byte WORLD >> 16
- .word 0
+projectJob: LdJob(projection,WORLD,PROJ_BYTES)
+.label projectDst = projectJob+12
 fontJob: FromAttic($8000000,FONT,64*64)
 lootJob: FromAttic(LOOT_SOURCE,LOOT,LOOT_BYTES)
 iconJob: FromAttic(LOOT_SOURCE+LOOT_BYTES,ICONS,ICON_BYTES)

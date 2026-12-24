@@ -31,7 +31,8 @@ def replay(build, x, inputs, files):
     ram = cpu.memory
     ram[0x2001:0x2001+len(prg)-2] = prg[2:]
     install_level(ram, files, s)
-    ram[0x6a00:0x6e00] = collision
+    base = s['collisionIndex'] - 0x280
+    ram[base:base+len(collision)] = collision
 
     def call(name):
         cpu.pc = s[name]

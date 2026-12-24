@@ -6,7 +6,7 @@ from py65.devices.mpu6502 import MPU
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
 from street_layout import collision_map, compact_collision
 
-from verify_loader import assets, install_level, symbols
+from verify_loader import TERRAIN, assets, install_level, symbols
 
 
 UP, LEFT, RIGHT, FIRE2 = 1, 4, 8, 32
@@ -19,9 +19,8 @@ def verify():
     prg = files['CATWALK'][2:]
     ram[0x2001:0x2001+len(prg)] = prg
     install_level(ram, files, s)
-    terrain = slice(0x6a00, 0x6e00)
-    assert len(files['L1COL']) == terrain.stop-terrain.start
-    ram[terrain] = files['L1COL']
+    assert len(files['L1COL']) == TERRAIN.stop-TERRAIN.start
+    ram[TERRAIN] = files['L1COL']
 
     def get(name):
         return ram[s[name]]
@@ -84,7 +83,7 @@ def verify():
             patch(x, y, 2)
     for x in range(88, 160, 8):
         patch(x, 584, 1)
-    ram[terrain] = compact_collision(fixture)
+    ram[TERRAIN] = compact_collision(fixture)
     for stop, step, into, away, jump, left, right in (
             (56, 2, LEFT, RIGHT, FIRE2, 88, 160), (56, 2, LEFT, RIGHT, UP, 88, 160)):
         height = 696
@@ -170,7 +169,7 @@ def verify():
     # flight. The two right quadrants of each metatile become solid.
     for row in range(29, 35):
         fixture[256*row+7] = 0x88
-    ram[terrain] = compact_collision(fixture)
+    ram[TERRAIN] = compact_collision(fixture)
     setup(56, 548, airborne=True)
     tick(LEFT)
     tick(FIRE2)
@@ -182,7 +181,7 @@ def verify():
     assert word('worldX') == 94 and not get('grounded')
     print('Alternating between opposing walls without landing OK')
 
-    ram[terrain] = files['L1COL']
+    ram[TERRAIN] = files['L1COL']
     from verify_route import HALF, route_keys
     for wait in (0, 10, 18):
         # Start on the short sill just beyond the second cradle.
@@ -200,7 +199,7 @@ def verify():
         assert launches == [LEFT, RIGHT, LEFT, RIGHT]
         assert word('feet') == 336 and get('hp') == 9
         assert get('grounded') and get('room') == 5 and not get('grip')
-    assert bytes(ram[terrain]) == files['L1COL']
+    assert bytes(ram[TERRAIN]) == files['L1COL']
     print('Tall alley from the bookshop sill, four alternating kicks to the terrace at three tempos OK')
 
 

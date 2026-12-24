@@ -30,7 +30,7 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 5G'
+DISK_TITLE = 'CATWALK65 5H'
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
@@ -166,14 +166,14 @@ def main():
         r'\.label (\w+)=\$([0-9a-fA-F]+)', (out/'main.sym').read_text()))
     end = 0x2001 + len(data) - 2
     resident = symbols['loaderImage']
-    if not (resident <= 0x6a00 and resident < end == symbols['prgEnd'] <= 0x7300
-            and end-resident == symbols['loaderEnd']-0x7300 <= 0xa00):
+    if not (resident <= 0x7300 and resident < end == symbols['prgEnd'] <= 0x7d00
+            and end-resident == symbols['loaderEnd']-0x3000 <= 0xa00):
         sys.exit('Invalid packed loader or resident program size')
-    print(f'Program headroom before collision data: {0x6a00-resident:,} bytes')
-    print(f'Cold loader in actor workspace: {end-resident:,} bytes')
-    print(f'Effective program headroom with loader: {min(0x6a00-resident, 0x7300-end):,} bytes')
+    print(f'Program headroom before collision data: {0x7300-resident:,} bytes')
+    print(f'Cold loader in gameplay code: {end-resident:,} bytes, {0xa00-(end-resident):,} free')
+    print(f'Effective program headroom with loader: {min(0x7300-resident, 0x7d00-end):,} bytes')
     files = [(PRG_NAME, data, d81.PRG), *payloads]
-    image = d81.build_disk(files, title=DISK_TITLE, disk_id='5G')
+    image = d81.build_disk(files, title=DISK_TITLE, disk_id='5H')
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:
             sys.exit(f'D81 verification failed: {fname}')

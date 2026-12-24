@@ -80,6 +80,7 @@ and return with both jump controls before laying out additional worlds.
 | [5f](stage5f.md) | First 50 Hz SID arrangement of *Blattlicht* in the forest |
 | [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Confirmed on physical MEGA65 hardware |
 | [5g](stage5g.md) | Redrawn forest canopy and the garden theme *Noch ein Zaun*. Confirmed on physical MEGA65 hardware |
+| [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. PAL hardware test pending |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

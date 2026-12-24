@@ -1,4 +1,5 @@
 """Replay street damage, recovery, three lives and 6:30 timer from the D81. Run in build/."""
+from verify_loader import TERRAIN
 from verify_route import Street, route_keys
 
 
@@ -11,7 +12,6 @@ LEVEL_SECONDS = 390
 def verify():
     game = Street(1, campaign=True)
     s, ram, call, get, word = game.s, game.ram, game.call, game.get, game.word
-    terrain = slice(0x6a00, 0x6a00+len(game.terrain))
 
     def block(name, size):
         return bytes(ram[s[name]:s[name]+size])
@@ -269,7 +269,7 @@ def verify():
         else:
             check_spawn(remaining)
         assert clock() == (LEVEL_SECONDS, 0)
-    assert bytes(ram[terrain]) == game.terrain
+    assert bytes(ram[TERRAIN]) == game.terrain
     print(f'{LEVEL_SECONDS*50:,} PAL frames, menu pauses, timeout priority and countdown resets OK')
 
 

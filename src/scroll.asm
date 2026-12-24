@@ -192,7 +192,7 @@ drawSection:
  tay
 !draw:
  lda dst,y
- sta base
+ sta actorDest+1
  jsr actorPose
  jsr actor
 !skip:

@@ -1,4 +1,4 @@
-"""Run Stage 5g from build/ with py65 and an independent pixel reference.
+"""Run Stage 5h from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from py65.devices.mpu6502 import MPU
 import d81
 from lzpack import unpack as decode_wz
-from verify_loader import assets, boot, expand_collision, symbols
+from verify_loader import PROJECTION, TERRAIN as COLLISION, assets, boot, expand_collision, symbols
 from verify_storage import AudioDMA
 from verify_pace import awning_keys, view, ride_pose, ride_tile, cradle_pairs
 from verify_pickups import LEVEL1, LEVEL2
@@ -84,7 +84,8 @@ assert 0x12000+len(expected_rrb) <= 0x1f800
 assert files['AMIRRB'] == expected_rrb, 'Wrong RRB strip order, padding or glyph data'
 # All streamed poses share one display slot. Reconstruct both banks from
 # the unencoded images and identify each frame by all 1,088 bytes.
-wall_words = (0x2dd, 0x2e1, 0x2e5, 0x2e9)
+WALL_BUFFER = 0x59c00
+wall_words = (0x1671, 0x1675, 0x1679, 0x167d)
 wall_data = b''.join(bytes(64)+im.crop((x, 0, x+8, 24)).tobytes()
                      for im in ami_frames[84:] for x in range(0, 32, 8)) + bytes(64)
 assert wall_data == files['AMIWALL'][:-64]+files['AMISNEAK'][:44*1024+64]
@@ -122,10 +123,9 @@ hud_words.update({str(i): 0x1600+code for i, code in enumerate(prior_actors[160:
 hud_words.update(a=0x17fc, x=0x17fe, v=0x17f6, l=0x17f8, h=0x163c, m=0x163e)
 hud_words[':'] = 0x17fa
 guide_words = list(range(0x1692,0x16a0)) + list(range(0x7d9,0x7df))
-dynamic = set(guide_words) | set(range(0x1c0, 0x1f0)) | set(range(0x1520, 0x1568))
-PROJECTION = 0x59000
+ACTOR_WORK, ACTOR_TILES = 0xb700, 0x59000
+dynamic = set(guide_words) | set(range(0x1640, 0x1670)) | set(range(0x1520, 0x1568))
 SCREEN, PAGE, STRIDE = 0x8500, 0x9f00, 192
-COLLISION = slice(0x6a00, 0x6a00+len(files['L1COL']))
 PAGE_BYTES = 29*STRIDE
 HUD = SCREEN + 2
 HUD_TAIL = HUD + STRIDE
@@ -185,9 +185,9 @@ class Ram(list):
         pose = 0x80f0000+f*4096 if ride==4 else bank+f*128
         base = 0x825c000 + world*65536
         jobs = {
-            s['streetTerrain']: (0x6a00, 0x828c300, 0x600),
+            s['streetTerrain']: (COLLISION.start, 0x828c300, 0x600),
             s['streetActors']: (0x9ac0, 0x828c900, 320),
-            s['trailTerrain']: (base+0x300, 0x6a00, 0x600),
+            s['trailTerrain']: (base+0x300, COLLISION.start, 0x600),
             s['trailActors']: (base+0x900, 0x9ac0, 320),
             s['trailColors']: (base+0xa40, 0x9c00, 260),
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
@@ -200,7 +200,23 @@ class Ram(list):
             s['swingList']: (pose,0x9e00,128),
             s['swingArt']: (pose+128,0x54800,61*64),
         }
-        if j == s['swingArt'] and ride != 4:
+        if j == s['projectJob']:
+            row = self[s['ringRow']]
+            assert row < 32 and bytes(self[0x7c00:0x7c00+ROW_BYTES]) == projection[row], row
+            jobs[j] = (0x7c00, PROJECTION+row*ROW_BYTES, ROW_BYTES)
+            self.projected.append(row)
+        elif j == s['mapJob']:
+            self.map_rows += 1
+            top = self.word(s['viewY']) // 8
+            left = self.word(s['viewX']) // 8
+            screen_row, offset = divmod(self.word(j+12)-PAGE, STRIDE)
+            assert 1 <= screen_row <= 25 and offset == FG and top+screen_row < 96
+            row = (top+screen_row) % 32
+            col = left % CACHE_COLS * 2
+            n = 80 if left == RIGHT//8 else 82
+            assert col+n <= ROW_BYTES
+            jobs[j] = (PROJECTION+row*ROW_BYTES+col, PAGE+screen_row*STRIDE+FG, n)
+        elif j == s['swingArt'] and ride != 4:
             data = files[('POND','REEDS','RAIL','CRADLE','FERRY')[track]]
             index = cpu.x
             assert index < 20
@@ -216,7 +232,9 @@ class Ram(list):
             self.attic.update(enumerate(self[src:src+size], dst))
         else:
             self[dst:dst+size] = [self.attic[src+k] for k in range(size)]
-            if j not in (s['swingList'],s['swingArt'],s['seatJob']):
+            if j == s['mapJob']:
+                assert bytes(self[dst:dst+size]) == projection[row][col:col+size]
+            elif j not in (s['swingList'],s['swingArt'],s['seatJob']):
                 self.last_rect = None
 
     def attic_dma(self, j):
@@ -250,7 +268,7 @@ class Ram(list):
         elif j == s['guideJob']:
             pose = self[s['guidePose']]
             assert 0 <= pose < 21
-            assert (src, dst, n) == (0x832b040+pose*884, 0x7500, 884)
+            assert (src, dst, n) == (0x832b040+pose*884, 0x7900, 884)
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
@@ -268,7 +286,7 @@ class Ram(list):
                 assert src == 0x8310000+(pose-84)*1024
             else:
                 assert src == 0x8320000+(pose-132)*1024
-            assert dst == 0xb700 and n == 1088
+            assert dst == WALL_BUFFER and n == 1088
             self.wall_loads.append(pose)
         elif j == s['fetchJob']:
             assert n == 64 and 0x40000 <= dst < 0x54800 and src % 64 == dst % 64 == 0
@@ -321,7 +339,7 @@ class Ram(list):
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
-                  s['swingList'], s['swingArt']):
+                  s['swingList'], s['swingArt'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
             return
         if j in (s['indexJob'], s['fetchJob'], s['fontJob'], s['lootJob'], s['iconJob'], s['motionJob'], s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob']):
@@ -348,16 +366,11 @@ class Ram(list):
             assert self.word(j+7) == count and self[j+9] == colour
             self.colour[dst:dst+count] = bytes([colour])*count
             return
-        assert j in (s['mapJob'], s['pageJob'], s['tileJob'], s['projectJob'], s['backJob'], s['underJob'], s['sceneJob'], s['guideHead'], s['guideTail']), hex(j)
+        assert j in (s['pageJob'], s['tileJob'], s['actorJob'], s['backJob'], s['underJob'], s['sceneJob'], s['guideHead'], s['guideTail']), hex(j)
         assert self[j:j+3] == [10, 0, 0] and self[j+11:j+13] == [0, 0]
         n = self.word(j+3)
         src = self.word(j+5) + (self[j+7] << 16)
         dst = self.word(j+8) + (self[j+10] << 16)
-        if j == s['projectJob']:
-            row, rem = divmod(dst-PROJECTION, ROW_BYTES)
-            assert src == 0x7c00 and n == ROW_BYTES and not rem and 0 <= row < 32
-            assert bytes(self[src:src+n]) == projection[row], row
-            self.projected.append(row)
         if j == s['backJob']:
             row, slot = divmod(dst-PAGE, STRIDE)
             assert slot == 2 and n == 82 and 2 <= row <= 25
@@ -369,29 +382,29 @@ class Ram(list):
                 assert page == max(7, min(28, row+(y//2-252-y%8+7)//8))-2
                 assert col == 2*((self.word(s['viewX'])//16) % 64)
             assert src+n <= 0x5c300
-        if j == s['mapJob']:
-            self.map_rows += 1
-            row, col = divmod(src-PROJECTION, ROW_BYTES)
-            top = self.word(s['viewY']) // 8
-            left = self.word(s['viewX']) // 8
-            screen_row, offset = divmod(dst-PAGE, STRIDE)
-            assert 1 <= screen_row <= 25 and offset == FG
-            assert top+screen_row < 96 and row == (top+screen_row) % 32
-            assert col == left % CACHE_COLS * 2 and col+n <= ROW_BYTES
-            assert n == (80 if left == RIGHT//8 else 82)
         if j == s['pageJob']:
             assert (n, src, dst) == (PAGE_BYTES, PAGE, SCREEN)
         if j == s['guideHead']:
-            assert (src, dst, n) == (0x7000, 0x5a480, 14*64)
+            assert (src, dst, n) == (ACTOR_WORK, 0x5a480, 14*64)
         if j == s['guideTail']:
-            assert (src, dst, n) == (0x7380, 0x1f640, 6*64)
+            assert (src, dst, n) == (ACTOR_WORK+14*64, 0x1f640, 6*64)
+        if j == s['actorJob']:
+            slot = self[s['drawnFoes']]-1 if self[s['trailBank']] else self[s['index']] % 4
+            assert 0 <= slot < 4 and (src, dst, n) == (ACTOR_WORK, ACTOR_TILES+768*slot, 768)
+            # The next actor or Toffi can reuse the work area immediately.
+            # Check every painted pixel before committing the twelve glyphs.
+            dx, dy = (self[s['xx']] & 3)*2, self[s['yy']] & 7
+            for i, ink in enumerate(self[0xbc00:0xbd80]):
+                if ink:
+                    u, v = dx+i%24, dy+i//24
+                    assert self[src+64*(v//8*4+u//8)+8*(v%8)+u%8] == ink
         if j == s['underJob']:
             assert n == 64 and dst == 0x9e80 and 0x40000 <= src < 0x55a00 and src % 64 == 0
         if j == s['sceneJob']:
             assert n == 64 and src == 0x9e80 and dst == 0x54800+64*self[s['sceneSlot']]
             assert dst < 0x55a00
         if j == s['tileJob']:
-            assert n == 64 and src % 64 == dst % 64 == 0 and dst//64 in dynamic
+            assert n == 64 and src % 64 == dst % 64 == 0 and ACTOR_WORK <= dst < ACTOR_WORK+20*64
             assert src//64 == 0x16a3 or any(src//64 in r for r in (cache, font, pickups, dynamic)), hex(src)
             self.high_copy |= 0x50000 <= src < 0x55a00
         self[dst:dst+n] = self[src:src+n]
@@ -839,7 +852,7 @@ def rrb(image=None):
         assert token == 0x1000 | x | offset << 13, (row, hex(token), x, y)
         if row == start:
             if tuple(words) == wall_words:
-                index = wall_ids.get(bytes(m[0xb700:0xbb40]))
+                index = wall_ids.get(bytes(m[WALL_BUFFER:WALL_BUFFER+1088]))
                 assert index == get('wallCache'), 'Stale or corrupt wall image'
             else:
                 index = pose_ids.get(tuple(words))

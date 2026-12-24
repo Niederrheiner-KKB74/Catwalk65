@@ -4,7 +4,6 @@
 // the VIC reads k lines back into the previous glyph. The fourth row reads
 // the following guard, shared with the next column or frame.
 .const AMI_SLOT = 89
-.const WALL_BASE = $b700
 .const WALL_SOURCE = $8310000
 .const SNEAK_SOURCE = $8320000
 .const AMI_FIRST = $2000 + PITCH + 2*AMI_SLOT
@@ -235,7 +234,7 @@ stripWord:
  iny
  rts
 
-.if (WALL_BASE+1088 > $c000 || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
+.if (WALL_BASE+1088 > GUIDE_A || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
 .if (CW_LEN_WALL != 48*1024+64 || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
 .if (CW_LEN_SNEAK != 44*1024+64+21*GUIDE_BYTES+(96+128)*5 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
 wallCache: .byte 0

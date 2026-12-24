@@ -56,17 +56,20 @@
 
 // Keep the PRG contiguous. Its final image may extend into the future
 // collision/header space. Copy it before any probe or KERNAL disk access.
-// During play the guide and enemy buffers reclaim the execution area.
+// Borrow movement code during boot. The cache is unused until the game starts.
 unpackLoader:
     lda #$47
     sta $d02f
     lda #$53
     sta $d02f
+    LdRun(saveCodeJob)
     LdRun(installJob)
     rts
 restoreLoader:
     LdRun(restoreJob)
     rts
+saveCodeJob: LdJob(BOOT_BASE, ATLAS, loaderEnd-BOOT_BASE)
+restoreCodeJob: LdJob(ATLAS, BOOT_BASE, loaderEnd-BOOT_BASE)
 installJob: LdJob(loaderImage, BOOT_BASE, loaderEnd-BOOT_BASE)
 restoreJob: LdJob(LOADER_SPARE, loaderImage, loaderEnd-BOOT_BASE)
 loaderImage:
@@ -436,7 +439,7 @@ ld_sum:       .word 0
 }
 .if (CW_LEN_ACTORS != 768+2*576 || CW_LEN_RRB > $d800) { .error "Unexpected rat or Ami pose layout" }
 .if (ACTOR_BASE+CW_LEN_ACTORS > SCREEN) { .error "Actors overlap screen" }
-.if (BACKDROP != $5a800 || WORLD+32*PROJ_BYTES > BACKDROP || ICONS-BACKDROP != $5500) { .error "Backdrop outside free bank 5 area" }
+.if (BACKDROP != $5a800 || GUIDE_A+14*64 > BACKDROP || ICONS-BACKDROP != $5500) { .error "Backdrop outside free bank 5 area" }
 .if (CW_LEN_LOOT != LOOT_BYTES+ICON_BYTES+CELLAR_BYTES+3*LOOT_FRAME_BYTES || LOOT_SOURCE != FOE_SOURCE+$10000) { .error "Invalid pickup stream" }
 .if (LOOT + LOOT_BYTES > FONT || (LOOT & 63) != 0) { .error "Pickup tile overlap" }
 .if (ICONS != $5fd00 || ICONS+ICON_BYTES > $60000) { .error "HUD icon overlap" }
@@ -500,7 +503,9 @@ ld_targets:
 loaderEnd:
 }
 prgEnd:
-.if (prgEnd > BOOT_BASE || loaderEnd > ACTOR_BASE || ACTOR_BASE > WZ_BASE || load_stage2 != BOOT_BASE) { .error "Loader image or overlay overlaps WZ" }
+.if (prgEnd > ACTOR_BASE || ACTOR_BASE > WZ_BASE || load_stage2 != BOOT_BASE || loaderEnd > BOOT_BASE+BOOT_SIZE) { .error "Loader image or overlay overflow" }
+.if (game_start >= BOOT_BASE || loaderEnd > unpackLoader || ATLAS+BOOT_SIZE > SCENE_BUFFER) { .error "Loader copy would overwrite live code or data" }
+.if (loaderEnd > state || loaderEnd > requestedLevel || loaderEnd > currentLevel) { .error "Boot state overlaps the loader" }
 .if (LOADER_SPARE < $8300000+CW_LEN_ACTORS || LOADER_SPARE+loaderEnd-BOOT_BASE > $8302000) { .error "Loader backup overlaps CORE" }
 
 // The BASIC stub ends at $200c. Fit the filenames and most messages in the unused
@@ -511,7 +516,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 5G - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 5H - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
