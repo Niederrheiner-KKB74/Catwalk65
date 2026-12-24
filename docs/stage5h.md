@@ -101,4 +101,4 @@ those bytes before use. The VIC only sees finished glyphs.
 4. Use **X** during play. Enter `RUN` at the BASIC prompt and start
    another world without reloading the PRG.
 
-Stage 5g remains the hardware baseline until 5h is confirmed.
+Stage 5h was confirmed on a physical MEGA65.

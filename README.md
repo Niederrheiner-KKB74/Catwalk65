@@ -1,12 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5h hardware test](releases/stage5h)** | [CW65-5H.D81](releases/stage5h/CW65-5H.D81) | [Memory changes and test route](docs/stage5h.md)
+**[Stage 5h stable](releases/stage5h)** | [CW65-5H.D81](releases/stage5h/CW65-5H.D81) | [Memory changes and test route](docs/stage5h.md)
 
 The resident game has 2,221 bytes of room for new code, up from four
 in 5g. The data files on both disks are identical. Press **3** at the
 armchair to check Toffi, the moving platform and Ami's slide in the
 first alley. Use **X** and then **RUN** to check a second start.
-Stage 5g remains the hardware-confirmed version.
+Stage 5h was confirmed on a physical MEGA65.
 
 **[Stage 5g stable](releases/stage5g)** | [CW65-5G.D81](releases/stage5g/CW65-5G.D81) | [Stereo recording](docs/audio/Catwalk65-5G.mp3) | [Screenshots and listening guide](docs/stage5g.md)
 

@@ -1,6 +1,6 @@
-# Stage 5h hardware test
+# Stage 5h stable
 
-Stage 5g is the hardware baseline. Keep the loader's save, install
+Stage 5h is the hardware baseline. Keep the loader's save, install
 and restore descriptors outside $3000-$39FF. The borrowed game code
 must be back before initCache or a return to BASIC, even on errors.
 Only the on-disk loader image may overlap terrain. Append new resident

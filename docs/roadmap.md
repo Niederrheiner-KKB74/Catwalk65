@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 5g](stage5g.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 5h](stage5h.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -80,7 +80,7 @@ and return with both jump controls before laying out additional worlds.
 | [5f](stage5f.md) | First 50 Hz SID arrangement of *Blattlicht* in the forest |
 | [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Confirmed on physical MEGA65 hardware |
 | [5g](stage5g.md) | Redrawn forest canopy and the garden theme *Noch ein Zaun*. Confirmed on physical MEGA65 hardware |
-| [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. PAL hardware test pending |
+| [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. Confirmed on physical MEGA65 hardware |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 
