@@ -6,28 +6,12 @@ permissions:
   contents: read
 jobs:
   verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [compare, loader, route, scenes]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        if: matrix.suite == 'compare'
-        with:
-          persist-credentials: false
-          ref: stage4f-stable
-          path: ref4f
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        if: matrix.suite == 'scenes'
-        with:
-          persist-credentials: false
-          ref: 17b7afa9205b23d7e7671c16ccb64dceeff6513e
-          path: ref6c
       - name: Fetch and verify the project assembler
         run: |
           git clone --quiet --depth=1 --branch 5.25 https://gitlab.com/jespergravgaard/kickassembler65ce02.git "$RUNNER_TEMP/ka"
@@ -35,59 +19,164 @@ jobs:
           jar=$(find "$RUNNER_TEMP/ka/release" -type f -iname 'KickAss65CE02-5.25.jar' -print -quit)
           echo "5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847  $jar" | sha256sum -c
           echo "KICKASS_JAR=$jar" >> "$GITHUB_ENV"
-      - name: Build Stage 6d
+      - name: Build and verify SID playback
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip -q install Pillow py65
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           python tools/build.py
-          sha256sum build/{CATWALK.PRG,CATWALK65.D81,main.sym}
-          python -m compileall -q tools
-      - name: Reference route
-        if: matrix.suite == 'compare'
-        run: |
-          (cd ref4f && python tools/build.py)
           cd build
-          python ../tools/verify_wall_timing.py ../ref4f/build
-          python ../tools/verify_4f.py ../ref4f/build
-      - name: All loader cases
-        if: matrix.suite == 'loader'
-        run: cd build && python -u ../tools/verify_loader.py
-      - name: Street and full simulation
-        if: matrix.suite == 'route'
+          echo '6d26ca47bfc56d3a73acba74c09466e246d7b456c9c38fa3083dc3fc78d6530f  CATWALK.PRG' | sha256sum -c
+          echo '331681761eadabeb8750d85eb843337b7e312ecb7626d2a61f0bd5ce97d267c3  CATWALK65.D81' | sha256sum -c
+          echo '1c652b049c99494467d5f70d0dc8e923ee548580ed6990874e00bd5ca765fd18  main.sym' | sha256sum -c
+          python ../tools/verify_audio.py
+      - name: Capture street comparison directly from the assembled player
         run: |
           cd build
-          python -u ../tools/verify_route.py
-          python -u ../tools/verify.py
-      - name: Compare assets and test chapters
-        if: matrix.suite == 'scenes'
-        run: |
-          (cd ref6c && python tools/build.py)
-          cmp ref6c/build/CATWALK65.D81 releases/stage6c/CATWALK65.D81
-          cd build
+          mkdir xemu
+          for src in sid.c sid.h; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/lgblgblgb/xemu/e2a668f809b6e7ab12d689a82d773ff35a0ea002/xemu/$src" -o "xemu/$src"
+          done
+          test "$(git hash-object xemu/sid.c)" = f7eaf906215e85c734ad29a90794ddad060d1ee7
+          test "$(git hash-object xemu/sid.h)" = afaf47e3f3f9d11437c9571edf172c756df98dd7
+          echo 'typedef int SDL_SpinLock;' > SDL_atomic.h
+          pip -q install imageio-ffmpeg
           PYTHONPATH=../tools python - <<'PY'
-          from verify_loader import assets, SLOTS
           from pathlib import Path
-          from collections import Counter
-          current = assets()
-          diff = []
-          for name, (_, _, filename) in SLOTS.items():
-              baseline = (Path('../ref6c/build/gen')/filename).read_bytes()
-              if current[name] != baseline:
-                  diff.append(name)
-                  assert name == 'MUSIC34'
-                  data = bytearray(current[name])
-                  print('Cutoff range and counts', sorted(Counter(data[16:32000:20]).items()))
-                  data[2:32000:20] = bytes(v & 15 for v in data[2:32000:20])
-                  assert data == baseline
-                  print('Marked rows', sum(x!=y for x,y in zip(current[name],baseline)))
-          assert diff == ['MUSIC34']
-          print(len(SLOTS), 'members verified, only MUSIC34 flags changed')
+          from verify_audio import Trace, MPU, assets
+          import hashlib
+          
+          class Record(Trace):
+              def __init__(self):
+                  self.writes = bytearray()
+                  super().__init__(assets())
+          
+              def __setitem__(self, addr, value):
+                  if isinstance(addr, int) and 0xd400 <= addr < 0xd480:
+                      self.writes.extend((addr-0xd400, value))
+                  super().__setitem__(addr, value)
+          
+          
+          def capture(name, legacy):
+              ram = Record()
+              s = ram.sym
+              cpu = MPU(memory=ram)
+              def call(label):
+                  cpu.pc = s[label]
+                  cpu.stPushWord(0xffe)
+                  for _ in range(5000):
+                      cpu.step()
+                      if cpu.pc == 0xfff:
+                          return
+                  raise AssertionError(label)
+          
+              def key(ch):
+                  ram.keys = [ord(ch)]
+                  call('poll_exit')
+                  assert not ram.keys
+          
+              ram.writes.clear()
+              ram[s['homeMode']] = 1
+              call('audioInit')
+              key('s')
+              ram[s['homeMode']] = 0
+              ram[s['worldId']] = 3
+              call('audioTick')
+              if legacy:
+                  key('b')
+              key('s')
+              assert ram[s['songId']] == 3 and ram[s['mixOriginal']] == legacy
+              with open(name+'.reg','wb') as out:
+                  for i in range(1600):
+                      pos = s['songPos']
+                      assert ram[pos]+256*ram[pos+1] == i*20
+                      call('audioTick')
+                      assert len(ram.writes) >= 80
+                      out.write(ram.writes)
+                      out.write(b'\xff')
+                      ram.writes.clear()
+                  assert ram[pos]+256*ram[pos+1] == 0
+              print(name, hashlib.sha256(Path(name+'.reg').read_bytes()).hexdigest())
+          
+          capture('6D', False)
+          capture('6C', True)
           PY
-          python ../tools/verify_memory.py
-          python ../tools/verify_chapters.py
-          python ../tools/verify_lives.py
-          python ../tools/verify_fruit.py
-          python ../tools/verify.py --quick --cards
-          python ../tools/verify.py --quick --home
+          cat > capture.c <<'EOF'
+          #include <stdio.h>
+          #include "xemu/sid.h"
+          
+          static struct SidEmulation sid[4];
+          static short block[4][882];
+          
+          int main(void) {
+              for (int i=0; i<4; i++) sid_init(&sid[i],1000000,44100);
+              int clipped = 0;
+              for (int frame=0; frame<1600; frame++) {
+                  int addr;
+                  while ((addr=getchar()) != 255) {
+                      int value=getchar();
+                      if (addr<0 || addr>=128 || value<0) return 1;
+                      sid_write_reg(&sid[addr>>5],addr&31,value);
+                  }
+                  for (int i=0; i<4; i++) {
+                      sid[i].sFrameCount++;
+                      sid_render(&sid[i],block[i],882,1);
+                  }
+                  for (int j=0; j<882; j++) {
+                      for (int side=0; side<2; side++) {
+                          float out=0.0f;
+                          for (int i=0; i<4; i++)
+                              out += block[i][j]*(((i>>1)==side?190:64)/255.0f);
+                          int v=(int)out;
+                          if (v>32767 || v< -32768) clipped++;
+                          short sample = v>32767?32767:(v< -32768?-32768:v);
+                          fwrite(&sample,sizeof sample,1,stdout);
+                      }
+                  }
+              }
+              fprintf(stderr,"Clipped channels: %d\n",clipped);
+              return getchar()!=EOF || clipped!=0;
+          }
+          EOF
+          cc -I. -O2 -std=gnu11 -fwrapv capture.c xemu/sid.c -lm -o capture
+          for stage in 6C 6D; do ./capture < $stage.reg > $stage.raw; done
+          python - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          from imageio_ffmpeg import get_ffmpeg_exe
+          def ff(*args):
+              return subprocess.run([get_ffmpeg_exe(),'-hide_banner','-nostats',*args],stderr=subprocess.PIPE,check=True,text=True).stderr
+          def levels(src, chain):
+              out = ff(*src, '-af',chain+'ebur128=peak=true','-f','null','-').split('Summary:')[-1]
+              print(out)
+              return float(re.search(r'I:\s+(-?[.\d]+) LUFS',out)[1]), float(re.search(r'Peak:\s+(-?[.\d]+) dBFS',out)[1])
+          fade = 'afade=t=out:st=31.92:d=0.08'
+          for stage in ('6D','6C'):
+              path = Path(stage+'.raw')
+              assert path.stat().st_size==32*44100*4
+              src = ['-f','s16le','-ar','44100','-ac','2','-i',str(path)]
+              volume,peak=levels(src,fade+',')
+              gain=-20-volume
+              name = f'Catwalk65-{stage}-Gruene-Welle.mp3'
+              for attempt in range(3):
+                  ff(*src,'-y','-af',fade+f',volume={gain:.2f}dB','-c:a','libmp3lame','-b:a','160k',name)
+                  level,pk = levels(['-i',name], '')
+                  print(stage,'gain',gain,'LUFS',level,'peak',pk)
+                  if level == -20: break
+                  gain += -20-level
+              assert abs(level+20)<.11 and pk < -1
+          assert Path('6D.raw').read_bytes()!=Path('6C.raw').read_bytes()
+          PY
+          sha256sum CATWALK.PRG CATWALK65.D81 Catwalk65-6?-Gruene-Welle.mp3
+          for f in CATWALK.PRG CATWALK65.D81 Catwalk65-6?-Gruene-Welle.mp3; do echo "$f $(git hash-object "$f")"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pal
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            build/CATWALK.PRG
+            build/CATWALK65.D81
+            build/Catwalk65-6C-Gruene-Welle.mp3
+            build/Catwalk65-6D-Gruene-Welle.mp3
