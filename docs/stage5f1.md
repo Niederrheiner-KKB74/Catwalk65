@@ -1,6 +1,6 @@
 # Stage 5f1 – Blattlicht in the forest
 
-[PAL disk](../releases/stage5f1/CW65-5F1.D81) | [Original sketch](audio/entwuerfe/01-Blattlicht.wav) | [Earlier 5f recording](audio/Catwalk65-5F.wav) | [Memory map](memory_map.md)
+[PAL disk](../releases/stage5f1/CW65-5F1.D81) | [Stereo WAV](audio/Catwalk65-5F1.wav) | [MP3](audio/Catwalk65-5F1.mp3) | [Original sketch](audio/entwuerfe/01-Blattlicht.wav) | [Earlier 5f recording](audio/Catwalk65-5F.wav) | [Memory map](memory_map.md)
 
 At the armchair, press **1**. The first notes now settle into two
 sustained parts that continue through the spaces between phrases.
@@ -47,7 +47,9 @@ of about 0.12 Hz in the forest. The packer checks that it cannot carry.
   resume, jump effects, the loop point and instrument changes.
 - In Xemu, after 44 seconds at the entrance, the music cursor was
   405 frames into the second pass. Both channels were active with
-  zero clipped samples. The isolated capture is local to the test PC.
+  zero clipped samples. The disk recording clock captured a loop in
+  33.08 seconds. The stereo preview restores the 36-second PAL timing
+  without changing the pitch. The cut has short fades.
 - The PRG and disk were recovered after the test PC disconnected.
   The SHA-256 prefixes recorded during the build and Xemu run match
   the [release files](../releases/stage5f1/SHA256SUMS). All 37 CORE
@@ -64,4 +66,5 @@ of about 0.12 Hz in the forest. The packer checks that it cannot carry.
 4. Use **M**, then **2** or **3**. Check that the percussion returns.
    Use **X** to exit to BASIC.
 
-Stage 5e remains the hardware baseline pending confirmation of 5f1.
+Stage 5f1 was confirmed on a physical MEGA65. The subsequent local
+rebuild reproduced the published PRG and D81 byte for byte.

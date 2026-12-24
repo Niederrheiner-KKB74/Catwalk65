@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 5e](stage5e.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 5f1](stage5f1.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -78,7 +78,7 @@ and return with both jump controls before laying out additional worlds.
 | [5d](stage5d.md) | 50 Hz SID arrangement of *Auf Samtpfoten* in the courtyards. Confirmed on physical MEGA65 hardware |
 | [5e](stage5e.md) | 50 Hz SID arrangement of *Grüne Welle* in the street. Confirmed on physical MEGA65 hardware |
 | [5f](stage5f.md) | First 50 Hz SID arrangement of *Blattlicht* in the forest |
-| [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Ready for the PAL hardware test |
+| [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Confirmed on physical MEGA65 hardware |
 | 6 | Presentation and game flow |
 | 7 | Final testing and release of version 1.0 |
 

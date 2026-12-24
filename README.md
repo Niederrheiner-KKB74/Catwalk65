@@ -1,12 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 5f1 hardware test](releases/stage5f1)** | [CW65-5F1.D81](releases/stage5f1/CW65-5F1.D81) | [Listening guide](docs/stage5f1.md)
+**[Stage 5f1 stable](releases/stage5f1)** | [CW65-5F1.D81](releases/stage5f1/CW65-5F1.D81) | [Stereo recording](docs/audio/Catwalk65-5F1.mp3) | [Listening guide](docs/stage5f1.md)
 
 Press **1** at the armchair for the revised *Blattlicht*. Two sustained
 voices per side carry the forest harmony across the 36-second loop.
 The tune and its echo now sit an octave lower. The earlier
 [Stage 5f recording](docs/stage5f.md) is available for comparison.
-Stage 5e remains the hardware baseline.
+Stage 5f1 was confirmed on a physical MEGA65.
 
 **[Stage 5e stable](releases/stage5e)** | [CW65-5E.D81](releases/stage5e/CW65-5E.D81) | [Stereo preview](docs/audio/Catwalk65-5E.wav) | [Listening guide](docs/stage5e.md)
 

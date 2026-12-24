@@ -1,6 +1,6 @@
-# Stage 5f1 hardware test
+# Stage 5f1 stable
 
-Stage 5e remains the hardware baseline. The forest uses 1,800 PAL frames
+Stage 5f1 is the hardware baseline. The forest uses 1,800 PAL frames
 of 16 bytes each. The two pad gates stay open across the wrap. Preserve
 the $8187100 courtyard and $818CF00 animal offsets and the right pad's
 two-unit frequency offset. The instrument profiles and register maps
