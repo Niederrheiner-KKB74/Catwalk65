@@ -1,3 +1,26 @@
+# Stage 6a memory map
+
+[Title and chapter selection](stage6a.md) | [PAL disk](../releases/stage6a/CW65-6A.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6B5B | Resident game. 1,956 bytes remain before $7300 |
+| $6B5C-$7464 | Original 2,313-byte loader image. The last 357 bytes overlap terrain |
+| $40000-$4BFBF | First 767 tiles of the original room |
+| $4BFC0-$4DFBF | Next 128 tiles from the end of HOME |
+| $4DFC0-$4FFFF | 129 title tiles from RAIL |
+| $50000-$53BFF | 240 slots from FERRY, 127 used |
+| $80BDFC0-$80BFFBF | First 128 extra tiles, part of the existing HOME transfer |
+| $813C000-$813FBFF | POND, eight unchanged room maps |
+| $815C000-$815E03F | RAIL, second block of title tiles |
+| $816C000-$816F47F | CRADLE, seven 40 by 24 maps of 16-bit screen words |
+| $817C000-$817DFBF | FERRY, final 127 tiles. Zero padding to $817FBFF |
+
+During play the tile cache takes back the room and title addresses.
+The ride position tables still start at offset $FC00. All Attic
+allocations retain their 5h sizes. The disk uses 2,158 data blocks
+and leaves 1,002 free.
+
 # Stage 5h memory map
 
 [Loader, rendering and verification](stage5h.md) | [PAL disk](../releases/stage5h/CW65-5H.D81)

@@ -1,5 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 6a hardware test](releases/stage6a)** | [CW65-6A.D81](releases/stage6a/CW65-6A.D81) | [Title, controls and hardware checks](docs/stage6a.md)
+
+Press **fire 1** for the story. Move left or right to choose a chapter
+at the armchair. Up, down or **H** opens two pages of German controls
+and tips. Fire 1 closes the guide and keeps your choice.
+
+![Ami and Toffi asleep beneath the title, with Geschichte selected](docs/img/stage6a-title.png)
+
 **[Stage 5h stable](releases/stage5h)** | [CW65-5H.D81](releases/stage5h/CW65-5H.D81) | [Memory changes and test route](docs/stage5h.md)
 
 The resident game has 2,221 bytes of room for new code, up from four
@@ -531,9 +539,12 @@ on a physical MEGA65. All 19 Xemu tests passed.
 ## Play
 
 Mount the complete D81 in drive 8 on a PAL MEGA65 with Attic RAM. Enter
-`LOAD "CATWALK",8` and then `RUN`. Keep CATWALK, CORE, LEVEL1 and LEVEL2
-together. Keys **1** and **2** select a level at the title, after reaching
-home or after losing all lives. The current level stays loaded on a retry.
+`LOAD "CATWALK",8` and then `RUN`. Keep CATWALK, CORE and LEVEL1 together.
+All four worlds load at startup. Choose **Geschichte** to watch the
+intro and play through the forest, courtyards, street and gardens.
+To start at a chapter, use left/right and fire 1 at the title or press
+**1** to **4** directly. **M** abandons the current run and returns
+to the title. **S** switches the music off or on.
 
 Use joystick **port 2**. Left/right moves, fire 1 starts, swats, continues or returns to the title,
 and fire 2 (C64GS POTX) jumps. Release fire 2 before starting.
@@ -542,15 +553,15 @@ sideways to let go, or press fire 2 to jump away. A fresh diagonal
 up also jumps. Press **X** to return to BASIC. Enter `RUN` to play again.
 
 On the ground, hold down to crouch or down with left/right to sneak.
-At the midpoint by EIS, hold straight down in the basket until the
+At the midpoint of each world, hold straight down in the basket until the
 crescent appears in the HUD.
 A fresh straight down press on a trellis still starts a descent when
 there is room below. Fire 1 swats even when crouching. Fire 2 jumps
 when there is headroom.
 
-In Level 1, jump right for two fish and yarn on the first three
-awnings above the bakery. In Level 2 the same jumps give one fish and yarn. Reverse direction and climb two ledges to the left for the
-first paw biscuit.
+Use down and fire 1 to drop through a platform. Swat the knots to
+open new paths. Regular fish give 100 points and toy springs give
+200. Paw biscuits restore one heart up to a maximum of nine.
 
 ## [Stage 2h stable](releases/stage2h)
 

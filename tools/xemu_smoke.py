@@ -1,6 +1,11 @@
-"""Windows Xemu Stage 5h smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6a smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
+--chapters selects the courtyards with two right presses on the title.
+--help-page wraps left to the gardens and opens the controls with down.
+--help-key opens the controls using H on the keyboard.
+--tips opens the controls with up and turns to the tips with right.
+--choose closes help with fire and starts the selected courtyards on a new press.
 --calls pauses the music at the title, plays the two samples and resumes.
 --effects isolates all five bird cues and four scenery cues in order.
 --animals isolates the dog, fox, marten, rat and hedgehog in order.
@@ -374,7 +379,12 @@ CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-return':2
 # Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
 MUSIC_ROUTES = {'forest-music': (36, 8, 0, 16), 'yard-music': (28, 8, 0x7100, 17),
                 'street-music': (32, 9, 0, 20), 'garden-music': (36, 9, 0x8000, 17)}
-STORY = {**DENS, **TIES, **CROSSINGS, 'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
+# Keypad joystick presses. No simulated top-row chapter shortcuts.
+TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 2), 'tips': (8, 6),
+              'choose': (6, 6, 2, 5, 5)}
+TITLE_PAGES = {'chapters': (2, 0), 'help-page': (4, 5), 'help-key': (0, 5), 'tips': (0, 6)}
+STORY = {**DENS, **TIES, **CROSSINGS, **dict.fromkeys(TITLE_PAGES, 0), 'choose': 2,
+         'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-music': 1, 'yard-music': 2, 'street-music': 3, 'garden-music': 4,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
@@ -392,6 +402,22 @@ def story_play(hwnd, mode):
         send_key(hwnd, 0x65, 0x4c)
         time.sleep(.12)
         send_key(hwnd, 0x65, 0x4c, True)
+    if mode == 'help-key':
+        send_key(hwnd, ord('H'), 0x23)
+        time.sleep(.12)
+        send_key(hwnd, ord('H'), 0x23, True)
+        time.sleep(.16)
+        return
+    if mode in TITLE_KEYS:
+        scans = {2: 0x50, 4: 0x4b, 5: 0x4c, 6: 0x4d, 8: 0x48}
+        for key in TITLE_KEYS[mode]:
+            # Hold through multiple PAL frames, then sample neutral before
+            # another press of the same direction or fire button.
+            send_key(hwnd, 0x60 + key, scans[key])
+            time.sleep(.12)
+            send_key(hwnd, 0x60 + key, scans[key], True)
+            time.sleep(.16)
+        return
     if mode in MUSIC_ROUTES:
         # Separate the title from the first beat with silence. Changing
         # worlds while muted selects the new song but leaves it at row 0.
@@ -470,6 +496,10 @@ def story_play(hwnd, mode):
             if mode in ('chestnut', 'chestnut-hit') and t is not None and 42 <= t < 46:
                 # Jump onto the first branch beneath the canopy at x=128.
                 new |= 1
+            if level == 1 and t is not None and 367 <= t < 373:
+                # The forest shaft accepts takeoff on ticks 367..371.
+                # Centre the press so host scheduling can vary by two ticks.
+                new = (new & ~1) | int(t >= 369)
             if t is not None and level == 2 and ticks > 535 and 447 <= t < 467:
                 new = 8 | int(t < 451)
             if t is not None and level == 2 and 807 <= t < 841:
@@ -547,10 +577,12 @@ def play(hwnd, mode):
             old = new
 
     def lose_life():
-        # Drop onto the puddle at the first gate.
+        # Ticks 160..165 drop onto the puddle. Aim near its centre
+        # and release the running swat before the down + fire press.
         key(6, 0x4d)
-        run_street(160)
+        run_street(163)
         key(6, 0x4d, True)
+        key(5, 0x4c, True)
         key(2, 0x50)
         time.sleep(8/GAME_HZ)
         key(5, 0x4c)
@@ -895,7 +927,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 5H'
+    banner = b'CATWALK65 6A'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1648,9 +1680,7 @@ def check_pickups(ram, labels, mode):
 
     state = get('state')
     level = get('worldId')
-    if state == 0:
-        put(3, 'AMI HEIMWEG    *    FEUER START')
-    elif state in (1, 4):
+    if state in (1, 4):
         expected[1:3] = LIVES_HUD
         put(3, str(get('lives')))
         if state == 1:
@@ -1664,7 +1694,7 @@ def check_pickups(ram, labels, mode):
         if saved:
             expected[31] = MOON
         put(33, clock)
-    else:
+    elif state:
         assert state in (2, 3)
         put(1, 'ZU HAUSE!' if state == 2 else 'OH NEIN!')
         put(12, f'*{points:05d}')
@@ -1672,6 +1702,24 @@ def check_pickups(ram, labels, mode):
     words = struct.unpack_from('<40H', ram, SCREEN+2)
     assert words == tuple(expected), ('HUD and game state differ', words, expected)
     print('Fish, biscuits and coils', *counts, 'points', points, 'clock', clock)
+
+
+def check_title_page(mode, ram, labels, files):
+    """Compare the live 40 by 24 FCM screen with the selected disk page."""
+    choice, help_page = TITLE_PAGES.get(mode, (0, 0))
+    actual = ram[labels['titleChoice']], ram[labels['titleHelp']]
+    assert actual == (choice, help_page), ('Chapter and help selection', mode, actual)
+    assert ram[labels['homeLight']] == 0 and not ram[labels['subSecond']]
+    assert struct.unpack_from('<H', ram, labels['timeLeft'])[0] == LEVEL_SECONDS
+    assert ram[0x4dfc0:0x50000] == files['RAIL'][0xc000:0xe040]
+    assert ram[0x50000:0x53c00] == files['FERRY'][0xc000:0xfc00]
+    page = help_page or choice
+    source = 0xc000 + page*1920
+    for row in range(24):
+        screen = STREET + (row+1)*STRIDE
+        start = source + row*80
+        assert ram[screen:screen+80] == files['CRADLE'][start:start+80], ('Title row', page, row)
+    print('Title page', page, 'all 960 screen cells match CRADLE')
 
 
 def scene_check(mode, ram, labels, files):
@@ -1690,6 +1738,10 @@ def scene_check(mode, ram, labels, files):
         assert get('homeMode') == (3 if mode=='home' else 2 if mode in ('intro','watch') else 1)
         assert get('state') == (2 if mode=='home' else 0)
         assert ram[0x40000:0x40000+895*64] == files['HOME'][8192:8192+895*64]
+        if not get('state'):
+            assert struct.unpack_from('<40H', ram, SCREEN+2) == (HUD_FONT[' '],)*40, 'Title or intro HUD'
+        if get('homeMode') == 1:
+            check_title_page(mode, ram, labels, files)
         if mode == 'watch':
             assert word('worldX') == 236 and get('homeLight') == 7 and get('homePose') != 255
         if mode == 'intro':
@@ -1702,6 +1754,10 @@ def scene_check(mode, ram, labels, files):
         assert get('worldId') == leg and not get('homeMode') and get('state')==1
         assert get('hp') and get('lives')
         assert ram[0x8500+38+2] == ram[labels['msg4']+leg]
+        if mode == 'choose':
+            assert not get('titleHelp') and not get('inCellar')
+            assert (word('worldX'), word('feet'), word('points')) == (0, GROUND, 0)
+            assert (get('lives'), get('hp'), word('timeLeft')) == (3, 9, LEVEL_SECONDS)
         if leg==3:
             assert not get('district') and ram[COLLISION:COLLISION+0x400] == files['L1COL']
         else:

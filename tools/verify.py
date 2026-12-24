@@ -1,4 +1,4 @@
-"""Run Stage 5h from build/ with py65 and an independent pixel reference.
+"""Run Stage 6a from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -170,6 +170,8 @@ class Ram(list):
         self.last_rect = None
         self.tile_count = 0
         self.wall_loads = []
+        self.title_loads = []
+        self.title_rows = 0
         # The cache must initialise even if chip RAM contains stale data.
         if cold:
             self[0x40000:0x5a800] = [0x5a]*0x1a800
@@ -196,11 +198,16 @@ class Ram(list):
             s['webJob']: (0x80e6000+(world-1)*1024, 0x56200, 512),
             s['webEnd']: (0x80e6200+(world-1)*1024, 0x56c00, 512),
             s['homeTiles']: (0x80b2000, 0x40000, 895*64),
+            s['titleArtA']: (0x815c000, 0x4dfc0, 129*64),
+            s['titleArtB']: (0x817c000, 0x50000, 240*64),
             s['seatJob']: (0x80cf680 if ride == 4 else bank+0xfc00,0x8480,128),
             s['swingList']: (pose,0x9e00,128),
             s['swingArt']: (pose+128,0x54800,61*64),
         }
-        if j == s['projectJob']:
+        if j in (s['titleArtA'], s['titleArtB']):
+            assert self[s['homeMode']] == 1
+            self.title_loads.append(j)
+        elif j == s['projectJob']:
             row = self[s['ringRow']]
             assert row < 32 and bytes(self[0x7c00:0x7c00+ROW_BYTES]) == projection[row], row
             jobs[j] = (0x7c00, PROJECTION+row*ROW_BYTES, ROW_BYTES)
@@ -313,7 +320,11 @@ class Ram(list):
         elif j == s['cellarRows']:
             row, off = divmod(dst-PAGE, STRIDE)
             assert 1 <= row <= 24 and off == FG and n == 80
-            if self[s['homeMode']]:
+            if self[s['homeMode']] == 1:
+                page = self[s['titleHelp']] or self[s['titleChoice']]
+                assert page < 7 and src == 0x816c000+page*1920+(row-1)*80
+                self.title_rows += 1
+            elif self[s['homeMode']]:
                 light = self[s['homeLight']]
                 assert light < 8 and src == 0x813c000+light*1920+(row-1)*80
             else:
@@ -328,7 +339,14 @@ class Ram(list):
     def word(self, p):
         return self[p] + (self[p+1] << 8)
 
+    def key(self, char):
+        """Queue a single key. The program acknowledges it by writing $D610."""
+        assert not self[0xd610]
+        super().__setitem__(0xd610, ord(char))
+
     def __setitem__(self, k, v):
+        if k == 0xd610:
+            v = 0
         super().__setitem__(k, v)
         if k != 0xd705:
             return
@@ -338,6 +356,7 @@ class Ram(list):
             return
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
+                  s['titleArtA'], s['titleArtB'],
                   s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
@@ -476,10 +495,16 @@ def check_cache():
     """Only newly exposed cells may trigger DMA during normal scrolling."""
     if get('homeMode'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
-        base = 0xc000+get('homeLight')*1920
+        if get('homeMode') == 1:
+            assert get('homeLight') == 0 and get('titleChoice') < 5
+            assert get('titleHelp') in (0, 5, 6)
+            bank, page = 'CRADLE', get('titleHelp') or get('titleChoice')
+        else:
+            bank, page = 'POND', get('homeLight')
+        base = 0xc000+page*1920
         for row in range(24):
             off = SCREEN+(row+1)*STRIDE+FG
-            assert bytes(m[off:off+80]) == files['POND'][base+80*row:base+80*(row+1)]
+            assert bytes(m[off:off+80]) == files[bank][base+80*row:base+80*(row+1)]
         return
     if get('inCellar'):
         assert not m.indexed and not m.loaded and displayed()[:2] == (0, BOTTOM)
@@ -569,9 +594,7 @@ def expected_hud():
     assert get('currentLevel') == 1
     state = get('state')
     if state == 0:
-        title = '   AMI HEIMWEG    *    FEUER START      '
-        assert len(title) == 40
-        return tuple(hud_words[c] for c in title)
+        return (hud_words[' '],)*40
     points = value16('points')
     if state in (2, 3):
         result = 'ZU HAUSE!' if state == 2 else 'OH NEIN!'
@@ -930,13 +953,18 @@ def game_start(street_start=True):
     m.tile_count = 0
     m.projected.clear()
     m.pinned.clear()
+    m.title_loads.clear()
+    m.title_rows = 0
     before = bytes(m.audio.ram)
     cpu.pc = s['game_start']
     run_until(s['loop'])
     assert m.audio.saved and m.audio.ram == before
     assert get('state') == get('room') == camera() == 0
     assert get('homeMode') == 1 and (value16('worldX'), value16('feet')) == (68, 707)
-    assert get('timer') == get('sound') == 0 and get('last') == 28
+    assert get('titleChoice') == get('titleHelp') == 0
+    assert sorted(m.title_loads) == sorted((s['titleArtA'], s['titleArtB']))
+    assert m.title_rows == 24
+    assert get('timer') == get('sound') == 0 and get('last') == 31
     assert value16('timeLeft') == 390 and value16('points') == get('rested') == 0
     check_cache()
     assert not m.tile_count
@@ -972,17 +1000,33 @@ def select_street(idle):
 
 
 def home_trip():
-    """Compare the actual room display and RRB with the original indexed art."""
+    """Compare menu, departure and homecoming with the original indexed art."""
     import home
+    import title
 
     rooms = [home.scene(k) for k in range(8)]
+    pages = [title.scene(k) for k in range(7)]
+    assert len({page.tobytes() for page in pages}) == 7
     observed = set()
+    seen = set()
 
-    def compare():
-        phase = get('homeLight')
-        observed.add(phase)
-        expected = rooms[phase].copy()
+    def compare(choice=None, help_page=0):
         pose = get('homePose')
+        if choice is not None:
+            assert get('state') == 0 and get('homeMode') == 1
+            assert get('titleChoice') == choice and get('titleHelp') == help_page
+            assert get('homeClock') == get('homeLight') == get('edge') == 0
+            assert value16('timeLeft') == 390 and get('subSecond') == 0
+            assert value16('points') == 0 and get('hp') == 9 and get('lives') == 3
+            assert (value16('worldX'), value16('feet')) == (68, 707)
+            assert 168 <= pose <= 171
+            phase = help_page or choice
+            seen.add(phase)
+            expected = pages[phase].copy()
+        else:
+            phase = get('homeLight')
+            observed.add(phase)
+            expected = rooms[phase].copy()
         if pose != 255:
             ink = ami_frames[pose]
             pos = value16('worldX')-4, value16('feet')-576-24
@@ -991,10 +1035,86 @@ def home_trip():
         diff = ImageChops.difference(actual, expected).getbbox()
         assert diff is None, (phase, pose, diff)
 
+    def press(button, choice, help_page=0):
+        # A long hold and release are still one edge. The room map
+        # changes once, while Ami's breathing continues on the RRB.
+        rows, loads = m.title_rows, len(m.title_loads)
+        for keys in (button, button, button, 0):
+            frame(255-keys, 255)
+            compare(choice, help_page)
+            assert m.title_rows == rows+24 and len(m.title_loads) == loads
+
+    def back_to_title(held):
+        # M resets the destination. A deflected stick held across the
+        # transition must not immediately select a chapter or open help.
+        loads, rows = len(m.title_loads), m.title_rows
+        m.key('M')
+        cpu.pc = s['loop']
+        for keys in (held, held, 0):
+            frame(255-keys, 255)
+            compare(0)
+        assert sorted(m.title_loads[loads:]) == sorted((s['titleArtA'], s['titleArtB']))
+        assert m.title_rows == rows+24
+
+    def start_chapter(world, digit=False):
+        # Use the actual keyboard filter, then deliver fire on the same
+        # tick. Outside the street this model checks world setup only.
+        if digit:
+            m.key(str(world))
+            call('poll_exit')
+            assert get('selectWorld') == world
+        m[s['keys']] = 16
+        call('palFrame')
+        assert get('state') == 1 and not get('homeMode') and get('worldId') == world
+        assert not get('selectWorld') and value16('worldX') == 0
+        assert value16('timeLeft') == 390 and not get('subSecond')
+        assert get('hp') == 9 and get('lives') == 3 and not value16('points')
+        # Exercise the real M path before the first gameplay render.
+        back_to_title((up, down, left, right)[world-1])
+
+    up, down, left, right, fire = 1, 2, 4, 8, 16
     game_start(street_start=False)
-    compare()
+    compare(0)
+    press(left, 4)
+    press(right, 0)
+    for choice in range(1, 5):
+        press(right, choice)
+    press(right, 0)
+    press(right, 1)
+    press(up, 1, 5)
+    press(right, 1, 6)
+    press(right, 1, 5)
+    press(left, 1, 6)
+    press(fire, 1)
+    press(down, 1, 5)
+    press(up, 1)
+    rows = m.title_rows
+    for key in ('h', 'H', 'H'):
+        m.key(key)
+        frame(255, 255)
+        compare(1, 5)
+        assert m.title_rows == rows+24
+    press(down, 1)
+    assert seen == set(range(7))
+    press(up, 1, 5)
+    press(right, 1, 6)
+    back_to_title(down)
+    for world in range(1, 5):
+        for choice in range(1, world+1):
+            press(right, choice)
+        start_chapter(world)
+        press(left, 4)
+        press(up, 4, 5)
+        start_chapter(world, digit=True)
+    print('Seven title pages, held inputs, H, selection wrap, four direct starts, numeric overrides and M OK')
+
+    # Fire dismisses help without launching the story until released
+    # and pressed again. Holding fire on departure must not skip it.
+    press(down, 0, 5)
+    press(fire, 0)
+    loads = len(m.title_loads)
     for clock in range(1, 250):
-        frame(239 if clock == 1 else 255, 255)
+        frame(239 if clock <= 5 else 255, 255)
         assert get('homeMode') == 2 and get('homeClock') == clock
         assert value16('timeLeft') == 390
         compare()
@@ -1020,6 +1140,12 @@ def home_trip():
     assert get('homeMode') == 3 and get('state') == 2
     compare()
     assert observed == set(range(8)), observed
+    assert len(m.title_loads) == loads
+    cpu.pc = s['loop']
+    frame(239, 255)
+    compare(0)
+    frame(239, 255)
+    compare(0)
     print('Home: all eight room frames, 249 departure frames, RRB and three trail palettes OK')
 
 

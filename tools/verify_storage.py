@@ -166,6 +166,26 @@ def verify_collision(data, name):
     print(f'{name} collision: {len(slots)} strips, {len(groups)} groups, 1024 bytes')
 
 
+def verify_title(raw):
+    """Check all screen words and the boundaries shared with the rides."""
+    for bank in ('POND', 'RAIL', 'CRADLE', 'FERRY'):
+        assert len(raw[bank]) == 0xfc80
+    room = struct.unpack_from('<7680H', raw['POND'], 0xc000)
+    pages = struct.unpack_from('<6720H', raw['CRADLE'], 0xc000)
+    assert len(set(pages[i:i+960] for i in range(0, len(pages), 960))) == 7
+    assert not any(raw['CRADLE'][0xc000+7*1920:0xfc00])
+    assert not any(raw['RAIL'][0xc000+129*64:0xfc00])
+    atlas = (raw['HOME'][0x2000:] + raw['RAIL'][0xc000:0xc000+129*64]
+             + raw['FERRY'][0xc000:0xfc00])
+    assert len(atlas) == 1264*64
+    assert set(room) == set(range(0x1000, max(room)+1)) and max(room) < 0x1000+895
+    used = set(room + pages)
+    assert max(used) < 0x1000+1264 and used == set(range(0x1000, max(used)+1))
+    assert not any(atlas[len(used)*64:]), 'Unreferenced title art'
+    assert len({atlas[i:i+64] for i in range(0, len(used)*64, 64)}) == len(used)
+    print(f'Title: 7 maps, {len(used)-len(set(room))} additional tiles, {1264-len(used)} free')
+
+
 def verify():
     root = Path(__file__).resolve().parents[1]
     image = Path('CATWALK65.D81').read_bytes()
@@ -174,7 +194,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5H', disk_id='5H')
+    assert image == d81.build_disk(entries, title='CATWALK65 6A', disk_id='6A')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -186,6 +206,7 @@ def verify():
     raw = {name: unpack(data) for name,data in members.items()}
     assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
     assert raw['REEDS'][0xc000:0xfc00] == bytes(0x3c00)
+    verify_title(raw)
     verify_collision(raw['L1COL'], 'Street')
     assert CORE[-3:] == ('AUDIO', 'MUSIC12', 'MUSIC34')
     for bank, address in zip(CORE[-3:], (AUDIO, 0x8180000, 0x8190000)):

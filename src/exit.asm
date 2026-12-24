@@ -84,7 +84,7 @@ poll_exit:
  jmp poll_exit
 !preview:
  ldx state
- bne !menuKey+
+ bne pollMenu
  cmp #$41                     // A and F audition the two cat calls at home
  bne !hiss+
  jsr requestMeow
@@ -94,14 +94,18 @@ poll_exit:
  bne !birds+
  jsr requestHiss
  jmp poll_exit
-!menuKey:
+pollMenu:
  cmp #$4d                     // M returns to the title without a disk read
  bne !+
  ldx state
  bne !menu+
  ldx homeMode
  cpx #2
- bne poll_exit
+ beq !menu+
+ ldx titleHelp
+ bne !menu+
+ ldx titleChoice
+ beq poll_exit
 !menu:
  stx menuRequest
  bne poll_exit
@@ -122,7 +126,7 @@ poll_exit:
  beq !play+
  dex
  bpl !find-
- jmp !menuKey-
+ jmp titleKey
 !play:
  lda previewBird,x
  sta birdRequest,x

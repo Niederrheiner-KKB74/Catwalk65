@@ -81,7 +81,8 @@ and return with both jump controls before laying out additional worlds.
 | [5f1](stage5f1.md) | Lower triangle melody and two sustained harmony parts per side in the forest. Confirmed on physical MEGA65 hardware |
 | [5g](stage5g.md) | Redrawn forest canopy and the garden theme *Noch ein Zaun*. Confirmed on physical MEGA65 hardware |
 | [5h](stage5h.md) | Make space for presentation and game flow. 2,221 bytes available for resident code. Confirmed on physical MEGA65 hardware |
-| 6 | Presentation and game flow |
+| [6a](stage6a.md) | Presentation and game flow. Title, chapter selection and two pages of controls and tips. PAL hardware test |
+| 6 (next) | Presentation of chapter transitions, retries and the end of the journey |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

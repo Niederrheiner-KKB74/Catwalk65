@@ -218,11 +218,16 @@ def verify():
                 break
         expected = (RETRY if lives > 1 else LOST, lives-1, 0)
         assert status() == expected, (lives, status())
+        # A local branch through the checkpoint restore used to move Ami
+        # out of bounds on the first idle frame after the final loss.
+        frozen = scene()[:4]
         for _ in range(16):
             frame(FIRE1)
             assert status() == expected
+            assert scene()[:4] == frozen, (expected, frozen, scene()[:4])
         frame()
         assert status() == expected
+        assert scene()[:4] == frozen
         frame(FIRE1)
     for _ in range(25):
         frame(FIRE1)

@@ -429,14 +429,14 @@ readOffset:
  jmp rewindSong
 !done:
  rts
+sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
+rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
 // Keep both map starts together. selectSong only patches the low byte.
 // Melody, filtered pad (low byte at index 2), bass, second pad, echo, cutoff.
 forestOffset: .byte $20,$21,$2e,$2f,$32,$24, $27,$28,$2b, $07,$08,$0b, $0e,$0f,$12,$36
 fullRateOffset: .byte $20,$21,$23,$26,$24, $2e,$2f,$34,$32, $27,$28,$2d,$2b, $07,$08,$0b,$36
                 .byte $0e,$0f,$12
 .if ((forestOffset >> 8) != (fullRateOffset >> 8)) { .error "Music register map starts must share a page" }
-sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
-rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
 
 // Existing call sites pass a pitch in A. Keep X and Y for the collision
 // loops. A six-frame effect always leaves the ten music voices alone.

@@ -55,11 +55,9 @@ nextWorld:
  adc #1
  jmp startWorld
 !home:
- jsr enterHome
+ jsr enterEnding
  lda #2
  sta state
- lda #3
- sta homeMode
  lda #60
  jmp beep
 
@@ -146,7 +144,13 @@ startWorld:
 
 // The title and ending share the room and use the cellar's row
 // copier. Game time and enemies are frozen throughout the two visits.
+enterEnding:
+ lda #3
+ bne !init+
 enterHome:
+ lda #1
+!init:
+ sta homeMode
  jsr cellarSwitch
  lda #0
  sta inCellar
@@ -159,14 +163,12 @@ enterHome:
  sta climbing
  sta guideShown
  sta napTicks
- lda #1
- sta homeMode
  lda #$ff
  sta homeLight
  sta lastHud
  CacheRun(homeTiles)
  CacheRun(flightJob)
- jmp homeRest
+ jmp titleInit
 
 homeTick:
  inc timer
@@ -175,18 +177,21 @@ homeTick:
  sta edge
  lda selectWorld
  beq !mode+
- jmp startWorld
+ jmp titleStart
 !mode:
+ lda homeMode
+ cmp #1
+ beq !title+
  txa
  and #16
  beq !idle+
  lda homeMode
- cmp #3
- bne !depart+
- jmp returnTitle
-!depart:
  cmp #2
  beq !woods+
+ jmp returnTitle
+!title:
+ jmp titleTick
+startDeparture:
  inc homeMode
 !idle:
  lda homeMode
@@ -251,6 +256,7 @@ homePhase:
  lda #$81
  sta cellarRows+2
  lda #3
+roomMap:
  sta cellarRows+11
  lda homeLo,x
  sta cellarRows+9

@@ -1,3 +1,17 @@
+# Stage 6a hardware test
+
+Stage 5h remains the hardware baseline. The title uses spare HOME
+tiles and the gaps before the path tables in RAIL, CRADLE and FERRY.
+Keep the POND and CRADLE map offsets identical. The room replaces the
+title on the first intro frame. Leave ACTORS unchanged for CWLV v7.
+
+Run the Stage 5h checks plus verify.py --quick --home and
+verify_lives.py from build/. Test --loss, --loss-title and --restart.
+Use Xemu for the default title, --chapters, --help-page, --help-key, --tips,
+--choose, --intro, --skip, --watch, --menu and --home. Check that
+the screen and controls return after M or the ending. See
+docs/stage6a.md and releases/stage6a.
+
 # Stage 5h stable
 
 Stage 5h is the hardware baseline. Keep the loader's save, install

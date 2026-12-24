@@ -1,3 +1,23 @@
+# Stage 6a - Choosing a starting point
+
+[Title and controls](stage6a.md) | [Memory map](memory_map.md)
+
+The armchair is the title screen. Left and right select the whole
+story or one of four chapters. The two help pages remember the selected
+chapter. Fire 1 closes help first. Starting play takes a separate press.
+The same rule prevents a held start button from skipping the intro.
+M resets the selection and discards a run. Keys 1 through 4 still
+enter the selected world immediately.
+
+The game transfers a new map only when the page changes. Ami keeps
+breathing independently. On the first story frame the game restores
+the original room even when the light has yet to change. The final
+scene goes directly to the shared cushion without drawing a menu.
+
+On the last life the game waits for a new fire press. The idle branch
+must return before the checkpoint restore. Only a retry with a saved
+basket may read the checkpoint coordinates.
+
 # Stage 5h - Shared memory during startup and play
 
 [Boot and drawing checks](stage5h.md) | [Memory map](memory_map.md)

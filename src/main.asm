@@ -279,7 +279,7 @@ returnTitle:
 beginRound:
  jsr reset
  jsr enterHome
- lda #28
+ lda #31                 // Ignore held directions and fire on title entry.
  sta last
  lda #0
  sta state
@@ -444,7 +444,7 @@ update:
  beq play
  lda edge
  and #16
- beq !+
+ beq !waitForFire+
  // A restart from far away can replace all visible columns at once.
  // Hide the old playfield until the new page and actors are complete.
  lda state
@@ -491,7 +491,7 @@ update:
 !protect:
  lda #64
  sta hurt
-!:
+!waitForFire:
  rts
 returnFromEnding:
  jmp returnTitle
@@ -640,6 +640,15 @@ readMsg:
  bpl readMsg
  lda state
  bne !round+
+ // The room supplies the title. Keep the shared ACTORS library and
+ // its level signature intact, blank only the displayed glyphs.
+ ldx #78
+ lda #1
+!clearTitle:
+ sta HUD,x
+ dex
+ dex
+ bpl !clearTitle-
  jmp !wrapStart+
 !round:
  cmp #1
@@ -1128,4 +1137,5 @@ requestedLevel: .byte 1
 currentLevel:   .byte 1
 #import "audio.asm"
 // Append new resident modules here to keep the SID tables on their pages.
+#import "title.asm"
 #import "stage2_loader.asm"

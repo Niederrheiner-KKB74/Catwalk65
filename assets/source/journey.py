@@ -11,6 +11,7 @@ import forest
 import hideouts
 import hedgehog
 import home
+import title
 import pickups
 import trail_props
 import yards
@@ -373,11 +374,20 @@ def build(gen):
     for phase in range(8):
         words = art_cells(home.scene(phase),ids)
         pages.extend(struct.pack('<960H', *(0x1000+i for i in words)))
-    assert len(ids)<=895
-    blob = hedgehog.pack() + b''.join(ids).ljust(895*64,b'\0')
+    room_count = len(ids)
+    assert room_count <= 895
+    title_maps = bytearray()
+    for page in range(7):
+        words = art_cells(title.scene(page), ids)
+        title_maps.extend(struct.pack('<960H', *(0x1000+i for i in words)))
+    # Keep every existing room index stable. Continue in the unused
+    # part of HOME, then across the two title-only DMA regions.
+    assert len(ids) <= 895+129+240, f'Title overflow: {len(ids)} cells'
+    cells = b''.join(ids)
+    blob = hedgehog.pack() + cells[:895*64].ljust(895*64,b'\0')
     assert len(blob)==0xffc0
     (gen/'home.bin').write_bytes(blob)
-    print(f'Home: eight scenes, {len(ids)} unique cells')
+    print(f'Home: {room_count} room cells, {len(ids)-room_count} title cells, {1264-len(ids)} spare')
     street = Image.frombytes('L',(4096,768),(gen/'street.bin').read_bytes())
     original = street.tobytes()
     pack_tracks(gen,3,street,pages)
@@ -417,3 +427,12 @@ def build(gen):
     (gen/'tricks.bin').write_bytes(tricks)
     (gen/'dens.bin').write_bytes(dens)
     (gen/'extras.bin').write_bytes(extras)
+    # Ride poses end before $c000. Position tables begin at $fc00.
+    for name, data in (('rail', cells[895*64:1024*64]),
+                       ('cradle', title_maps), ('ferry', cells[1024*64:])):
+        path = gen/(name+'.bin')
+        bank = bytearray(path.read_bytes())
+        assert len(bank) == 0xfc80 and not any(bank[0xc000:0xfc00])
+        assert len(data) <= 0x3c00
+        bank[0xc000:0xc000+len(data)] = data
+        path.write_bytes(bank)
