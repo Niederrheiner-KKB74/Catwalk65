@@ -1,3 +1,31 @@
+# Stage 5g memory map
+
+[Forest canopy and garden music](stage5g.md) | [PAL disk](../releases/stage5g/CW65-5G.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$69F2 | Resident game. 13 bytes remain before terrain |
+| $69F3-$72FB | Cold loader in the PRG. Four bytes remain before the boot area |
+| $8050000-$805FFBF | FORESTA, 1,023 forest tiles |
+| $8060000-$806FFBF | FORESTB, 1,023 forest tiles |
+| $8070000-$80766BF | First 411 tiles of YARDA, used by the forest |
+| $80766C0-$807FFBF | Remaining 612 tiles of YARDA, used by the courtyard |
+| $8080000-$808A9FF | YARDB, 680 courtyard tiles |
+| $8190000-$8197CFF | MUSIC34, 1,600 street rows of 20 bytes |
+| $8197D00-$8197FFF | 768 bytes of padding |
+| $8198000-$819F787 | MUSIC34, 1,800 garden rows of 17 bytes |
+
+Both scenery maps use physical tile addresses. The last 64-byte slot
+in a full graphics bank is unavailable because the loader stores lengths
+in 16 bits. Each compressed member must decode to less than 65,536 bytes.
+MUSIC34 has room for 2,167 additional bytes under that limit.
+
+The three audio members use 191,048 bytes unpacked and 69,271 bytes
+in CORE. The game uses 2,378,485 bytes of Attic RAM and leaves
+6,010,123 free, including 4,922,240 contiguous bytes at the end.
+The D81 uses 2,128 blocks and leaves 1,032 free. Reclaim PRG space
+before growing the player or game logic.
+
 # Stage 5f1 memory map
 
 [Forest music](stage5f1.md) | [PAL disk](../releases/stage5f1/CW65-5F1.D81)

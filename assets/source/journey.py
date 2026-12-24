@@ -243,7 +243,34 @@ def pack_objects(image, n, tricks):
     return header,debris
 
 
-def pack_trail(gen, n, prefix, name, image, colors, tricks):
+def store_tiles(gen, n, prefix, cells, forest_tail):
+    """Keep 64-byte cells within the loader's 16-bit lengths.
+
+    The forest may borrow the beginning of YARDA. Both worlds are resident
+    and map words already address the physical bank, including during DMA.
+    """
+    bank = {1:5,2:7,4:9}[n]
+    half = min(1023, (len(cells)+1)//2)
+    if n == 1:
+        forest_tail.extend(cells[2*half:])
+        cells = cells[:2*half]
+    prefix_cells = forest_tail if n == 2 else []
+    first = len(prefix_cells)
+    if n == 2:
+        half = min(half, 1023-first)
+    if not 0 < half < len(cells) or len(cells)-half > 1023:
+        raise ValueError(f'{prefix} artwork exceeds the two available banks')
+    (gen/(prefix+'a.bin')).write_bytes(b''.join(prefix_cells+cells[:half]))
+    (gen/(prefix+'b.bin')).write_bytes(b''.join(cells[half:]))
+    base = 0x1000 + bank*1024
+    indices = list(range(base+first,base+first+half))
+    indices.extend(range(base+1024,base+1024+len(cells)-half))
+    if n == 1:
+        indices.extend(range(base+2048,base+2048+len(forest_tail)))
+    return indices
+
+
+def pack_trail(gen, n, prefix, name, image, colors, tricks, forest_tail):
     ids = {}
     hideouts.exterior(image,n,1088)
     props = trail_props.decorate(image,n)
@@ -259,16 +286,9 @@ def pack_trail(gen, n, prefix, name, image, colors, tricks):
     low, high = image.crop((0,0,WIDTH,264)).getextrema()
     assert low == high
     words = art_cells(image.crop((0,256,WIDTH,768)),ids)
-    bank = {1:5,2:7,4:9}[n]
-    cells = list(ids)
-    half = (len(cells)+1)//2
-    assert 0 < half < 1024 and len(words)==512*64, (n,len(ids))
-    for suffix,data in [('a',cells[:half]),('b',cells[half:])]:
-        (gen/(prefix+suffix+'.bin')).write_bytes(b''.join(data))
-    raw = bytearray()
-    for index in words:
-        logical = 0x1000 + (bank+index//half)*1024 + index%half
-        raw.extend(struct.pack('<H',logical))
+    indices = store_tiles(gen,n,prefix,list(ids),forest_tail)
+    assert len(indices) == len(ids) and len(words)==512*64
+    raw = bytearray(struct.pack('<32768H', *(indices[k] for k in words)))
     upper, raw = raw[:0x4000], raw[0x4000:]
     assert len(raw) == 0xc000
     data, foes, items = records(n)
@@ -367,6 +387,7 @@ def build(gen):
     tricks = bytearray(predators.pack(1)+predators.pack(4))
     assert len(tricks)==0x6000
     tricks.extend(bytes(0xa000-64))
+    forest_tail = []
     for i, (n, prefix, name, image, colors) in enumerate((
         (1,'forest','wood',forest.draw(TRAILS[1]),forest.RGB),
         (2,'yard','court',yards.draw(TRAILS[2]),yards.RGB_YARD),
@@ -376,7 +397,7 @@ def build(gen):
         if n == 2:
             floats.pack(image,2,2448,2544,696)
             assert image.crop((368,656,528,704)).tobytes() == image.crop((2416,656,2576,704)).tobytes()
-        props,seat = pack_trail(gen,n,prefix,name,image,colors,tricks)
+        props,seat = pack_trail(gen,n,prefix,name,image,colors,tricks,forest_tail)
         breakables.add_drops(extras,n,image)
         room = hideouts.pack(n)
         assert len(room) == 288*64+1920

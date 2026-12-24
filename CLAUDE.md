@@ -1,3 +1,16 @@
+# Stage 5g hardware test
+
+Stage 5f1 is the hardware baseline. The forest shares YARDA with the
+courtyard. Keep their tile ranges disjoint and run verify_storage.py,
+verify_fruit.py and verify_4f.py after changes to either atlas. The
+garden uses 1,800 rows of 17 bytes at $8198000. Preserve the street
+data below that address. Check the program size before adding code.
+Only four bytes remain before the boot area.
+
+Run the Stage 5f1 checks plus --garden-music, --garden-swing,
+--garden-cord, --garden-clear and --home. Record --garden-music
+alone. See docs/stage5g.md and releases/stage5g.
+
 # Stage 5f1 stable
 
 Stage 5f1 is the hardware baseline. The forest uses 1,800 PAL frames

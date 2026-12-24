@@ -1,4 +1,5 @@
 """Run in build/. Play five complete SID loops and exercise all four DMA channels."""
+import csv
 import re
 from pathlib import Path
 from py65.devices.mpu6502 import MPU
@@ -50,6 +51,7 @@ def verify():
         return word(s['songPos'])
 
     controls = (0xd420,0xd427,0xd42e,0xd460,0xd467,0xd46e,0xd407,0xd447,0xd40e,0xd44e)
+    root = Path(__file__).resolve().parents[1]/'assets/audio'
     list.__setitem__(m, 0xd419, 0xba)  # Simulated external POT X input
     m[s['homeMode']] = 1
     call('audioInit')
@@ -59,8 +61,8 @@ def verify():
     def performance(world, song, base, size):
         # Independent register map for the 50 Hz performances. Two full
         # passes catch loop, mute and retrigger bugs as well as bank drift.
-        forest, yard, street = world == 1, world == 2, world == 3
-        rows = {1: 1800, 2: 1400, 3: 1600}[world]
+        forest, yard, street, garden = world == 1, world == 2, world == 3, world == 4
+        rows = {1: 1800, 2: 1400, 3: 1600, 4: 1800}[world]
         voices = (0xd420,0xd427,0xd42e,0xd407)
         if forest:
             offsets = (0x20,0x21,0x2e,0x2f,0x32,0x24,0x27,0x28,0x2b,
@@ -70,7 +72,7 @@ def verify():
                        0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
             if street:
                 offsets += (0x0e,0x0f,0x12)
-        if not yard:
+        if forest or street:
             voices += (0xd40e,)
         tune = []
         gates = [0]*len(voices)
@@ -82,6 +84,16 @@ def verify():
                        key=lambda note: note.end()-note.start(), default=None)
             assert held and held.end()-held.start() >= 12
             pause = rows + (held.start()+held.end())//2
+        elif garden:
+            # Interrupt a sustained triangle with bass and answer sounding.
+            pause = rows + 1257
+            with (root/'noch_ein_zaun.csv').open(encoding='ascii', newline='') as f:
+                notes = list(csv.DictReader(f))
+            expected_starts = [
+                [int(r['frame']) for r in notes if int(r[part+'_frames'])]
+                for part in ('lead','bass','answer')]
+            expected_starts.append([int(r['frame']) for r in notes if int(r['tick_peak']) >= 42])
+            starts = [[] for _ in voices]
         else:
             pause = rows + (922 if street else 358)
         for frame in range(2*rows):
@@ -109,7 +121,7 @@ def verify():
                     if side == 0xd440 and off == offsets[2]:
                         value += 2
                     assert m[side+off] == value, (world, frame, hex(side+off), value, m[side+off])
-                assert (m[side+0x37], m[side+0x38]) == (0x15 if forest else 0x35, 0x1a)
+                assert (m[side+0x37], m[side+0x38]) == (0x15 if forest or garden else 0x35, 0x1a)
                 assert m[side+0x0a] == 8
                 if forest:
                     for off in (0x24,0x2b,0x32,0x0b,0x12):
@@ -118,12 +130,19 @@ def verify():
                     assert word(0xd46e) == word(0xd42e)+2
                     assert tuple(word(side+off) for off in (0x25,0x2c,0x33,0x0c,0x13)) == (
                         0x5687,0x6454,0x57b8,0x67b7,0x34b4)
+                elif garden:
+                    assert (m[side+0x25],m[side+0x2c],m[side+0x33]) == (0x86,0x26,0xa6)
+                    assert word(side+0x0c) == 0x04a1 and word(side+0x13) == 0x3205
+                    lead = 0x11 if 1125 <= i < 1350 or i >= 1673 else 0x41
+                    for off, on in ((0x24,lead),(0x2b,0x11),(0x32,0x11),(0x0b,0x81)):
+                        if m[side+off] & 1:
+                            assert m[side+off] == on, (i, hex(side+off), m[side+off])
                 else:
                     assert m[side+0x0c] == (0x52 if yard else 0x02)
                     assert m[side+0x0d] == (0x61 if street else 0x01)
                     assert word(side+0x13) == 0x3205
                     assert (m[side+0x25],m[side+0x2c],m[side+0x33]) == (0x15,0x17,0x08)
-                if yard:
+                if yard or garden:
                     assert not m[side+0x12] & 1
             if pause <= frame < pause+3:
                 assert m[0xd404] & m[0xd444] & 1
@@ -132,6 +151,13 @@ def verify():
                     assert not (m[0xd404] | m[0xd444]) & 1
             assert position() == base + ((i+1) % rows)*size
             curr = tuple(m[a+4]&1 for a in voices)
+            if garden:
+                if frame == pause:
+                    assert curr[:3] == (1,1,1)
+                if frame < rows:
+                    for track, gate, old in zip(starts,curr,prev):
+                        if gate and not old:
+                            track.append(i)
             if yard:
                 if i <= 200:
                     assert curr[0] == (i == 200)
@@ -154,6 +180,12 @@ def verify():
                        - int.from_bytes(song[880*size:880*size+2], 'little')) < 50
             assert not any(v & 1 for v in song[1791*size+14::size])
             print('Two 1,800-frame forest loops, low melody, two sustained pads, bass, echo, pause and jump OK')
+        elif garden:
+            assert starts == expected_starts
+            assert gates == [52,180,80,120], gates
+            assert len(set(tune)) > 60
+            assert len(set(song[2::size][211:337])) > 1  # Pulse width during the long A.
+            print('Two 1,800-frame garden loops, 26 lead attacks, 90 bass steps, 40 answers, 60 ticks, pause and jump OK')
         elif street:
             assert gates == [104,166,84,64,80], gates
             assert len(set(tune)) > 150
@@ -168,18 +200,17 @@ def verify():
 
     melodies = set()
     for world, (name, base, rows) in enumerate(SONGS):
+        size = ROW_SIZES[world]
+        song = files[name][base:base+rows*size]
         if world:
             m[s['homeMode']] = 0
             m[s['worldId']] = world
-        size = ROW_SIZES[world]
-        song = files[name][base:base+rows*size]
-        if world in (1, 2, 3):
             melodies.add(performance(world, song, base, size))
             continue
         melody = []
         active = set()
         for i in range(rows):
-            if not world and i == 30:  # Depart without restarting the title theme.
+            if i == 30:  # Depart without restarting the title theme.
                 m[s['homeMode']] = 2
             call('audioTick')
             if i == 0:
@@ -202,9 +233,44 @@ def verify():
             assert position() == expected
         assert len(set(melody)) > 3
         melodies.add(tuple(melody))
-        # The armchair and garden have only pitched voices.
+        # The armchair has only pitched voices.
         assert active == set(controls[:6]), (world, active)
     assert len(melodies) == len(SONGS)
+
+    def arrive(muted):
+        assert m[s['songId']] == m[s['worldId']] == 4
+        assert not m[s['homeMode']] and bool(m[s['musicOff']]) == muted
+        # Feed the same home mode and chime as nextWorld after the room load.
+        m[s['homeMode']] = 3
+        cpu.a = 60
+        call('beep')
+        call('audioTick')
+        assert not m[s['songId']] and m[0xd401] == m[0xd441] == 60
+        assert (m[0xd404], m[0xd444]) == (0x11, 0x41)
+        for side in (0xd400,0xd440):
+            assert word(side+0x37) == 0x0a00
+            assert tuple(word(side+off) for off in (0x25,0x2c,0x33,0x0c,0x13)) == (
+                0x6315,0xa417,0x4408,0x0102,0x3205)
+        bank, base, _ = SONGS[0]
+        if muted:
+            assert position() == base and all(not m[a+4] for a in controls)
+            key('s')
+            call('audioTick')
+        for addr, part in zip(controls, (0,1,2,3,4,5,6,6,7,7)):
+            start = base+3*part
+            assert bytes(m[addr+j] for j in (0,1,4)) == files[bank][start:start+3]
+        assert position() == base + ROW_BYTES
+        call('audioTick')
+        assert position() == base + ROW_BYTES  # Back to 25 Hz.
+        for _ in range(6):
+            call('stepEffect')
+        assert not (m[0xd404] | m[0xd444]) & 1
+
+    # From the garden restart, let the first audible tick reach both SIDs.
+    call('audioTick')
+    assert m[0xd40b] == m[0xd44b] == 0x81
+    arrive(False)
+    m[s['homeMode']] = 0
     # Switch while the street kick is live. The pads replace the percussion.
     m[s['worldId']] = 3
     call('audioTick')
@@ -223,7 +289,7 @@ def verify():
         assert word(side+0x0c) == 0x0102 and word(side+0x13) == 0x3205
     call('audioTick')
     assert m[0xd419] == 0xba
-    print('Five distinct SID tracks, 7,000 rows, ten music voices, homecoming and POT X OK')
+    print('Five distinct SID tracks, 7,600 rows, ten music voices, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -241,7 +307,6 @@ def verify():
         call('audioTick')
         assert bool(m[0xd404] & m[0xd444] & 1) == (n < 5)
     assert position() == paused
-    root = Path(__file__).resolve().parents[1]/'assets/audio'
     clips = ('meow','hiss','owl','magpie','crow','jay','pigeon','wood','metal','wind','clack')
     clips += ('dog','fox','marten','rat','hedgehog')
     rates = (9000,8300,8000,8000,9000,10000,6200,7600,7200,5000,9700,7200,8000,8100,9200,12800)
@@ -344,9 +409,11 @@ def verify():
         paused = SONGS[world][1]
         assert position() == paused and all(not m[addr+4] for addr in controls)
         for sid in (0xd420,0xd460):
-            assert m[sid+23] == (0,0x15,0x35,0x35,0)[world]
-            assert m[sid+24] == (0x1a if world in (1, 2, 3) else 10)
-            assert word(sid-0x20+12) == (0x0102,0x67b7,0x0152,0x6102,0x0102)[world]
+            assert m[sid+23] == (0,0x15,0x35,0x35,0x15)[world]
+            assert m[sid+24] == 0x1a
+            assert word(sid-0x20+12) == (0x0102,0x67b7,0x0152,0x6102,0x04a1)[world]
+            if world == 4:
+                assert tuple(word(sid+off) for off in (5,12,19)) == (0x6386,0xa426,0x44a6)
         call('requestHiss')
         # A nearby pigeon or platform loses to the enemy or bridge in either order.
         if world % 2:
@@ -366,6 +433,8 @@ def verify():
     play(0, 7, 11)
     call('requestWind')
     play(0, 0, 10)
+    arrive(True)
+    print('Garden to home with a live tick and while muted, arrival chime and 25 Hz restart OK')
     print('Sixteen PCM clips, correct species and bridge, four simultaneous channels OK')
     call('audioExit')
     assert all(m[0xd418+i] == 0 for i in range(0,128,32))

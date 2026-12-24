@@ -1,7 +1,7 @@
 """Moonwood. Index-colour FCM scenery for Ami's first steps outside.
 
 The distances between trunks vary. The bark, tree crowns and distant
-clearings repeat on 8-pixel boundaries so the whole forest fits two banks.
+clearings repeat on 8-pixel boundaries to share cells between trees.
 """
 from PIL import Image, ImageDraw
 from breakables import AUTO
@@ -13,22 +13,54 @@ RGB = [(16, 36, 54), (19, 56, 57), (20, 84, 81), (38, 113, 88),
        (36, 73, 86), (48, 95, 105), (68, 128, 134), (116, 173, 160)]
 
 
-def thicket(d, x, y, shades):
-    """Cloud of small pointed leaves with broken patches of reflected light."""
-    a, b, c, e = shades
-    for u, v, r in ((0, 0, 23), (20, -7, 23), (40, 4, 17), (56, -3, 10)):
-        xx, yy = x+u, y+v
-        for k, colour in enumerate((a, b, c)):
-            d.ellipse((xx-r+2*k, yy-r+1+k, xx+r-3*k, yy+r-6*k), colour)
-        for i, j in ((-3, 0), (0, 2), (-2, 4), (5, 3), (6, -1), (-5, -2)):
-            l, t = xx+i*r//9, yy-r//2+j*2
-            d.line((l, t, l+3, t-1), e)
-            d.line((l+2, t, l+3, t+1), e)
-            d.line((l+5, t+2, l+6, t+1), b)
-        for i, j in ((-6, -5), (-1, -8), (2, -7), (7, -4), (4, 1)):
-            l, t = xx+i*r//9, yy+j*r//9
-            d.polygon([(l, t), (l-1, t-4), (l+4, t-2), (l+5, t+1)], c)
-            d.line((l-1, t-4, l+2, t-3), e)
+def spray(d, x, y, side, shade):
+    """Three pointed leaflets meet on a sloping stem. Light catches the top edges."""
+    def shape(colour, *points):
+        d.polygon([(x+side*u, y+v) for u, v in points], colour)
+    shape(shade, (0, 0), (3, -3), (8, -4), (6, -1), (3, 0))
+    shape(shade, (1, -1), (0, -4), (-3, -6), (-3, -3))
+    shape(shade, (1, 0), (5, 1), (7, 4), (3, 3))
+    d.line((x+side, y-1, x+5*side, y-3), shade+1)
+    d.line((x-side, y-2, x-2*side, y-5), shade+1)
+    d.line((x+2*side, y+1, x+4*side, y+1), shade+1)
+
+
+def foliage(d, x, y, side, compact=False):
+    """Draw overlapping lobes from the shaded underside towards the lit rim."""
+    if compact:
+        lobes = ((-17, 1, 9), (15, 2, 10), (4, -5, 12), (-7, 1, 11))
+    else:
+        lobes = ((-30, 2, 12), (31, -1, 11), (19, 6, 14),
+                 (-16, -5, 16), (5, -12, 15), (0, 5, 15))
+    for k, (dx, dy, r) in enumerate(lobes):
+        u, v = x+side*dx, y+dy
+        # Slightly offset lobes break the outline. Never stamp a sky colour.
+        d.ellipse((u-r, v-r+1, u+r, v+r), 48)
+        d.ellipse((u-r+2, v-r, u+r-1, v+r-3), 49)
+        d.ellipse((u-r+1, v-r+2, u+r//2, v+1), 50)
+        s = side if k % 2 else -side
+        spray(d, u+s*(r//2), v+r//3, s, 49)
+        spray(d, u-s*(r//2), v-2, -s, 50)
+        spray(d, u+s*2, v-r+3, s, 51)
+        if r >= 12:
+            spray(d, u+2, v-2, 1, 50)
+
+
+def treetops(d):
+    """Overhang the trunk ends with a continuous, uneven ceiling of leaves."""
+    d.rectangle((0, 0, WIDTH-1, 359), 49)
+    for x in range(0, WIDTH+1, 128):
+        for u, y, r in ((0, 352, 32), (44, 356, 22), (87, 349, 36)):
+            d.ellipse((x+u-r, y-r//2, x+u+r, y+r//2+2), 48)
+            d.ellipse((x+u-r, y-r//2-2, x+u+r, y+r//2-3), 49)
+        for u, y, s in ((-12, 365, 1), (3, 368, -1), (20, 362, -1),
+                        (43, 366, 1), (66, 361, 1), (78, 368, -1), (106, 362, 1)):
+            spray(d, x+u, y, s, 49)
+        foliage(d, x+24, 344, 1, compact=True)
+        if x % 256 == 0:
+            foliage(d, x+83, 352, -1, compact=True)
+        else:
+            foliage(d, x+91, 337, -1, compact=True)
 
 
 def distant():
@@ -39,21 +71,24 @@ def distant():
     for y, shade in ((360, 56), (448, 57), (520, 58), (592, 59)):
         d.rectangle((0, y, 255, 743), shade)
     for x in range(-24, 288, 32):
-        d.ellipse((x-8, 519, x+32, 543-x % 13), 57)
-        d.ellipse((x-8, 586+x % 7, x+32, 600+x % 12), 58)
+        phase = x % 256
+        d.ellipse((x-8, 519, x+32, 543-phase % 13), 57)
+        d.ellipse((x-8, 586+phase % 7, x+32, 600+phase % 12), 58)
     for x, w, y in ((4, 11, 552), (26, 6, 528), (72, 10, 600), (103, 5, 584),
-                    (170, 15, 560), (243, 9, 536)):
-        d.polygon(((x, 400), (x+w, 400), (x+w, y), (x+w+5, y+100),
-                   (x-7, y+100), (x, y+26)), 58)
+                    (170, 15, 560), (243, 9, 536), (-13, 9, 536),
+                    (260, 11, 552), (282, 6, 528)):
+        d.polygon(((x, 400), (x+w, 400), (x+w, y), (x+w+5, 689),
+                   (x-7, 689), (x, y+26)), 58)
         for dy, sign in ((0, 1), (-40, -1)):
             xx, yy = x+w//2, y+dy
             d.polygon(((xx, yy+20), (xx+sign*10, yy+2),
                        (xx+sign*42, yy-26), (xx+sign*12, yy+6),
                        (xx, yy+32)), 58)
-    for x in range(-32, 288, 64):
-        d.ellipse((x-30, 642-x % 11, x+75, 712), 58)
-    for x, bottom, shade in ((48, 688, 57), (128, 712, 56), (216, 704, 57),
-                             (-40, 704, 57), (304, 688, 57)):
+    for x in range(-32, 289, 64):
+        d.ellipse((x-30, 642-(x % 256) % 11, x+75, 712), 58)
+    # Repeat the neighbouring trees across the seam of this 256 px layer.
+    for x, bottom, shade in ((-40, 704, 57), (48, 688, 57), (128, 712, 56),
+                             (216, 704, 57), (304, 688, 57)):
         width = 8 if shade == 57 else 15
         d.polygon(((x, 380), (x+width, 380), (x+width, 544),
                    (x+width+4, bottom-26), (x+width+20, bottom+4), (x-17, bottom+4),
@@ -63,14 +98,17 @@ def distant():
             d.polygon(((xx, y), (xx+18*sign, y-18), (xx+52*sign, y-24),
                        (xx+22*sign, y-14), (xx, y+24)), shade)
             d.line((xx+28*sign, y-17, xx+36*sign, y-39), shade, 3)
-            d.ellipse((xx+12*sign-26, y-49, xx+12*sign+34, y-22), shade)
-    for x in range(-32, 288, 64):
-        d.ellipse((x-16, 661-(x % 18), x+80, 728), 57)
-    for x in range(-32, 288, 64):
-        d.ellipse((x-20, 688+(x % 17), x+70, 729), 56)
+            for dx, dy, rx, ry in ((-11, 0, 15, 9), (15, 1, 18, 11),
+                                    (3, -6, 17, 10), (6, 6, 12, 7)):
+                cx, cy = xx+12*sign+dx, y-35+dy
+                d.ellipse((cx-rx, cy-ry, cx+rx, cy+ry), shade)
+    for x in range(-32, 289, 64):
+        d.ellipse((x-16, 661-(x % 256) % 18, x+80, 728), 57)
+    for x in range(-32, 289, 64):
+        d.ellipse((x-20, 688+(x % 256) % 17, x+70, 729), 56)
     d.rectangle((0, 704, 255, 743), 56)
     for x, y, shade in ((8, 661, 57), (50, 666, 57), (146, 683, 56),
-                        (174, 668, 57), (226, 661, 57)):
+                        (174, 668, 57), (226, 661, 57), (-30, 661, 57)):
         for dx in (0, 6, 20, 34):
             d.ellipse((x+dx-7, y-dx % 11-2, x+dx+14, y+15), shade)
             d.line((x+dx-4, y-3, x+dx-8, y-11), shade, 2)
@@ -83,8 +121,11 @@ def distant():
     # A dim roof of small leaves hangs behind the taller beeches.
     d.rectangle((0, 0, 255, 424), 49)
     for x in range(0, 257, 32):
-        d.ellipse((x-24, 408, x+24, 447-(x % 13)), 49)
-        d.ellipse((x-12, 424, x+12, 458-(x % 7)), 49)
+        y = 444 + (x % 256)*3 % 17
+        d.ellipse((x-24, 408, x+24, y-8), 49)
+        d.ellipse((x-11, 422, x+14, y), 49)
+        d.ellipse((x+5, 420, x+22, y-5), 49)
+        spray(d, x+4, y-3, 1, 49)
     return layer
 
 
@@ -346,33 +387,17 @@ def arch(d, x):
 
 
 def lower_crowns(art):
-    """Reuse the upper canopy's leaf clusters, with a vine above each burr."""
-    # The forest only has room for a handful of new 8x8 cells. Narrow
-    # an existing crown by splicing out its centre and rounding the tip.
-    crown = Image.new("L", (64, 40), 48)
-    crown.paste(art.crop((848, 416, 880, 424)), (16, 0))
-    crown.paste(art.crop((816, 432, 840, 440)), (0, 8))
-    crown.paste(art.crop((848, 424, 864, 432)), (24, 8))
-    crown.paste(art.crop((864, 432, 888, 440)), (40, 8))
-    for src, dst in ((816, 0), (864, 32)):
-        crown.paste(art.crop((src, 440, src+32, 448)), (dst, 16))
-        crown.paste(art.crop((src, 456, src+32, 472)), (dst, 24))
-    d = ImageDraw.Draw(crown)
-    for y in range(8, 40):
-        for u in range(16):
-            radius2 = (u-16)**2 + (y-22)**2
-            if radius2 > 156:
-                d.point((63-u, y), 56 if radius2 > 225 else 48)
-    for u, v in ((11, 11), (54, 14), (51, 31)):
-        d.line((u-2, v-2, u+2, v), 51, 2)
-        d.line((u+2, v, u+4, v-1), 50)
-        d.point((u, v-1), 52)
-    # Offset the tuft towards the nearest trunk.
-    for i, (x, upper, _) in enumerate(AUTO[1]):
-        shift = (8, 0, 0, -8, 8, 0, -8)[i]
-        art.paste(crown.crop((16, 0, 48, 8)), (x-8+shift, upper-48))
-        art.paste(crown.crop((0, 8, 64, 32)), (x-24, upper-40))
-        art.paste(crown.crop((8, 32, 56, 40)), (x-16, upper-16))
+    """Paint the seven chestnut branches directly on their own trunks."""
+    d = ImageDraw.Draw(art)
+    for (x, y, _), side in zip(AUTO[1], (1, -1, 1, -1, 1, -1, -1), strict=True):
+        # The burr occupies x..x+15, y-16..y-1. Retain the stem when it drops.
+        u, v = x+8, y-26
+        d.line((u+side*18, v+13, u+side*7, v+4, u, v+3), 48, 4)
+        d.line((u+side*17, v+11, u+side*7, v+3, u, v+2), 49, 2)
+        foliage(d, u, v, side, compact=True)
+        d.line((u-side*3, v+6, u, y-11), 49, 2)
+        d.line((u-side*3, v+6, u-1, y-12), 51)
+        spray(d, u-side*4, v+11, -side, 50)
 
 
 def draw(layout):
@@ -401,16 +426,14 @@ def draw(layout):
     d.polygon(((608, 416), (632, 400), (720, 440), (735, 480), (712, 480),
                (700, 458), (620, 438)), 32)
     d.polygon(((626, 406), (716, 444), (732, 480), (715, 480), (703, 453), (610, 424)), 34)
-    d.rectangle((0, 0, WIDTH-1, 359), 49)
-    for x in range(0, WIDTH+1, 64):
-        d.ellipse((x-42, 335, x+42, 366), 49)
+    treetops(d)
     for x, y in ((136, 520), (400, 448), (608, 432), (712, 448), (840, 448),
                  (1088, 448), (1304, 432), (1592, 448), (1736, 432), (1992, 448),
                  (2128, 448), (2240, 432), (2360, 448), (2576, 432), (2672, 448),
                  (2800, 448), (2904, 432), (3008, 552), (3136, 448),
                  (3352, 432), (3504, 432), (3616, 448), (3728, 448), (3824, 432),
                  (3936, 448)):
-        thicket(d, x & ~7, y & ~7, (48, 49, 50, 51))
+        foliage(d, x+20, y, 1 if x % 3 else -1)
         for i in range(4):
             u, v = (x & ~7)+3, (y & ~7)+8+i*5
             d.line((u, v, u, v+5), 49)

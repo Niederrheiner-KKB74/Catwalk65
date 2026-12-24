@@ -42,21 +42,11 @@ def scenery(files):
     for world, top, bottom in (('forest','TREE','WOOD'), ('courtyards','LOFT','COURT'),
                                ('gardens','ROSE','GROVE')):
         maps[world] = files[top][:1024]*32 + files[top][:0x4000] + files[bottom][:0xc000]
-    # Stage 5c adds seven branches around the new hanging chestnuts.
-    # Compare every other tile directly. Check both versions of the
-    # seven 64x40 regions against fixed, independently reviewed digests.
-    crowns = {row*512+col for x,y in ((128,640),(1104,624),(1464,536),(2400,592),
-                                      (2672,536),(3512,536),(3976,592))
-              for row in range((y-48)//8,(y-8)//8)
-              for col in range((x-24)//8,(x+40)//8)}
     for world, data in maps.items():
         assert len(data) == 96*1024
         pixels = hashlib.sha256()
-        canopy = hashlib.sha256()
-        for index, (cell,) in enumerate(struct.iter_unpack('<H', data)):
-            (canopy if world == 'forest' and index in crowns else pixels).update(atlas[cell])
-        if world == 'forest':
-            yield 'canopy', canopy.hexdigest()
+        for cell, in struct.iter_unpack('<H', data):
+            pixels.update(atlas[cell])
         yield world + ' map', pixels.hexdigest()
 
 
@@ -163,8 +153,10 @@ def compare(reference):
             raise SystemExit(f'{stage} reference run failed')
         expected = json.loads(raw)
     old, new = expected.pop('cycles'), actual.pop('cycles')
-    assert expected.pop('canopy') == '049336b679997c44d46c53b4325f4ac0d87b16be53694e6b5c1f75a9e059485a'
-    assert actual.pop('canopy') == 'ce6253970befb10af43049691786026c8e996104cac2b1ac37adbca513b975e0'
+    # Stage 5g changes the distant canopy as well as the seven chestnut
+    # branches. Pin both complete forest maps, including every background.
+    assert expected.pop('forest map') == '1448b4db9398ba9e2a8ea9d8f772d6d56d2c862d65e87db8237313708f7b2408'
+    assert actual.pop('forest map') == '20b1a4a57b392de22b40c52d901a5374c067a0d13d6f49cd9b25addbce1b501a'
     for world in WORLDS:
         print(f'{world}: {old[world]} -> {new[world]} py65 cycles '
               f'({(new[world]/old[world]-1)*100:+.2f}%)')
@@ -172,7 +164,7 @@ def compare(reference):
     for key, digest in actual.items():
         assert digest == expected[key], f'Difference from {stage} in {key}'
     frames = sum(t+(t-1)//4 for t in TICKS)
-    print(f'{stage} match: 196,328 unchanged map cells, 280 canopy cells checked separately, '
+    print(f'{stage} match: 147,456 unchanged map cells, 49,152 forest cells checked separately, '
           f'all collision squares, {frames} PAL frames including four transitions, '
           'intro, homecoming and fresh title OK')
 

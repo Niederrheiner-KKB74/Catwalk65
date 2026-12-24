@@ -8,24 +8,27 @@ from verify_trail_actions import material, project, start
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'assets/source'))
 import breakables
+import forest
 import pickups
+from PIL import Image
 from journey import SITES
 
 
 LOOT = 0x55a00
-WORLDS = {1: ('WOOD', 'FOREST', 5), 2: ('COURT', 'YARD', 7), 4: ('GROVE', 'GARDEN', 9)}
+WORLDS = {1: ('WOOD', 5, ('FORESTA','FORESTB','YARDA')),
+          2: ('COURT', 7, ('YARDA','YARDB')), 4: ('GROVE', 9, ('GARDENA','GARDENB'))}
 
 
 def background(files, n, x, y):
-    """Reconstruct four cells from the actual map and its two tile banks."""
-    terrain, name, first = WORLDS[n]
+    """Reconstruct four cells from the actual map and its tile banks."""
+    terrain, first, banks = WORLDS[n]
     cells = bytearray()
     for j in range(4):
         offset = (y//8-48+j//2)*512+x//8+j%2
         word, = struct.unpack_from('<H', files[terrain], 2*offset)
         bank, tile = divmod(word-0x1000, 1024)
-        assert bank in (first, first+1)
-        atlas = files[name+'AB'[bank-first]]
+        assert first <= bank < first+len(banks)
+        atlas = files[banks[bank-first]]
         cells.extend(atlas[64*tile:64*tile+64])
     assert len(cells) == 256
     return cells
@@ -256,6 +259,22 @@ def hazard(a, n, site):
         assert a.word('points') == points+10, site
 
 
+def check_crowns():
+    # A paint operation may add leaves, but never a rectangular patch
+    # of another tree's bark or sky. Check on two very different grounds.
+    for shade in (33, 59):
+        art = Image.new('L', (4096,768), shade)
+        forest.lower_crowns(art)
+        for x,y,_ in breakables.AUTO[1]:
+            box = (x-24,y-48,x+40,y-8)
+            part = art.crop(box)
+            assert set(part.tobytes()) <= {shade,48,49,50,51,52}
+            assert all(part.getpixel((u,v)) == shade for u in (0,63) for v in (0,39))
+            assert any(art.getpixel((u,y-12)) != shade for u in range(x+6,x+10))
+            art.paste(shade, box)
+        assert art.getextrema() == (shade,shade)
+
+
 def cache(a):
     """Revisit all forest objects intact, with a different DMA user in between."""
     start(a,1,0,744)
@@ -271,6 +290,7 @@ def cache(a):
 
 
 if __name__ == '__main__':
+    check_crowns()
     game = Street(1, campaign=True)
     assert {x for x,_,_ in SITES[1]} == {184,464,960,2208,2344,3744}
     for world in WORLDS:

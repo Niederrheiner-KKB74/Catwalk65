@@ -1,4 +1,4 @@
-// Stage 5f1. Two pitched SID trios, four music and two gameplay
+// Stage 5g. Two pitched SID trios, four music and two gameplay
 // voices. Four independent DMA buffers, saved while IRQs are disabled.
 // SID layout from ShooterMega65 Stage 19 and WorldFight65 Stage 5.
 // DMA address latch order from Vyper_for_Mega65 Stage 10a6.
@@ -13,12 +13,13 @@
 .const STREET_STRIDE = 20
 .const STREET_TUNE = 1600*STREET_STRIDE
 .const SHORT_TUNE = 1000*MUSIC_STRIDE
-.const LONG_TUNE = 1200*MUSIC_STRIDE
+.const GARDEN_STRIDE = YARD_STRIDE
+.const GARDEN_TUNE = 1800*GARDEN_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
 .if (FOREST_TUNE > $7100 || $7100+YARD_TUNE > $cf00 || STREET_TUNE > $8000) { .error "Full-rate music exceeds its slot" }
 .if (FOREST_STRIDE >= MUSIC_STRIDE || STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Invalid full-rate row size" }
-.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+LONG_TUNE) { .error "Audio payload overflow" }
+.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+GARDEN_TUNE || CW_LEN_MUSIC34 >= $10000) { .error "Audio payload overflow" }
 .if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
@@ -268,20 +269,21 @@ currentChannel: .byte 0
 songMB: .byte $80,$81,$81,$81,$81
 songBank: .byte 4,8,8,9,9
 songPage: .byte $a0,0,$71,0,$80
-songStride: .byte MUSIC_STRIDE,FOREST_STRIDE,YARD_STRIDE,STREET_STRIDE,MUSIC_STRIDE
+songStride: .byte MUSIC_STRIDE,FOREST_STRIDE,YARD_STRIDE,STREET_STRIDE,GARDEN_STRIDE
 rowMap: .byte <fullRateOffset,<forestOffset,<fullRateOffset,<fullRateOffset,<fullRateOffset
-songEndLo: .byte <SHORT_TUNE,<FOREST_TUNE,<YARD_TUNE,<STREET_TUNE,<LONG_TUNE
-songEndHi: .byte >($a000+SHORT_TUNE),>FOREST_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+LONG_TUNE)
+songEndLo: .byte <SHORT_TUNE,<FOREST_TUNE,<YARD_TUNE,<STREET_TUNE,<GARDEN_TUNE
+songEndHi: .byte >($a000+SHORT_TUNE),>FOREST_TUNE,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+GARDEN_TUNE)
 
 // Five AD/SR pairs, SFX attack/decay, filter routing and volume.
 // On song changes restore both percussion envelopes, even while muted.
-profile: .byte <homeAD,<forestAD,<yardAD,<streetAD,<homeAD
+profile: .byte <homeAD,<forestAD,<yardAD,<streetAD,<gardenAD
 regAD:    .byte $25,$26, $2c,$2d, $33,$34, $0c,$0d, $13,$14, $05,$37,$38
 homeAD:   .byte $15,$63, $17,$a4, $08,$44, $02,$01, $05,$32, $04,$00,$0a
 forestAD: .byte $87,$56, $54,$64, $b8,$57, $b7,$67, $b4,$34, $04,$15,$1a
 yardAD:   .byte $15,$63, $17,$a4, $08,$44, $52,$01, $05,$32, $04,$35,$1a
 streetAD: .byte $15,$63, $17,$a4, $08,$44, $02,$61, $05,$32, $04,$35,$1a
-.if ((homeAD >> 8) != (streetAD >> 8)) { .error "Instrument table starts must share a page" }
+gardenAD: .byte $86,$63, $26,$a4, $a6,$44, $a1,$04, $05,$32, $04,$15,$1a
+.if ((homeAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId
  lda songMB,x

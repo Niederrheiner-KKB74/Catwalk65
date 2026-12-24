@@ -1,5 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 5g hardware test](releases/stage5g)** | [CW65-5G.D81](releases/stage5g/CW65-5G.D81) | [Stereo recording](docs/audio/Catwalk65-5G.mp3) | [Screenshots and listening guide](docs/stage5g.md)
+
+Press **1** to see the new forest canopy. Look at the leaves around
+the first hanging chestnut, then follow Ami past the pond. Press **M**
+and **4** to hear *Noch ein Zaun* in the gardens. A quieter voice
+answers the melody after nine seconds. The loop lasts 36 seconds.
+Stage 5f1 remains the hardware baseline.
+
 **[Stage 5f1 stable](releases/stage5f1)** | [CW65-5F1.D81](releases/stage5f1/CW65-5F1.D81) | [Stereo recording](docs/audio/Catwalk65-5F1.mp3) | [Listening guide](docs/stage5f1.md)
 
 Press **1** at the armchair for the revised *Blattlicht*. Two sustained

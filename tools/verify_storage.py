@@ -15,9 +15,9 @@ ANIMAL_START = 0x818cf00
 ANIMAL_BYTES = 38 * 256
 ROW_BYTES = 24
 # The full-rate songs fit below the courtyard, animal bank and garden.
-ROW_SIZES = (ROW_BYTES, 16, 17, 20, ROW_BYTES)
+ROW_SIZES = (ROW_BYTES, 16, 17, 20, 17)
 SONGS = (('AUDIO', 0xa000, 1000), ('MUSIC12', 0, 1800), ('MUSIC12', 0x7100, 1400),
-         ('MUSIC34', 0, 1600), ('MUSIC34', 0x8000, 1200))
+         ('MUSIC34', 0, 1600), ('MUSIC34', 0x8000, 1800))
 
 
 class AudioDMA:
@@ -174,7 +174,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 5F1', disk_id='F1')
+    assert image == d81.build_disk(entries, title='CATWALK65 5G', disk_id='5G')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -212,6 +212,12 @@ def verify():
     # Reconstruct each trail from its actual disk atlas and map words.
     # The audio bank at index 4 must never be referenced by a tile.
     banks = [b'']*5 + [raw[k] for k in ('FORESTA','FORESTB','YARDA','YARDB','GARDENA','GARDENB')]
+    # Forest and courtyard share a bank. Check ownership independently of
+    # pixel equality, even if two tiles happen to contain the same colours.
+    remaining = set()
+    for bank, tiles in enumerate(banks):
+        assert len(tiles) % 64 == 0 and len(tiles) < 65536
+        remaining.update(0x1000 + bank*1024 + i for i in range(len(tiles)//64))
     for name in ('WOOD', 'COURT', 'GROVE'):
         data = raw[name]
         assert len(data) == 0xcc00
@@ -225,11 +231,16 @@ def verify():
         assert len(source) == width*768
         # The 32 omitted rows use exactly the same tiles as the first stored row.
         assert source[:256*width] == source[256*width:264*width]*32
-        for i, tile in enumerate(street_tiles(banks, top[:0x4000]+data[:0xc000])):
+        words = top[:0x4000]+data[:0xc000]
+        used = set(struct.unpack('<32768H', words))
+        assert used <= remaining, (name, 'overlapping or missing atlas cells')
+        remaining.difference_update(used)
+        for i, tile in enumerate(street_tiles(banks, words)):
             row, col = divmod(i, width//8)
             offset = (row+32)*8*width+col*8
             assert tile == b''.join(source[j:j+8] for j in range(offset,offset+8*width,width)), (name,i)
         print(f'{name} matches all 49,152 source cells including the sky')
+    assert not remaining, 'unreferenced trail artwork'
     street = compare_4b1(old, raw, Path('gen/records.bin').read_bytes())
     packed = members
     name = 'LEVEL1'
