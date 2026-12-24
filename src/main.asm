@@ -1144,5 +1144,5 @@ currentLevel:   .byte 1
 // Append new resident modules here to keep the SID tables on their pages.
 #import "title.asm"
 #import "postcards.asm"
-#import "yard_mix.asm"
+#import "sid_mix.asm"
 #import "stage2_loader.asm"

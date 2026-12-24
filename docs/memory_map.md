@@ -1,3 +1,23 @@
+# Stage 6d memory map
+
+[Street comparison](stage6d.md) | [PAL disk](../releases/stage6d/CW65-6D.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6FC6 | Resident game. 825 bytes remain before $7300 |
+| $6DD5-$6DD7 | Original mix flag, held pulse width and sweep position for worlds 2 and 3 |
+| $6F18-$6F37 | Street pulse-width table |
+| $6FC7-$78CF | 2,313-byte loader image, relocated before terrain is loaded |
+| $BF40-$BF53 | Working copy of a street row within the 24-byte SID buffer |
+| $8190000-$8197CFF | MUSIC34, 1,600 street rows of 20 bytes shared by both mixes |
+| $8197D00-$8197FFF | 768 bytes of padding |
+| $8198000-$819F787 | MUSIC34, 1,800 unchanged garden rows |
+
+The resident game grew by 100 bytes. The restart flags use spare
+bits in 164 street rows. Attic RAM usage remains 2,427,253 bytes,
+leaving 5,961,355 free and 4,922,240 contiguous at the end. The
+disk uses 2,233 blocks with 927 free.
+
 # Stage 6c memory map
 
 [Portrait and sound checks](stage6c.md) | [PAL disk](../releases/stage6c/CW65-6C.D81)

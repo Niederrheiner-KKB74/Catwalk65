@@ -1,3 +1,28 @@
+# Stage 6d - Grüne Welle in the street
+
+[Listening guide](stage6d.md) | [Player](../src/sid_mix.asm) | [Memory map](memory_map.md)
+
+The street and courtyard share a register layout for the first 17
+bytes. Byte 2 has room for three independent flags above the four
+pulse-width bits. The packer marks the two gate-off frames before
+each detached attack, checking across the loop boundary. The last
+two street rows prepare the bass that enters on the first frame.
+
+Only song IDs 2 and 3 use the shared mixer. It reads a copy of the
+current row, masks the flags in both modes and writes the envelope
+before the gate. The street keeps the pulse sweep position across a
+one-frame rest. A longer marked rest resets it. The original mode
+advances the same phase in the background. S pauses both the sweep
+and the music cursor. Scene changes clear the two low pulse registers
+and restore the default mix.
+
+In the street, the two melody and saw channels on each side share
+the low-pass filter. The bass stays dry. The filter keeps its small
+values below 31, subtracts 5 up to 57, then rises by one step per
+two input steps from 52 at input 58. The separate snare and kick
+use the original register data. See the [6c notes](stage6c.md)
+for the source of the two-frame restart technique.
+
 # Stage 6c - Two courtyard mixes from one performance
 
 [Listening test](stage6c.md) | [SID comparison](sid-shooter65.md) | [Memory map](memory_map.md)

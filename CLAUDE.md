@@ -1,3 +1,14 @@
+# Stage 6d PAL test
+
+Stage 6c remains the hardware baseline. Keep the 17-byte courtyard
+and 20-byte street rows. Both players strip the restart flags from
+byte 2 in src/sid_mix.asm. B selects the earlier mix of the current
+scene. Preserve both the 6b1 courtyard and 6c street reference digests.
+Run the 6c checks, including the three passes per comparison in
+verify_audio.py. Compare --street-music and --street-original on
+separate Xemu runs and test the courtyard routes as well.
+See docs/stage6d.md and releases/stage6d.
+
 # Stage 6c stable
 
 Stage 6c is the hardware baseline. The courtyard player masks the
