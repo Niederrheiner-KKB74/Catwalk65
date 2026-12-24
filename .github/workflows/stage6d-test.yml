@@ -6,12 +6,28 @@ permissions:
   contents: read
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [compare, loader, route, scenes]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: matrix.suite == 'compare'
+        with:
+          persist-credentials: false
+          ref: stage4f-stable
+          path: ref4f
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: matrix.suite == 'scenes'
+        with:
+          persist-credentials: false
+          ref: 17b7afa9205b23d7e7671c16ccb64dceeff6513e
+          path: ref6c
       - name: Fetch and verify the project assembler
         run: |
           git clone --quiet --depth=1 --branch 5.25 https://gitlab.com/jespergravgaard/kickassembler65ce02.git "$RUNNER_TEMP/ka"
@@ -19,17 +35,59 @@ jobs:
           jar=$(find "$RUNNER_TEMP/ka/release" -type f -iname 'KickAss65CE02-5.25.jar' -print -quit)
           echo "5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847  $jar" | sha256sum -c
           echo "KICKASS_JAR=$jar" >> "$GITHUB_ENV"
-      - name: Build and verify SID playback
+      - name: Build Stage 6d
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip -q install Pillow py65
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           python tools/build.py
+          sha256sum build/{CATWALK.PRG,CATWALK65.D81,main.sym}
+          python -m compileall -q tools
+      - name: Reference route
+        if: matrix.suite == 'compare'
+        run: |
+          (cd ref4f && python tools/build.py)
           cd build
-          sha256sum CATWALK.PRG CATWALK65.D81 main.sym
-          grep -E 'mixPhase|mixPulse|mixOriginal|loaderImage|mixSidRow|streetWidths' main.sym
-          python ../tools/verify_audio.py
-          python ../tools/verify_storage.py
-          python ../tools/verify_exit.py
-          python ../tools/verify_sound_events.py
+          python ../tools/verify_wall_timing.py ../ref4f/build
+          python ../tools/verify_4f.py ../ref4f/build
+      - name: All loader cases
+        if: matrix.suite == 'loader'
+        run: cd build && python -u ../tools/verify_loader.py
+      - name: Street and full simulation
+        if: matrix.suite == 'route'
+        run: |
+          cd build
+          python -u ../tools/verify_route.py
+          python -u ../tools/verify.py
+      - name: Compare assets and test chapters
+        if: matrix.suite == 'scenes'
+        run: |
+          (cd ref6c && python tools/build.py)
+          cmp ref6c/build/CATWALK65.D81 releases/stage6c/CATWALK65.D81
+          cd build
+          PYTHONPATH=../tools python - <<'PY'
+          from verify_loader import assets, SLOTS
+          from pathlib import Path
+          from collections import Counter
+          current = assets()
+          diff = []
+          for name, (_, _, filename) in SLOTS.items():
+              baseline = (Path('../ref6c/build/gen')/filename).read_bytes()
+              if current[name] != baseline:
+                  diff.append(name)
+                  assert name == 'MUSIC34'
+                  data = bytearray(current[name])
+                  print('Cutoff range and counts', sorted(Counter(data[16:32000:20]).items()))
+                  data[2:32000:20] = bytes(v & 15 for v in data[2:32000:20])
+                  assert data == baseline
+                  print('Marked rows', sum(x!=y for x,y in zip(current[name],baseline)))
+          assert diff == ['MUSIC34']
+          print(len(SLOTS), 'members verified, only MUSIC34 flags changed')
+          PY
+          python ../tools/verify_memory.py
+          python ../tools/verify_chapters.py
+          python ../tools/verify_lives.py
+          python ../tools/verify_fruit.py
+          python ../tools/verify.py --quick --cards
+          python ../tools/verify.py --quick --home
