@@ -1,4 +1,4 @@
-"""Run Stage 6d from build/ with py65 and an independent pixel reference.
+"""Run Stage 6d1 from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or

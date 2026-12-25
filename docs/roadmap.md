@@ -85,7 +85,8 @@ and return with both jump controls before laying out additional worlds.
 | [6b](stage6b.md) | Illustrated chapter transitions, retries, game over and homecoming. Confirmed on physical MEGA65 hardware |
 | [6b1](stage6b1.md) | Courtyard pot warning, finer lettering and homecoming portraits. Confirmed on physical MEGA65 hardware |
 | [6c](stage6c.md) | Revised portraits and live comparison of two courtyard SID mixes. Confirmed on physical MEGA65 hardware |
-| [6d](stage6d.md) | Live comparison of the two street mixes of *Grüne Welle*. PAL hardware test pending |
+| [6d](stage6d.md) | Live comparison of the two street mixes of *Grüne Welle*. Superseded by 6d1 |
+| [6d1](stage6d1.md) | Remove the high run over the closing street melody. PAL hardware test pending |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6d smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6d1 smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -953,7 +953,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6D'
+    banner = b'CATWALK65 6D1'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen

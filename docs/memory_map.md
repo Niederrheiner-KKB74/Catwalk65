@@ -1,3 +1,17 @@
+# Stage 6d1 memory map
+
+[Street ending](stage6d1.md) | [PAL disk](../releases/stage6d1/CW65-6D1.D81)
+
+| Address | Use |
+|---|---|
+| $2100-$6FDF | Resident game. 800 bytes remain before $7300 |
+| $6F31-$6F50 | Street pulse-width table |
+| $6FE0-$78E8 | 2,313-byte loader image |
+| $8190000-$8197CFF | Same 1,600 street rows, with 63 optional saw controls |
+
+The decoder adds 25 bytes. The mixer state, working row and all
+Attic RAM addresses are unchanged. The disk still has 927 free blocks.
+
 # Stage 6d memory map
 
 [Street comparison](stage6d.md) | [PAL disk](../releases/stage6d/CW65-6D.D81)

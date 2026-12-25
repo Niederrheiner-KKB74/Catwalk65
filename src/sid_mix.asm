@@ -1,5 +1,4 @@
-// Auf Samtpfoten and Gruene Welle. Gate, pitch and drum data are shared
-// by both mixes. Only the register copy in sidRow is ever edited.
+// Auf Samtpfoten and Gruene Welle. Only the register copy in sidRow is edited.
 mixOriginal: .byte 0
 mixPulse:    .byte 0
 mixPhase:    .byte 0
@@ -63,6 +62,23 @@ mixSidRow:
  lda #0
  sta mixPhase
 !profile:
+ // Bit 7 is unavailable to a plain saw. The last street fill uses
+ // it to carry a melody-only cutoff in bits 1..6. Decode before
+ // either mix can forward this byte to the SID control register.
+ lda sidRow+8
+ bpl !regular+
+ ldx mixOriginal
+ bne !oldFill+
+ and #$7e
+ lsr
+ sta sidRow+16
+ lda #$20
+ bne !storeSaw+
+!oldFill:
+ lda #$21
+!storeSaw:
+ sta sidRow+8
+!regular:
  lda sidRow+2
  and #$70
  tay

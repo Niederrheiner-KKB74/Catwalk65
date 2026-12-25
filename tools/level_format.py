@@ -1,4 +1,4 @@
-"""Stage 6d CWLV v7. The loader owns all DMA destinations.
+"""Stage 6d1 CWLV v7. The loader owns all DMA destinations.
 
 Each directory entry bounds one WZ stream. File offsets need not fit
 in 16 bits, since both readers advance from member to member.

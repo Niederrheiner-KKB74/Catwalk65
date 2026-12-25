@@ -1,13 +1,19 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6d PAL test](releases/stage6d)** | [CW65-6D.D81](releases/stage6d/CW65-6D.D81) | [Listening guide and test route](docs/stage6d.md)
+**[Stage 6d1 PAL test](releases/stage6d1)** | [CW65-6D1.D81](releases/stage6d1/CW65-6D1.D81) | [Listen through the loop](docs/audio/Catwalk65-6D1-Gruene-Welle.mp3) | [Test route](docs/stage6d1.md)
+
+Press **3** for *Grüne Welle*. The last melody now plays over the
+rhythm section without the high sawtooth run. **B** still selects
+the 6c mix. Listen from 30 seconds through the return of the bass.
+
+**[Stage 6d](releases/stage6d)** | [CW65-6D.D81](releases/stage6d/CW65-6D.D81) | [Listening guide and test route](docs/stage6d.md)
 
 Press **3** at the armchair for *Grüne Welle*. The new street mix
 plays first. Tap **B** for the 6c mix and again to switch back at
 the current position. Compare the level-matched recordings of
 [6d](docs/audio/Catwalk65-6D-Gruene-Welle.mp3) and
 [6c](docs/audio/Catwalk65-6C-Gruene-Welle.mp3).
-Stage 6d is ready for a physical MEGA65 test.
+Stage 6d1 supersedes this test build.
 
 **[Stage 6c stable](releases/stage6c)** | [CW65-6C.D81](releases/stage6c/CW65-6C.D81) | [Screenshots and test route](docs/stage6c.md)
 

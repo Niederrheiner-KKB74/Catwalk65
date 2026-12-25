@@ -1,4 +1,11 @@
-# Stage 6d PAL test
+# Stage 6d1 PAL test
+
+The street mix omits the final sawtooth run. Preserve the 6c
+comparison via B. Decode the optional fill before writing either
+SID control register. Run verify_audio.py and check --street-music
+and --street-original through the wrap. See docs/stage6d1.md.
+
+# Stage 6d comparison
 
 Stage 6c remains the hardware baseline. Keep the 17-byte courtyard
 and 20-byte street rows. Both players strip the restart flags from

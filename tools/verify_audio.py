@@ -28,17 +28,25 @@ class Trace(ExitRam):
 def mix_reference(song, street):
     """Recover every byte of the approved mix and check each cyclic rest."""
     if street:
-        stride, rows, counts = 20, 1600, (12, 42, 58)
+        stride, rows, counts = 20, 1600, (12, 41, 58)
         digest = '4b63b61d98e7c15440d5c1b6217f776e938ff19714b49f133ad789daab2d828c'
     else:
         stride, rows, counts = 17, 1400, (25, 90, 44)
         digest = 'c3a4969b6426683f74b81c844b4cfcaa931faddb1ee6efc8fa22983c0d47991d'
     original = bytearray(song)
     original[2::stride] = bytes(v & 15 for v in song[2::stride])
+    if street:
+        # Only the closing run is optional. Recover the complete 6c score
+        # independently of the mixer's cutoff calculation.
+        markers = [i for i, v in enumerate(song[8::stride]) if v & 128]
+        assert markers == list(range(1512, 1575))
+        for i in markers:
+            assert not song[i*stride+8] & 1
+            original[i*stride+8] = 0x21
     assert hashlib.sha256(original).hexdigest() == digest
     flags = bytearray(rows)
     for gate, bit, count in zip((4, 8, 12), (16, 32, 64), counts):
-        on = bytes(v & 1 for v in original[gate::stride])
+        on = bytes(v & 1 for v in song[gate::stride])
         starts = [i for i in range(rows) if on[i] and not on[i-1] and not on[i-2]]
         assert len(starts) == count
         for i in starts:
@@ -142,6 +150,8 @@ def verify():
             if street:
                 # A switch into the hard-sync accent must keep its CTRL bits.
                 switches.update({rows+1099: 'B', rows+1102: 'b'})
+                # Bring the old fill in and out while the melody is held.
+                switches.update({rows+1558: 'b', rows+1566: 'B'})
             legacy = False
         passes = 3 if compare_mixes else 2
         for frame in range(passes*rows):
@@ -186,6 +196,16 @@ def verify():
                     if width:
                         row[2] = width >> 8
                     if street:
+                        if 1512 <= i < 1575:
+                            # The shared low-pass filter follows only the
+                            # lead, even when switching in the middle of a note.
+                            row[8] = 0x20
+                            row[16] = 12
+                            if row[4] & 1:
+                                start = i
+                                while original[(start-1)*size+4] & 1:
+                                    start -= 1
+                                row[16] = max(31, 57-4*(i-start))
                         if row[16] >= 58:
                             row[16] = 52 + (row[16]-58)//2
                         elif row[16] >= 31:
@@ -279,11 +299,14 @@ def verify():
             assert len(set(song[2::size][211:337])) > 1  # Pulse width during the long A.
             print('Two 1,800-frame garden loops, 26 lead attacks, 90 bass steps, 40 answers, 60 ticks, pause and jump OK')
         elif street:
-            assert gates == [n*passes for n in (52,83,42,32,40)], gates
+            # First pass skips the final fill, second switches it on
+            # mid-run, third plays all 42 entries in the original mix.
+            assert gates == [52*passes,83*passes,41+42+42,32*passes,40*passes], gates
             assert len(set(tune)) > 150
             assert [song[i*size+15] for i in range(22,27)] == [0x81,0x41,0x41,0x81,0x80]
-            assert [i for i in range(rows) if song[i*size+8] & 2] == [1100,1101,1102]
-            print('Three street loops, 6c reference, 112 detached attacks, B, sync, pause and jump OK')
+            # Only decoded control bytes contain the hard-sync bit.
+            assert [i for i in range(rows) if original[i*size+8] & 2] == [1100,1101,1102]
+            print('Three street loops, clean ending, 6c reference, 111 detached attacks, B, sync, pause and jump OK')
         else:
             assert gates == [53*passes,90*passes,90*passes,58*passes], gates
             assert len(set(tune)) > 60

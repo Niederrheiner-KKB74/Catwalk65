@@ -1,3 +1,17 @@
+# Stage 6d1 - One optional street fill
+
+The [ending](stage6d1.md) uses the same measured performance in both
+mixes. The packer identifies the last fill by its onset at frame 1512.
+In its 63 rows, byte 8 uses bit 7 to signal an optional plain saw gate.
+Bits 1 through 6 carry the cutoff calculated from the melody alone.
+Bit 0 stays clear so the packer skips the two-frame saw restart.
+
+The player decodes the working copy before the register loop. In the
+default mix it writes $20 with the gate closed and applies the 6d
+filter curve to the melody cutoff. B selects the original $21 gate
+and the original shared cutoff in byte 16. Decoding every row lets
+the player switch in either direction during the fill.
+
 # Stage 6d - Grüne Welle in the street
 
 [Listening guide](stage6d.md) | [Player](../src/sid_mix.asm) | [Memory map](memory_map.md)

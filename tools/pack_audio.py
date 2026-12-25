@@ -79,6 +79,7 @@ YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
 STREET_BYTES = 20
+STREET_OUTRO_FILL = 1512  # Start frame of the optional last run in gruene_welle.csv
 GARDEN_FRAMES = 36 * 50
 GARDEN_BYTES = YARD_BYTES
 
@@ -315,6 +316,7 @@ def street(source):
         if bottom:
             bass, age, level = bottom
             low_sr = (min(15, 5+level//15) << 4) | 2
+        lead_cutoff = cutoff
         if answer:
             fill, age, level = answer
             fill_sr = (min(6, 2+level//9) << 4) | 1
@@ -329,7 +331,14 @@ def street(source):
         data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, 0x40 | bool(top)))
         # Briefly sync the first returning stab to the dry bass after the bridge.
         sync = 2 if 1100 <= t < 1103 else 0
-        data.extend(pack('<HBB', frequency(fill), fill_sr, 0x20 | sync | bool(answer)))
+        control = 0x20 | sync | bool(answer)
+        if answer and t - answer[1] == STREET_OUTRO_FILL:
+            # B restores the original plain saw gate and shared filter.
+            # Store the melody-only cutoff in its place for the default mix.
+            # Leave bit 0 clear so mark_restarts sees a closed gate.
+            assert control == 0x21 and lead_cutoff < 64
+            control = 0x80 | (lead_cutoff << 1)
+        data.extend(pack('<HBB', frequency(fill), fill_sr, control))
         data.extend(pack('<HBB', frequency(bass), low_sr, 0x10 | bool(bottom)))
         if snare_age in (1, 2):
             data.extend(voice(173 if snare_age == 1 else 140, 0x40, True))
@@ -340,6 +349,8 @@ def street(source):
         data.extend(voice(sweep[min(kick_age, 4)], 0x10, kick_age < (4 if kick > 110 else 3)))
         kick_age += 1
         snare_age += 1
+    # The optional fill never triggers a restart. Its original mix does
+    # not use restart flags, and the default mix has no attack here.
     mark_restarts(data, STREET_BYTES)
     assert len(data) == STREET_FRAMES*STREET_BYTES <= 0x8000
     return bytes(data)
