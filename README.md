@@ -1,5 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Stage 6e PAL test](releases/stage6e)** | [CW65-6E.D81](releases/stage6e/CW65-6E.D81) | [Test route](docs/stage6e.md)
+
+Press **1** at the armchair for *Pfoten im Moos*. The new six-voice
+forest theme loops after 96 seconds. Try **S** while jumping to
+check the separate music and effects. All other scenes retain their
+6d1 music. The standalone tune passed its hardware audition. The
+integrated game is ready for testing.
+
 **[Stage 6d1 PAL test](releases/stage6d1)** | [CW65-6D1.D81](releases/stage6d1/CW65-6D1.D81) | [Listen through the loop](docs/audio/Catwalk65-6D1-Gruene-Welle.mp3) | [Test route](docs/stage6d1.md)
 
 Press **3** for *Grüne Welle*. The last melody now plays over the

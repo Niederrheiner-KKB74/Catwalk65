@@ -1,3 +1,12 @@
+# Stage 6e PAL test
+
+Use the approved WALD65 performance for the forest. The zero stride
+in song 1 selects src/cw6.asm. Keep the two effects SIDs and DMA
+channels independent. Preserve the existing music in all other scenes
+until separate approval. See docs/stage6e.md for checks. Run the
+register, sound event and exit tests before auditioning on hardware.
+Stage 6c remains the last confirmed full game.
+
 # Stage 6d1 PAL test
 
 The street mix omits the final sawtooth run. Preserve the 6c

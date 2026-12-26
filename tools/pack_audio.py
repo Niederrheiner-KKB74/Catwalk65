@@ -4,6 +4,7 @@ The CSVs hold frequency and transient measurements from the sketches.
 The SIDs generate all music. Only the short game cues use signed PCM.
 """
 import csv
+import hashlib
 from math import log2
 from struct import pack
 
@@ -73,8 +74,7 @@ def score(source, name, count, rows, lead):
     return song
 
 
-FOREST_FRAMES = 36 * 50
-FOREST_BYTES = 16
+FOREST_FRAMES = 96 * 50
 YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
@@ -82,35 +82,6 @@ STREET_BYTES = 20
 STREET_OUTRO_FILL = 1512  # Start frame of the optional last run in gruene_welle.csv
 GARDEN_FRAMES = 36 * 50
 GARDEN_BYTES = YARD_BYTES
-
-
-def forest_pad(source):
-    """Tie the sustained midrange peaks of the sketch across gaps and the loop."""
-    with (source/'blattlicht_pad.csv').open(encoding='ascii', newline='') as f:
-        rows = csv.DictReader(f)
-        start = 0
-        upper = lower = None
-        for row in rows:
-            frame = int(row['frame'])
-            if not (start < frame < FOREST_FRAMES if upper else frame == 0):
-                raise ValueError(f'Bad pad change at frame {frame}')
-            for _ in range(start, frame):
-                yield upper, lower
-            start = frame
-            for key in ('upper_hz', 'lower_hz'):
-                if row[key]:
-                    hz = float(row[key])
-                    if not 130 <= hz < 340:
-                        raise ValueError(f'Bad pad frequency at frame {frame}')
-                    # The stereo sidebands of one sustained note can be
-                    # several Hz apart. Tune their centre to the bass.
-                    row[key] = 440 * 2**(pitch(hz)/12)
-            upper = row['upper_hz'] or upper
-            lower = row['lower_hz'] or lower
-            if not upper or not lower:
-                raise ValueError('Both forest pads must start at frame zero')
-        for _ in range(start, FOREST_FRAMES):
-            yield upper, lower
 
 
 def measured_parts(source, name, frames, percussion=None):
@@ -145,37 +116,13 @@ def measured_parts(source, name, frames, percussion=None):
 
 
 def forest(source):
-    """Blattlicht. Five pairs of triangles, with the melody one octave down."""
-    parts = measured_parts(source, 'blattlicht.csv', FOREST_FRAMES)
-
-    data = bytearray()
-    lead = bass = answer = 0
-    cutoff = 12
-    for t, (upper, lower) in enumerate(forest_pad(source)):
-        top, bottom, echo = (parts[name][t] for name in ('lead','bass','answer'))
-        if top:
-            lead = top[0]/2
-            target = 9 + top[2]//10
-            if t % 4 == 0:
-                cutoff += (target > cutoff) - (target < cutoff)
-        if bottom:
-            bass = bottom[0]
-        if echo and not echo[1]:
-            # Only the overlapping melody moves down. Keep the lower
-            # broken chords at their original pitch.
-            previous = parts['lead'][t-2] if t >= 2 else None
-            repeats = previous and pitch(previous[0]) == pitch(echo[0])
-            answer = echo[0]/2 if repeats else echo[0]
-        # See forestOffset. The right SID raises byte 2 by two units.
-        pad = frequency(upper) - 1
-        assert pad & 255 <= 253
-        data.extend(pack('<HHBB', frequency(lead), pad, 0x11, 0x10 | bool(top)))
-        data.extend(voice(bass, 0x10, bool(bottom)))
-        data.extend(voice(lower, 0x10, True))
-        data.extend(voice(answer, 0x10, bool(echo)))
-        data.append(cutoff)
-    assert len(data) == FOREST_FRAMES*FOREST_BYTES <= 0x7100
-    return bytes(data)
+    """Use exactly the verified six-voice performance from the PAL audition."""
+    song = (source/'moos.cw6').read_bytes()
+    if (len(song) > 0x7100 or song[:6] != pack('<4sH', b'CW6\x01', FOREST_FRAMES)
+            or hashlib.sha256(song).hexdigest() !=
+            '0a683b5962ccea8c27409c51bc586b6b26d54232f0340895aa966252908a3275'):
+        raise ValueError('Unexpected Pfoten im Moos stream or courtyard overlap')
+    return song
 
 
 def mark_restarts(data, stride):

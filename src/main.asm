@@ -1145,4 +1145,5 @@ currentLevel:   .byte 1
 #import "title.asm"
 #import "postcards.asm"
 #import "sid_mix.asm"
+#import "cw6.asm"
 #import "stage2_loader.asm"

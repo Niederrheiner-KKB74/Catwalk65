@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6d1 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6e smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -382,7 +382,7 @@ DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
 CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-pot':2, 'yard-return':2, 'garden-rail':4}
 # Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
-MUSIC_ROUTES = {'forest-music': (36, 8, 0, 16), 'yard-music': (28, 8, 0x7100, 17),
+MUSIC_ROUTES = {'forest-music': (96, 8, 0, 0), 'yard-music': (28, 8, 0x7100, 17),
                 'street-music': (32, 9, 0, 20), 'garden-music': (36, 9, 0x8000, 17)}
 MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-music']
 MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-music']
@@ -953,7 +953,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6D1'
+    banner = b'CATWALK65 6E'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1929,7 +1929,11 @@ def scene_check(mode, ram, labels, files):
             # sequencer position against the independently running level timer.
             assert ram[labels['musicJob']+2] == 0x81 and ram[labels['songPos']+2] == bank
             assert ram[labels['musicJob']+7] == stride
-            frame, offset = divmod(word('songPos')-start, stride)
+            if stride:
+                frame, offset = divmod(word('songPos')-start, stride)
+            else:
+                assert leg == 1 and word('cw6Left') < seconds*50
+                frame, offset = (-word('cw6Left')) % (seconds*50), 0
             assert not offset and 0 <= frame < seconds*50
             assert abs(seconds*50 + frame - elapsed*50) <= 75, (frame, elapsed)
             print(mode, 'seconds at the entrance:', elapsed, 'frame after wrap:', frame)

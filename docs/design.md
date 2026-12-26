@@ -1,3 +1,28 @@
+# Stage 6e – Six voices in the forest
+
+[Hardware test](stage6e.md) | [CW6 decoder](../src/cw6.asm) | [Memory map](memory_map.md)
+
+Song 1 uses the two synchronized three-voice parts of the ShooterMega65
+arrangement. The build packs the exact [CW6 performance](../assets/audio/moos.cw6)
+from the hardware audition. The packer checks its header, SHA-256 and
+slot size. The historical Blattlicht CSVs are unused.
+
+Each CW6 header contains the tag, version, tick count and eight relative
+16-bit stream offsets. Each SID has one stream per voice and one for
+its global registers. Masks update individual bytes. Holds repeat the
+previous values for up to 32 ticks. Short calls share phrases with a
+single return address per stream. At 50 Hz the player decodes a whole
+frame before writing the globals, then each voice with AD/SR before
+CTRL. The filter cutoff codes are 817 and 938. Voice 3 on each SID
+carries unfiltered percussion.
+
+A zero row stride selects CW6 instead of issuing a row DMA. The first
+tick after 4,800 frames rewinds and decodes the next downbeat in the
+same call. S gates the voices and freezes the decoder. On leaving
+the forest the player clears both music chips before installing the
+next profile, including registers only the six-voice player used.
+The comparison switch stays available in worlds 2 and 3.
+
 # Stage 6d1 - One optional street fill
 
 The [ending](stage6d1.md) uses the same measured performance in both

@@ -1,3 +1,22 @@
+# Stage 6e memory map
+
+[Forest music](stage6e.md) | [PAL disk](../releases/stage6e/CW65-6E.D81)
+
+| Address | Use |
+|---|---|
+| $F0–$F3 | CW6 Attic pointer, saved and restored along with Z on every tick |
+| $2100–$719B | Resident game. 356 bytes remain before $7300 |
+| $6F48–$710C | CW6 decoder, tables and state within the resident game |
+| $70B0–$710C | Remaining ticks, mask, cursors, return addresses, holds and 50 register bytes |
+| $719C–$7AA4 | 2,313-byte cold loader, relocated before terrain is loaded |
+| $D420–$D438 and $D460–$D478 | Two SID register images for the forest |
+| $8180000–$81824F9 | MUSIC12 starts with the 9,466-byte forest performance |
+| $81824FA–$81870FF | 19,462 bytes of zero padding |
+| $8187100 and $818CF00 | Unchanged starts of the courtyard performance and animal sounds |
+
+The forest no longer uses the working row at $BF40. All four other
+scores still use their 6d1 addresses. The disk has 933 free blocks.
+
 # Stage 6d1 memory map
 
 [Street ending](stage6d1.md) | [PAL disk](../releases/stage6d1/CW65-6D1.D81)

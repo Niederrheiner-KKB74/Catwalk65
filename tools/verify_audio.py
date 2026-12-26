@@ -1,9 +1,8 @@
 """Run in build/. Play five complete SID loops and exercise all four DMA channels."""
 import csv
 import hashlib
-import re
 from pathlib import Path
-from py65.devices.mpu6502 import MPU
+from verify_cw6 import MPU
 from verify_exit import ExitRam, AUDIO_REGS
 from verify_loader import assets
 from verify_storage import PCM_BUFFERS, PCM_SIZE, ROW_BYTES, ROW_SIZES, SONGS
@@ -101,33 +100,75 @@ def verify():
     assert m[0xd711] & 128 and all(m[0xd418+i] for i in range(0,128,32))
     assert m.audio.saved and position() == SONGS[0][1]
 
+    def forest():
+        # This digest covers the actual 4,800 register images captured from
+        # the owner's WALD65 audition program, not the CW6 encoder output.
+        reference = '910fc7d88104baaefa03e996eaef706c4eb9f4c9d8913e035113d41a8748c423'
+        rows = SONGS[1][2]
+        zp = [0x23,0xa9,0x71,0xe2]
+        m[0xf0:0xf4] = zp
+        cpu.z = 63
+        music = (0xd420,0xd460)
+        tune = []
+        order = [base+i for base in music for i in range(21,25)]
+        order.extend(base+v+i for base in music for v in (0,7,14) for i in (0,1,2,3,5,6,4))
+        for loop in range(2):
+            trace = hashlib.sha256()
+            for i in range(rows):
+                if loop and i in (0, 511, rows-1):
+                    frozen = m[s['cw6Left']:s['cw6End']]
+                    key('S')
+                    compare('B', False)
+                    cpu.a = 26
+                    call('beep')
+                    for _ in range(3):
+                        call('stepEffect')
+                        call('audioTick')
+                        assert m[0xd404] & m[0xd444] & 1
+                        assert all(m[a+4] == 0 for a in controls)
+                        assert m[s['cw6Left']:s['cw6End']] == frozen
+                    key('s')
+                    for _ in range(3):
+                        call('stepEffect')
+                if i == 164:
+                    call('requestMeow')
+                effects = m[0xd400:0xd407]+m[0xd440:0xd447]
+                m.sid.clear()
+                call('audioTick')
+                assert cpu.z == 63 and m[0xf0:0xf4] == zp
+                assert word(s['cw6Left']) == rows-1-i
+                assert m.sid[-50:] == order
+                assert (not loop and not i) or len(m.sid) == 50
+                assert effects == m[0xd400:0xd407]+m[0xd440:0xd447]
+                if i == 164:
+                    assert m[0xd720] == 0x82 and not m[s['sampleRequest']]
+                for addr, fc in zip(music, (817,938)):
+                    trace.update(bytes(m[addr:addr+25]))
+                    assert m[addr+21]+8*m[addr+22] == fc
+                    assert not (m[addr+23] & 4 or m[addr+24] & 128)
+                if m[0xd424]&1:
+                    tune.append(word(0xd420))
+            assert trace.hexdigest() == reference, trace.hexdigest()
+        assert len(set(tune)) > 8
+        print('Two 4,800-frame forest loops match WALD65 at every register, including S and effects')
+        return tuple(tune)
+
     def performance(world, song, base, size):
         # Independent register map for the 50 Hz performances. Two full
         # passes catch loop, mute and retrigger bugs as well as bank drift.
-        forest, yard, street, garden = world == 1, world == 2, world == 3, world == 4
-        rows = {1: 1800, 2: 1400, 3: 1600, 4: 1800}[world]
+        yard, street, garden = world == 2, world == 3, world == 4
+        rows = {2: 1400, 3: 1600, 4: 1800}[world]
         voices = (0xd420,0xd427,0xd42e,0xd407)
-        if forest:
-            offsets = (0x20,0x21,0x2e,0x2f,0x32,0x24,0x27,0x28,0x2b,
-                       0x07,0x08,0x0b,0x0e,0x0f,0x12,0x36)
-        else:
-            offsets = (0x20,0x21,0x23,0x26,0x24,0x2e,0x2f,0x34,0x32,
-                       0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
-            if street:
-                offsets += (0x0e,0x0f,0x12)
-        if forest or street:
+        offsets = (0x20,0x21,0x23,0x26,0x24,0x2e,0x2f,0x34,0x32,
+                   0x27,0x28,0x2d,0x2b,0x07,0x08,0x0b,0x36)
+        if street:
+            offsets += (0x0e,0x0f,0x12)
             voices += (0xd40e,)
         tune = []
         gates = [0]*len(voices)
         prev = (0,)*len(voices)
         assert size == len(offsets) and len(song) == rows*size
-        if forest:
-            # Mute in a sustained phrase. All ten gates must respond.
-            held = max(re.finditer(rb'\x11+', song[5::size]),
-                       key=lambda note: note.end()-note.start(), default=None)
-            assert held and held.end()-held.start() >= 12
-            pause = rows + (held.start()+held.end())//2
-        elif garden:
+        if garden:
             # Interrupt a sustained triangle with bass and answer sounding.
             pause = rows + 1257
             with (root/'noch_ein_zaun.csv').open(encoding='ascii', newline='') as f:
@@ -153,6 +194,7 @@ def verify():
                 # Bring the old fill in and out while the melody is held.
                 switches.update({rows+1558: 'b', rows+1566: 'B'})
             legacy = False
+        leaving_forest = m[s['songId']] == 1
         passes = 3 if compare_mixes else 2
         for frame in range(passes*rows):
             i = frame % rows
@@ -226,16 +268,9 @@ def verify():
                     if side == 0xd440 and off == offsets[2]:
                         value += 2
                     assert m[side+off] == value, (world, frame, hex(side+off), value, m[side+off])
-                assert (m[side+0x37], m[side+0x38]) == (0x15 if forest or garden else 0x35, 0x1a)
+                assert (m[side+0x37], m[side+0x38]) == (0x15 if garden else 0x35, 0x1a)
                 assert m[side+0x0a] == 8
-                if forest:
-                    for off in (0x24,0x2b,0x32,0x0b,0x12):
-                        assert m[side+off] in (0x10,0x11)
-                    assert m[side+0x32] == m[side+0x0b] == 0x11
-                    assert word(0xd46e) == word(0xd42e)+2
-                    assert tuple(word(side+off) for off in (0x25,0x2c,0x33,0x0c,0x13)) == (
-                        0x5687,0x6454,0x57b8,0x67b7,0x34b4)
-                elif garden:
+                if garden:
                     assert (m[side+0x25],m[side+0x2c],m[side+0x33]) == (0x86,0x26,0xa6)
                     assert word(side+0x0c) == 0x04a1 and word(side+0x13) == 0x3205
                     lead = 0x11 if 1125 <= i < 1350 or i >= 1673 else 0x41
@@ -250,10 +285,11 @@ def verify():
                     for ad, off in zip(ads, (0x25,0x33,0x2c)):
                         addr = side + off
                         assert m[addr] == ad, (frame, hex(addr), ad)
-                        # selectSong first gates and installs its profile.
+                        # Forest exit clears both chips before the normal profile.
                         # Every row must then write AD and SR before CTRL.
                         writes = [a-addr for a in m.sid if abs(a-addr) <= 1]
-                        assert writes[-3:] == [0,1,-1] and writes.count(-1) == 1+(frame == 0), (frame, writes)
+                        resets = (1 + int(leaving_forest)) if frame == 0 else 0
+                        assert writes[-3:] == [0,1,-1] and writes.count(-1) == 1+resets, (frame, writes)
                 if yard or garden:
                     assert not m[side+0x12] & 1
             if pause <= frame < pause+3:
@@ -280,19 +316,8 @@ def verify():
             gates = [n+int(g and not p) for n,g,p in zip(gates,curr,prev)]
             prev = curr
             if i == rows-1:
-                assert curr == ((0,0,1,1,0) if forest else (0,)*len(voices))
-        if forest:
-            # The two pads are tied across both loops. No new attack at the wrap.
-            assert gates == [120,80,1,1,180], gates
-            assert len(set(tune)) > 60 and 2700 < min(tune) < 2900 and 7000 < max(tune) < 7200
-            assert 9 <= min(song[15::size]) < max(song[15::size]) <= 18
-            # At 18 s, the echo repeats the previous lead. Leave the final pickup alone.
-            assert song[900*size+14] == 0x11
-            assert abs(int.from_bytes(song[900*size+12:900*size+14], 'little')
-                       - int.from_bytes(song[880*size:880*size+2], 'little')) < 50
-            assert not any(v & 1 for v in song[1791*size+14::size])
-            print('Two 1,800-frame forest loops, low melody, two sustained pads, bass, echo, pause and jump OK')
-        elif garden:
+                assert curr == (0,)*len(voices)
+        if garden:
             assert starts == expected_starts
             assert gates == [52,180,80,120], gates
             assert len(set(tune)) > 60
@@ -320,7 +345,7 @@ def verify():
         if world:
             m[s['homeMode']] = 0
             m[s['worldId']] = world
-            melodies.add(performance(world, song, base, size))
+            melodies.add(forest() if world == 1 else performance(world, song, base, size))
             continue
         melody = []
         active = set()
@@ -386,16 +411,16 @@ def verify():
     assert m[0xd40b] == m[0xd44b] == 0x81
     arrive(False)
     m[s['homeMode']] = 0
-    # Switch while the street kick is live. The pads replace the percussion.
+    # Switch while the street kick is live. The new percussion lives on different chips.
     m[s['worldId']] = 3
     call('audioTick')
     assert m[0xd412] & m[0xd452] & 1
     m[s['worldId']] = 1
     call('audioTick')
     for side in (0xd400,0xd440):
-        assert m[side+0x0b] == m[side+0x12] == 0x11
-        assert m[side+0x36] == files['MUSIC12'][15]
-    assert position() == ROW_SIZES[1]
+        assert not m[side+0x0b] and not m[side+0x12]
+        assert m[side+0x32] & 1
+    assert word(s['cw6Left']) == 4799
     m[s['homeMode']] = 3
     call('audioTick')
     assert position() == SONGS[0][1] + ROW_BYTES
@@ -404,7 +429,8 @@ def verify():
         assert word(side+0x0c) == 0x0102 and word(side+0x13) == 0x3205
     call('audioTick')
     assert m[0xd419] == 0xba
-    print('Five distinct SID tracks, 7,600 rows, ten music voices, homecoming and POT X OK')
+    assert all(m[b+off] == 0 for b in (0xd420,0xd460) for off in (2,9,10,16,17,21,22))
+    print('Five distinct SID tracks, 10,600 updates per combined pass, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -524,9 +550,12 @@ def verify():
         paused = SONGS[world][1]
         assert position() == paused and all(not m[addr+4] for addr in controls)
         for sid in (0xd420,0xd460):
-            assert m[sid+23] == (0,0x15,0x35,0x35,0x15)[world]
+            if world == 1:
+                assert not any(m[sid:sid+25]) and not word(s['cw6Left'])
+                continue
+            assert m[sid+23] == (0,0,0x35,0x35,0x15)[world]
             assert m[sid+24] == 0x1a
-            assert word(sid-0x20+12) == (0x0102,0x67b7,0x0152,0x6102,0x04a1)[world]
+            assert word(sid-0x20+12) == (0x0102,0,0x0152,0x6102,0x04a1)[world]
             if world == 4:
                 assert tuple(word(sid+off) for off in (5,12,19)) == (0x6386,0xa426,0x44a6)
         call('requestHiss')
