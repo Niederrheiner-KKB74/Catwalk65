@@ -1,0 +1,78 @@
+name: Release Catwalk65 1.0
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.0.yml']
+
+permissions: {}
+
+concurrency:
+  group: catwalk65-v1.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only the main push immediately following the approved package can publish.
+    if: >-
+      github.repository == 'Niederrheiner-KKB74/Catwalk65' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.before == '09fa66ad11be92a2515cc7d6c392bc0a38dc600f'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TARGET: 09fa66ad11be92a2515cc7d6c392bc0a38dc600f
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.TARGET }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check hardware approval, game sources and player package
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          approved="$(git rev-parse 'refs/tags/stage7a-stable^{commit}')"
+          test "$approved" = "$(cat .github/stable/stage7a)"
+          git merge-base --is-ancestor "$approved" HEAD
+          git diff --exit-code "$approved" HEAD -- src assets releases/stage7a
+          python3 -I tools/package_v1.py
+          if git show-ref --verify --quiet refs/tags/v1.0; then
+            test "$(git rev-parse 'refs/tags/v1.0^{commit}')" = "$TARGET"
+          fi
+
+      - name: Publish the five verified files without replacing any release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: releases/v1.0
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          if ! gh release view v1.0 --json url; then
+            sed -e '1,2d' -e 's|/raw/main/releases/v1.0/|/releases/download/v1.0/|g' \
+              -e 's|/blob/main/releases/v1.0/|/releases/download/v1.0/|g' \
+              -e 's|/main/docs/|/v1.0/docs/|g' README.md > "$RUNNER_TEMP/notes.md"
+            gh release create v1.0 --target "$TARGET" --latest \
+              --title 'Catwalk65 1.0 · Ami – Heimweg' --notes-file "$RUNNER_TEMP/notes.md" \
+              CATWALK65-1.0.ZIP CATWALK65.D81 Catwalk65-Spielanleitung.pdf LIESMICH.TXT SHA256SUMS
+          fi
+          gh api "repos/$GH_REPO/releases/tags/v1.0" |
+            jq -e 'select(.tag_name == "v1.0" and .draft == false and .prerelease == false and (.assets | length) == 5) | .html_url'
+          test "$(gh api "repos/$GH_REPO/commits/v1.0" --jq .sha)" = "$TARGET"
+
+      - name: Download all public assets without credentials and compare bytes
+        working-directory: releases/v1.0
+        run: |
+          set -euo pipefail
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.0"
+          mkdir -p "$RUNNER_TEMP/player"
+          for file in CATWALK65-1.0.ZIP CATWALK65.D81 Catwalk65-Spielanleitung.pdf LIESMICH.TXT SHA256SUMS; do
+            curl -fsSL --retry 4 --retry-all-errors "$base/$file" -o "$RUNNER_TEMP/player/$file"
+            cmp "$file" "$RUNNER_TEMP/player/$file"
+            echo "Verified $base/$file"
+          done
+          cd "$RUNNER_TEMP/player"
+          sha256sum -c SHA256SUMS
