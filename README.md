@@ -1,11 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6g PAL test](releases/stage6g)** | [CW65-6G.D81](releases/stage6g/CW65-6G.D81) | [Garden music test](docs/stage6g.md)
+**[Stage 6g stable](releases/stage6g)** | [CW65-6G.D81](releases/stage6g/CW65-6G.D81) | [Garden music test](docs/stage6g.md)
 
 Press **4** at the armchair for *Sommerwind* in the gardens. The lead
 softens for the middle 16 bars and returns to the opening sound for
 the last eight. All five scenes now play the six-voice versions from
 the second music demo. The **B** comparisons remain in worlds 2 and 3.
+The owner confirmed [Stage 6g](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6g-stable) on a physical MEGA65.
 
 **[Stage 6f stable](releases/stage6f)** | [CW65-6F.D81](releases/stage6f/CW65-6F.D81) | [Music and hardware test](docs/stage6f.md)
 

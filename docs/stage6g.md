@@ -49,5 +49,5 @@ matched the demo again at tick 2,790 of the second loop. Direct entry,
 B, S, swatting with and without music, the return to the title,
 BASIC exit and a warm restart passed.
 
-Stage 6f is the last full game confirmed on a physical MEGA65.
-Stage 6g awaits its own hardware check.
+The owner confirmed [build a0b46e7](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/a0b46e73edc7c5244fc2ce903e1164995071deae)
+on a physical MEGA65 and found the revised soundtrack much more enjoyable.

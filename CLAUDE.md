@@ -1,9 +1,9 @@
-# Stage 6g PAL test
+# Stage 6g stable
 
 All five default songs use CW6. Keep the approved second version of
 Sommerwind in MUSIC34 at $8198000. Only B in worlds 2 and 3 can select
 row playback. Run verify_audio.py, verify_storage.py, verify_sound_events.py
-and verify_exit.py from build/. See docs/stage6g.md. Stage 6f remains
+and verify_exit.py from build/. See docs/stage6g.md. Stage 6g is now
 the hardware-confirmed baseline.
 
 # Stage 6f stable
