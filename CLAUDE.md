@@ -1,3 +1,12 @@
+# Catwalk65 1.0
+
+The final distribution in releases/v1.0 contains the hardware-approved
+Stage 7a disk unchanged, including its RC2 label and loader message.
+Run `python3 -I tools/package_v1.py` from the root to verify the disk,
+manual, quick start, player ZIP and both manifests without rebuilding.
+Treat releases/v1.0 and releases/stage7a as archives. For a new release,
+use a new directory and keep the original version and stable tags intact.
+
 # Stage 7a stable · 1.0 RC2
 
 Stage 7a is the hardware-confirmed baseline.

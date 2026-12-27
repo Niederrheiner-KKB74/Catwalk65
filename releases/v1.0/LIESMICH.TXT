@@ -1,0 +1,46 @@
+CATWALK65    AMI – HEIMWEG
+Version 1.0    |    MEGA65 PAL    |    Deutsch
+
+Ein Funkeln an der Katzenklappe und plötzlich steht Ami im Wald.
+Begleite sie durch die Hinterhöfe, über die Straße und durch die
+Gärten zurück zu Toffi. In jedem Kapitel wartet ein Geheimraum mit
+drei goldenen Fischen.
+
+Schnellstart
+
+  1. Entpacke das ZIP. Du brauchst einen PAL-MEGA65 mit Attic-RAM.
+  2. Schließe den Joystick an Port 2 an. Lass beide Feuerknöpfe los.
+  3. Lege CATWALK65.D81 in Laufwerk 8 ein.
+  4. Gib in BASIC beide Befehle ein und drücke jeweils RETURN.
+
+     LOAD "CATWALK",8
+     RUN
+
+  5. Wähle am Titelbild „Geschichte“ und drücke Feuer 1.
+
+Steuerung
+
+  Links oder rechts       Laufen
+  Oben oder Feuer 2       Springen
+  Feuer 1                 Pfotenhieb
+  Unten                   Ducken oder am Körbchen schlafen
+  Schräg nach unten       Schleichen
+  Unten und Feuer 1       Durch eine Plattform fallen lassen
+  H                       Hilfe am Titelbild
+  1 bis 4                 Am Titelbild direkt in ein Kapitel einsteigen
+  S                       Musik pausieren oder fortsetzen
+  M                       Lauf beenden und zum Titel zurückkehren
+  X                       Zurück zu BASIC
+
+In der Spielanleitung findest du Tipps zu Wandsprüngen, Klettern,
+Kontrollpunkten und den vier Kapiteln. Mit nur einem Feuerknopf
+kannst du zum Springen den Joystick nach oben drücken.
+
+Hinweis zur Versionsanzeige
+
+Version 1.0 enthält exakt die auf einem MEGA65 geprüfte Diskette.
+Beim Laden steht deshalb weiterhin „1.0 RC2“ auf dem Bildschirm.
+Die Diskette trägt die Kennung „CATWALK65 1.0RC2“ und die ID „R2“.
+
+Projekt und Quellcode
+https://github.com/Niederrheiner-KKB74/Catwalk65

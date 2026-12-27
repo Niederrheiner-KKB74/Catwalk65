@@ -1,0 +1,5 @@
+*.D81 binary
+*.ZIP binary
+*.pdf binary
+*.TXT text eol=lf
+SHA256SUMS text eol=lf

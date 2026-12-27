@@ -1,20 +1,25 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Version 1.0 RC2 · Stage 7a stable](releases/stage7a/)** · [Spiel mit Anleitung](releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [CW65-7A.D81](releases/stage7a/CW65-7A.D81) · [Hardware test](docs/stage7a.md)
+**[Catwalk65 1.0](releases/v1.0/)** · [Spiel mit Anleitung (ZIP)](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/v1.0/CATWALK65-1.0.ZIP) · [Spieldiskette (D81)](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/v1.0/CATWALK65.D81) · [Handbuch (PDF)](releases/v1.0/Catwalk65-Spielanleitung.pdf) · [Kurzanleitung](releases/v1.0/LIESMICH.TXT)
+
+![Ami im Wald, in den Hinterhöfen, auf der Straße und in den Gärten](docs/img/catwalk65-1.0.png)
 
 Hilf Ami, durch Wald, Hinterhöfe, Straße und Gärten zu Toffi zurückzufinden.
 Lege die Diskette auf einem PAL-MEGA65 mit Attic-RAM in Laufwerk 8 ein.
 Gib `LOAD "CATWALK",8` und dann `RUN` ein. Mit **Feuer 1** am Joystick
 in Port 2 beginnt die Geschichte. **H** öffnet die Hilfe.
 
-In Kapitel 4 zittern die Äpfel jetzt leicht zur Seite und bleiben bis zum
-Aufprall aufrecht.
-
-The release candidate passed a full Xemu playthrough. The owner confirmed
-[Stage 7a](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage7a-stable)
-on a physical MEGA65. This is the latest hardware-confirmed build.
+Die Spieldiskette ist bytegenau der auf einem MEGA65 bestätigte Stand
+von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
+„1.0 RC2“. [Prüfsummen der Version 1.0](releases/v1.0/SHA256SUMS)
 
 ## Release history
+
+**[Version 1.0 RC2 · Stage 7a stable](releases/stage7a/)** · [Spiel mit Anleitung](releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [CW65-7A.D81](releases/stage7a/CW65-7A.D81) · [Hardware test](docs/stage7a.md)
+
+The [hardware-approved build](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage7a-stable)
+keeps the garden apples upright and limits their warning to two pixels
+on either side. Version 1.0 uses this disk unchanged.
 
 **[Version 1.0 RC1 · Stage 7](releases/stage7/)** · [Spiel mit Anleitung](releases/stage7/CATWALK65-1.0-RC1.ZIP) · [CW65-7.D81](releases/stage7/CW65-7.D81) · [Hardware test](docs/stage7.md)
 

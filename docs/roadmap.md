@@ -93,6 +93,6 @@ and return with both jump controls before laying out additional worlds.
 | [6h](stage6h.md) | Four-level quality pass covering contact, rendering, water recovery, swing drops and the apple warning. Confirmed on physical MEGA65 hardware |
 | [7](stage7.md) | Version 1.0 RC1, player controls, illustrated German manual and release checks. Superseded by RC2 |
 | [7a](stage7a.md) | Version 1.0 RC2, upright garden apples with a two-pixel warning. Confirmed on physical MEGA65 hardware |
-| 1.0 | Final release after testing and owner approval |
+| [1.0](../releases/v1.0/) | Final PAL disk from Stage 7a, illustrated German manual, quick start and checksums |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)
