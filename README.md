@@ -1,6 +1,6 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Version 1.0 RC2 · Stage 7a](releases/stage7a/)** · [Spiel mit Anleitung](releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [CW65-7A.D81](releases/stage7a/CW65-7A.D81) · [Hardware test](docs/stage7a.md)
+**[Version 1.0 RC2 · Stage 7a stable](releases/stage7a/)** · [Spiel mit Anleitung](releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [CW65-7A.D81](releases/stage7a/CW65-7A.D81) · [Hardware test](docs/stage7a.md)
 
 Hilf Ami, durch Wald, Hinterhöfe, Straße und Gärten zu Toffi zurückzufinden.
 Lege die Diskette auf einem PAL-MEGA65 mit Attic-RAM in Laufwerk 8 ein.
@@ -10,8 +10,9 @@ in Port 2 beginnt die Geschichte. **H** öffnet die Hilfe.
 In Kapitel 4 zittern die Äpfel jetzt leicht zur Seite und bleiben bis zum
 Aufprall aufrecht.
 
-The release candidate passed a full Xemu playthrough. The physical
-MEGA65 check is pending. Stage 6h remains the latest stable build.
+The release candidate passed a full Xemu playthrough. The owner confirmed
+[Stage 7a](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage7a-stable)
+on a physical MEGA65. This is the latest hardware-confirmed build.
 
 ## Release history
 

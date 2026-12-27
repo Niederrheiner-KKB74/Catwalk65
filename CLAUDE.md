@@ -1,6 +1,6 @@
-# Stage 7a · 1.0 RC2
+# Stage 7a stable · 1.0 RC2
 
-Stage 6h is the approved baseline. Stage 7a awaits hardware confirmation.
+Stage 7a is the hardware-confirmed baseline.
 Keep the garden warning upright and within two pixels of centre. See
 docs/stage7a.md for the test route.
 Use the normal build and python3 tools/check_stage7.py from the root.

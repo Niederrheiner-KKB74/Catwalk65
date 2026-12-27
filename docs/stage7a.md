@@ -2,9 +2,9 @@
 
 [PAL disk](../releases/stage7a/CW65-7A.D81) · [Player ZIP with manual](../releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [Build](../releases/stage7a/) · [Memory map](memory_map.md)
 
-**Physical MEGA65 check pending.** RC2 supersedes [RC1](stage7.md) for
-testing. [Stage 6h](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6h-stable)
-remains the hardware-confirmed baseline.
+**Confirmed on a physical MEGA65.** [Stage 7a](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage7a-stable)
+supersedes [RC1](stage7.md) and is the hardware-confirmed baseline.
+[1.0 RC2 tested commit](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/4b694686a7f4cb16c1d543db57a037b6840b96a4)
 
 ## Garden apples
 

@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 6h](stage6h.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 7a](stage7a.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -92,7 +92,7 @@ and return with both jump controls before laying out additional worlds.
 | [6g](stage6g.md) | *Sommerwind* in the gardens completes the five CW6 defaults. Confirmed on physical MEGA65 hardware |
 | [6h](stage6h.md) | Four-level quality pass covering contact, rendering, water recovery, swing drops and the apple warning. Confirmed on physical MEGA65 hardware |
 | [7](stage7.md) | Version 1.0 RC1, player controls, illustrated German manual and release checks. Superseded by RC2 |
-| [7a](stage7a.md) | Version 1.0 RC2, upright garden apples with a two-pixel warning. PAL hardware test pending |
+| [7a](stage7a.md) | Version 1.0 RC2, upright garden apples with a two-pixel warning. Confirmed on physical MEGA65 hardware |
 | 1.0 | Final release after testing and owner approval |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)
