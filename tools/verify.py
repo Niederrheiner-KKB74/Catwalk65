@@ -1,4 +1,4 @@
-"""Run Stage 6g from build/ with py65 and an independent pixel reference.
+"""Run Stage 6h from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -273,6 +273,10 @@ class Ram(list):
         mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
         if j == s['cellarRows'] and self[s['homeMode']]:
             mb = 0x81
+        hedge = (j == s['foeJob'] and self[s['worldId']] in (1, 4)
+                 and self[s['foeFrame']+self[s['index']]] >= 50)
+        if hedge:
+            mb = 0x80
         assert b[:7] == [10, 128, mb, 129, 0, 0, 0] and b[15:] == [0, 0]
         n = self.word(j+7)
         src = (mb << 20) + self.word(j+9) + (b[11] << 16)
@@ -304,7 +308,12 @@ class Ram(list):
             pose, off = divmod(src-0x8330000, 512)
             assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
         elif j == s['foeJob']:
-            pose, off = divmod(src-0x8330000, 512)
+            if hedge:
+                pose, off = divmod(src-0x80b0000, 512)
+                assert 0 <= pose < 16
+                pose += 50
+            else:
+                pose, off = divmod(src-0x8330000, 512)
             assert 0 <= pose < FOE_POSES and off == 0 and n == 384 and dst == 0xbc00
             if 47 <= pose < 50:
                 assert pose == self[s['actionPose']]
@@ -437,9 +446,12 @@ class Ram(list):
             assert 0 <= slot < 4 and (src, dst, n) == (ACTOR_WORK, ACTOR_TILES+768*slot, 768)
             # The next actor or Toffi can reuse the work area immediately.
             # Check every painted pixel before committing the twelve glyphs.
-            dx, dy = (self[s['xx']] & 3)*2, self[s['yy']] & 7
+            dx = (self[s['xx']] & 3)*2
+            actor = self[s['index']]
+            origin = coord('ratY', actor)-24-self.word(s['coarseY'])
+            dy = origin if origin < 0 else origin % 8
             for i, ink in enumerate(self[0xbc00:0xbd80]):
-                if ink:
+                if ink and dy+i//24 >= 0:
                     u, v = dx+i%24, dy+i//24
                     assert self[src+64*(v//8*4+u//8)+8*(v%8)+u%8] == ink
         if j == s['underJob']:
@@ -2268,6 +2280,67 @@ def perch_trip():
 
 if '--perches' in sys.argv:
     perch_trip()
+    sys.exit(0)
+
+
+def foe_clip_trip():
+    """Check the camera edge independently of the compositor's line counters."""
+    game_start()
+    # Full street renderer, including HUD mask, RRB tokens and fine scroll.
+    # A stationary window crow straddles the HUD at camera Y=432.
+    for top in (*range(424, 441), *range(232, 257)):
+        setup(1460, 1280, top)
+        set_word('feet', top+108)
+        image = snap()
+        assert (rat_x(5), coord('ratY', 5)) == (1456, 448)
+        for i, pixel in enumerate(files['FOES'][16*512:16*512+384]):
+            y = 432-top+i//24
+            if pixel and 8 <= y < 200:
+                assert image.getpixel((176+i%24, y)) == pixel, (top, i)
+
+    # Real patrols on the three other maps. Isolate the drawSection
+    # compositor against a blank tile and cover every source row, including
+    # non-aligned heights reached during dives. Preserve both HUD spans.
+    for world, slot, x in ((1, 5, 1420), (2, 10, 2716), (4, 10, 2764)):
+        cpu.a = world
+        call('startWorld')
+        assert (rat_x(slot), coord('ratY', slot)) == (x, 584)
+        for j in range(24):
+            if j != slot:
+                m[s['ratHi']+j] = 255
+        m[s['got']:s['got']+46] = [1]*46
+        m[s['section']] = x//512
+        set_word('paddedX', (x & ~7)-24)
+        set_word('coarseY', BOTTOM)
+        m[0x40000:0x40040] = bytes(64)
+        for height in range(8, 32):
+            m[s['drawnFoes']] = 0
+            m[s['ratY']+slot] = (BOTTOM+height) % 256
+            m[SCREEN:SCREEN+PAGE_BYTES] = pack('<H', 0x1000)*(PAGE_BYTES//2)
+            guards = m[SCREEN:SCREEN+STRIDE+FG]
+            call('drawSection')
+            assert m[SCREEN:SCREEN+STRIDE+FG] == guards
+            assert get('drawnFoes') == int(height > 8), (world, height)
+            if height == 8:
+                continue
+            pose = get('foeFrame', slot)
+            bank, offset = ('FOES', pose) if world == 2 else ('HOME', pose-50)
+            assert 0 <= offset < (66 if world == 2 else 16)
+            pixels = files[bank][offset*512:offset*512+384]
+            expected = Image.new('L', (32, 32))
+            expected.paste(Image.frombytes('L', (24,16), pixels), (x%8, height-16))
+            for line in range(8, 32):
+                start = SCREEN+line//8*STRIDE+FG
+                actual = bytearray()
+                for col in range(4):
+                    addr = 64*m.word(start+2*col)+8*(line%8)
+                    actual.extend(m[addr:addr+8])
+                assert actual == expected.crop((0,line,32,line+1)).tobytes(), (world, height, line)
+    print('Four worlds: clipped foes, HUD guards and both vertical edges OK')
+
+
+if '--foe-clip' in sys.argv:
+    foe_clip_trip()
     sys.exit(0)
 
 

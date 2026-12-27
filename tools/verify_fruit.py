@@ -327,6 +327,40 @@ def check_crowns():
         assert art.getextrema() == (shade,shade)
 
 
+def garden_drop(a, from_below):
+    """Reach the apple by dropping from its ledge or jumping from the lawn."""
+    from verify_trails import trail_keys
+    x, upper, lower = breakables.AUTO[4][1]
+    a.reset()
+    a.cpu.a = 4
+    a.call('startWorld')
+    drop = 892 if from_below else 916
+    tick = warnings = 0
+    for frame in range(1275):
+        if tick < 890:
+            key = trail_keys(4, tick)
+        elif tick < drop:
+            key = RIGHT
+        elif tick == drop:
+            key = DOWN | PAW
+        elif from_below and 944 <= tick < 968:
+            key = RIGHT | UP*(tick == 944)
+        else:
+            key = 0
+        a.set('keys', key)
+        a.call('palFrame')
+        a.call('projectFrame')
+        if a.get('phase'):
+            tick += 1
+        if a.get('fruitState', 4) >= 226:
+            warnings += 1
+            assert 0 <= x-a.word('viewX') <= 304 and a.get('hp') == 9
+            assert 8 <= upper - 16 - a.word('viewY') <= 184
+    assert warnings == 37 and a.get('hp') == 8 and a.word('feet') == lower
+    assert a.word('viewY') == 568
+    print(f'Garden apple from {"below" if from_below else "above"} visible in all 37 warning frames OK')
+
+
 def cache(a):
     """Revisit all forest objects intact, with a different DMA user in between."""
     start(a,1,0,744)
@@ -356,3 +390,5 @@ if __name__ == '__main__':
         print(f'{world}: {fixed} paw sites, {falling} hazards, warnings, '
               f'swats, two biscuits, one-hit damage, retries and DMA OK')
     cache(game)
+    for from_below in (False, True):
+        garden_drop(game, from_below)

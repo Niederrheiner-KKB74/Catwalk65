@@ -27,6 +27,66 @@ LEVEL2 = [(n, 160, 480) if n==1 else (n, 88, 688) for n in range(8)] + [
 ]
 
 
+def pickup_seams(game):
+    """Check all playable X intervals and both lists at a 512px seam."""
+    get, word = game.get, game.word
+    checked = 0
+    for world in range(1, 5):
+        game.reset()
+        game.cpu.a = world
+        game.call('startWorld')
+        if world == 2:
+            # Stay west of X=1024 for the entire pickup, then cross back.
+            game.place(996, 656)
+            game.put('camera', 864)
+            game.tick(RIGHT, 4)
+            assert not get('got', 10)
+            game.tick(RIGHT)
+            assert word('worldX') == 1006 and get('room') == 1
+            assert get('got', 10) and word('points') == 100
+            game.tick(RIGHT, 10)
+            game.tick(LEFT, 10)
+            assert get('got', 10) == 1 and word('points') == 100
+
+        # Isolate each horizontal interval from enemies and covered food.
+        for key, size, value in (('covered', 24, 0), ('fruitState', 13, 10),
+                                 ('ratHi', 32, 255), ('got', 48, 1)):
+            game.ram[game.s[key]:game.s[key]+size] = [value]*size
+        game.set('surface', 0)
+        for room in range(8):
+            slot = get('pickupFirst', room)
+            while slot != 255:
+                x = get('fishX', slot) + 256*get('fishXHi', slot)
+                y = get('fishY', slot) + 256*get('fishYHi', slot)
+                assert x//SECTION == room
+                for dx in range(-19, 13):
+                    game.ram[game.s['got']+slot] = 0
+                    game.place(x+dx, y+8)
+                    game.call('collect')
+                    assert get('room') == (x+dx)//SECTION
+                    assert get('got', slot) == int(-18 <= dx < 12), (world, slot, x, dx)
+                game.ram[game.s['got']+slot] = 1
+                checked += 1
+                slot = get('pickupNext', slot)
+
+    # Move one fish to the final tile of a section in test RAM only.
+    # Check that a miss in the new section (even if empty) falls back
+    # to the old list, including the final pixel of the reach window.
+    game.reset()
+    game.cpu.a = 2
+    game.call('startWorld')
+    game.set('fishX', 248)
+    game.set('fishXHi', 1)
+    for first in (get('pickupFirst', 1), 255):
+        game.ram[game.s['pickupFirst']+1] = first
+        for x in (514, 515, 516):
+            game.set('got', 0)
+            game.place(x, 696)
+            game.call('collect')
+            assert get('got') == int(x <= 515), (x, first)
+    print(f'{checked} playable pickups, all 30 X positions, both edges and seam fallback OK')
+
+
 def verify(level, slots):
     print('World 3 (street)')
     game = Street(level, campaign=True)
@@ -373,5 +433,6 @@ def verify(level, slots):
 
 
 if __name__ == '__main__':
+    pickup_seams(Street(1, campaign=True))
     verify(1, [(n+side*8,x,y) for a,b in ((0,10),(10,15),(15,23))
                for side,items in enumerate((LEVEL1,LEVEL2)) for n,x,y in items[a:b]])

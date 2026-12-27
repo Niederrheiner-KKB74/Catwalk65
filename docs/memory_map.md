@@ -1,3 +1,20 @@
+# Stage 6h memory map
+
+[Four-level test](stage6h.md) · [PAL disk](../releases/stage6h/CW65-6H.D81)
+
+| Address | Use |
+|---|---|
+| $2100–$71EB | Resident game. 276 bytes remain before $7300 |
+| $2BD7 | Next pickup list on a section boundary, $FF if empty |
+| $67C4 and $67D1 | Courtyard and street SID attack/decay tables on the same page |
+| $698A and $69BE | Ride buffer and swing renderer, placed after the sound engine |
+| $6F89–$715C | CW6 decoder, tables and state |
+| $7100–$715C | Tick counter, mask, cursors, return addresses, holds and 50 registers |
+| $71EC–$7AF4 | 2,313-byte cold loader, relocated before terrain is loaded |
+
+The PRG grew by 177 bytes to 23,286 bytes. Both data files and all
+Attic RAM offsets match 6g. The disk uses 2,239 blocks and has 921 free.
+
 # Stage 6g memory map
 
 [Garden music](stage6g.md) | [PAL disk](../releases/stage6g/CW65-6G.D81)

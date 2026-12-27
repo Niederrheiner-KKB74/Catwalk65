@@ -144,8 +144,18 @@ def contact(a, poses):
             assert bool(a.get('grounded')) == (top < before)
     start(a, 748, 641)
     a.tick(DOWN | PAW)
-    assert not a.get('grounded') and a.word('feet') == 642
-    print('Swing contact: both edges, rising and falling seat, one-way drop OK')
+    assert not a.get('grounded') and a.word('feet') == 643
+    # A descending swing must never scoop Ami up again after a drop.
+    for t in range(128):
+        cx, top, _ = poses[frame(t)]
+        start(a, cx-12, top, t)
+        a.tick(DOWN | PAW)
+        for _ in range(18):
+            if a.get('grounded'):
+                break
+            a.tick()
+        assert (a.word('worldX'), a.word('feet'), a.get('hp')) == (684, 696, 8), t
+    print('Swing contact: both edges, rising and falling seat, drops at all 128 phases OK')
 
 
 def recovery(a):

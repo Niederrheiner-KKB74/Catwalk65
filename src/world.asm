@@ -93,9 +93,22 @@ collect:
  lda worldX+1
  adc #0
  sta centre+1
- ldy room
+ // A pickup can start anywhere in [centre-29,centre]. Use the
+ // right edge for the sector and keep the previous list when this
+ // interval crosses a 512px seam. Leave room untouched for enemies.
+ ldx #$ff
+ lsr
+ tay
+ bcs !one+
+ beq !one+
+ lda centre
+ cmp #29
+ bcs !one+
+ ldx pickupFirst-1,y
+!one:
+ stx pickupTail
  ldx pickupFirst,y
- bmi enemies
+ bmi !tail+
 !pickup:
  jsr pickupHidden
  bne !next+
@@ -149,6 +162,12 @@ collect:
  lda pickupNext,x
  tax
  bpl !pickup-
+!tail:
+ ldx pickupTail
+ bmi enemies
+ lda #$ff
+ sta pickupTail
+ bne !pickup-
 enemies:
  lda surface
  cmp #WATER
@@ -205,12 +224,14 @@ safe:
  dex
  bpl !patrol-
 !local:
- lda room
+ ldy room
+!scan:
+ tya
  asl
  sta pair
- ldy trailBank
+ ldx trailBank
  beq !ground+
- lda room
+ tya
  clc
  adc #TRAIL_PATROLS
  tax
@@ -219,6 +240,33 @@ safe:
  tax
  inx
  jmp enemy
+!edge:
+ // The longest reach is the 72px cue for a small patrol. Reuse
+ // the same swat and contact tests on the neighbouring section once.
+ // Keep room unchanged and never inspect the unused eastern slots.
+ lda pair
+ lsr
+ cmp room
+ bne !done+
+ tay
+ lda worldX+1
+ lsr
+ lda worldX
+ bcs !east+
+ cmp #72
+ bcs !done+
+ dey
+ bpl !scan-
+ rts
+!east:
+ cmp #(256-72)
+ bcc !done+
+ iny
+ cpy #TRAIL_ROOMS
+ bcc !scan-
+!done:
+ rts
+
 next:
  lda trailBank
  beq !patrol+
@@ -229,12 +277,9 @@ next:
  jmp enemy
 !patrol:
  cpx pair
- beq !+
+ beq !edge-
  dex
  jmp enemy
-!:
- rts
-
 enemy:
  lda ratHi,x
  bmi next
@@ -353,3 +398,4 @@ stepLeft:
 !:
  rts
 centre: .word 0
+pickupTail: .byte $ff

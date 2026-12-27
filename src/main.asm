@@ -806,6 +806,35 @@ actor:
  sta pixel+1
  lda #>FOE_BASE
  sta pixel+2
+ lda yy
+ cmp #(256-CW_RAT_ROWS+1)
+ bcc !normal+
+ // Clamp the destination to the first field row. Skip one 24-byte
+ // source line per hidden pixel row. The VIC masks the fine scroll.
+ clc
+ adc #(CW_RAT_TOP+CW_RAT_ROWS)
+ sta limit
+ lda #CW_RAT_TOP
+ sta line
+ lda #<FOE_BASE
+!advance:
+ clc
+ adc #24
+ bcc !+
+ inc pixel+2
+!:
+ inc yy
+ bne !advance-
+ sta pixel+1
+ jmp !start+
+!normal:
+ and #7
+ clc
+ adc #CW_RAT_TOP
+ sta line
+ adc #CW_RAT_ROWS
+ sta limit
+!start:
  jsr address
  lda actorDest+1
  asl
@@ -868,13 +897,6 @@ copy:
  and #3
  asl
  sta shift
- lda yy
- and #7
- clc
- adc #CW_RAT_TOP
- sta line
- adc #CW_RAT_ROWS
- sta limit
 scan:
  ldx line
  txa
@@ -1137,11 +1159,11 @@ sampleRaster:
 #import "web.asm"
 #import "fruit.asm"
 #import "swing.asm"
-#import "swing_draw.asm"
 requestedLevel: .byte 1
 currentLevel:   .byte 1
 #import "audio.asm"
 // Append new resident modules here to keep the SID tables on their pages.
+#import "swing_draw.asm"
 #import "title.asm"
 #import "postcards.asm"
 #import "sid_mix.asm"

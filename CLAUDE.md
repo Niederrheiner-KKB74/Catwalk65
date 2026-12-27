@@ -1,3 +1,11 @@
+# Stage 6h PAL test
+
+Stage 6g remains the hardware-confirmed baseline. See docs/stage6h.md
+for the four-level test, comparisons and checks to run from build/.
+Stage 6h keeps CORE and LEVEL1 byte-identical to 6g. The resident
+program has 276 bytes left. Keep the SID envelope tables on their
+checked page when changing the module order.
+
 # Stage 6g stable
 
 All five default songs use CW6. Keep the approved second version of

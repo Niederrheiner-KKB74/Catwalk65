@@ -173,10 +173,20 @@ drawSection:
  sta yy
  tya
  sbc coarseY+1
+ beq !below+
+ // The 24px canvas starts with eight blank lines. Its last 1..15
+ // painted lines may still reach below the HUD from a negative row.
+ cmp #$ff
  bne !skip+
+ lda yy
+ cmp #(256-CW_RAT_ROWS+1)
+ bcc !skip+
+ bcs !drawY+
+!below:
  lda yy
  cmp #208
  bcs !skip+
+!drawY:
  lda trailBank
  beq !city+
  // Two adjoining trail sections may have three actors each, but only

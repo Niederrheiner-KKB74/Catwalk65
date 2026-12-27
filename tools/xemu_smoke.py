@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6g smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6h smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -658,7 +658,14 @@ def play(hwnd, mode):
         start = time.monotonic()
         old = 8
         schedule = list(range(duration))
-        if mode in (*NAP_ROUTES, 'quiet', 'alarm', 'alley', 'slide', 'wall', 'grip', 'kick'):
+        if mode in ('cellar', 'cellar-back'):
+            # Include the 201 trolley ticks on the approach. Keep the
+            # room replay shared with verify.py and verify_hideouts.py.
+            schedule.extend(range(duration, duration+201))
+            def route(t, option):
+                return route_keys(t) if t < 578+201 else street_keys(t-201, option)
+        if mode in (*NAP_ROUTES, 'quiet', 'alarm', 'alley', 'slide', 'wall', 'grip', 'kick',
+                    'cellar', 'cellar-back'):
             schedule[260:281] = []
         for elapsed,t in enumerate(schedule):
             time.sleep(max(0, start + elapsed/GAME_HZ - time.monotonic()))
@@ -956,7 +963,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6G'
+    banner = b'CATWALK65 6H'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1506,9 +1513,10 @@ def projected_objects(ram, labels, camera, top, data, cradle):
         for i in (section*2+1, section*2):
             x = coord('rats', 'ratHi', i)
             y = coord('ratY', 'ratYHi', i)
-            if x != 0xffff:
+            if x != 0xffff and y > (top & ~7)+8:
+                # A partially hidden actor starts in the first field row.
                 # The transparent top row consumes no FCM words.
-                stamp(x, y-24, 4, 4, ACTOR_FIRST + 12*(i % 4), skip=1)
+                stamp(x, max(y-24, top & ~7), 4, 4, ACTOR_FIRST + 12*(i % 4), skip=1)
     return cells
 
 
@@ -1520,12 +1528,12 @@ def check_composites(ram, labels, files):
     def word(label):
         return struct.unpack_from('<H', ram, labels[label])[0]
 
-    def painted(art, width, columns, x, y, glyphs):
+    def painted(art, width, columns, x, y, glyphs, clipped=0):
         # Both painters quantise horizontal movement to two pixels.
-        dx, dy = x & 6, y & 7
+        dx, dy = x & 6, -clipped if clipped else y & 7
         assert any(art)
         for i, ink in enumerate(art):
-            if ink:
+            if ink and i//width >= clipped:
                 u, v = dx+i%width, dy+i//width
                 glyph = glyphs[columns*(v//8)+u//8]
                 assert ram[64*glyph+(v%8)*8+u%8] == ink, ('Composite pixel', hex(glyph), x, y, i)
@@ -1558,7 +1566,7 @@ def check_composites(ram, labels, files):
         for i in actors:
             x = get('rats', i)+256*get('ratHi', i)
             y = get('ratY', i)+256*get('ratYHi', i)-24
-            if not (-24 <= x-left < 328 and 0 <= y-top < 208):
+            if not (-24 <= x-left < 328 and -16 < y-top < 208):
                 continue
             slot = i%4 if world == 3 else drawn
             if slot >= 4:
@@ -1576,7 +1584,8 @@ def check_composites(ram, labels, files):
                     assert 50 <= pose < 66
                     bank, frame = 'HOME', pose-50
             first = ACTOR_FIRST+12*slot
-            painted(files[bank][frame*512:frame*512+384], 24, 4, x, y, range(first, first+12))
+            painted(files[bank][frame*512:frame*512+384], 24, 4, x, y, range(first, first+12),
+                    clipped=max(0, top-y))
             drawn += 1
     if world != 3:
         assert drawn == get('drawnFoes')

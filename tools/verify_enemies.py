@@ -10,6 +10,59 @@ CROWS = (1, 9)
 HIGH = (3, 5, 11, 13)
 
 
+def section_edges():
+    """Let real hedgehogs approach Ami, then mirror the limits in RAM."""
+    g = Street(1, campaign=True)
+    for world, slot, x, y, contact in ((1, 14, 3582, 744, 16), (4, 2, 510, 592, 8)):
+        for swat in (False, True):
+            g.reset()
+            g.cpu.a = world
+            g.call('startWorld')
+            g.set('animalRequest', 0)
+            g.place(x, y)
+            g.put('camera', x-132)
+            g.tick()
+            assert g.get('animalRequest') == 16
+            g.set('animalRequest', 0)
+            g.tick(0, contact-2)
+            assert g.get('hp') == 9 and not g.get('animalRequest')
+            g.tick(SWAT if swat else 0)
+            assert g.get('room') == x//512 and g.word('worldX') == x
+            assert g.get('hp') == (9 if swat else 8)
+            assert (g.get('ratHi', slot) == 255) == swat
+            if world == 4:
+                assert g.get('got', 3) == 1 and g.word('points') == 100
+
+    # Put one small patrol beside the seam on either side. An odd
+    # timer holds its position. Test the original asymmetric hit box,
+    # the 27px paw and the 72px warning at their exact limits.
+    for side, slot, target in ((1, 2, 512), (-1, 0, 510)):
+        g.reset()
+        g.cpu.a = 4 if side == 1 else 1
+        g.call('startWorld')
+        g.set('timer', 1)
+        g.set('surface', 0)
+        g.set('face', 0 if side == 1 else 5)
+        g.ram[g.s['ratHi']:g.s['ratHi']+32] = [255]*32
+        y = g.get('ratY', slot) + 256*g.get('ratYHi', slot)
+        for swat in (False, True):
+            for distance in (14, 15, 16, 27, 28, 72, 73):
+                g.place(target-side*distance, y)
+                g.ram[g.s['rats']+slot] = target & 255
+                g.ram[g.s['ratHi']+slot] = target//256
+                g.ram[g.s['riseTick']+slot] = 0
+                g.set('attack', 10 if swat else 0)
+                g.set('animalRequest', 0)
+                g.set('hurt', 0)
+                g.set('hp', 9)
+                g.call('enemies')
+                assert g.get('animalRequest') == (16 if distance <= 72 else 0), (side, swat, distance)
+                assert (g.get('ratHi', slot) == 255) == (swat and distance <= 27)
+                hit = not swat and -14 <= side*distance <= 15
+                assert g.get('hp') == (8 if hit else 9)
+    print('Hedgehogs on forest floor and garden ledge, both seam directions and cue limits OK')
+
+
 def check_flight(path):
     """Positions relative to the perch, reflected to face right on departure."""
     assert len(path) == 73
@@ -442,4 +495,5 @@ def verify(level, dogs, rat_x):
 
 
 if __name__ == '__main__':
+    section_edges()
     verify(1, (2, 6, 10, 14), 120)

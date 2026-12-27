@@ -15,6 +15,30 @@ follow:
  rts
 !:
  jsr followY
+ // The middle garden apple drops 112px. Keep its top at Y=568
+ // below the eight HUD lines until it moves down a whole tile.
+ lda worldId
+ cmp #4
+ bne followX
+ lda fruitState+4
+ beq followX
+ bmi !warn+
+ cmp #4
+ bcs followX
+!warn:
+ lda cameraY+1
+ cmp #>560
+ bne followX
+ lda cameraY
+ cmp #<560
+ bcc followX
+ lda #<560
+ sta cameraY
+ // Approaching from below can start a warning with the previous
+ // view at 568. Bound both interpolation endpoints on that tick.
+ cmp fromY
+ bcs followX
+ sta fromY
 followX:
  // A stop or a reversal releases the current tracking direction.
  // Look ahead only after the new direction crosses its own threshold.

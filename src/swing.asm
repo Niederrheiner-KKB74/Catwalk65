@@ -109,6 +109,13 @@ stepSwing:
  lda dropRequest
  beq !done+
  inc feet
+ // The garden swing descends up to two pixels per tick. Clear it
+ // before gravity takes over so it cannot catch the same drop.
+ lda rideId
+ cmp #4
+ bne !+
+ inc feet
+!:
  lda #0
  sta dropRequest
  sta grounded
@@ -261,6 +268,11 @@ poolRecovery:
  sta prevX+1
  sbc #0
  sta camera+1
+ // The far shore can be in the next 512px section. The remaining
+ // enemy checks in this same tick must use the destination bank.
+ lda worldX+1
+ lsr
+ sta room
  lda #SOLID
  sta surface
  cpy #4

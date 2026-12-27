@@ -1,3 +1,25 @@
+# Stage 6h – Interactions at section and screen edges
+
+[Four-level test](stage6h.md) · [Memory map](memory_map.md)
+
+The collision tests still operate in world coordinates. When a pickup
+can overlap Ami, its left edge lies between `worldX + 18 - 29` and
+`worldX + 18` inclusive. Visit both lists if that interval crosses a
+512-pixel boundary. Keep `room` for enemy contact. Within 72 pixels of
+an edge, also check the adjacent patrols without advancing them twice.
+Water recovery sets `room` from the new bank before contact checks.
+
+A foe's 24-pixel canvas has eight blank rows at the top. When its origin
+is above the field, skip the hidden source rows and emit only the visible
+part of the remaining 16 rows. The VIC handles the fine scroll. The
+comparison in verify.py checks both viewport edges and the HUD.
+
+On a voluntary drop, clear a descending garden swing by two pixels.
+Horizontal platforms still need one. During the middle garden apple's
+warning and first falling poses, cap both vertical camera interpolation
+endpoints at 560 so the HUD leaves all 16 pixels of the apple visible.
+Once it has dropped one tile, ordinary vertical tracking resumes.
+
 # Stage 6g – Sommerwind
 
 [Garden test](stage6g.md) | [CW6 performance](../assets/audio/sommerwind.cw6) | [Memory map](memory_map.md)

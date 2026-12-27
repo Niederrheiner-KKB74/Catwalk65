@@ -186,6 +186,21 @@ def recovery(a, track, poses):
         assert material(a,origin+12,744) == 2
     a.tick(0,128)
     assert a.get('hp') == 8
+    # Walk back from the right shore. On the courtyard rails and
+    # garden ferry this crosses a section boundary on the water tick.
+    # A fatal hit freezes that frame until the player presses fire.
+    for hearts, protection in ((9, 0), (9, 12), (1, 0)):
+        start(a, track, *ROUTES[track][0][1])
+        a.set('hp', hearts)
+        a.set('hurt', protection)
+        a.tick(LEFT, 4)
+        assert a.get('hp') == hearts and a.word('worldX') != origin
+        a.tick(LEFT)
+        assert a.word('worldX') == a.word('prevX') == origin
+        assert a.get('room') == origin//512 and a.get('pair') == 2*(origin//512)
+        assert a.get('hp') == hearts - int(not protection)
+        assert a.get('state') == (4 if hearts == 1 else 1)
+        assert a.get('lives') == (2 if hearts == 1 else 3)
 
 
 if __name__ == '__main__':
