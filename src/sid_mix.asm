@@ -1,10 +1,12 @@
 // Auf Samtpfoten and Gruene Welle. Only the register copy in sidRow is edited.
+mixRows:     .byte 0
 mixOriginal: .byte 0
 mixPulse:    .byte 0
 mixPhase:    .byte 0
 
 resetMix:
  lda #0
+ sta mixRows
  sta mixOriginal
  sta mixPhase
  sta mixPulse
@@ -12,18 +14,26 @@ resetMix:
  sta $d462
  rts
 
-// Switch at the current position. Do not retrigger any voices.
-// On a muted player the first row after S installs the chosen sound.
+// B cycles CW6 -> previous score -> its original mix -> CW6.
+// Only the two mixes of the same score share a position.
 compareMix:
  lda songId
  and #$fe
  cmp #2
  bne !done+
+ lda mixRows
+ bne !original+
+ inc mixRows
+ jmp startSelection
+!original:
  lda mixOriginal
- eor #1
- sta mixOriginal
+ bne !default+
+ inc mixOriginal
 !done:
  rts
+!default:
+ ldx songId
+ jmp selectSong
 
 // Sweep the pulse smoothly across the longer bends. Low and
 // high bytes together avoid an audible jump between coarse widths.

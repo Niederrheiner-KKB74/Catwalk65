@@ -1,3 +1,26 @@
+# Stage 6f – Four songs on the dual-SID player
+
+[Test route](stage6f.md) | [Playback](../src/audio.asm) | [Memory map](memory_map.md)
+
+The three newly approved performances share the space vacated by
+the former 25 Hz title score. Every CW6 performance starts on a page
+boundary. The selected bank supplies byte 2 of the 32-bit pointer.
+The decoder adds the start page when reading the eight stream offsets
+and at each phrase call. Return addresses already include that page.
+The four scores use unfiltered percussion on voice 3 of both SIDs.
+Their melody and bass cutoff values come from the original streams.
+
+The armchair and intro share a continuous 50 Hz cursor. Homecoming
+starts the tune again. On a change of score the game gates the music
+voices and resets both music chips. Effect voice 1 on each of the
+other SIDs keeps its own envelope. S freezes the sequencer independently
+of sound effects and PCM playback.
+
+The legacy row decoder stays active for the garden and on request
+for the courtyards and street. B steps through the 6e score and its
+earlier mix, then returns to the default. Only the two row mixes of
+one composition can share a cursor. Changing scene clears both flags.
+
 # Stage 6e – Six voices in the forest
 
 [Hardware test](stage6e.md) | [CW6 decoder](../src/cw6.asm) | [Memory map](memory_map.md)

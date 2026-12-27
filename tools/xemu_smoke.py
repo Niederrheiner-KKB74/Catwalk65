@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6e smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6f smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -11,8 +11,8 @@
 --animals isolates the dog, fox, marten, rat and hedgehog in order.
 --forest-music records the forest theme from its first beat past the loop.
 --yard-music records the courtyard theme from its first beat past the loop.
---yard-original uses B to compare the 6b1 mix at the same entrance.
---street-original presses B for the 6c street mix while the playhead is paused.
+--yard-previous and --street-previous press B once to play the 6e tracks.
+--yard-original and --street-original press B twice for the 6b1 and 6c mixes.
 --street-music records the street theme from its first beat past the loop.
 --garden-music records the garden theme from its first beat past the loop.
 Use --audio alone for the title or --audio --exit-play to check muting.
@@ -381,11 +381,13 @@ def street_keys(t, mode):
 DENS = {'forest-den': 1, 'yard-den': 2, 'garden-den': 4, 'garden-clear': 4}
 TIES = {'forest-web': 1, 'garden-cord': 4}
 CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-pot':2, 'yard-return':2, 'garden-rail':4}
-# Loop seconds, Attic bank, start in bank and bytes per 50 Hz frame.
-MUSIC_ROUTES = {'forest-music': (96, 8, 0, 0), 'yard-music': (28, 8, 0x7100, 17),
-                'street-music': (32, 9, 0, 20), 'garden-music': (36, 9, 0x8000, 17)}
-MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-music']
-MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-music']
+# Loop ticks, Attic bank, start in bank and bytes per 50 Hz frame.
+# Zero stride is a page-aligned CW6 song. The street loop lasts 76.8 s.
+MUSIC_ROUTES = {'forest-music': (4800, 0x18, 0, 0), 'yard-music': (4800, 4, 0xb000, 0),
+                'street-music': (3840, 4, 0xd100, 0), 'garden-music': (1800, 9, 0x8000, 17),
+                'yard-previous': (1400, 8, 0x7100, 17), 'street-previous': (1600, 9, 0, 20)}
+MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-previous']
+MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-previous']
 # Keypad joystick presses. No simulated top-row chapter shortcuts.
 TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 2), 'tips': (8, 6),
               'choose': (6, 6, 2, 5, 5)}
@@ -399,7 +401,7 @@ STORY = {**DENS, **TIES, **CROSSINGS, **dict.fromkeys(TITLE_PAGES, 0), 'choose':
          'watch': 0, 'lily': 1, 'yard-rail': 2, 'garden-swing': 4, 'garden-flap': 4, 'forest-deck': 1, 'intro': 0, 'forest': 1, 'woods': 1, 'courtyard': 2, 'street': 3,
          'gardens': 4, 'skip': 1, 'menu': 0, 'home': 4,
          'forest-music': 1, 'yard-music': 2, 'yard-original': 2, 'street-music': 3,
-         'street-original': 3, 'garden-music': 4,
+         'street-original': 3, 'garden-music': 4, 'yard-previous': 2, 'street-previous': 3,
          'forest-end': 2, 'yard-end': 3, 'forest-shaft': 1}
 
 
@@ -441,14 +443,15 @@ def story_play(hwnd, mode):
             if mute:
                 time.sleep(.6)
                 select_leg(hwnd, STORY[mode])
-                if mode.endswith('-original'):
+                presses = 2 if mode.endswith('-original') else int(mode.endswith('-previous'))
+                for _ in range(presses):
                     time.sleep(.45)
                     send_key(hwnd, ord('B'), 0x30)
                     time.sleep(.09)
                     send_key(hwnd, ord('B'), 0x30, True)
         # Allow extra time for the return of the opening phrase and
         # for drift of the SDL disk clock relative to the PAL timer.
-        time.sleep(MUSIC_ROUTES[mode][0]+8)
+        time.sleep(MUSIC_ROUTES[mode][0]/50+8)
         return
     if mode in ('intro','watch','skip','forest'):
         fire()
@@ -785,7 +788,7 @@ def check_audio(raw, mode):
         window = 6 if exiting or mode == 'calls' else 2
         window = {'effects': 8, 'animals': 5}.get(mode, window)
         if mode in MUSIC_ROUTES:
-            window = MUSIC_ROUTES[mode][0]+4
+            window = math.ceil(MUSIC_ROUTES[mode][0]/50)+4
         src.seek(4*max(0, frames - window*rate))
         samples = array('h', src.read())
 
@@ -953,7 +956,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6E'
+    banner = b'CATWALK65 6F'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1919,23 +1922,25 @@ def scene_check(mode, ram, labels, files):
             assert get('grounded') and get('rideId') == 0 and word('feet') == 736
             assert -24 <= word('worldX')+12-(256+ram[labels['seatX']+f]) < 24
         if mode in MUSIC_ROUTES:
-            seconds, bank, start, stride = MUSIC_ROUTES[mode]
+            ticks, bank, start, stride = MUSIC_ROUTES[mode]
             assert get('songId') == leg and not get('musicOff')
+            assert get('mixRows') == mode.endswith(('-previous', '-original'))
             assert get('mixOriginal') == mode.endswith('-original')
             assert (word('worldX'), word('feet'), get('hp')) == (0, GROUND, 9)
             elapsed = LEVEL_SECONDS - word('timeLeft')
-            assert elapsed >= seconds+4, ('Capture too short', mode, elapsed)
+            assert elapsed >= ticks/50+4, ('Capture too short', mode, elapsed)
             # The disk audio driver's clock can drift. Check the actual
             # sequencer position against the independently running level timer.
-            assert ram[labels['musicJob']+2] == 0x81 and ram[labels['songPos']+2] == bank
             assert ram[labels['musicJob']+7] == stride
             if stride:
+                assert ram[labels['musicJob']+2] == 0x81 and ram[labels['songPos']+2] == bank
                 frame, offset = divmod(word('songPos')-start, stride)
             else:
-                assert leg == 1 and word('cw6Left') < seconds*50
-                frame, offset = (-word('cw6Left')) % (seconds*50), 0
-            assert not offset and 0 <= frame < seconds*50
-            assert abs(seconds*50 + frame - elapsed*50) <= 75, (frame, elapsed)
+                assert ram[labels['cw6Bank']+leg] == bank and word('songPos') == start
+                assert word('cw6Left') < ticks
+                frame, offset = (-word('cw6Left')) % ticks, 0
+            assert not offset and 0 <= frame < ticks
+            assert abs(ticks + frame - elapsed*50) <= 75, (frame, elapsed)
             print(mode, 'seconds at the entrance:', elapsed, 'frame after wrap:', frame)
         if mode == 'yard-rail':
             f = get('swingFrame')

@@ -1,16 +1,13 @@
-"""Translate the recorded performances to PAL SID register rows.
+"""Pack the approved CW6 performances, comparison mixes and garden score.
 
 The CSVs hold frequency and transient measurements from the sketches.
 The SIDs generate all music. Only the short game cues use signed PCM.
 """
 import csv
 import hashlib
-from math import log2
 from struct import pack
 
 SID_CLOCK = 985248
-ROW_BYTES = 24
-HOME_FRAMES = 1000
 # Channel order and cue numbers are shared with src/audio.asm.
 # Each slot is reused only after stopping its own hardware channel.
 CHANNELS = (
@@ -25,10 +22,6 @@ CHANNELS = (
 )
 
 
-def pitch(hz):
-    return round(12*log2(hz/440)) if hz else None
-
-
 def frequency(hz):
     return min(65535, round(hz * (1 << 24) / SID_CLOCK))
 
@@ -37,44 +30,25 @@ def voice(hz, waveform, gate):
     return pack('<HB', frequency(hz), waveform | int(gate))
 
 
-def registers(tracks, length, waveform):
-    # Round absolute times. Keep ties and reserve one gate-off update
-    # before each new note, including the wrap back to row zero.
-    last = [0.0]*4
-    for i, row in enumerate(tracks):
-        next_row = tracks[(i+1) % len(tracks)]
-        start, stop = round(i*length/len(tracks)), round((i+1)*length/len(tracks))
-        for t in range(start, stop):
-            age = t - start
-            gates = []
-            for part in range(4):
-                key = pitch(row[part])
-                if key is not None:
-                    last[part] = 440 * 2**(key/12)
-                tied = key == pitch(next_row[part])
-                gates.append(key is not None and (t+1 < stop or tied))
-            lead, bass, low, high = last
-            for sign, chord, gate in ((1, high, gates[3]), (-1, low, gates[2])):
-                yield voice(lead*(1+sign*0.001), waveform, gates[0])
-                yield voice(bass, 0x10, gates[1])
-                yield voice(chord, 0x10, gate)
-            knock, tick = row[4:]
-            yield voice(2900 if tick < 270 else 3500, 0x80, age == 0 and tick >= 175)
-            yield voice((233, 124, 75)[min(age, 2)], 0x10, age < 2 and knock >= 160)
+# Song order follows the music demo. The forest stays in MUSIC12.
+# The other three streams occupy the former 24,000-byte title slot in AUDIO.
+CW6 = (
+    ('fensterlicht', 3888, 0x1000, '753a335e2fd055b97683c81744708c60293728498a5791fe278ade3362b1f0a5'),
+    ('moos', 4800, 0x7100, '0a683b5962ccea8c27409c51bc586b6b26d54232f0340895aa966252908a3275'),
+    ('dachgefluester', 4800, 0x2100, '53ea0ee9b4b0edb41c5648c654a59e6ad29447631903c95459324378eb5b91e4'),
+    ('ampelsprung', 3840, 0x2cc0, 'a443e5a59a77d961bde9a800a8e967127285af1232113be801056c4607763451'),
+)
 
 
-def score(source, name, count, rows, lead):
-    with (source/(name+'.csv')).open(encoding='ascii', newline='') as f:
-        reader = csv.reader(f)
-        assert next(reader) == ['lead_hz','bass_hz','chord_lo_hz','chord_hi_hz','knock','tick']
-        tracks = [tuple(map(int, row)) for row in reader]
-    assert len(tracks) == count and all(len(r) == 6 and min(r) >= 0 for r in tracks)
-    song = b''.join(registers(tracks, rows, lead))
-    assert len(song) == ROW_BYTES*rows < 0x8000
-    return song
+def performance(source, name, frames, space, digest):
+    song = (source/(name+'.cw6')).read_bytes()
+    if (len(song) > space or song[:6] != pack('<4sH', b'CW6\x01', frames)
+            or hashlib.sha256(song).hexdigest() != digest):
+        raise ValueError(f'Unexpected {name} stream or slot overlap')
+    return song.ljust(space, b'\0')
 
 
-FOREST_FRAMES = 96 * 50
+# The original row mixes remain available on B.
 YARD_FRAMES = 28 * 50
 YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
@@ -113,16 +87,6 @@ def measured_parts(source, name, frames, percussion=None):
                 for age in range(length):
                     track[t+age] = (drift[age] if drift else hz, age, level)
     return parts
-
-
-def forest(source):
-    """Use exactly the verified six-voice performance from the PAL audition."""
-    song = (source/'moos.cw6').read_bytes()
-    if (len(song) > 0x7100 or song[:6] != pack('<4sH', b'CW6\x01', FOREST_FRAMES)
-            or hashlib.sha256(song).hexdigest() !=
-            '0a683b5962ccea8c27409c51bc586b6b26d54232f0340895aa966252908a3275'):
-        raise ValueError('Unexpected Pfoten im Moos stream or courtyard overlap')
-    return song
 
 
 def mark_restarts(data, stride):
@@ -352,13 +316,11 @@ def garden(source):
 
 
 def build(source, gen):
-    home = score(source, 'home', 256, HOME_FRAMES, 0x10)
-    songs = [home, forest(source), courtyard(source), street(source), garden(source)]
+    home, forest, yard, city = (performance(source, *params) for params in CW6)
     pcm = bytearray()
     cues = []
-    # The first two scores use the lower part of MUSIC12. Place the new
-    # animal samples after the second score, on a fresh page.
-    music12 = bytearray(songs[1].ljust(0x7100, b'\0') + songs[2])
+    # Keep both row performances and every DMA clip in their previous slots.
+    music12 = bytearray(forest + courtyard(source))
     if len(music12) > 0xcf00:
         raise ValueError('Courtyard music overlaps land animal calls')
     music12.extend(bytes(0xcf00-len(music12)))
@@ -385,12 +347,11 @@ def build(source, gen):
     tables = [f'.label {field} = ${0x8410+i*len(cues):04x}' for i, field in enumerate(fields)]
     (gen/'cue_tables.bin').write_bytes(b''.join(map(bytes,zip(*cues))))
     (gen/'audio.inc').write_text('\n'.join(tables)+'\n', encoding='ascii')
-    banks = {'audio': pcm.ljust(0xa000, b'\0') + songs[0],
+    banks = {'audio': pcm.ljust(0xa000, b'\0') + home + yard + city,
              'music12': music12,
-             'music34': songs[3].ljust(0x8000, b'\0') + songs[4]}
+             'music34': street(source).ljust(0x8000, b'\0') + garden(source)}
     for name, bank in banks.items():
         assert len(bank) < 65536
         (gen/(name+'.bin')).write_bytes(bank)
     print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
-          f'{len(songs)} SID scores ({HOME_FRAMES} rows at 25 Hz, '
-          f'{FOREST_FRAMES+YARD_FRAMES+STREET_FRAMES+GARDEN_FRAMES} at 50 Hz)')
+          f'4 CW6 songs, garden and 2 comparison tracks at 50 Hz')

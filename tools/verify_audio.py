@@ -1,11 +1,21 @@
-"""Run in build/. Play five complete SID loops and exercise all four DMA channels."""
+"""Run in build/. Play five scores, both comparisons and all four DMA channels."""
 import csv
 import hashlib
 from pathlib import Path
 from verify_cw6 import MPU
 from verify_exit import ExitRam, AUDIO_REGS
 from verify_loader import assets
-from verify_storage import PCM_BUFFERS, PCM_SIZE, ROW_BYTES, ROW_SIZES, SONGS
+from verify_storage import LEGACY, PCM_BUFFERS, PCM_SIZE, ROW_SIZES, SONGS
+
+
+# Each digest covers one complete loop at 50 Hz, 25 registers per SID
+# in ascending order, from the approved demo before CW6 compression.
+REFERENCES = (
+    ('Fensterlicht', (792,900), '2a05eab1efa0e90e003393be94467253dcfaefa60c8ede3fc4e66276c8fff8b0'),
+    ('Pfoten im Moos', (817,938), '910fc7d88104baaefa03e996eaef706c4eb9f4c9d8913e035113d41a8748c423'),
+    ('Dachgeflüster', (824,910), 'd1cccf8427b2d24bbd3b54959a7be716607eb6a92ed859eae7c80ab530a35b47'),
+    ('Ampelsprung', (805,922), '76bad22b8665bec64335d5c8f5fe55f09980c12ca433b48bfd0631aa10907d85'),
+)
 
 
 class Trace(ExitRam):
@@ -85,40 +95,51 @@ def verify():
     def position():
         return word(s['songPos'])
 
+    def cursor():
+        return position(), word(s['cw6Left'])
+
     def compare(ch, expected):
-        cursor = position(), m[s['mixPhase']], m[s['mixPulse']]
+        # The second B only changes the mix. In other scenes B is ignored.
+        before = cursor(), m[s['mixPhase']], m[s['mixPulse']], m[s['mixRows']]
         m.sid.clear()
         key(ch)
         assert not m.sid and m[s['mixOriginal']] == expected
-        assert cursor == (position(), m[s['mixPhase']], m[s['mixPulse']])
+        assert before == (cursor(), m[s['mixPhase']], m[s['mixPulse']], m[s['mixRows']])
 
     controls = (0xd420,0xd427,0xd42e,0xd460,0xd467,0xd46e,0xd407,0xd447,0xd40e,0xd44e)
     root = Path(__file__).resolve().parents[1]/'assets/audio'
     list.__setitem__(m, 0xd419, 0xba)  # Simulated external POT X input
     m[s['homeMode']] = 1
     call('audioInit')
-    assert m[0xd711] & 128 and all(m[0xd418+i] for i in range(0,128,32))
-    assert m.audio.saved and position() == SONGS[0][1]
+    assert m[0xd711] & 128 and m[0xd418] == m[0xd458] == 8
+    assert m[0xd405] == m[0xd445] == 4
+    assert m.audio.saved and cursor() == (SONGS[0][1], 0)
+    music = (0xd420,0xd460)
+    openings = {}
 
-    def forest():
-        # This digest covers the actual 4,800 register images captured from
-        # the owner's WALD65 audition program, not the CW6 encoder output.
-        reference = '910fc7d88104baaefa03e996eaef706c4eb9f4c9d8913e035113d41a8748c423'
-        rows = SONGS[1][2]
+    def image():
+        return bytes(m[0xd420:0xd439]+m[0xd460:0xd479])
+
+    def cw6(world):
+        title, cutoffs, reference = REFERENCES[world]
+        _, base, rows = SONGS[world]
+        openings[world] = []
         zp = [0x23,0xa9,0x71,0xe2]
         m[0xf0:0xf4] = zp
         cpu.z = 63
-        music = (0xd420,0xd460)
         tune = []
-        order = [base+i for base in music for i in range(21,25)]
-        order.extend(base+v+i for base in music for v in (0,7,14) for i in (0,1,2,3,5,6,4))
+        order = [sid+i for sid in music for i in range(21,25)]
+        order.extend(sid+v+i for sid in music for v in (0,7,14) for i in (0,1,2,3,5,6,4))
         for loop in range(2):
             trace = hashlib.sha256()
             for i in range(rows):
+                if not world and not loop and i == 30:
+                    m[s['homeMode']] = 2  # Departure continues the same performance.
                 if loop and i in (0, 511, rows-1):
                     frozen = m[s['cw6Left']:s['cw6End']]
                     key('S')
-                    compare('B', False)
+                    if world not in LEGACY:
+                        compare('B', False)
                     cpu.a = 26
                     call('beep')
                     for _ in range(3):
@@ -136,21 +157,25 @@ def verify():
                 m.sid.clear()
                 call('audioTick')
                 assert cpu.z == 63 and m[0xf0:0xf4] == zp
-                assert word(s['cw6Left']) == rows-1-i
+                assert cursor() == (base, rows-1-i)
+                assert m[s['songId']] == world and not m[s['musicJob']+7]
+                assert not (m[s['mixRows']] or m[s['mixOriginal']])
+                if not loop and i < 2:
+                    openings[world].append(image())
                 assert m.sid[-50:] == order
                 assert (not loop and not i) or len(m.sid) == 50
                 assert effects == m[0xd400:0xd407]+m[0xd440:0xd447]
                 if i == 164:
                     assert m[0xd720] == 0x82 and not m[s['sampleRequest']]
-                for addr, fc in zip(music, (817,938)):
-                    trace.update(bytes(m[addr:addr+25]))
+                trace.update(image())
+                for addr, fc in zip(music, cutoffs):
                     assert m[addr+21]+8*m[addr+22] == fc
                     assert not (m[addr+23] & 4 or m[addr+24] & 128)
                 if m[0xd424]&1:
                     tune.append(word(0xd420))
             assert trace.hexdigest() == reference, trace.hexdigest()
         assert len(set(tune)) > 8
-        print('Two 4,800-frame forest loops match WALD65 at every register, including S and effects')
+        print(f'{title} matches two {rows:,}-frame demo loops at all 50 registers, S and effects OK')
         return tuple(tune)
 
     def performance(world, song, base, size):
@@ -184,32 +209,30 @@ def verify():
         if compare_mixes:
             original, flags = mix_reference(song, street)
             age = width = 0
-            # Compare during a long bend, while paused, then through an
-            # entire extra pass of the hardware-approved original mix.
-            switches = {pause-12: 'B', pause-7: 'b', pause: 'B',
-                        pause+7: 'b', 2*rows: 'B'}
-            if street:
-                # A switch into the hard-sync accent must keep its CTRL bits.
-                switches.update({rows+1099: 'B', rows+1102: 'b'})
-                # Bring the old fill in and out while the melody is held.
-                switches.update({rows+1558: 'b', rows+1566: 'B'})
+            # First B starts the 6e row player. The next B switches to
+            # the original at the same position, including during pause.
+            key('B')
+            assert m[s['mixRows']] == 1 and not m[s['mixOriginal']]
+            assert position() == base and m[s['musicJob']+7] == size
+            assert not any(m[a+4] for a in controls)
+            # Enable the old ending partway through the street fill.
+            switch = rows+1558 if street else pause
             legacy = False
-        leaving_forest = m[s['songId']] == 1
         passes = 3 if compare_mixes else 2
         for frame in range(passes*rows):
             i = frame % rows
-            if compare_mixes and frame in switches and frame != pause:
-                legacy = not legacy
-                compare(switches[frame], legacy)
+            if compare_mixes and frame == switch and frame != pause:
+                legacy = True
+                compare('b', True)
             if frame == pause:
                 # Resume at the next frame while a six-frame jump is still sounding.
                 paused = base + i*size
                 key('s')
                 assert position() == paused
                 assert all(not m[a+4] for a in controls)
-                if compare_mixes:
-                    legacy = not legacy
-                    compare(switches[frame], legacy)
+                if compare_mixes and frame == switch:
+                    legacy = True
+                    compare('B', True)
                 cpu.a = 26
                 call('beep')
                 for _ in range(3):
@@ -258,8 +281,7 @@ def verify():
                         if flags[i] & (16 << j):
                             ads[j] = row[sr] = 0
             if garden and frame == 0:
-                # The previous scene finished in comparison mode. Check
-                # reset and verify that B is ignored outside the two mixes.
+                # Check that B is ignored in the garden.
                 compare('b', False)
                 assert not any(m[s[a]] for a in ('mixPhase','mixPulse'))
                 assert not m[0xd422] and not m[0xd462]
@@ -285,11 +307,9 @@ def verify():
                     for ad, off in zip(ads, (0x25,0x33,0x2c)):
                         addr = side + off
                         assert m[addr] == ad, (frame, hex(addr), ad)
-                        # Forest exit clears both chips before the normal profile.
-                        # Every row must then write AD and SR before CTRL.
+                        # Every row must write AD and SR before CTRL.
                         writes = [a-addr for a in m.sid if abs(a-addr) <= 1]
-                        resets = (1 + int(leaving_forest)) if frame == 0 else 0
-                        assert writes[-3:] == [0,1,-1] and writes.count(-1) == 1+resets, (frame, writes)
+                        assert writes[-3:] == [0,1,-1] and writes.count(-1) == 1, (frame, writes)
                 if yard or garden:
                     assert not m[side+0x12] & 1
             if pause <= frame < pause+3:
@@ -340,41 +360,31 @@ def verify():
 
     melodies = set()
     for world, (name, base, rows) in enumerate(SONGS):
-        size = ROW_SIZES[world]
-        song = files[name][base:base+rows*size]
         if world:
             m[s['homeMode']] = 0
             m[s['worldId']] = world
-            melodies.add(forest() if world == 1 else performance(world, song, base, size))
-            continue
-        melody = []
-        active = set()
-        for i in range(rows):
-            if i == 30:  # Depart without restarting the title theme.
-                m[s['homeMode']] = 2
+        size = ROW_SIZES[world]
+        if size:
+            melodies.add(performance(world, files[name][base:base+rows*size], base, size))
+        else:
+            melodies.add(cw6(world))
+        if world in LEGACY:
+            # Switch away from active music, then check all three versions.
             call('audioTick')
-            if i == 0:
-                for sid in (0xd420, 0xd460):
-                    assert m[sid+23] == 0 and m[sid+24] == 10
-                    assert m[sid+19] == 0x08
-                    assert m[sid-0x20+12] == 0x02
-                    assert m[sid-0x20+13] == 0x01
-                    assert tuple(m[sid+j] for j in (6,13,20)) == (0x63,0xa4,0x44)
-            for addr, part in zip(controls, (0,1,2,3,4,5,6,6,7,7)):
-                start = ROW_BYTES*i+3*part
-                assert bytes(m[addr+j] for j in (0,1,4)) == song[start:start+3], (world, i, hex(addr))
-                if m[addr+4] & 1:
-                    active.add(addr)
-            if m[0xd424] & 1:
-                melody.append(word(0xd420))
-            expected = base + ((i+1) % rows)*ROW_BYTES
-            assert position() == expected
+            assert image() == openings[world][0]
+            bank, offset, count, stride = LEGACY[world]
+            performance(world, files[bank][offset:offset+count*stride], offset, stride)
+            # The third B returns to the new score. Muting must hold
+            # the first beat until playback resumes.
+            key('S')
+            key('b')
+            assert not (m[s['mixRows']] or m[s['mixOriginal']])
             call('audioTick')
-            assert position() == expected
-        assert len(set(melody)) > 3
-        melodies.add(tuple(melody))
-        # The armchair has only pitched voices.
-        assert active == set(controls[:6]), (world, active)
+            assert cursor() == (base, 0)
+            assert not any(m[a+4] for a in controls)
+            key('s')
+            call('audioTick')
+            assert image() == openings[world][0] and cursor() == (base, rows-1)
     assert len(melodies) == len(SONGS)
 
     def arrive(muted):
@@ -387,21 +397,14 @@ def verify():
         call('audioTick')
         assert not m[s['songId']] and m[0xd401] == m[0xd441] == 60
         assert (m[0xd404], m[0xd444]) == (0x11, 0x41)
-        for side in (0xd400,0xd440):
-            assert word(side+0x37) == 0x0a00
-            assert tuple(word(side+off) for off in (0x25,0x2c,0x33,0x0c,0x13)) == (
-                0x6315,0xa417,0x4408,0x0102,0x3205)
-        bank, base, _ = SONGS[0]
+        _, base, rows = SONGS[0]
         if muted:
-            assert position() == base and all(not m[a+4] for a in controls)
+            assert cursor() == (base, 0) and all(not m[a+4] for a in controls)
             key('s')
             call('audioTick')
-        for addr, part in zip(controls, (0,1,2,3,4,5,6,6,7,7)):
-            start = base+3*part
-            assert bytes(m[addr+j] for j in (0,1,4)) == files[bank][start:start+3]
-        assert position() == base + ROW_BYTES
+        assert image() == openings[0][0] and cursor() == (base, rows-1)
         call('audioTick')
-        assert position() == base + ROW_BYTES  # Back to 25 Hz.
+        assert image() == openings[0][1] and cursor() == (base, rows-2)
         for _ in range(6):
             call('stepEffect')
         assert not (m[0xd404] | m[0xd444]) & 1
@@ -411,8 +414,10 @@ def verify():
     assert m[0xd40b] == m[0xd44b] == 0x81
     arrive(False)
     m[s['homeMode']] = 0
-    # Switch while the street kick is live. The new percussion lives on different chips.
+    # Switch from a live 6e kick to CW6, clearing the old percussion.
     m[s['worldId']] = 3
+    call('audioTick')
+    key('B')
     call('audioTick')
     assert m[0xd412] & m[0xd452] & 1
     m[s['worldId']] = 1
@@ -420,17 +425,14 @@ def verify():
     for side in (0xd400,0xd440):
         assert not m[side+0x0b] and not m[side+0x12]
         assert m[side+0x32] & 1
-    assert word(s['cw6Left']) == 4799
+    assert image() == openings[1][0] and word(s['cw6Left']) == 4799
+    assert not (m[s['mixRows']] or m[s['mixOriginal']])
     m[s['homeMode']] = 3
     call('audioTick')
-    assert position() == SONGS[0][1] + ROW_BYTES
-    for side in (0xd400,0xd440):
-        assert not (m[side+0x0b] | m[side+0x12]) & 1
-        assert word(side+0x0c) == 0x0102 and word(side+0x13) == 0x3205
+    assert image() == openings[0][0]
     call('audioTick')
-    assert m[0xd419] == 0xba
-    assert all(m[b+off] == 0 for b in (0xd420,0xd460) for off in (2,9,10,16,17,21,22))
-    print('Five distinct SID tracks, 10,600 updates per combined pass, homecoming and POT X OK')
+    assert image() == openings[0][1] and m[0xd419] == 0xba
+    print('Five distinct scores, three-way B comparison, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -440,14 +442,14 @@ def verify():
     call('audioTick')
     assert (m[0xd401], m[0xd441]) == (26,26)
     key('s')
-    paused = position()
+    paused = cursor()
     assert all(not m[addr+4] for addr in controls)
     assert m[0xd404] & m[0xd444] & 1
     for n in range(6):
         call('stepEffect')
         call('audioTick')
         assert bool(m[0xd404] & m[0xd444] & 1) == (n < 5)
-    assert position() == paused
+    assert cursor() == paused
     clips = ('meow','hiss','owl','magpie','crow','jay','pigeon','wood','metal','wind','clack')
     clips += ('dog','fox','marten','rat','hedgehog')
     rates = (9000,8300,8000,8000,9000,10000,6200,7600,7200,5000,9700,7200,8000,8100,9200,12800)
@@ -484,7 +486,7 @@ def verify():
             assert [a-base for a,_ in writes if base+10 <= a <= base+12] == [10,11,12]
         m.events.clear()
         call('audioTick')
-        assert not m.events and position() == paused
+        assert not m.events and cursor() == paused
 
     m[s['homeMode']] = 1
     for k, index in [('A',1), ('f',2)]:
@@ -502,7 +504,7 @@ def verify():
     key('S')
     call('audioTick')
     call('audioTick')
-    assert position() == paused + ROW_BYTES
+    assert cursor() == (paused[0], paused[1]-2)
     m[s['state']] = 1
     for ch in 'aFvGt':
         key(ch)
@@ -547,16 +549,14 @@ def verify():
         # Switching worlds while muted must reset the cursor without playing any notes.
         m[s['worldId']] = world
         call('audioTick')
-        paused = SONGS[world][1]
-        assert position() == paused and all(not m[addr+4] for addr in controls)
+        paused = (SONGS[world][1], 0)
+        assert cursor() == paused and all(not m[addr+4] for addr in controls)
         for sid in (0xd420,0xd460):
-            if world == 1:
-                assert not any(m[sid:sid+25]) and not word(s['cw6Left'])
-                continue
-            assert m[sid+23] == (0,0,0x35,0x35,0x15)[world]
-            assert m[sid+24] == 0x1a
-            assert word(sid-0x20+12) == (0x0102,0,0x0152,0x6102,0x04a1)[world]
-            if world == 4:
+            if world < 4:
+                assert not any(m[sid:sid+25])
+            else:
+                assert m[sid+23:sid+25] == [0x15,0x1a]
+                assert word(sid-0x20+12) == 0x04a1
                 assert tuple(word(sid+off) for off in (5,12,19)) == (0x6386,0xa426,0x44a6)
         call('requestHiss')
         # A nearby pigeon or platform loses to the enemy or bridge in either order.
@@ -578,7 +578,7 @@ def verify():
     call('requestWind')
     play(0, 0, 10)
     arrive(True)
-    print('Garden to home with a live tick and while muted, arrival chime and 25 Hz restart OK')
+    print('Garden to home with a live tick and while muted, arrival chime and 50 Hz restart OK')
     print('Sixteen PCM clips, correct species and bridge, four simultaneous channels OK')
     call('audioExit')
     assert all(m[0xd418+i] == 0 for i in range(0,128,32))

@@ -1,3 +1,12 @@
+# Stage 6f PAL test
+
+The four approved CW6 performances cover song IDs 0 through 3.
+Keep the garden on Noch ein Zaun until the revised demo is approved.
+B selects the 6e score in worlds 2 and 3, then the original mix of
+that score, then the new CW6 song. Preserve the two comparison digests.
+Run the storage, audio, sound event and exit checks from build/.
+See docs/stage6f.md. Stage 6c remains the last confirmed full game.
+
 # Stage 6e PAL test
 
 Use the approved WALD65 performance for the forest. The zero stride

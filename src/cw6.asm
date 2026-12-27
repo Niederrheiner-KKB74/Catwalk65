@@ -1,7 +1,7 @@
-// Pfoten im Moos. CW6 v1 stores two ShooterMega65-style SID images as
+// CW6 v1 stores two ShooterMega65-style SID images as
 // independent change streams. The dedicated effect voices and DMA stay live.
 // IRQs masked, B=0 as for the other game ZP accesses. Preserve Z and $f0..f3.
-// MUSIC12 is checked by tools/pack_audio.py and the loader before playback.
+// Each stream in AUDIO and MUSIC12 is checked by tools/pack_audio.py and the loader before playback.
 .label cw6Ptr = $f0
 
 cw6Init:
@@ -35,7 +35,8 @@ cw6Save:
     pha
     dex
     bpl cw6Save
-    lda #$18
+    ldx songId
+    lda cw6Bank,x
     sta cw6Ptr+2
     lda #$08
     sta cw6Ptr+3
@@ -45,6 +46,7 @@ cw6Save:
 
     // A=0. Rewind on the same tick, including after a loop.
     sta cw6Ptr
+    lda songPos+1
     sta cw6Ptr+1
     ldx #0
 cw6Magic:
@@ -66,6 +68,8 @@ cw6Offsets:
     jsr cw6Read
     sta cw6Lo,x
     jsr cw6Read
+    clc
+    adc songPos+1          // Relocate stream offset to its bank page.
     sta cw6Hi,x
     lda #0
     sta cw6Wait,x
@@ -104,6 +108,8 @@ cw6Event:
     sta cw6RetHi,x
     sty cw6Ptr
     pla
+    clc
+    adc songPos+1          // Phrase targets are also relative to byte zero.
     sta cw6Ptr+1
     jmp cw6Event
 cw6Return:

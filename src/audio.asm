@@ -9,14 +9,14 @@
 .const YARD_TUNE = 1400*YARD_STRIDE
 .const STREET_STRIDE = 20
 .const STREET_TUNE = 1600*STREET_STRIDE
-.const SHORT_TUNE = 1000*MUSIC_STRIDE
+.const CW6_POOL = $5dc0   // $a000..$fdbf of the AUDIO bank
 .const GARDEN_STRIDE = YARD_STRIDE
 .const GARDEN_TUNE = 1800*GARDEN_STRIDE
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
 .if ($7100+YARD_TUNE > $cf00 || STREET_TUNE > $8000) { .error "Full-rate music exceeds its slot" }
 .if (STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Invalid full-rate row size" }
-.if (CW_LEN_AUDIO != $a000+SHORT_TUNE || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+GARDEN_TUNE || CW_LEN_MUSIC34 >= $10000) { .error "Audio payload overflow" }
+.if (CW_LEN_AUDIO != $a000+CW6_POOL || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+GARDEN_TUNE || CW_LEN_MUSIC34 >= $10000) { .error "Audio payload overflow" }
 .if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
@@ -29,7 +29,6 @@ animalRestore: FromAttic(AUDIO_BACKUP+$4000,$1400,$c00)
 musicJob: FromAttic(AUDIO_BANK+$a000,sidRow,MUSIC_STRIDE)
 .label songPos = musicJob+9
 musicOff: .byte 0
-musicPhase: .byte 0
 songId: .byte 0
 sampleRequest: .byte 0
 birdRequest: .byte 0
@@ -94,6 +93,10 @@ audioInit:
  lda #8
  sta $d418
  sta $d458
+ lda #4                     // Independent of the selected music player
+ sta $d405
+ sta $d445
+ lda #8
  sta $d40a                   // Half-width pulse inside the street snare
  sta $d44a
  rts
@@ -263,55 +266,57 @@ currentChannel: .byte 0
 
 // The title, departure and homecoming share track 0. Bonus rooms
 // keep the current world and its position in the score.
-songMB: .byte $80,$81,$81,$81,$81
-songBank: .byte 4,8,8,9,9
-songPage: .byte $a0,0,$71,0,$80
-// Zero stride selects the variable-length CW6 performance in MUSIC12.
-songStride: .byte MUSIC_STRIDE,0,YARD_STRIDE,STREET_STRIDE,GARDEN_STRIDE
-songEndLo: .byte <SHORT_TUNE,0,<YARD_TUNE,<STREET_TUNE,<GARDEN_TUNE
-songEndHi: .byte >($a000+SHORT_TUNE),0,>($7100+YARD_TUNE),>STREET_TUNE,>($8000+GARDEN_TUNE)
+// CW6 scores start on page boundaries. The forest has its own bank.
+cw6Bank: .byte $04,$18,$04,$04
+cw6Page: .byte $a0,$00,$b0,$d1
+
+// Row player for the comparison tracks (2 and 3) and garden (4).
+songRowBank:   .byte 8,9,9
+songRowPage:   .byte $71,0,$80
+songRowStride: .byte YARD_STRIDE,STREET_STRIDE,GARDEN_STRIDE
+songEndLo: .byte <YARD_TUNE,<STREET_TUNE,<GARDEN_TUNE
+songEndHi: .byte >($7100+YARD_TUNE),>STREET_TUNE,>($8000+GARDEN_TUNE)
 
 // Five AD/SR pairs, SFX attack/decay, filter routing and volume.
 // On song changes restore both percussion envelopes, even while muted.
-profile: .byte <homeAD,0,<yardAD,<streetAD,<gardenAD
+profile: .byte <yardAD,<streetAD,<gardenAD
 regAD:    .byte $25,$26, $2c,$2d, $33,$34, $0c,$0d, $13,$14, $05,$37,$38
-homeAD:   .byte $15,$63, $17,$a4, $08,$44, $02,$01, $05,$32, $04,$00,$0a
 yardAD:   .byte $15,$63, $17,$a4, $08,$44, $52,$01, $05,$32, $04,$35,$1a
 streetAD: .byte $15,$63, $17,$a4, $08,$44, $02,$61, $05,$32, $04,$35,$1a
 gardenAD: .byte $86,$63, $26,$a4, $a6,$44, $a1,$04, $05,$32, $04,$15,$1a
-.if ((homeAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
+.if ((yardAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
- lda songId
  stx songId
- cmp #1
- bne !+
- // Clear the entire CW6 image on the chips, including FC low and PW.
- // The row players only rewrite a subset of those registers.
- jsr cw6Stop
- ldx songId
-!:
  jsr resetMix
- lda songMB,x
- sta musicJob+2
- lda songBank,x
- sta songPos+2
- lda songStride,x
- sta musicJob+7
- jsr gateMusic               // Gates off, A=0 even when switching during mute
- sta musicPhase
+startSelection:
+ jsr gateMusic
+ jsr cw6Init                // Clear FC, pulse widths and gates before changing formats.
  ldx songId
- cpx #1
- bne !profile+
- jsr rewindSong
- jmp cw6Init
-!profile:
- lda profile,x
+ cpx #4
+ beq !row+
+ lda mixRows
+ bne !row+
+ // Zero stride selects CW6. songPos holds the page-aligned base.
+ lda #0
+ sta musicJob+7
+ sta songPos
+ lda cw6Page,x
+ sta songPos+1
+ rts
+!row:
+ lda #$81
+ sta musicJob+2
+ lda songRowBank-2,x
+ sta songPos+2
+ lda songRowStride-2,x
+ sta musicJob+7
+ lda profile-2,x
  sta readProfile+1
- ldx #homeAD-regAD-1
+ ldx #yardAD-regAD-1
 !envelope:
  ldy regAD,x
 readProfile:
- lda homeAD,x
+ lda yardAD,x
  sta $d400,y
  sta $d440,y
  dex
@@ -320,7 +325,7 @@ readProfile:
 rewindSong:
  lda #0
  sta songPos
- lda songPage,x
+ lda songRowPage-2,x
  sta songPos+1
  rts
 
@@ -356,23 +361,14 @@ audioTick:
  jsr selectSong
 !same:
  lda musicOff
- bne !skip+
+ beq !audible+
+ rts
+!audible:
  ldx musicJob+7
  bne !rows+
  jmp cw6Tick                 // S freezes the cursors. Next tick writes all 50 registers.
 !rows:
- cpx #MUSIC_STRIDE
- bne !fetch+
- lda musicPhase
- eor #1
- sta musicPhase
- bne !fetch+
-!skip:
- rts
-!fetch:
  CacheRun(musicJob)
- cpx #MUSIC_STRIDE
- beq !legacy+
  lda songId
  and #$fe                   // Only 2 and 3 share the comparison format.
  cmp #2
@@ -394,41 +390,6 @@ audioTick:
  inx
  cpx musicJob+7
  bcc !fullRate-
- jmp !advance+
-!legacy:
- // Opposing pulse widths. 24-byte stride cycles the low byte in 32 rows.
- lda songPos
- and #$78
- cmp #64
- bcc !+
- eor #$78
-!:
- lsr
- lsr
- lsr
- lsr
- ora #4
- sta $d423
- eor #15
- sta $d463
- ldx #9
-!voice:
- ldy sidOffset,x
- txa
- pha
- lda rowOffset,x
- tax
- lda sidRow,x
- sta $d400,y
- lda sidRow+1,x
- sta $d401,y
- lda sidRow+2,x
- sta $d404,y
- pla
- tax
- dex
- bpl !voice-
-!advance:
  clc
  lda songPos
  adc musicJob+7
@@ -437,16 +398,15 @@ audioTick:
  inc songPos+1
 !check:
  ldx songId
- cmp songEndLo,x
+ cmp songEndLo-2,x
  bne !done+
  lda songPos+1
- cmp songEndHi,x
+ cmp songEndHi-2,x
  bne !done+
  jmp rewindSong
 !done:
  rts
 sidOffset: .byte $20,$27,$2e,$60,$67,$6e,$07,$47,$0e,$4e
-rowOffset: .byte 0,3,6,9,12,15,18,18,21,21
 fullRateOffset: .byte $20,$21,$23,$26,$24, $2e,$2f,$34,$32, $27,$28,$2d,$2b, $07,$08,$0b,$36
                 .byte $0e,$0f,$12
 // Existing call sites pass a pitch in A. Keep X and Y for the collision

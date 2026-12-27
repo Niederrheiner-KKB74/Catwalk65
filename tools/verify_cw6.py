@@ -4,7 +4,7 @@ Only these four instructions are added. The register checks are functional,
 not a cycle model. Leave all other py65 users' dispatch tables untouched.
 """
 from py65.devices.mpu6502 import MPU as Base
-from verify_storage import FOREST_BYTES
+from verify_storage import CW6_BYTES, SONGS, SLOTS
 
 
 class MPU(Base):
@@ -31,7 +31,12 @@ class MPU(Base):
             return
         assert m[self.pc+1] == 0xf0 and self.z == 0
         addr = int.from_bytes(m[0xf0:0xf4], 'little') + self.z
-        assert 0x8180000 <= addr < 0x8180000+FOREST_BYTES, hex(addr)
+        labels = m.audio.labels
+        song = m[labels['songId']]
+        assert song < len(CW6_BYTES) and not m[labels['mixRows']]
+        bank, offset, _ = SONGS[song]
+        base = SLOTS[bank][0] + offset
+        assert base <= addr < base+CW6_BYTES[song], (song, hex(addr))
         self.a = m.audio.attic[addr]
         self.FlagsNZ(self.a)
         self.pc += 2
