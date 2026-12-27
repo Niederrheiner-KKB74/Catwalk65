@@ -91,6 +91,7 @@ and return with both jump controls before laying out additional worlds.
 | [6f](stage6f.md) | Six-voice music for the armchair, courtyards and street. Confirmed on physical MEGA65 hardware |
 | [6g](stage6g.md) | *Sommerwind* in the gardens completes the five CW6 defaults. Confirmed on physical MEGA65 hardware |
 | [6h](stage6h.md) | Four-level quality pass covering contact, rendering, water recovery, swing drops and the apple warning. Confirmed on physical MEGA65 hardware |
-| 7 | Final testing and release of version 1.0 |
+| [7](stage7.md) | Version 1.0 RC1, player controls, illustrated German manual and release checks. PAL hardware test pending |
+| 1.0 | Final release after testing and owner approval |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

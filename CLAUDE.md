@@ -1,3 +1,11 @@
+# Stage 7 · 1.0 RC1
+
+Stage 6h is the approved baseline. Stage 7 awaits its own hardware test.
+Use the normal build and python3 tools/check_stage7.py from the root.
+The --full option includes the loader regression suite. AUDIO_TEST_KEYS
+is only for internal sound tests. See docs/stage7.md for both profiles.
+Keep the candidate separate from a final version tag.
+
 # Stage 6h stable
 
 Stage 6h is the hardware-confirmed baseline. See docs/stage6h.md
@@ -727,8 +735,8 @@ They apply to every change.
    - Audio DMA: write `$D72A/$D72B` before `$D72C`; test `$D711` bit 7 only.
    - KERNAL I/O: `SETBNK ($FF6B)` before `SETNAM`.
    - `$20000–$3FFFF` is ROM, never a data target.
-   - Joystick port 1 via `$DC01` with both CIA1 ports as inputs; button 2 via POT X (`$D620`/`$D622`,
-     pressed < `$80`).
+   - Catwalk65 uses joystick port 2 at `$DC00`. Button 2 uses POT X at `$D419` with
+     the idle level captured by the game. See src/main.asm and src/hw.asm.
    Not yet confirmed anywhere: 16-colour VIC-IV sprites (`$D06B`, `$D057`) and which palette entries they use
    (`$D027+n` selects the transparent nibble; whether its upper nibble selects the palette bank is open).
 3. **Memory.** Check `docs/memory_map.md` before using any address and update it in the same change.

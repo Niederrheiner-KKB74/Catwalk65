@@ -78,11 +78,14 @@ poll_exit:
  jmp poll_exit
 !letter:
  and #$df
+// Build the old sound audition panel only for internal comparisons.
+#if AUDIO_TEST_KEYS
  cmp #$42                     // B compares mixes in the yard and street
  bne !+
  jsr compareMix
  jmp poll_exit
 !:
+#endif
  cmp #$53                     // S toggles the score, keeping effects
  bne !preview+
  jsr switchMusic
@@ -90,6 +93,7 @@ poll_exit:
 !preview:
  ldx state
  bne pollMenu
+#if AUDIO_TEST_KEYS
  cmp #$41                     // A and F audition the two cat calls at home
  bne !hiss+
  jsr requestMeow
@@ -99,6 +103,9 @@ poll_exit:
  bne !birds+
  jsr requestHiss
  jmp poll_exit
+#else
+ jmp titleKey
+#endif
 pollMenu:
  cmp #$4d                     // M returns to the title without a disk read
  bne !+
@@ -122,6 +129,7 @@ pollMenu:
  clc
  rts
 
+#if AUDIO_TEST_KEYS
 !birds:
  // V birds, G scenery, T land animals. Select the corresponding DMA
  // request slot and wrap each group independently on its final cue.
@@ -149,6 +157,7 @@ lastCue: .byte 7,11,16
 previewBird: .byte 3
 previewScene: .byte 8
 previewAnimal: .byte 12
+#endif
 exit_to_basic:
  jsr audioExit
  // X is matrix key 23. Wait for key-up using the direct keyboard

@@ -516,11 +516,11 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 6H - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 1.0 RC1 - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0
-ld_msg_ok:    .text "DMA AND CHECKSUMS OK"
+ld_msg_ok:    .text "CHECKSUMS OK"
               .byte 13,0
 ld_msg_attic: .text "CATWALK65 REQUIRES ATTIC RAM"
               .byte 13,0

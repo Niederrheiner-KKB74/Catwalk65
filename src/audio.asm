@@ -57,12 +57,14 @@ audioInit:
  bpl !clear-
  tax
  jsr selectSong
+#if AUDIO_TEST_KEYS
  lda #3
  sta previewBird
  lda #8
  sta previewScene
  lda #12
  sta previewAnimal
+#endif
  lda $d711
  sta savedAudio+65
  ldx #3

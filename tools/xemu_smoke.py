@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6h smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 7 smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -6,6 +6,7 @@
 --help-key opens the controls using H on the keyboard.
 --tips opens the controls with up and turns to the tips with right.
 --choose closes help with fire and starts the selected courtyards on a new press.
+The calls, effects, animals, previous and original modes need --define AUDIO_TEST_KEYS.
 --calls pauses the music at the title, plays the two samples and resumes.
 --effects isolates all five bird cues and four scenery cues in order.
 --animals isolates the dog, fox, marten, rat and hedgehog in order.
@@ -963,7 +964,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6H'
+    banner = b'CATWALK65 1.0 RC1'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -2004,6 +2005,8 @@ def main():
     level = 1
     files = assets(level)
     labels = symbols()
+    if (args.mode in ('calls', 'effects', 'animals') or args.mode.endswith(('-previous', '-original'))) and 'auditionKey' not in labels:
+        parser.error('This mode requires a build with --define AUDIO_TEST_KEYS')
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp:
         ram = run(args, Path(temp))
     card_rows = check_card(args.mode, ram, labels, files)

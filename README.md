@@ -1,5 +1,17 @@
 # Catwalk65 · Ami – Heimweg
 
+**[Version 1.0 RC1 · Stage 7](releases/stage7/)** · [Spiel mit Anleitung](releases/stage7/CATWALK65-1.0-RC1.ZIP) · [CW65-7.D81](releases/stage7/CW65-7.D81) · [Hardware test](docs/stage7.md)
+
+Hilf Ami, durch Wald, Hinterhöfe, Straße und Gärten zu Toffi zurückzufinden.
+Lege die Diskette auf einem PAL-MEGA65 mit Attic-RAM in Laufwerk 8 ein.
+Gib `LOAD "CATWALK",8` und dann `RUN` ein. Mit **Feuer 1** am Joystick
+in Port 2 beginnt die Geschichte. **H** öffnet die Hilfe.
+
+The release candidate passed a full Xemu playthrough. The physical
+MEGA65 check is pending. Stage 6h remains the latest stable build.
+
+## Release history
+
 **[Stage 6h stable](releases/stage6h)** | [CW65-6H.D81](releases/stage6h/CW65-6H.D81) | [Test route and comparisons](docs/stage6h.md)
 
 Press **4** to check the swing and the apple warning at the greenhouse.

@@ -1,3 +1,18 @@
+# Stage 7 · Player controls and distribution
+
+[Hardware checklist](stage7.md) · [Player package](../releases/stage7/) · [Memory map](memory_map.md)
+
+The normal build accepts H, 1–4, S, M and X where applicable. Joystick
+port 2 handles movement and both fire buttons. The assembler includes
+the B comparison and five sample shortcuts only with `AUDIO_TEST_KEYS`.
+The test disk has its own ID so it can be distinguished before loading.
+The keyboard changes leave the song decoder, samples, world assets,
+controls on the title screen and the chapter flow intact.
+
+The release check compares the assembled program, disk, player ZIP and
+checksums. It independently reconstructs the D81 with the approved CORE
+and LEVEL1 from Stage 6h, and rejects builds with the audition handler.
+
 # Stage 6h – Interactions at section and screen edges
 
 [Four-level test](stage6h.md) · [Memory map](memory_map.md)

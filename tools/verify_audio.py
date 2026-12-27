@@ -98,11 +98,35 @@ def verify():
     def cursor():
         return position(), word(s['cw6Left'])
 
+    auditions = 'auditionKey' in s
+    queues = ('sampleRequest','birdRequest','sceneRequest','animalRequest')
+
+    def test_mix(ch):
+        if auditions:
+            key(ch)
+        else:
+            # Exercise the retained mixer directly, independent of the keyboard.
+            call('compareMix')
+
+    def check_shortcuts():
+        if auditions:
+            return
+        saved = m[s['state']]
+        m[s['state']] = int(bool(m[s['songId']]))
+        guard = ('mixRows', 'mixOriginal', 'musicOff', 'menuRequest', 'selectWorld',
+                 'titleHelp', *queues)
+        before = cursor(), [m[s[v]] for v in guard]
+        m.sid.clear()
+        for ch in 'AaFfVvGgTtBb':
+            key(ch)
+            assert not m.sid and (cursor(), [m[s[v]] for v in guard]) == before, ch
+        m[s['state']] = saved
+
     def compare(ch, expected):
         # The second B only changes the mix. In other scenes B is ignored.
         before = cursor(), m[s['mixPhase']], m[s['mixPulse']], m[s['mixRows']]
         m.sid.clear()
-        key(ch)
+        test_mix(ch)
         assert not m.sid and m[s['mixOriginal']] == expected
         assert before == (cursor(), m[s['mixPhase']], m[s['mixPulse']], m[s['mixRows']])
 
@@ -151,6 +175,8 @@ def verify():
                     key('s')
                     for _ in range(3):
                         call('stepEffect')
+                if not loop and i == 12:
+                    check_shortcuts()
                 if i == 164:
                     call('requestMeow')
                 effects = m[0xd400:0xd407]+m[0xd440:0xd447]
@@ -204,7 +230,7 @@ def verify():
         age = width = 0
         # First B starts the 6e row player. The next B switches to
         # the original at the same position, including during pause.
-        key('B')
+        test_mix('B')
         assert m[s['mixRows']] == 1 and not m[s['mixOriginal']]
         assert position() == base and m[s['musicJob']+7] == size
         assert not any(m[a+4] for a in controls)
@@ -316,11 +342,11 @@ def verify():
             assert [song[i*size+15] for i in range(22,27)] == [0x81,0x41,0x41,0x81,0x80]
             # Only decoded control bytes contain the hard-sync bit.
             assert [i for i in range(rows) if original[i*size+8] & 2] == [1100,1101,1102]
-            print('Three street loops, clean ending, 6c reference, 111 detached attacks, B, sync, pause and jump OK')
+            print('Three street loops, clean ending, 6c reference, 111 detached attacks, mix, sync, pause and jump OK')
         else:
             assert gates == [53*passes,90*passes,90*passes,58*passes], gates
             assert len(set(tune)) > 60
-            print('Three yard loops, 6b1 reference, 159 detached attacks, stereo pulse, B, pause and jump OK')
+            print('Three yard loops, 6b1 reference, 159 detached attacks, stereo pulse, mix, pause and jump OK')
 
     melodies = set()
     for world, (_, base, rows) in enumerate(SONGS):
@@ -336,7 +362,7 @@ def verify():
             # The third B returns to the new score. Muting must hold
             # the first beat until playback resumes.
             key('S')
-            key('b')
+            test_mix('b')
             assert not (m[s['mixRows']] or m[s['mixOriginal']])
             call('audioTick')
             assert cursor() == (base, 0)
@@ -378,7 +404,7 @@ def verify():
     for world in (4, 1):
         m[s['worldId']] = 3
         call('audioTick')
-        key('B')
+        test_mix('B')
         call('audioTick')
         assert m[0xd412] & m[0xd452] & 1
         m[s['worldId']] = world
@@ -394,7 +420,7 @@ def verify():
     assert image() == openings[0][0]
     call('audioTick')
     assert image() == openings[0][1] and m[0xd419] == 0xba
-    print('Five distinct scores, three-way B comparison, homecoming and POT X OK')
+    print('Five distinct scores, three-way mix comparison, homecoming and POT X OK')
 
     # Play a jump, mute the score, audition both cat samples,
     # then resume. Neither part of the jump can interrupt the music player.
@@ -416,7 +442,6 @@ def verify():
     clips += ('dog','fox','marten','rat','hedgehog')
     rates = (9000,8300,8000,8000,9000,10000,6200,7600,7200,5000,9700,7200,8000,8100,9200,12800)
     levels = (156,96,59,132,88,110,39,143,137,38,72,92,99,105,39,31)
-    queues = ('sampleRequest','birdRequest','sceneRequest','animalRequest')
 
     def play(*requests):
         # If several effects coincide, every channel must keep its own clip.
@@ -451,18 +476,19 @@ def verify():
         assert not m.events and cursor() == paused
 
     m[s['homeMode']] = 1
-    for k, index in [('A',1), ('f',2)]:
-        key(k)
-        play(index, 0, 0)
-    for k, index in zip("VvVvVv", (3,4,5,6,7,3)):
-        key(k)
-        play(0, index, 0)
-    for k, index in zip("GgGgG", (8,9,10,11,8)):
-        key(k)
-        play(0, 0, index)
-    for k, index in zip("TtTtTt", (12,13,14,15,16,12)):
-        key(k)
-        play(0, 0, 0, index)
+    for channel, (letters, indices) in enumerate((
+        ('Af', (1, 2)), ('VvVvVv', (3, 4, 5, 6, 7, 3)),
+        ('GgGgG', (8, 9, 10, 11, 8)), ('TtTtTt', (12, 13, 14, 15, 16, 12)),
+    )):
+        for k, index in zip(letters, indices):
+            if auditions:
+                key(k)
+            else:
+                m[s[queues[channel]]] = index
+            requests = [0]*4
+            requests[channel] = index
+            play(*requests)
+    print('Audio test shortcuts active' if auditions else 'Release shortcuts inert at title and in all four worlds')
     key('S')
     call('audioTick')
     call('audioTick')

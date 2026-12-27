@@ -1,3 +1,22 @@
+# Stage 7 · 1.0 RC1 memory map
+
+[Release checks](stage7.md) · [PAL disk](../releases/stage7/CW65-7.D81)
+
+| Address | Use |
+|---|---|
+| $2010–$209E | Loader names and messages including the RC1 banner |
+| $2100–$7191 | Resident game. 366 bytes remain before $7300 |
+| $676A and $6777 | Courtyard and street attack/decay tables on one page |
+| $6930 and $6964 | Ride buffer and swing renderer |
+| $6F2F–$7102 | CW6 decoder, tables and state |
+| $70A6–$7102 | Tick counter, mask, cursors, return addresses, holds and 50 registers |
+| $7192–$7A9A | 2,313-byte cold loader, relocated on startup |
+
+The RC1 keyboard profile saves 90 resident bytes. The PRG is 23,196 bytes.
+CORE, LEVEL1 and the Attic RAM layout are unchanged from 6h. The disk
+uses 2,239 blocks with 921 free. A build with AUDIO_TEST_KEYS retains
+the 6h resident layout and uses a different disk label.
+
 # Stage 6h memory map
 
 [Four-level test](stage6h.md) · [PAL disk](../releases/stage6h/CW65-6H.D81)
