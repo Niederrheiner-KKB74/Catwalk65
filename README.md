@@ -1,12 +1,12 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6f PAL test](releases/stage6f)** | [CW65-6F.D81](releases/stage6f/CW65-6F.D81) | [Music and hardware test](docs/stage6f.md)
+**[Stage 6f stable](releases/stage6f)** | [CW65-6F.D81](releases/stage6f/CW65-6F.D81) | [Music and hardware test](docs/stage6f.md)
 
 Listen for *Fensterlicht* at the armchair. Press **2** for
 *Dachgeflüster* in the courtyards or **3** for *Ampelsprung* in
 the street. **B** cycles through the two previous mixes and back to
 the new score. The forest keeps *Pfoten im Moos*. The gardens still
-play *Noch ein Zaun*.
+play *Noch ein Zaun*. The owner confirmed [Stage 6f](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6f-stable) on a physical MEGA65.
 
 **[Stage 6e PAL test](releases/stage6e)** | [CW65-6E.D81](releases/stage6e/CW65-6E.D81) | [Test route](docs/stage6e.md)
 

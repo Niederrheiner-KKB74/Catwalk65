@@ -62,5 +62,5 @@ In PAL Xemu with ROM 920395, the title, courtyard and street register
 images matched the approved demo in the second loop. The forest,
 garden, B comparison in the courtyard, S, M and X also passed.
 
-The owner approved the music selections separately. The complete
-Stage 6f game awaits its own hardware check.
+The owner confirmed [build a81a2f1](https://github.com/Niederrheiner-KKB74/Catwalk65/commit/a81a2f134e247b633422dae709fbf5dc157a5611)
+on a physical MEGA65. The stable tag points to that tested build.
