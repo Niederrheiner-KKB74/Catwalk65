@@ -2,7 +2,7 @@
 
 [PAL test disk](../releases/stage6h/CW65-6H.D81) · [Build and checksums](../releases/stage6h/) · [Memory map](memory_map.md)
 
-**Physical MEGA65 test pending.** [Stage 6g](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6g-stable) remains the confirmed version.
+**Confirmed on a physical MEGA65.** [Tested build](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6h-stable)
 The level layouts, pickups, music and 6:30 clock are unchanged.
 
 ## Check on a PAL MEGA65
@@ -94,8 +94,7 @@ take much longer, so the test gives no reason to shorten the timer.
   runs yielded 301 matched frame pairs. The four differences were all
   confined to enemy pixels immediately under the HUD. Separate runs
   checked the swing drop, apple warning, street cellar and BASIC restart.
-- **Physical hardware.** Awaiting the owner's report on graphics, input,
-  sound and timing.
+- **Physical hardware.** The owner confirmed this build on a MEGA65.
 
 After building, run these focused checks from `build/`.
 

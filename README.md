@@ -1,12 +1,13 @@
 # Catwalk65 · Ami – Heimweg
 
-**[Stage 6h PAL test](releases/stage6h)** | [CW65-6H.D81](releases/stage6h/CW65-6H.D81) | [Test route and comparisons](docs/stage6h.md)
+**[Stage 6h stable](releases/stage6h)** | [CW65-6H.D81](releases/stage6h/CW65-6H.D81) | [Test route and comparisons](docs/stage6h.md)
 
 Press **4** to check the swing and the apple warning at the greenhouse.
 Stage 6h also fixes pickup and hedgehog contact across section boundaries,
 recovery after a fall into water and enemy clipping under the HUD.
 The four levels and all five songs keep their 6g data. The complete run
-passed in Xemu. A physical MEGA65 check is pending.
+passed in Xemu. The owner confirmed
+[Stage 6h](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage6h-stable) on a physical MEGA65.
 
 **[Stage 6g stable](releases/stage6g)** | [CW65-6G.D81](releases/stage6g/CW65-6G.D81) | [Garden music test](docs/stage6g.md)
 

@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 6g](stage6g.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 6h](stage6h.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -90,7 +90,7 @@ and return with both jump controls before laying out additional worlds.
 | [6e](stage6e.md) | Introduce CW6 playback with *Pfoten im Moos* in the forest |
 | [6f](stage6f.md) | Six-voice music for the armchair, courtyards and street. Confirmed on physical MEGA65 hardware |
 | [6g](stage6g.md) | *Sommerwind* in the gardens completes the five CW6 defaults. Confirmed on physical MEGA65 hardware |
-| [6h](stage6h.md) | Four-level quality pass covering contact, rendering, water recovery, swing drops and the apple warning. PAL hardware test pending |
+| [6h](stage6h.md) | Four-level quality pass covering contact, rendering, water recovery, swing drops and the apple warning. Confirmed on physical MEGA65 hardware |
 | 7 | Final testing and release of version 1.0 |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)
