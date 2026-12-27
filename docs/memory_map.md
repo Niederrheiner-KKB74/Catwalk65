@@ -1,3 +1,26 @@
+# Stage 6g memory map
+
+[Garden music](stage6g.md) | [PAL disk](../releases/stage6g/CW65-6G.D81)
+
+| Address | Use |
+|---|---|
+| $F0–$F3 | CW6 read pointer, restored with Z on every tick |
+| $2100–$713A | Resident game. 453 bytes remain before $7300 |
+| $6ED8–$70AB | CW6 decoder, tables and state |
+| $704F–$70AB | Tick counter, mask, cursors, return addresses, holds and 50 registers |
+| $713B–$7A43 | 2,313-byte cold loader, relocated before terrain is loaded |
+| $804A000–$804AF02 | Fensterlicht, 3,843 bytes |
+| $804B000–$804D045 | Dachgeflüster, 8,262 bytes |
+| $804D100–$804F06C | Ampelsprung, 8,045 bytes |
+| $8180000–$81824F9 | Pfoten im Moos, 9,466 bytes |
+| $8187100 and $8190000 | Previous courtyard and street tracks for B |
+| $8198000–$8199AC4 | Sommerwind, second demo, 6,853 bytes |
+| $8199AC5–$819F787 | Garden slot padding, 23,747 zero bytes |
+
+All three audio banks keep their Stage 6f addresses and expanded
+lengths. The five CW6 streams total 36,469 bytes. The new disk has
+922 free blocks, 16 more than Stage 6f.
+
 # Stage 6f memory map
 
 [Music tests](stage6f.md) | [PAL disk](../releases/stage6f/CW65-6F.D81)

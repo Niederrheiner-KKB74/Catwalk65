@@ -1,7 +1,7 @@
 // CW6 v1 stores two ShooterMega65-style SID images as
 // independent change streams. The dedicated effect voices and DMA stay live.
 // IRQs masked, B=0 as for the other game ZP accesses. Preserve Z and $f0..f3.
-// Each stream in AUDIO and MUSIC12 is checked by tools/pack_audio.py and the loader before playback.
+// Each stream in AUDIO, MUSIC12 and MUSIC34 is checked by tools/pack_audio.py and the loader before playback.
 .label cw6Ptr = $f0
 
 cw6Init:

@@ -1,3 +1,19 @@
+# Stage 6g – Sommerwind
+
+[Garden test](stage6g.md) | [CW6 performance](../assets/audio/sommerwind.cw6) | [Memory map](memory_map.md)
+
+World 4 reads the second demo's garden stream at $8198000. All five
+defaults now share the same playback path. The CW6 decoder takes the
+bank and page from the song tables and loops on the next PAL tick.
+For *Sommerwind* the melody changes from pulse to triangle at tick
+1,536 and back at 3,072, counting from zero. The cutoff values are
+827 and 925. Voice 3 of each music SID bypasses the filter.
+
+The build checks the 6,853-byte stream against the demo digest and
+zero-fills the rest of the original slot. The garden CSV remains in
+the source archive only. B selects the earlier row mixes in worlds 2
+and 3. Selecting another song clears both comparison flags.
+
 # Stage 6f – Four songs on the dual-SID player
 
 [Test route](stage6f.md) | [Playback](../src/audio.asm) | [Memory map](memory_map.md)

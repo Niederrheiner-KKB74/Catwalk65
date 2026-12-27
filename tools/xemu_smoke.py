@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 6f smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 6g smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -384,7 +384,7 @@ CROSSINGS = {'chestnut':1, 'chestnut-hit':1, 'chestnut-ledge':1, 'yard-pot':2, '
 # Loop ticks, Attic bank, start in bank and bytes per 50 Hz frame.
 # Zero stride is a page-aligned CW6 song. The street loop lasts 76.8 s.
 MUSIC_ROUTES = {'forest-music': (4800, 0x18, 0, 0), 'yard-music': (4800, 4, 0xb000, 0),
-                'street-music': (3840, 4, 0xd100, 0), 'garden-music': (1800, 9, 0x8000, 17),
+                'street-music': (3840, 4, 0xd100, 0), 'garden-music': (3840, 0x19, 0x8000, 0),
                 'yard-previous': (1400, 8, 0x7100, 17), 'street-previous': (1600, 9, 0, 20)}
 MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-previous']
 MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-previous']
@@ -956,7 +956,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 6F'
+    banner = b'CATWALK65 6G'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen

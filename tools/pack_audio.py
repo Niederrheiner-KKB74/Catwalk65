@@ -1,4 +1,4 @@
-"""Pack the approved CW6 performances, comparison mixes and garden score.
+"""Pack the five approved CW6 performances and the two comparison mixes.
 
 The CSVs hold frequency and transient measurements from the sketches.
 The SIDs generate all music. Only the short game cues use signed PCM.
@@ -30,13 +30,14 @@ def voice(hz, waveform, gate):
     return pack('<HB', frequency(hz), waveform | int(gate))
 
 
-# Song order follows the music demo. The forest stays in MUSIC12.
-# The other three streams occupy the former 24,000-byte title slot in AUDIO.
+# Song order follows music demo 2. Forest and garden use their existing
+# slots in MUSIC12 and MUSIC34. The other three share the title slot in AUDIO.
 CW6 = (
     ('fensterlicht', 3888, 0x1000, '753a335e2fd055b97683c81744708c60293728498a5791fe278ade3362b1f0a5'),
     ('moos', 4800, 0x7100, '0a683b5962ccea8c27409c51bc586b6b26d54232f0340895aa966252908a3275'),
     ('dachgefluester', 4800, 0x2100, '53ea0ee9b4b0edb41c5648c654a59e6ad29447631903c95459324378eb5b91e4'),
     ('ampelsprung', 3840, 0x2cc0, 'a443e5a59a77d961bde9a800a8e967127285af1232113be801056c4607763451'),
+    ('sommerwind', 3840, 0x7788, '59ce7a806b2911deaa295d8a4b8a2281f9e15a1924a95252423b10366c545bbf'),
 )
 
 
@@ -54,39 +55,6 @@ YARD_BYTES = 17
 STREET_FRAMES = 32 * 50
 STREET_BYTES = 20
 STREET_OUTRO_FILL = 1512  # Start frame of the optional last run in gruene_welle.csv
-GARDEN_FRAMES = 36 * 50
-GARDEN_BYTES = YARD_BYTES
-
-
-def measured_parts(source, name, frames, percussion=None):
-    """Unpack measured pitches and reserve a gate-off frame between attacks."""
-    parts = {k: [None]*frames for k in ('lead', 'bass', 'answer')}
-    with (source/name).open(encoding='ascii', newline='') as f:
-        last = -1
-        for row in csv.DictReader(f):
-            t = int(row['frame'])
-            if not last < t < frames:
-                raise ValueError(f'Unordered {name} event at frame {t}')
-            last = t
-            if percussion is not None:
-                tick, knock = int(row['tick_peak']), int(row['knock_peak'])
-                if not (0 <= tick < 100 and 0 <= knock < 100):
-                    raise ValueError(f'Bad percussion level at frame {t}')
-                percussion[t] = tick, knock
-            for part, track in parts.items():
-                length = int(row[part+'_frames'])
-                hz = float(row[part+'_hz'])
-                level = int(row[part+('_level' if part == 'answer' else '_peak')])
-                drift = list(map(float, row['drift_hz'].split())) if part == 'lead' else []
-                if not (length or hz or level or drift):
-                    continue
-                if (length < 1 or t+length >= frames or track[t-1]
-                        or not 40 <= hz < 900 or not 0 < level < 200
-                        or drift and (len(drift) != length or any(abs(v-hz) > 5 for v in drift))):
-                    raise ValueError(f'Bad {name} {part} event at frame {t}')
-                for age in range(length):
-                    track[t+age] = (drift[age] if drift else hz, age, level)
-    return parts
 
 
 def mark_restarts(data, stride):
@@ -267,56 +235,8 @@ def street(source):
     return bytes(data)
 
 
-def garden(source):
-    """Noch ein Zaun. Preserve the measured pauses, note tails and offbeats."""
-    accents = [(0, 0)]*GARDEN_FRAMES
-    parts = measured_parts(source, 'noch_ein_zaun.csv', GARDEN_FRAMES, accents)
-    data = bytearray()
-    lead = bass = reply = noise = 0
-    pulse, wave, cutoff = 5, 0x40, 16
-    top_sr, bass_sr, reply_sr = 5, 4, 5
-    for t, (tick, knock) in enumerate(accents):
-        top, bottom, answer = (parts[name][t] for name in ('lead', 'bass', 'answer'))
-        if top:
-            lead, age, level = top
-            # The isolated, nearly sinusoidal notes in the second half
-            # change timbre at the attack. Keep it through the release.
-            if not age:
-                wave = 0x10 if 1125 <= t < 1350 or t >= 1673 else 0x40
-            soft = wave == 0x10
-            phase = age % 68
-            pulse = 5 + min(phase, 68-phase)//12
-            # The original holds the initial level for about 200 ms
-            # before dropping to half amplitude in the next 700 ms.
-            strength = min(10, (level+7)//11 + 2*soft)
-            sustain = max(1, round(strength*2**(-max(0,age-10)/35)))
-            top_sr = (sustain << 4) | 5
-            target = max(11, (22 if soft else 16) + level//24 - age//10)
-            if not age:
-                cutoff = 9
-            cutoff += (target > cutoff) - (target < cutoff)
-        if answer:
-            reply, age, level = answer
-            reply_sr = (max(1, min(7, 1+level//12)-age//16) << 4) | 4
-        if bottom:
-            bass, age, level = bottom
-            # Fold the low transient into the bass. Leave space for the
-            # swing and the jay, particularly during the long final decay.
-            sustain = max(0, min(14, 2+level//10) - age//(6 if t >= 1730 else 13))
-            bass_sr = (min(14, sustain+knock//35) << 4) | 4
-        if tick >= 42:
-            noise = 1800 + tick*20
-        data.extend(pack('<HBBB', frequency(lead), pulse, top_sr, wave | bool(top)))
-        data.extend(pack('<HBB', frequency(reply), reply_sr, 0x10 | bool(answer)))
-        data.extend(pack('<HBB', frequency(bass), bass_sr, 0x10 | bool(bottom)))
-        data.extend(voice(noise, 0x80, tick >= 42))
-        data.append(cutoff)
-    assert len(data) == GARDEN_FRAMES*GARDEN_BYTES < 0x8000
-    return bytes(data)
-
-
 def build(source, gen):
-    home, forest, yard, city = (performance(source, *params) for params in CW6)
+    home, forest, yard, city, gardens = (performance(source, *params) for params in CW6)
     pcm = bytearray()
     cues = []
     # Keep both row performances and every DMA clip in their previous slots.
@@ -349,9 +269,9 @@ def build(source, gen):
     (gen/'audio.inc').write_text('\n'.join(tables)+'\n', encoding='ascii')
     banks = {'audio': pcm.ljust(0xa000, b'\0') + home + yard + city,
              'music12': music12,
-             'music34': street(source).ljust(0x8000, b'\0') + garden(source)}
+             'music34': street(source).ljust(0x8000, b'\0') + gardens}
     for name, bank in banks.items():
         assert len(bank) < 65536
         (gen/(name+'.bin')).write_bytes(bank)
     print(f'Audio: {len(cues)} clips ({len(pcm)+len(music12)-0xcf00} bytes), '
-          f'4 CW6 songs, garden and 2 comparison tracks at 50 Hz')
+          f'{len(CW6)} CW6 songs and 2 comparison tracks at 50 Hz')

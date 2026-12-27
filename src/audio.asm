@@ -10,13 +10,12 @@
 .const STREET_STRIDE = 20
 .const STREET_TUNE = 1600*STREET_STRIDE
 .const CW6_POOL = $5dc0   // $a000..$fdbf of the AUDIO bank
-.const GARDEN_STRIDE = YARD_STRIDE
-.const GARDEN_TUNE = 1800*GARDEN_STRIDE
+.const GARDEN_SLOT = $7788 // MUSIC34 $8000..$f787 includes CW6 padding
 .label sidRow = $bf40
 .label savedAudio = sidRow+MUSIC_STRIDE
 .if ($7100+YARD_TUNE > $cf00 || STREET_TUNE > $8000) { .error "Full-rate music exceeds its slot" }
 .if (STREET_STRIDE >= MUSIC_STRIDE || YARD_STRIDE >= MUSIC_STRIDE) { .error "Invalid full-rate row size" }
-.if (CW_LEN_AUDIO != $a000+CW6_POOL || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+GARDEN_TUNE || CW_LEN_MUSIC34 >= $10000) { .error "Audio payload overflow" }
+.if (CW_LEN_AUDIO != $a000+CW6_POOL || CW_LEN_MUSIC12 <= $cf00 || CW_LEN_MUSIC12 >= $10000 || CW_LEN_MUSIC34 != $8000+GARDEN_SLOT || CW_LEN_MUSIC34 >= $10000) { .error "Audio payload overflow" }
 .if (sidRow < riseSlope+2*CW_ROOMS || savedAudio+66 > $c000) { .error "Music row overlaps actors or PCM" }
 
 // F018A jobs use physical RAM with the I/O bit clear. Copy only the
@@ -266,25 +265,24 @@ currentChannel: .byte 0
 
 // The title, departure and homecoming share track 0. Bonus rooms
 // keep the current world and its position in the score.
-// CW6 scores start on page boundaries. The forest has its own bank.
-cw6Bank: .byte $04,$18,$04,$04
-cw6Page: .byte $a0,$00,$b0,$d1
+// Page-aligned CW6 scores in AUDIO, MUSIC12 and MUSIC34.
+cw6Bank: .byte $04,$18,$04,$04,$19
+cw6Page: .byte $a0,$00,$b0,$d1,$80
 
-// Row player for the comparison tracks (2 and 3) and garden (4).
-songRowBank:   .byte 8,9,9
-songRowPage:   .byte $71,0,$80
-songRowStride: .byte YARD_STRIDE,STREET_STRIDE,GARDEN_STRIDE
-songEndLo: .byte <YARD_TUNE,<STREET_TUNE,<GARDEN_TUNE
-songEndHi: .byte >($7100+YARD_TUNE),>STREET_TUNE,>($8000+GARDEN_TUNE)
+// The row player is only used for B in the courtyards and street.
+songRowBank:   .byte 8,9
+songRowPage:   .byte $71,0
+songRowStride: .byte YARD_STRIDE,STREET_STRIDE
+songEndLo: .byte <YARD_TUNE,<STREET_TUNE
+songEndHi: .byte >($7100+YARD_TUNE),>STREET_TUNE
 
 // Five AD/SR pairs, SFX attack/decay, filter routing and volume.
 // On song changes restore both percussion envelopes, even while muted.
-profile: .byte <yardAD,<streetAD,<gardenAD
+profile: .byte <yardAD,<streetAD
 regAD:    .byte $25,$26, $2c,$2d, $33,$34, $0c,$0d, $13,$14, $05,$37,$38
 yardAD:   .byte $15,$63, $17,$a4, $08,$44, $52,$01, $05,$32, $04,$35,$1a
 streetAD: .byte $15,$63, $17,$a4, $08,$44, $02,$61, $05,$32, $04,$35,$1a
-gardenAD: .byte $86,$63, $26,$a4, $a6,$44, $a1,$04, $05,$32, $04,$15,$1a
-.if ((yardAD >> 8) != (gardenAD >> 8)) { .error "Instrument table starts must share a page" }
+.if ((yardAD >> 8) != (streetAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId
  jsr resetMix
@@ -292,8 +290,6 @@ startSelection:
  jsr gateMusic
  jsr cw6Init                // Clear FC, pulse widths and gates before changing formats.
  ldx songId
- cpx #4
- beq !row+
  lda mixRows
  bne !row+
  // Zero stride selects CW6. songPos holds the page-aligned base.
@@ -369,12 +365,7 @@ audioTick:
  jmp cw6Tick                 // S freezes the cursors. Next tick writes all 50 registers.
 !rows:
  CacheRun(musicJob)
- lda songId
- and #$fe                   // Only 2 and 3 share the comparison format.
- cmp #2
- bne !+
  jsr mixSidRow
-!:
  // Byte 2 widens the right pulse in the row players.
  ldx #0
 !fullRate:

@@ -13,13 +13,12 @@ PCM_SIZE = 0x4000
 PCM_BUFFERS = {0xc000: 0x2600, 0xe600: 0xf00, 0xf500: 0xb00, 0x1400: 0xc00}
 ANIMAL_START = 0x818cf00
 ANIMAL_BYTES = 38 * 256
-# Zero means a variable-length CW6 stream, read directly from Attic RAM.
-ROW_SIZES = (0, 0, 0, 0, 17)
+# All default songs use CW6. Only the two B comparisons use row DMA.
 SONGS = (('AUDIO', 0xa000, 3888), ('MUSIC12', 0, 4800), ('AUDIO', 0xb000, 4800),
-         ('AUDIO', 0xd100, 3840), ('MUSIC34', 0x8000, 1800))
-CW6_FILES = ('fensterlicht', 'moos', 'dachgefluester', 'ampelsprung')
-CW6_BYTES = (3843, 9466, 8262, 8045)
-CW6_LIMIT = (0xb000, 0x7100, 0xd100, 0xfdc0)
+         ('AUDIO', 0xd100, 3840), ('MUSIC34', 0x8000, 3840))
+CW6_FILES = ('fensterlicht', 'moos', 'dachgefluester', 'ampelsprung', 'sommerwind')
+CW6_BYTES = (3843, 9466, 8262, 8045, 6853)
+CW6_LIMIT = (0xb000, 0x7100, 0xd100, 0xfdc0, 0xf788)
 LEGACY = {2: ('MUSIC12', 0x7100, 1400, 17), 3: ('MUSIC34', 0, 1600, 20)}
 
 
@@ -48,12 +47,8 @@ class AudioDMA:
         dst = int.from_bytes(desc[12:15], 'little') + (desc[4] << 20)
         if name == 'musicJob':
             world = 0 if cpu_ram[self.labels['homeMode']] else cpu_ram[self.labels['worldId']]
-            if cpu_ram[self.labels['mixRows']]:
-                bank, start, rows, size = LEGACY[world]
-            else:
-                bank, start, rows = SONGS[world]
-                size = ROW_SIZES[world]
-            assert size, "Unexpected row DMA for CW6"
+            assert cpu_ram[self.labels['mixRows']] and world in LEGACY, 'Unexpected row DMA for CW6'
+            bank, start, rows, size = LEGACY[world]
             row, offset = divmod(src-SLOTS[bank][0]-start, size)
             assert self.saved and 0 <= row < rows and offset == 0, (world, hex(src))
             assert n == size and dst == 0xbf40
@@ -231,7 +226,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 6F', disk_id='6F')
+    assert image == d81.build_disk(entries, title='CATWALK65 6G', disk_id='6G')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -249,7 +244,7 @@ def verify():
     for bank, address in zip(CORE[-3:], (AUDIO, 0x8180000, 0x8190000)):
         assert SLOTS[bank][:2] == (address, None)
         end = {'AUDIO': 0xfdc0, 'MUSIC12': ANIMAL_START-0x8180000+ANIMAL_BYTES,
-               'MUSIC34': 0x8000+1800*17}[bank]
+               'MUSIC34': 0xf788}[bank]
         assert len(raw[bank]) == end <= 65535
     for i, name in enumerate(CW6_FILES):
         bank, start, frames = SONGS[i]
@@ -263,7 +258,7 @@ def verify():
         limit = 0xcf00 if i == 2 else 0x8000
         assert start + rows*size <= limit <= len(raw[bank])
         assert not any(raw[bank][start+rows*size:limit])
-    print(f'Audio: {SONGS[0][1]+ANIMAL_BYTES} bytes for samples, {sum(CW6_BYTES)} CW6 bytes, garden and both B tracks')
+    print(f'Audio: {SONGS[0][1]+ANIMAL_BYTES} bytes for samples, {sum(CW6_BYTES)} CW6 bytes in {len(SONGS)} songs and both B tracks')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
     spans = sorted(spans + [(PROJECTION, PROJECTION+32*41*4),
