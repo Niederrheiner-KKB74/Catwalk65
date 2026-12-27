@@ -171,10 +171,10 @@ fruitHeight:
 // Six spare trail biscuit slots (48..71) each hold one 2x2 image.
 // Cache the four precomposited cells until the pose changes.
 fruitJob: FromAttic($80e7000, LOOT+48*64, 256)
-yardWarning: .byte 0
+trailWarning: .byte 0
 drawFruit:
  lda #0
- sta yardWarning
+ sta trailWarning
  ldx lastFruit
 !site:
  lda fruitPage,x
@@ -188,11 +188,11 @@ drawFruit:
  lda fruitState,x
  bpl !pose+
  ldy worldId
- cpy #2
- bne !lean+
- // Courtyard hazards are sites 3..5, separated by > one viewport.
- // Leave the background untouched. Emit the moving pot after the actors.
- stx yardWarning
+ cpy #1
+ beq !lean+
+ // The courtyard and garden each have three automatic sites (3..5),
+ // more than a viewport apart. Emit one transparent object after actors.
+ stx trailWarning
  jmp !next+
 !lean:
  and #4                       // alternate intact and leaning while warning
@@ -254,12 +254,12 @@ drawFruit:
 !done:
  rts
 
-// The courtyard has no guide actor. Its input buffer is available
+// Neither courtyard nor garden uses the street guide. Its buffer is free
 // after map projection, without touching the live trail data at $9c00.
-.if (GUIDE_IMAGE != $7900 || GUIDE_IMAGE+512 > SCRATCH) { .error "Courtyard pot buffer" }
-yardPotJob: FromAttic($80db000,GUIDE_IMAGE,512)
-drawYardWarning:
- ldx yardWarning
+.if (GUIDE_IMAGE != $7900 || GUIDE_IMAGE+512 > SCRATCH) { .error "Trail warning buffer" }
+warningJob: FromAttic($80db000,GUIDE_IMAGE,512)
+drawTrailWarning:
+ ldx trailWarning
  beq !done+
  sec
  lda fruitX,x

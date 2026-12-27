@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 7 smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 7a smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -964,7 +964,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 1.0 RC1'
+    banner = b'CATWALK65 1.0 RC2'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1891,7 +1891,7 @@ def scene_check(mode, ram, labels, files):
                 assert (word('worldX'),word('feet')) == (268,608)
             check_cellar(ram, files, get('timer')//8 % 4, leg, cleared)
         if mode == 'yard-pot':
-            site = get('yardWarning')
+            site = get('trailWarning')
             assert site == 3 and word('feet') == 696 and get('hp') == 9
             phase = ram[labels['fruitState']+site] - 226
             assert 0 <= phase < 30

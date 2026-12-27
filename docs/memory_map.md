@@ -1,3 +1,22 @@
+# Stage 7a · 1.0 RC2 memory map
+
+[Garden test](stage7a.md) · [PAL disk](../releases/stage7a/CW65-7A.D81)
+
+| Address | Use |
+|---|---|
+| $2100–$71B3 | Resident game. 332 bytes remain before $7300 |
+| $307F–$308A | Twelve signed garden warning offsets |
+| $61FD and $62A4 | Visible warning site and DMA descriptor |
+| $678C and $6799 | Courtyard and street SID attack/decay tables |
+| $6952 and $6986 | Ride buffer and swing renderer |
+| $6F51–$7124 | CW6 decoder, tables and state |
+| $71B4–$7ABC | 2,313-byte cold loader, relocated on startup |
+| $7900–$7AFF | Shared guide buffer during play. Courtyard or garden warnings use it in their own chapter |
+| $80DB600–$80DB7FF | Upright apple in EXTRAS, immediately after the three pot poses |
+
+The PRG uses 23,230 bytes, CORE 487,533 and LEVEL1 54,815.
+The disk has 932 free blocks. The expanded data sizes are unchanged.
+
 # Stage 7 · 1.0 RC1 memory map
 
 [Release checks](stage7.md) · [PAL disk](../releases/stage7/CW65-7.D81)

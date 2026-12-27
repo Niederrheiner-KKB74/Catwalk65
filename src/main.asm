@@ -773,7 +773,7 @@ readMsg:
  jsr drawDangerRRB
  jmp drawAmi
 !trail:
- jsr drawYardWarning
+ jsr drawTrailWarning
  jmp drawAmi
 
 #import "status.asm"

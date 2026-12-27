@@ -49,7 +49,12 @@ def render(a, n, site, frame, collected=False):
     assert slot in range(48, 72, 4), (n, site, frame, slot)
     assert slots(top) == list(range(slot, slot+4)), (n, site, frame, slots(top))
     bg = background(a.files, n, x, top)
-    art = pickups.cells(breakables.pose(n, site, frame).tobytes())
+    sprite = breakables.pose(n, site, frame)
+    if n == 4 and 0 < frame < duration:
+        # Even the first falling tick can still be on the original ledge.
+        # Only the unstruck biscuit sites have a separate gold glint.
+        assert sprite.tobytes() == breakables.pose(4, 3, 0).tobytes()
+    art = pickups.cells(sprite.tobytes())
     pixels = bytes(f or b for f, b in zip(art, bg))
     pos = LOOT+64*slot
     assert bytes(a.ram[pos:pos+256]) == pixels, (n, site, frame, 'fruit DMA')
@@ -134,13 +139,19 @@ def check(a, n, site):
     render(a, n, site, end, collected=True)
 
 
-def courtyard_warning(a, site, tick, left, top):
-    """Check the emitted transparent pot and guard cells, including clipping."""
-    x, upper, _ = breakables.AUTO[2][site-3]
-    shake = (0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1)[tick % 12]
+def trail_warning(a, n, site, tick, left, top):
+    """Read the actual GOTOX words, graphic strips and HUD guards."""
+    x, upper, _ = breakables.AUTO[n][site-3]
+    if n == 4:
+        # One unrotated apple at every phase, with no sparks or extra copy.
+        shake = (0, 1, 2, 2, 1, 0, 0, -1, -2, -2, -1, 0)[tick % 12]
+        phase = 3
+        art = breakables.pose(4, site, 0)
+    else:
+        shake = (0, 1, 2, 3, 2, 1, 0, -1, -2, -3, -2, -1)[tick % 12]
+        phase = 1 if shake < 0 else 2 if shake > 0 else 0
+        art = breakables.pose(2, site, 0, (0, -1, 1)[phase])
     token = x-left+7+shake
-    phase = 1 if shake < 0 else 2 if shake > 0 else 0
-    art = breakables.pose(2, site, 0, (0, -1, 1)[phase])
     strips = b''.join(bytes(64)+art.crop((u, 0, u+8, 16)).tobytes()+bytes(64)
                       for u in (0, 8))
     src = 0xb000+512*phase
@@ -148,14 +159,14 @@ def courtyard_warning(a, site, tick, left, top):
     records = a.ram[0x9c00:0x9d04]
     a.set('fineY', top % 8)
     cell = project(a, left, top & ~7, 'drawFruit')
-    assert a.get('yardWarning') == site
+    assert a.get('trailWarning') == site
     if left <= x < left+304:
-        # A second, precomposited pot would show through the moving outline.
+        # A second, precomposited object would show through the moving outline.
         for u in (x, x+8):
             for v in (upper-16, upper-8):
                 assert cell(u, v) == -LOOT//64
     a.call('streetTokens')
-    a.call('drawYardWarning')
+    a.call('drawTrailWarning')
     assert a.ram[0x9c00:0x9d04] == records
     first = (upper-16-(top & ~7))//8
     for row in range(1, 26):
@@ -209,17 +220,17 @@ def hazard(a, n, site):
         if n == 1:
             # The entire chestnut must be visible below the HUD.
             assert 8 <= upper-16-a.word('cameraY') <= 184
-        if n == 2:
-            courtyard_warning(a, site, t, x-128-t%8, lower-192+t%8)
-            if site == 4:
-                # The highest pot sits in row zero at the bottom of the map.
+        if n in (2, 4):
+            trail_warning(a, n, site, t, x-128-t%8, lower-192+t%8)
+            if site == 4 or n == 4:
+                # Check both borders and all eight vertical scroll phases.
                 for left in (x+10, x+15, x-318, x-321):
-                    courtyard_warning(a, site, t, left, 560+t%8)
-                courtyard_warning(a, site, t, x-128, 568)
+                    trail_warning(a, n, site, t, left, 560+t%8)
+                trail_warning(a, n, site, t, x-128, 568)
         else:
             poses.add(int(bool(state & 4)))
             render(a,n,site,int(bool(state & 4)))
-    assert n == 2 or poses == {0,1}
+    assert n != 1 or poses == {0,1}
     # One held tick in four reduces the canopy speed to 75%. Other
     # hazards continue advancing every tick. Vary the starting phase
     # by site to cover all four alignments with the simulation timer.
@@ -231,7 +242,7 @@ def hazard(a, n, site):
             frame += 1
         assert a.get('fruitState',site) == frame, (n,site,t,frame)
         render(a,n,site,frame)
-        assert not a.get('yardWarning')
+        assert not a.get('trailWarning')
         if frame == 9:
             break
     assert frame == 9 and (t in (9,10) if n == 1 else t == 7)
@@ -336,6 +347,7 @@ def garden_drop(a, from_below):
     a.call('startWorld')
     drop = 892 if from_below else 916
     tick = warnings = 0
+    shifts = []
     for frame in range(1275):
         if tick < 890:
             key = trail_keys(4, tick)
@@ -356,9 +368,22 @@ def garden_drop(a, from_below):
             warnings += 1
             assert 0 <= x-a.word('viewX') <= 304 and a.get('hp') == 9
             assert 8 <= upper - 16 - a.word('viewY') <= 184
+            # Mirror preparePage's aligned map origin after interpolation.
+            a.put('paddedX', (a.word('viewX') & ~7)-24)
+            a.put('coarseY', a.word('viewY') & ~7)
+            a.set('fineY', a.word('viewY') & 7)
+            a.call('drawFruit')
+            assert a.get('trailWarning') == 4
+            a.call('streetTokens')
+            a.call('drawTrailWarning')
+            row = (upper-16-a.word('coarseY'))//8
+            token = a.cpu.WordAt(0x8500+row*192+2*86)
+            shifts.append(token-0x1000-7-x+a.word('viewX'))
+    assert shifts[0] == shifts[-1] == 0 and set(shifts) == {-2, -1, 0, 1, 2}, shifts
+    assert all(abs(v-u) <= 1 for u,v in zip(shifts, shifts[1:])), shifts
     assert warnings == 37 and a.get('hp') == 8 and a.word('feet') == lower
     assert a.word('viewY') == 568
-    print(f'Garden apple from {"below" if from_below else "above"} visible in all 37 warning frames OK')
+    print(f'Garden apple from {"below" if from_below else "above"} upright through 37 frames, +/-2px, <=1px per step OK')
 
 
 def cache(a):

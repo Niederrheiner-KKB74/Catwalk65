@@ -1,4 +1,4 @@
-"""Check the Stage 7 PAL release candidate against a clean build and Stage 6h.
+"""Check Stage 7a against a clean build and the Stage 7 data files.
 
 Run from the repository root after python3 tools/build.py.
 Use --full to replay the 46 gameplay/rendering checks and the loader tests.
@@ -11,14 +11,16 @@ import sys
 import zipfile
 
 import d81
+from lzpack import unpack
+from verify_loader import disk_members
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT/'build'
-RELEASE = ROOT/'releases/stage7'
+RELEASE = ROOT/'releases/stage7a'
 DISK = 'CATWALK65.D81'
 PRG = 'CATWALK.PRG'
-SHORT = 'CW65-7.D81'
-PACKAGE = 'CATWALK65-1.0-RC1.ZIP'
+SHORT = 'CW65-7A.D81'
+PACKAGE = 'CATWALK65-1.0-RC2.ZIP'
 
 
 def require(condition, message):
@@ -26,18 +28,45 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def check_apples(image):
+    """Allow only the upright warning and falling apple pages to change."""
+    # The descriptor table is in the PRG. Use the actual linker addresses
+    # for each build because the loader moved with the resident code.
+    rc1 = (ROOT/'releases/stage7'/DISK).read_bytes()
+
+    def members(disk, loader):
+        return disk_members(disk, dict(loaderImage=loader, load_stage2=0x3000, ld_table=0x378f))
+
+    old, new = members(rc1, 0x7192), members(image, 0x71b4)
+    require(d81.read_file(rc1, 'LEVEL1') == d81.read_file(image, 'LEVEL1'), 'LEVEL1 changed')
+    ranges = {
+        'EXTRAS': [(0xb6, 0xb8), (0xe0, 0xe7), (0xea, 0xf1), (0xf4, 0xfb)],
+        'TRICKS': [(0xb3, 0xbb), (0xbe, 0xc6), (0xc9, 0xd1)],
+    }
+    for name in old:
+        if name not in ranges:
+            require(old[name] == new[name], f'{name} changed outside the garden')
+            continue
+        before, after = unpack(old[name]), bytearray(unpack(new[name]))
+        for start, end in ranges[name]:
+            region = slice(256*start, 256*end)
+            require(after[region] != before[region], f'{name} missing new apple art at {start:02X}')
+            after[region] = before[region]
+        require(before == after, f'Non-apple graphics changed in {name}')
+
+
 def check_package():
     image = (BUILD/DISK).read_bytes()
     program = (BUILD/PRG).read_bytes()
     require(len(image) == 819200, 'Invalid D81 length')
     require('auditionKey' not in (BUILD/'main.sym').read_text(), 'Audio test build')
-    baseline = (ROOT/'releases/stage6h'/DISK).read_bytes()
+    check_apples(image)
     entries = [('CATWALK', program, d81.PRG)]
     for name in ('CORE', 'LEVEL1'):
-        data = d81.read_file(baseline, name)
-        require(data and data == d81.read_file(image, name), f'{name} differs from Stage 6h')
+        data = d81.read_file(image, name)
+        require(data, f'Missing {name}')
         entries.append((name, data, d81.SEQ))
-    require(image == d81.build_disk(entries, title='CATWALK65 1.0RC1', disk_id='R1'),
+    require(image == d81.build_disk(entries, title='CATWALK65 1.0RC2', disk_id='R2'),
             'Disk contents, label or layout do not match the release profile')
     manifest = []
     for name, data in ((PRG, program), (DISK, image), (SHORT, image)):
@@ -53,8 +82,8 @@ def check_package():
         require(bundle.read('SHA256SUMS').decode('ascii').splitlines() == sums, 'ZIP manifest mismatch')
     manifest.append(f'{hashlib.sha256((RELEASE/PACKAGE).read_bytes()).hexdigest()}  {PACKAGE}')
     require((RELEASE/'SHA256SUMS').read_text(encoding='ascii').splitlines() == manifest,
-            'Invalid Stage 7 SHA256SUMS')
-    print('Stage 7 PAL 1.0 RC1 matches the build, manifest and approved 6h data.', flush=True)
+            'Invalid Stage 7a SHA256SUMS')
+    print('Stage 7a PAL 1.0 RC2 matches the build and manifest. Only the apple graphics changed in the data files.', flush=True)
 
 
 def run_tests():

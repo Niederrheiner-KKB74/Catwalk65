@@ -1,3 +1,19 @@
+# Stage 7a · A fixed apple image during the warning
+
+[Garden test](stage7a.md) · [Memory map](memory_map.md)
+
+The garden and courtyard each have three automatic sites farther apart
+than the 352-pixel projection window. At most one can need the shared
+RRB slot. During a warning, drawFruit leaves the map clear and records
+the site. After actor projection, drawTrailWarning applies the horizontal
+offset to the camera-relative GOTOX. The garden always loads the same
+two guarded 8×16 strips. Only the pots use tilt poses.
+
+The apple displacement in pixels over twelve ticks is
+`0 1 2 2 1 0 0 -1 -2 -2 -1 0`. The 30-tick warning ends on zero.
+The existing fall uses the upright drawing over each new background
+until the impact poses. The forest keeps its own warning and timing.
+
 # Stage 7 · Player controls and distribution
 
 [Hardware checklist](stage7.md) · [Player package](../releases/stage7/) · [Memory map](memory_map.md)

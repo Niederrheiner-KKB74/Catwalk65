@@ -124,22 +124,7 @@ _APPLE = (
         '.rRRRRRRRrrrr',
         '..rRRRrrrrrr',
         '...rrr..rrr',
-    ), (
-        '.....ppp',
-        '...ppRRRR',
-        '..pRRRRRr..o',
-        '..RRRwpRrbo',
-        '.pRRwwRRr.gmL',
-        'pRRRpRRRRlmgL',
-        'pRRRRRRRRRgmL',
-        'RRRRRRRRRRRgl',
-        'rRRRRRRRRRRRr',
-        '.rRRRRRRRRRrr',
-        '..rRRRRRRRrrr',
-        '..rRRRRrrrrr',
-        '...rRrrrrrr',
-        '....rrrr',
-    ), (
+    ), None, (  # No diagonal pose. The apple stays upright until impact.
         '.........Lm',
         '..s.....mg',
         '..h.....g',
@@ -177,11 +162,12 @@ def slots(n):
 
 
 def pose(n, site, frame, tilt=0):
-    """Falling objects lean during the warning, then tumble and shatter."""
+    """Apples stay upright. Pots and chestnuts tumble before impact."""
     assert 0 <= site < len(slots(n)) and 0 <= frame <= (10 if site < 3 else 9)
     if site >= 3 and frame >= 8:
         frame += 1
-    rows = _POSES[n][frame % 2 if frame < 9 else frame-7]
+    upright = n == 4 and frame < 9
+    rows = _POSES[n][0 if upright else frame % 2 if frame < 9 else frame-7]
     im = Image.new('L', (16, 16))
     for v, row in enumerate(rows, 15-len(rows)):
         for u, ink in enumerate(row, 1):
@@ -200,6 +186,8 @@ def pose(n, site, frame, tilt=0):
         for x, y in ((2,1), (1,2), (3,2), (2,3)):
             im.putpixel((x, y), 23)
         im.putpixel((2, 2), 42)
+    if upright:
+        return im
     if frame == 1 and site >= (6 if n == 1 else 3):
         # Two flashes at the lip of the ledge reinforce the leaning pose.
         for x,y in ((1,1),(2,2),(3,3),(15,0),(14,1),(13,2)):
@@ -248,13 +236,15 @@ def composite(target, image, n, site, coords):
 
 
 def add_drops(extras, n, image):
-    if n == 2:
-        # The street has its own props. Use the corresponding gap here
-        # for the courtyard pot's three transparent, guarded RRB poses.
-        assert not any(extras[0xb000:0xb600])
-        for i, tilt in enumerate((0, -1, 1)):
-            cel = pose(2, 3, 0, tilt)
-            offset = 0xb000 + i*512
+    if n in (2, 4):
+        # The courtyard uses three pot angles. The garden reuses one
+        # transparent apple for every displacement. Guard each 8x16 strip.
+        start, tilts = (0xb000, (0, -1, 1)) if n == 2 else (0xb600, (0,))
+        assert all(b[0]-a[0] >= 352 for a,b in zip(AUTO[n], AUTO[n][1:]))
+        for i, tilt in enumerate(tilts):
+            cel = pose(n, 3, 0, tilt)
+            offset = start + i*512
+            assert offset+512 <= 0xc000 and not any(extras[offset:offset+512])
             for x in (0, 8):
                 extras[offset+64:offset+192] = cel.crop((x, 0, x+8, 16)).tobytes()
                 offset += 256

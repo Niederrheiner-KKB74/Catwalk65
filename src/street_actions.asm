@@ -638,6 +638,8 @@ potClip: .byte 0
 potGlyph: .word 0
 potJob: FromAttic(FOE_SOURCE,$9c00,512)
 potShake: .byte 0,1,2,3,2,1,0,-1,-2,-3,-2,-1
+// A 30-tick warning starts and ends centred. Move by at most 1px per tick.
+appleShake: .byte 0,1,2,2,1,0,0,-1,-2,-2,-1,0
 
 drawDangerRRB:
  // At most one site can intersect a 320px view, even with wobble.
@@ -698,7 +700,14 @@ potWobble:
  jmp !loop-
 !shake:
  tax
+ lda worldId
+ cmp #4
+ bne !pot+
+ lda appleShake,x
+ jmp !shift+
+!pot:
  lda potShake,x
+!shift:
  beq !rest+
  bmi !tilt+
  iny
@@ -740,7 +749,7 @@ potWobble:
  lda #0
  ldx trailBank
  beq !height+
- ldx yardWarning
+ ldx trailWarning
  lda fruitFeet,x
  sec
  sbc #16
@@ -786,11 +795,16 @@ potWobble:
 !load:
  lda trailBank
  beq !street+
+ lda worldId
+ cmp #4
+ bne !pot+
+ ldy #69                      // $B600, same upright image at every offset
+!pot:
  tya
  asl
  adc #($b0-2*66)
- sta yardPotJob+10
- CacheRun(yardPotJob)
+ sta warningJob+10
+ CacheRun(warningJob)
  lda #<((GUIDE_IMAGE>>6)+1)
  sta potGlyph
  lda #>((GUIDE_IMAGE>>6)+1)

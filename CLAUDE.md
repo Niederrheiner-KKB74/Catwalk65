@@ -1,6 +1,8 @@
-# Stage 7 · 1.0 RC1
+# Stage 7a · 1.0 RC2
 
-Stage 6h is the approved baseline. Stage 7 awaits its own hardware test.
+Stage 6h is the approved baseline. Stage 7a awaits hardware confirmation.
+Keep the garden warning upright and within two pixels of centre. See
+docs/stage7a.md for the test route.
 Use the normal build and python3 tools/check_stage7.py from the root.
 The --full option includes the loader regression suite. AUDIO_TEST_KEYS
 is only for internal sound tests. See docs/stage7.md for both profiles.
