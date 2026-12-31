@@ -50,12 +50,15 @@ def blocks(size):
     return (size + 253) // 254
 
 
-def stage2_files(gen):
+def stage2_files(gen, *, pose_probe=False):
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {lv.ROOMS}', f'.const CW_ROWS = {lv.MAP_ROWS}',
                  f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.BAND_BYTES}',
                  f'.const CW_LEN_LOW = {lv.BAND_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
                  f'.const CW_LEN_LOOT = {lv.LOOT_BYTES}']
+    # The normal build keeps the original 176 Ami and 21 Toffi poses.
+    # Only the isolated capacity test appends fixtures to the packed stream.
+    ami_count = guide_count = 0
     core = {}
     for name, source, suffix, size in CORE_FILES:
         data = (gen / source).read_bytes()
@@ -68,6 +71,9 @@ def stage2_files(gen):
             size = strips*256 + 64
         if size is not None and len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
+        if name == 'AMIWALL' and pose_probe:
+            from probe_stage8a import extend_wall
+            data, ami_count, guide_count = extend_wall(gen, data)
         if name == 'ACTORS':
             # All enemy poses use the last 16 rows of the 24x24 canvas.
             rats = data[768:]
@@ -85,6 +91,8 @@ def stage2_files(gen):
         constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
         raw_sizes.append(len(data))
         core[name] = packed
+    constants.extend((f'.const CW_EXTRA_AMI = {ami_count}',
+                      f'.const CW_EXTRA_GUIDE = {guide_count}'))
     if tuple(core) != lv.CORE_MEMBERS:
         sys.exit('Invalid CORE member order')
     entries = [('CORE', b''.join(core.values()), d81.SEQ)]
@@ -146,7 +154,10 @@ def main():
     # A failed assembly must not leave a previous build looking current.
     prg.unlink(missing_ok=True)
     disk.unlink(missing_ok=True)
-    payloads = stage2_files(ROOT / 'build/gen')
+    pose_probe = 'POSE_PROBE' in a.define
+    if pose_probe and set(a.define) != {'POSE_PROBE'}:
+        sys.exit('Build the pose probe separately')
+    payloads = stage2_files(ROOT / 'build/gen', pose_probe=pose_probe)
     defines = [x for d in a.define for x in ('-define', d)]
     run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
                           '-symbolfile', '-odir', str(out), '-showmem'] + defines,
@@ -176,8 +187,12 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    image = d81.build_disk(files, title='CW65 AUDIO TEST' if auditions else DISK_TITLE,
-                           disk_id='AT' if auditions else 'R2')
+    title, disk_id = DISK_TITLE, 'R2'
+    if auditions:
+        title, disk_id = 'CW65 AUDIO TEST', 'AT'
+    elif pose_probe:
+        title, disk_id = 'CW65 POSE PROBE', 'P8'
+    image = d81.build_disk(files, title=title, disk_id=disk_id)
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:
             sys.exit(f'D81 verification failed: {fname}')

@@ -25,6 +25,7 @@
 .const WALL_BASE = $59c00
 .const COLLISION = $7300
 .const GUIDE_IMAGE = COLLISION+$600
+.const WALL_SOURCE = $8310000
 .const BOOT_BASE = $3000
 .const BOOT_SIZE = $a00
 .const WZ_BASE = $8000

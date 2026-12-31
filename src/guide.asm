@@ -3,6 +3,7 @@
 // Give Ami time to follow onto the first step before showing the next.
 .const GUIDE_BYTES = 34*26
 .const GUIDE_SRC = $8320000+44*1024+64
+.const EXTRA_GUIDE_SRC = WALL_SOURCE+(48+CW_EXTRA_AMI)*1024+64
 .const ALLEY_SRC = GUIDE_SRC+21*GUIDE_BYTES
 .const GUIDE_A = $5a480
 .const GUIDE_B = $1f640
@@ -490,6 +491,15 @@ guideProject:
  jmp !row-
 !:
  ldx guidePose
+ .if (CW_EXTRA_GUIDE > 0) {
+ // Restore the original bank as well when returning from an extra pose.
+ lda #((GUIDE_SRC >> 16) & 15)
+ cpx #21
+ bcc !guideBank+
+ lda #((EXTRA_GUIDE_SRC >> 16) & 15)
+!guideBank:
+ sta guideJob+11
+ }
  lda guideSrcLo,x
  sta guideJob+9
  lda guideSrcHi,x
@@ -573,7 +583,9 @@ guideNext:
 guideLeave: .byte 11,11,11,11,12,13,14,15
 .if (((GUIDE_A>>6) & 255)+14 > 256 || ((GUIDE_B>>6) & 255)+6 > 256) { .error "Guide FCM page crossing" }
 guideSrcLo: .fill 21, <(GUIDE_SRC+i*GUIDE_BYTES)
+ .fill CW_EXTRA_GUIDE, <(EXTRA_GUIDE_SRC+i*GUIDE_BYTES)
 guideSrcHi: .fill 21, >(GUIDE_SRC+i*GUIDE_BYTES)
+ .fill CW_EXTRA_GUIDE, >(EXTRA_GUIDE_SRC+i*GUIDE_BYTES)
 guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)
 guideHead:
  .byte $0a,0,0

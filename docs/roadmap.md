@@ -95,4 +95,12 @@ and return with both jump controls before laying out additional worlds.
 | [7a](stage7a.md) | Version 1.0 RC2, upright garden apples with a two-pixel warning. Confirmed on physical MEGA65 hardware |
 | [1.0](../releases/v1.0/) | Final PAL disk from Stage 7a, illustrated German manual, quick start and checksums |
 
+## Stage 8 — Preparing version 1.1
+
+| Stage | Goal |
+|---|---|
+| [8a](stage8a.md) | Profile the unchanged 1.0 disk across all four chapters. Test extra pose capacity separately. Physical PAL reading pending |
+| 8b (proposed) | Idle animation for Ami, with immediate input response and priority for the basket |
+| 8c (proposed) | Additional Toffi interactions, with the street as the performance reference |
+
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

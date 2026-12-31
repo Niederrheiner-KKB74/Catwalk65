@@ -15,7 +15,11 @@
 .label fruitState = fruitWorkspace   // 0 intact, negative warning, positive falling/debris
 .label fruitFrame = fruitState+13    // last DMA page per shared slot, zero invalidates
 .label fruitDanger = fruitFrame+13   // zero for a deliberate strike
-.if (fruitDanger+13 > ACTOR_WORK || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
+// Only available after the WZ loader finishes. The stage 8a replay
+// watches the full gap for writes before it is assigned to animations.
+.label postLoadFree = fruitDanger+13
+.label postLoadLimit = ACTOR_WORK
+.if (postLoadFree > postLoadLimit || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 
 stepFruit:
  ldx lastFruit

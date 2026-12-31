@@ -218,6 +218,30 @@ def verify_postcards(raw):
     print(f'Cards: 9 maps, 5 animation steps, {len(used)} tiles reconstructed')
 
 
+def animation_budget(labels, raw):
+    """Report separate limits. Empty Attic space cannot hold resident code."""
+    resident = min(0x7300-labels['loaderImage'], 0x7d00-labels['prgEnd'])
+    loader = 0x3a00-labels['loaderEnd']
+    start, limit = labels['postLoadFree'], labels['postLoadLimit']
+    assert resident >= 0 and loader >= 0
+    assert labels['fruitDanger']+13 <= start <= limit == 0xb700
+    table = labels['ld_table_end']-labels['ld_table']
+    assert table == len(raw)*6 <= 255
+    assert all(0 < len(data) <= 65535 for data in raw.values())
+    wall = 65535-len(raw['AMIWALL'])
+    low = 65535-len(raw['AMISNEAK'])
+    # The final 64-byte guard is already paid for. Extra WALL frames
+    # retain it and share the guard between consecutive poses.
+    assert SLOTS['AMIWALL'][0]+65536 == SLOTS['AMISNEAK'][0]
+    assert SLOTS['AMISNEAK'][0]+65536 == SLOTS['FOES'][0]
+    assert raw['AMIWALL'][-64:] == bytes(64)
+    assert 0x12000+len(raw['AMIRRB']) <= 0x1f640
+    print(f'Resident +{resident}, boot overlay +{loader}, post-load state +{limit-start} bytes')
+    print(f'Loader {table}/255 bytes, {(255-table)//6} additional members')
+    print(f'Encodable bytes: AMIWALL +{wall} ({wall//1024} Ami poses), '
+          f'AMISNEAK +{low} ({low//884} guide poses)')
+
+
 def verify():
     root = Path(__file__).resolve().parents[1]
     image = Path('CATWALK65.D81').read_bytes()
@@ -261,6 +285,7 @@ def verify():
     print(f'Audio: {SONGS[0][1]+ANIMAL_BYTES} bytes for samples, {sum(CW6_BYTES)} CW6 bytes in {len(SONGS)} songs and both B tracks')
     spans = sorted((address,address+len(raw[name])) for name,(address,_,_) in SLOTS.items())
     labels = symbols()
+    animation_budget(labels, raw)
     spans = sorted(spans + [(PROJECTION, PROJECTION+32*41*4),
                             (0x8300800, 0x8300800+labels['loaderEnd']-BOOT),
                             (BACKUP, BACKUP+PCM_SIZE+0xc00),

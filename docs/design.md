@@ -1,3 +1,29 @@
+# Stage 8a · Profiling and pose capacity
+
+[Measurement report](stage8a.md) · [Address limits](memory_map.md) · [Reproduction](../releases/stage8a/)
+
+The regular build generates zero extra poses, so the assembler emits no
+additional selection code. The capacity test assembles a separate copy
+with 12 Ami and four Toffi fixtures from existing art. Only AMIWALL
+grows. The lookup keeps all old IDs stable and switches the guide source
+bank on both transitions. A single streamed Ami slot still serves all
+poses outside the 84 resident ones. A repeated ID reuses the slot.
+The cold loader verifies the larger member before the test calls the
+actual drawing routines with explicit IDs. No stage 8b behaviour is active.
+
+The former performance route targeted the walls of Stage 2i3. The current
+profiler runs the assembled loop for direct chapter starts using the input
+schedules in verify_route.py and verify_trails.py. It executes audio, game
+logic, interpolation, cache transfers and rendering. The first viewport
+and the transition tick are outside the CPU and DMA windows. Xemu measures
+the full journey separately, including the transitions.
+
+The 40 Hz simulation runs on four of every five PAL frames. choosePose
+can be called during both simulation and presentation, so it must remain
+read-only for a future idle timer. Initialise the timer at spawn, count
+eligible simulation ticks once and let input cancel any retained idle pose
+even during interpolation. Keep home and basket behaviour independent.
+
 # Stage 7a · A fixed apple image during the warning
 
 [Garden test](stage7a.md) · [Memory map](memory_map.md)

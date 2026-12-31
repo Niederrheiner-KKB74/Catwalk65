@@ -13,6 +13,12 @@ Die Spieldiskette ist bytegenau der auf einem MEGA65 bestätigte Stand
 von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 „1.0 RC2“. [Prüfsummen der Version 1.0](releases/v1.0/SHA256SUMS)
 
+## Entwicklung für Version 1.1
+
+[Stage 8a](docs/stage8a.md) misst Speicherverbrauch und Laufzeit vor den
+nächsten Animationen. Die [Testdiskette](releases/stage8a/) ist identisch
+mit Version 1.0. Die Messung am echten MEGA65 steht noch aus.
+
 ## Release history
 
 **[Version 1.0 RC2 · Stage 7a stable](releases/stage7a/)** · [Spiel mit Anleitung](releases/stage7a/CATWALK65-1.0-RC2.ZIP) · [CW65-7A.D81](releases/stage7a/CW65-7A.D81) · [Hardware test](docs/stage7a.md)

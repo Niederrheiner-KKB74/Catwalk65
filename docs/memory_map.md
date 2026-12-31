@@ -1,3 +1,47 @@
+# Stage 8a · Capacity before new animations
+
+[PAL measurements](stage8a.md) · [Test disk and build](../releases/stage8a/)
+
+The normal binary matches 1.0. Endpoints below are inclusive.
+
+| Address | Purpose and limit |
+|---|---|
+| $2100–$71B3 | Resident code and data |
+| $71B4–$72FF | 332 bytes available for resident growth after relocation |
+| $71B4–$7ABC | Loader image in the PRG. The combined PRG has 579 bytes to $7D00 |
+| $3000–$3908 | Relocated loader during boot. Another 247 bytes fit below $3A00 |
+| $378F–$388A | 42 loader records of six bytes. A 43rd record exceeds the byte index |
+| $7900–$7C73 | Guide image. Its last 116 bytes reuse map scratch. The warning renderer shares this region in other chapters |
+| $B600–$B601 | Peak logical PAL lines, little-endian. Read from bank 0 between X and RUN |
+| $B690–$B6B6 | Thirteen fruit states, thirteen frames and thirteen hazard flags |
+| $B6B7–$B6FF | 73 bytes of post-load working storage. WZ history during boot. The profiler watches this gap every frame |
+| $12000–$1F63F | 214 Ami strips plus a 64-byte guard. Toffi's last six glyphs start at $1F640 |
+| $59C00–$5A03F | Single streamed Ami display slot including the last guard |
+| $8310000–$831C03F | 48 streamed Ami poses plus guard (AMIWALL) |
+| $8320000–$832FD23 | 44 low poses, guard, 21 Toffi poses and 224 motion records (AMISNEAK) |
+
+The two loader limits share the same PRG. Only the smaller of the
+remaining resident and combined limits applies to resident growth. WZ
+outputs are limited to 65,535 bytes per member. The usable headroom
+in AMIWALL and AMISNEAK is 16,319 and 731 bytes respectively.
+
+Expanded assets total 2,398,380 bytes. Including four runtime reservations,
+Attic RAM uses 2,427,253 bytes of 8 MiB, leaving 5,961,355 bytes in total.
+The final contiguous 4,922,240 bytes start at $834E480. Independent disk
+space is 932 data blocks. See verify_storage.py for interval and BAM checks.
+
+### Temporary pose test only
+
+| Address | Capacity trial |
+|---|---|
+| $831C000–$831EFFF | Ami 176–187 in WALL slots 48–59. The first transparent cell reuses the old bank guard |
+| $831F000–$831F03F | New final guard |
+| $831F040–$831FE0F | Toffi 21–24, four raw 34 by 26 poses |
+
+The trial uses 65,040 bytes of AMIWALL and leaves 495 encodable bytes.
+Its loader image moves to $71CF. The 305 resident bytes left exclude
+future animation logic. The 27 extra bytes handle addressing and tables.
+
 # Stage 7a · 1.0 RC2 memory map
 
 [Garden test](stage7a.md) · [PAL disk](../releases/stage7a/CW65-7A.D81)

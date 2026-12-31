@@ -1,3 +1,14 @@
+# Stage 8a · PAL measurement pending
+
+The normal build still matches the published 1.0 PRG and disk. Keep both
+release archives intact. See docs/stage8a.md for raster readings, routes
+and the hardware check. After python3 tools/build.py, run
+python3 tools/probe_stage8a.py from the root for the temporary pose build.
+POSE_PROBE is a test fixture. Never ship it as the player disk.
+Run python3 ../tools/verify.py --quick --perf-full from build/ to compare
+all worlds. Keep postLoadFree above any newly allocated state. Initialise
+new bytes after the loader. Do not assign new IDs in the low pose bank.
+
 # Catwalk65 1.0
 
 The final distribution in releases/v1.0 contains the hardware-approved

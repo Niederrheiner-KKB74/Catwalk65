@@ -2569,7 +2569,7 @@ if '--ambience' in sys.argv:
 if not set(sys.argv[1:])-{'--quick'} or '--preview' in sys.argv or '--street' in sys.argv:
     street_trip('--preview' in sys.argv)
     sys.exit(0)
-if '--perf' in sys.argv:
+if '--perf' in sys.argv or '--perf-full' in sys.argv:
     verify_perf.run(sys.modules[__name__])
     sys.exit(0)
 if '--preview' in sys.argv or '--nap-preview' in sys.argv or len(sys.argv) == 1:
