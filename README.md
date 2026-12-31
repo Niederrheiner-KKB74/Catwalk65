@@ -20,7 +20,8 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 Nach jedem Kapitel zeigen Ami und Toffi deine Fundstücke, Verletzungen,
 Restzeit und bis zu fünf goldene Pfoten. Sechs Medaillen warten auf dich.
 Mit **links** oder **rechts** siehst du die Bedingungen. **Feuer 1** führt
-weiter. Die neue Diskette ist für den Hardwaretest bereit.
+weiter. [Stage 8e ist auf Hardware bestätigt.](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8e-stable)
+Der Straßentest ergab 84 logische PAL-Rasterzeilen.
 
 **[Stage 8d · Lebendige Hintergründe](docs/stage8d.md)** · [CW65-8D.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8d/CW65-8D.D81) · [Vorschau](docs/img/Catwalk65-Stage-8d-Panorama.gif)
 

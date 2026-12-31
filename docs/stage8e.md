@@ -2,7 +2,9 @@
 
 [CW65-8E.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8e/CW65-8E.D81) · [Testpaket und Build](../releases/stage8e/) · [Prüfsummen](../releases/stage8e/SHA256SUMS)
 
-**Teststand für Version 1.1.** Am Ende jedes Kapitels zeigen Ami und
+**[Auf dem MEGA65 bestätigt](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8e-stable) · 84 logische PAL-Rasterzeilen.**
+
+Am Ende jedes Kapitels zeigen Ami und
 Toffi, was du gefunden hast. Die Spieluhr hält an. Mit **links** oder
 **rechts** wechselst du zwischen den Namen der Medaillen und den Tipps,
 wie du sie bekommst. Lass **Feuer 1** los und drücke die Taste erneut,
@@ -75,7 +77,7 @@ Durchgang. Das dauerhafte Speichern ist für Stage 8f vorgesehen.
    ```
 
    Der Vergleichswert von [Stage 8d](stage8d.md) liegt auf echter
-   Hardware bei **81 logischen PAL-Rasterzeilen**.
+   Hardware bei 81 logischen PAL-Rasterzeilen. Stage 8e erreichte 84.
 3. Starte erneut. Mit **4** erreichst du die letzte Auswertung und die
    Heimkehr über nur ein Kapitel. Halte beim Zieleinlauf Feuer 1 gedrückt.
    Die Auswertung soll stehen bleiben und die Pfoten sollen nacheinander

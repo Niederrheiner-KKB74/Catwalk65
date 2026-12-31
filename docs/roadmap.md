@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 8d](stage8d.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 8e](stage8e.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -103,7 +103,7 @@ and return with both jump controls before laying out additional worlds.
 | [8b](stage8b.md) | Ami sits, licks her paw and washes her face after four seconds at rest. Immediate input response and basket priority. Confirmed on hardware, 81 logical PAL lines in the street test |
 | [8c](stage8c.md) | Toffi greets Ami, looks towards the next sill, calls before wall jumps and sniffs out the café vent. Confirmed on hardware, 76 logical PAL lines in the street test |
 | [8d](stage8d.md) | Background activity at 99 locations across all four chapters. Four new CORE banks and a separate PAL clock. Confirmed on hardware, 81 logical PAL lines in the street test |
-| [8e](stage8e.md) | Chapter results, up to five paw prints, 110 collectibles and six awards. Awaiting hardware confirmation |
+| [8e](stage8e.md) | Chapter results, up to five paw prints, 110 collectibles and six awards. Hardware confirmed at 84 logical PAL lines |
 | 8f | Proposed next step after the hardware test. High scores and persistent progress |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

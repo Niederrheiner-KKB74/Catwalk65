@@ -1,8 +1,7 @@
-# Stage 8e PAL test · Results and medals
+# Stage 8e · Results and medals, hardware approved
 
-Stage 8d is hardware-approved. The 20-second street test on the MEGA65
-measured 81 logical PAL lines. Use 81 until 8e is approved. Keep the
-released archives through releases/stage8d intact. See docs/stage8e.md.
+The 20-second street test on the MEGA65 measured 84 logical PAL lines.
+Keep the released archives through releases/stage8e intact. See docs/stage8e.md.
 
 Use `python3 tools/build.py` and `python3 tools/check_stage8e.py`. Add
 `--full` for the previous regression suite, score checks and loader faults.
