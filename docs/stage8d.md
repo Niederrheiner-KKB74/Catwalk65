@@ -2,7 +2,8 @@
 
 [CW65-8D.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8d/CW65-8D.D81) · [Testpaket und Build](../releases/stage8d/) · [Prüfsummen](../releases/stage8d/SHA256SUMS)
 
-**Teststand für Version 1.1.** An 99 Stellen in den vier Kapiteln gibt
+**[Stage 8d](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8d-stable) wurde am 31.12.2026 auf einem echten MEGA65 bestätigt.**
+An 99 Stellen in den vier Kapiteln gibt
 es 18 neue Motive zu entdecken. Einige Tiere legen unterschiedlich lange
 Pausen ein. Alle neuen Bewegungen bleiben im Hintergrund. Ami kann den
 Tieren weder schaden noch mit ihnen zusammenstoßen.
@@ -45,7 +46,7 @@ Jeder Ausschnitt läuft mit 310 PAL-Bildern in 6,2 Sekunden.
    ```
 
    Auf dem echten MEGA65 ergab [Stage 8c](stage8c.md) **76 logische
-   PAL-Rasterzeilen**. Der Hardwarewert für Stage 8d steht noch aus.
+   PAL-Rasterzeilen**. Stage 8d erreichte **81**, fünf mehr als Stage 8c.
 4. Probiere danach die vier Kapitel mit **1** bis **4** aus. Achte beim
    Scrollen auf die Bildränder und darauf, dass Ami, Toffi und die
    beweglichen Plattformen vor den neuen Motiven bleiben. Mit **M**

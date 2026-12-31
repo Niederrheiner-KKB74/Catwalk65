@@ -102,7 +102,7 @@ and return with both jump controls before laying out additional worlds.
 | [8a](stage8a.md) | Profile the unchanged 1.0 disk across all four chapters. Test extra pose capacity separately. Confirmed on hardware, 78 logical PAL lines in the street test |
 | [8b](stage8b.md) | Ami sits, licks her paw and washes her face after four seconds at rest. Immediate input response and basket priority. Confirmed on hardware, 81 logical PAL lines in the street test |
 | [8c](stage8c.md) | Toffi greets Ami, looks towards the next sill, calls before wall jumps and sniffs out the café vent. Confirmed on hardware, 76 logical PAL lines in the street test |
-| [8d](stage8d.md) | Background activity at 99 locations across all four chapters. Four new CORE banks and a separate PAL clock. Awaiting hardware confirmation |
+| [8d](stage8d.md) | Background activity at 99 locations across all four chapters. Four new CORE banks and a separate PAL clock. Confirmed on hardware, 81 logical PAL lines in the street test |
 | 8e | Proposed next step after the hardware test. Chapter summaries and awards |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

@@ -20,7 +20,8 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 Im Wald knabbert ein Eichhörnchen an seiner Nuss. In den Hinterhöfen
 öffnet sich ein Fenster, hinter dem Zaun der Straße fährt bei Grün
 ein Auto vorbei und im Garten flattert eine Blaumeise aus dem Vogelhaus.
-Die neue Diskette ist für den Hardwaretest bereit.
+[Stage 8d ist auf Hardware bestätigt.](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8d-stable)
+Der Straßentest ergab 81 logische PAL-Rasterzeilen.
 
 **[Stage 8c · Toffi zeigt den Weg](docs/stage8c.md)** · [CW65-8C.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8c/CW65-8C.D81) · [Begrüßung](docs/img/Catwalk65-Stage-8c-Toffi.gif) · [Kellerluke](docs/img/Catwalk65-Stage-8c-Cafe.gif)
 

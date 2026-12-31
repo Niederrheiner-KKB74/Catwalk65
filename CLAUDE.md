@@ -1,8 +1,8 @@
-# Stage 8d PAL test · Animated backgrounds
+# Stage 8d stable · Animated backgrounds
 
-Stage 8c is hardware-approved. The 20-second street test on the MEGA65
-measured 76 logical PAL lines. Use 76 as the comparison until Stage 8d
-has been confirmed on the machine. Preserve releases/stage8c and older
+Stage 8d is hardware-approved. The 20-second street test on the MEGA65
+measured 81 logical PAL lines, up from 76 in Stage 8c. Use 81 as the
+reference for the next test. Preserve releases/stage8d and older
 archives. See docs/stage8d.md for the test route.
 
 Build with `python3 tools/build.py` and check with
