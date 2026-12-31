@@ -48,6 +48,7 @@ class JourneyRam(list):
         self.banks.update({0x813+i: files[k] for i,k in enumerate(('POND','REEDS','RAIL','CRADLE','FERRY'))})
         self.banks.update({0x82a: files['TREE'], 0x82b: files['LOFT'],
                            0x82d: files['ROSE'], 0x834: files['LOOT']})
+        self.banks.update({0x835+i: files[k] for i,k in enumerate(('MOTES','BREEZE','LIGHTS','POLLEN'))})
         self.banks[0x828] = bytearray(65536)
 
     def __setitem__(self, key, value):
@@ -69,7 +70,7 @@ class JourneyRam(list):
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'titleArtA', 'titleArtB', 'cellarRows', 'motionJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
-                                           'tablesJob', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
+                                           'tablesJob', 'lifeJob', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)

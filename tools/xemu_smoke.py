@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 8c smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 8d smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -965,7 +965,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 8C'
+    banner = b'CATWALK65 8D'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1297,7 +1297,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     # the underlying cache pixel at that coordinate.
     moving = {}
     for delta in (-2, -1, 0, 1, 2):
-        for (u, v), pixels in scene_stamps(ram, labels, camera, top, files['FOES'], delta):
+        for (u, v), pixels in scene_stamps(ram, labels, camera, top, files, delta):
             for j, ink in enumerate(pixels):
                 if ink:
                     back = 0x40000+64*((u % CACHE_COLS)*32+v % 32)+j
@@ -1393,14 +1393,28 @@ def check_layers(ram, backdrop, camera, top, card_rows):
         assert ram[addr+2:addr+84] == backdrop[source:source+82], ('Backdrop words', row)
 
 
-def scene_stamps(ram, labels, camera, top, data, delta=0):
+def scene_stamps(ram, labels, camera, top, files, delta=0):
     """Project the independent stamp lists from the disk against the viewport."""
     clock = (ram[labels['timer']]+delta) % 256
-    for i in reversed(range(labels['sceneHigh']-labels['sceneX'])):
+    life = labels['lifeClock']
+    ticks = (ram[life]+256*ram[life+1]+delta) & 65535
+    world = ram[labels['worldId']]
+    start = 0 if world == 3 else 58
+    for i in reversed(range(start, ram[labels['sceneLast']]+1)):
         def site(field):
             return ram[labels['scene'+field]+i]
         extra_y = 0
-        if site('Rate') == 128:
+        data = files['FOES']
+        if i >= 58:
+            data = files[('MOTES','BREEZE','LIGHTS','POLLEN')[world-1]]
+            delay = site('Delay')
+            phase = (ticks >> site('Rate')) + (delay & 127)
+            step = phase & site('Mask')
+            group = (phase+128)//64
+            rest = (group ^ site('X') ^ ram[labels['lifeSeed']]) & 15
+            if delay >= 128 and group >= 4 and rest in (3, 5, 10, 15):
+                step = site('Mask')
+        elif site('Rate') == 128:
             moving = i == ram[labels['rewardIndex']] and ram[labels['rewardPhase']]
             if not ram[labels['covered']+i]:
                 extra_y = site('Delay')//2
@@ -1436,7 +1450,8 @@ def scene_stamps(ram, labels, camera, top, data, delta=0):
                 yield (x, y), data[start:start+64]
 
 
-def projected_objects(ram, labels, camera, top, data, cradle):
+def projected_objects(ram, labels, camera, top, files):
+    cradle = files['CRADLE']
     # Derive all permitted changes to the clean page from 16-bit object
     # positions. This catches stale pickup or enemy cells after a long fall.
     def coord(lo, hi, i):
@@ -1450,7 +1465,7 @@ def projected_objects(ram, labels, camera, top, data, cradle):
 
     cells = {}
     count = 0
-    for xy, pixels in scene_stamps(ram, labels, camera, top, data):
+    for xy, pixels in scene_stamps(ram, labels, camera, top, files):
         x, y = xy
         bg = cells.get(xy, 0x1000+(x % CACHE_COLS)*32+y % 32)*64
         glyph = 0x1520+count
@@ -1633,7 +1648,7 @@ def check_cache(ram, files, labels, camera, top, card_rows):
     count = 40 if camera == RIGHT else 41
     banks = [files[name] for name in ('L1GFX', 'L1GFX2', 'L1GFX3', 'LOCAL')]
     maps = [files[name] for name in ('L1MAP', 'L1LOW')]
-    overlays = projected_objects(ram, labels, camera, top, files['FOES'], files['CRADLE'])
+    overlays = projected_objects(ram, labels, camera, top, files)
     used = set()
     for row in range(1, 25 if top == BOTTOM else 26):
         y = top//8 + row

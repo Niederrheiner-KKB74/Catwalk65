@@ -173,7 +173,7 @@ rewardPot:
  iny
  sty rewardPhase
  lda clayFall,y
- cmp sceneDelay,x
+ cmp potDrop,x
  bcc !done+
  lda #0
  sta covered,x
@@ -256,7 +256,7 @@ clayFrame:
  lda #0
  rts
 !ground:
- lda sceneDelay,x
+ lda potDrop,x
  lsr
  tay
  lda #2

@@ -1,3 +1,46 @@
+# Stage 8d · Chapter scenery
+
+[Stage notes](stage8d.md) · [Build](../releases/stage8d/) · [CPU and DMA](stage8d-py65.csv)
+
+Inclusive addresses in the normal PAL build follow.
+
+| Address | Use |
+|---|---|
+| $2100–$7291 | Resident game, 110 bytes free before $7300 |
+| $4C9D–$4CAD | Chapter directory DMA descriptor |
+| $4CAE–$4CB1 | 16-bit PAL animation clock, shift scratch, entry seed |
+| $4CB2–$4CC1 | Rest intervals for intermittent activity |
+| $67A9 and $67B6 | Instrument profiles |
+| $7292–$7BEB | 2,394-byte loader image, relocated to $3000–$3959 |
+| $37BC–$38B1 | 41 CORE size records in the relocated loader |
+| $38B2–$38CF | Five size records filled by the level header |
+| $38D0–$3959 | 46 three-byte targets. The byte index advances by three |
+| $8000–$8277 | Seven arrays of 90 sites, last index and first free glyph |
+| $8278–$8341 | Pickup, pot, hazard and flock coordinates |
+| $8342–$8381 | Row offsets for the map projection |
+| $8382–$83EB | Toffi's DMA offsets and two jump curves |
+| $83EC–$8403 | All 24 pot drop distances in four-pixel steps |
+| $54800–$559FF | 72 transient cells shared by rides and scenery |
+
+| Attic range | CORE member | Expanded bytes | Packed bytes | Sites | Frames | Peak cells / available |
+|---|---|---:|---:|---:|---:|---:|
+| $8350000–$835C5FF | MOTES | 50,688 | 3,664 | 32 | 224 | 14 / 52 |
+| $8360000–$836B1FF | BREEZE | 45,568 | 2,858 | 25 | 144 | 12 / 52 |
+| $8370000–$837C9FF | LIGHTS | 51,712 | 5,035 | 18 | 240 | 69 / 72 |
+| $8380000–$838C5FF | POLLEN | 50,688 | 6,355 | 24 | 224 | 11 / 11 |
+
+These conservative bounds include all existing street placements.
+The garden's first 61 cells stay reserved even when the swing is
+off-screen. Banks use offsets $0000–$0277 for the directory, $0300
+onward for deduplicated glyphs and $8E00 onward for 64-byte frame lists.
+Glyphs above the list area would resume at $CE00.
+
+Expanded assets total 2,613,544 bytes. Including the reserved runtime
+areas, 2,642,498 bytes of Attic RAM are in use. The D81 has 845 free
+blocks. The loader has 166 bytes of overlay space left. CORE can gain
+one more six-byte size record with the present bundle indexing.
+The separate AUDIO_TEST_KEYS profile leaves 20 resident bytes.
+
 # Stage 8c · Toffi on the street
 
 [Stage notes](stage8c.md) · [Build](../releases/stage8c/) · [CPU and DMA](stage8c-py65.csv)

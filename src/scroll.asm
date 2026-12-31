@@ -4,8 +4,6 @@ coarseY: .word 0
 fineY: .byte 0
 cachedY: .byte $ff
 tileY: .byte 0
-rowStartLo: .fill 32, <(WORLD+i*PROJ_BYTES)
-rowStartHi: .fill 32, >(WORLD+i*PROJ_BYTES)
 
 // The full map lives in Attic RAM. Project only the visible rectangle
 // into the chip-RAM ring, including partial tiles on both axes.

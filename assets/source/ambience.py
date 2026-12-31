@@ -1,5 +1,6 @@
 """Transparent animated FCM stamps. Native pixels, no change to the maps."""
 from PIL import Image, ImageDraw
+import living
 from street_layout import SHOPS, POTS, TREATS, DANGER
 
 BASE = 71*512
@@ -355,10 +356,13 @@ def generate(out, prefix):
             for x, idx in ((80, 0), (896, 2), (1104, 3)):
                 if SHOPS[level][6*(half%2)+idx] in ('BLUMEN', 'GARTEN'):
                     site(butterfly, x, 656, half*6, 2, level)
+    # The playable street ends at x=4096. Retain all collision slots,
+    # including the old pot records, but draw only the live western sites.
+    sites = [s for s in sites if s[1] < 2]
     # Bound every 41-column viewport, including the district boundary.
     # Only one pot can be moving, so add its extra cost once.
     assert 0 < len(sites) <= 128 and len(frames) <= 256
-    peak = [[0]*985 for _ in range(72)]
+    peak = [[0]*473 for _ in range(72)]
     extra = 0
     for lo, hi, y, first, mask, delay, rate in sites:
         group = frames[first:first+(mask+1 if rate else 32)]
@@ -380,9 +384,7 @@ def generate(out, prefix):
                 # Every stamp must fit the actual 41 by 25 view. Clay
                 # can land lower, account for it separately below.
                 peak[top][left] += costs[left]
-    peak = list(map(max, peak))
-    print(f'Street ambience upper bound: {max(peak)+extra} of 72 cells')
-    assert max(peak)+extra <= 72
+    # Include the new sites in the same bound, not in a separate budget.
     names = ('X', 'High', 'Y', 'First', 'Mask', 'Delay', 'Rate')
     layout = bytearray()
     lines = [f'.const SCENE_COUNT = {len(sites)}']
@@ -391,8 +393,15 @@ def generate(out, prefix):
         lines.append(f'.label {name} = ${0x8000+len(layout):04x}')
         layout.extend(values)
 
-    for name, values in zip(names, zip(*sites)):
-        table('scene'+name, values)
+    chapters = [living.pack(out, world, sites, peak, extra) for world in range(1, 5)]
+    # At boot install the street directory. Each chapter replaces only
+    # these rows from its own bank, leaving gameplay and lookup tables intact.
+    stride = len(sites)+living.SLOTS
+    for i, name in enumerate(names):
+        table('scene'+name, chapters[2][i*stride:(i+1)*stride])
+    table('sceneLast', chapters[2][-2:-1])
+    table('sceneBase', chapters[2][-1:])
+    lines.append(f'.const SITE_BYTES = {len(layout)}')
     lines.append(f'.const N_POTS = {len(pots)}')
     lines.append(f'.const N_DANGER = {len(dangers)}')
 
@@ -406,6 +415,16 @@ def generate(out, prefix):
                          ('flockY', [y for x,y in flocks])):
         table(name, [v & 255 for v in coords])
         table(name+'Hi', [v >> 8 for v in coords])
+    # Immutable lookup tables share the space vacated by unused sites.
+    # Keep the pre-boot screen addresses in the executable.
+    projection = [0x9000+i*41*4 for i in range(32)]
+    guide = [0xb040+i*884 for i in range(21)]+[0xf440+i*884 for i in range(3)]
+    for name, addresses in (('rowStart', projection), ('guideSrc', guide)):
+        table(name+'Lo', [a & 255 for a in addresses])
+        table(name+'Hi', [a >> 8 for a in addresses])
+    table('guideLift', [2*(i+(i*(28-i)+7)//14) for i in range(29)])
+    table('guideLong', [2*((44*i+14)//28) for i in range(29)])
+    table('potDrop', [(floor-y)//4 for _, y, floor in pots])
     assert len(layout) <= 0x410
     (out/'sites.bin').write_bytes(layout.ljust(0x410, b'\0'))
     (out/'ambience.asm').write_text(chr(10).join(lines)+chr(10), encoding='ascii')

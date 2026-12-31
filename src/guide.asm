@@ -258,8 +258,6 @@ guideSit:
 
 // The two shops now share a 56-pixel first jump. The final jump at
 // the first shop still travels 88 pixels. Feet and offsets stay even.
-guideLift: .fill 29, 2*round(i+14*i*(28-i)/196)
-guideLong: .fill 29, 2*round(44*i/28)
 guideIdle: .byte 0,1,2,3,2,1,0,4,0,1,2,3,2,1,0,0
 
 drawGuide:
@@ -628,10 +626,6 @@ guideNext:
  rts
 guideLeave: .byte 11,11,11,11,12,13,14,15
 .if (((GUIDE_A>>6) & 255)+14 > 256 || ((GUIDE_B>>6) & 255)+6 > 256) { .error "Guide FCM page crossing" }
-guideSrcLo: .fill 21, <(GUIDE_SRC+i*GUIDE_BYTES)
- .fill CW_EXTRA_GUIDE, <(EXTRA_GUIDE_SRC+i*GUIDE_BYTES)
-guideSrcHi: .fill 21, >(GUIDE_SRC+i*GUIDE_BYTES)
- .fill CW_EXTRA_GUIDE, >(EXTRA_GUIDE_SRC+i*GUIDE_BYTES)
 guideJob: FromAttic(GUIDE_SRC,GUIDE_IMAGE,GUIDE_BYTES)
 guideHead:
  .byte $0a,0,0

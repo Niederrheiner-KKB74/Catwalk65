@@ -1,3 +1,64 @@
+# Stage 8d · Moving details in all four chapters
+
+[PAL test and captures](stage8d.md) · [Memory map](memory_map.md) · [Build](../releases/stage8d/)
+
+The chapter banks hold 99 placements and 832 animation frames. The
+18 motifs have 21 clips, including left and right sign lights, two
+walkers and two types of washing. Each placement uses a world anchor,
+a sequence of transparent 8 × 8 cells, a clock divisor and an initial
+phase. The directory is copied once per chapter. The game fetches only
+the lists and glyphs of nearby objects during play.
+
+## Motion and timing
+
+`lifeClock` starts at zero on chapter entry. It advances on PAL input
+frames in active play, including the frame between simulation steps.
+Shifting the 16-bit value before applying the phase allows clips to
+continue smoothly across the low-byte wrap. Traffic lights and cars
+use matching phases. A car passes behind the fence only on green.
+
+The high bit of the phase enables intermittent activity. The entry
+time and horizontal position select a pattern of rest intervals.
+The renderer tests a group of 64 steps after adding the phase. The first
+two groups always play. Each later rest holds the last frame for one
+64-step group. Only 32- or 64-frame clips with a suitable resting pose
+can use this option. It never interrupts a falling leaf or a walking
+passer-by. No gameplay counter or enemy decision uses the result.
+
+## Compositing and storage
+
+The original 8,192-pixel street had 118 visible and reserved placements.
+The current 4,096-pixel map uses 58. These still come from FOES.
+The new directory reserves another 32 entries for every chapter. The
+engine draws these first. Only the street runs the original second pass.
+All new stamps are behind moving platforms, obstacles, items, enemies,
+Toffi and Ami. The room, chapter cards, cellar and ending have no new
+decorative pass. The renderer restores the page from its clean copy
+each frame. It never writes these pixels into the scrolling cache.
+
+The 24 pot landing distances have their own table so that the dormant
+eastern gameplay slots retain their original values. The released
+space also holds the projection row addresses, Toffi's source pointers
+and both jump curves. The package check compares each of these tables
+with the actual bytes of Stage 8c.
+
+The build bounds simultaneous cell use for every camera tile, including
+the partial columns. It allows unrelated animations to reach their
+maxima independently. The garden reserves 61 cells for its swing. The
+new test reconstructs every frame from the disk and calls the assembled
+compositor on a patterned background, including edge clipping, held
+frames and chapter changes. Guards check that reserved cells and the
+source tiles remain untouched.
+
+## Loader
+
+The size table now spans 276 bytes. The byte index advances by the
+three-byte destination stride. The loader selects CORE or LEVEL1,
+doubles the index relative to that bundle, and copies a six-byte
+descriptor for the existing decoder and checksum pass. Both subtables
+fit independently. The header still supplies the last five records.
+No new filenames, level format or reload during a chapter are needed.
+
 # Stage 8c · Toffi meets Ami
 
 [PAL test and captures](stage8c.md) · [Memory map](memory_map.md) · [Build](../releases/stage8c/)

@@ -10,6 +10,10 @@ palFrame:
  lda state
  cmp #1
  bne !menu+
+ inc lifeClock
+ bne !clock+
+ inc lifeClock+1
+!clock:
  inc phase
  lda phase
  cmp #5

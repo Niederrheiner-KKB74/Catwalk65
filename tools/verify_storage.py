@@ -227,7 +227,8 @@ def animation_budget(labels, raw):
     assert labels['fruitDanger']+13 == labels['washTicks']
     assert labels['washTicks']+1 <= start <= limit == 0xb700
     table = labels['ld_table_end']-labels['ld_table']
-    assert table == len(raw)*6 <= 255
+    assert table == len(raw)*6 and len(raw)*3 <= 255
+    assert len(CORE)*6 <= 256 and len(LEVEL)*6 <= 256
     assert all(0 < len(data) <= 65535 for data in raw.values())
     wall = 65535-len(raw['AMIWALL'])
     low = 65535-len(raw['AMISNEAK'])
@@ -241,7 +242,7 @@ def animation_budget(labels, raw):
     assert labels['savedAudio']+66 == labels['cw6Left'] < labels['cw6End'] <= 0xc000
     assert 0x12000+len(raw['AMIRRB']) <= 0x1f640
     print(f'Resident +{resident}, boot overlay +{loader}, post-load state +{limit-start} bytes')
-    print(f'Loader {table}/255 bytes, {(255-table)//6} additional members')
+    print(f'Loader {len(raw)*3}/255 target bytes, {len(CORE)*6}/256 CORE and {len(LEVEL)*6}/256 level bytes')
     print(f'Encodable bytes: AMIWALL +{wall} ({wall//1024} Ami poses), '
           f'AMISNEAK +{low} ({low//884} guide poses)')
 
@@ -254,7 +255,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 8C', disk_id='8C')
+    assert image == d81.build_disk(entries, title='CATWALK65 8D', disk_id='8D')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')

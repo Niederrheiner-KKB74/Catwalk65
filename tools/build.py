@@ -30,7 +30,7 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 8C'
+DISK_TITLE = 'CATWALK65 8D'
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
@@ -183,7 +183,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, '8C'
+    title, disk_id = DISK_TITLE, '8D'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:

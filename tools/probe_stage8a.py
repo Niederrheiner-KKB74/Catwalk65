@@ -48,6 +48,8 @@ def check_frames(startup, labels, files):
         assert int.from_bytes(ram[p+9:p+12], 'little') == source & 0xfffff
         assert int.from_bytes(ram[p+12:p+15], 'little') == target
 
+    # Initialise the lookup tables just as the real boot sequence does.
+    call('saveStreet')
     # Start with a visible, unhurt cat. Phase 3 uses the injected fromPose.
     for name in ('hurt', 'homeMode', 'wallCache'):
         put(name, 0)

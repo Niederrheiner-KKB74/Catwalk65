@@ -70,6 +70,8 @@ startWorld:
  sta worldId
  tax
  lda #0
+ sta lifeClock
+ sta lifeClock+1
  sta swingClock
  sta swingFrame
  sta district
@@ -91,6 +93,13 @@ startWorld:
  sta trailColors+11
  CacheRun(trailTerrain)
  CacheRun(trailActors)
+ lda worldId
+ clc
+ adc #4
+ sta lifeJob+11
+ lda timer
+ sta lifeSeed
+ CacheRun(lifeJob)
  lda worldId
  cmp #3
  beq !street+

@@ -1,3 +1,18 @@
+# Stage 8d PAL test · Animated backgrounds
+
+Stage 8c is hardware-approved. The 20-second street test on the MEGA65
+measured 76 logical PAL lines. Use 76 as the comparison until Stage 8d
+has been confirmed on the machine. Preserve releases/stage8c and older
+archives. See docs/stage8d.md for the test route.
+
+Build with `python3 tools/build.py` and check with
+`python3 tools/check_stage8d.py`. Add `--full` for the regression suite,
+score checks and loader faults. The package check targets Stage 8d.
+Read docs/memory_map.md before adding any code, glyphs or CORE members.
+The garden has no spare cells in the conservative bound. Keep potDrop
+separate from sceneDelay. The 90 directory slots are replaced at chapter
+entry, while the rest of the DENS tables stay resident.
+
 # Stage 8c stable · Toffi on the street
 
 Stage 8c is hardware-approved. The 20-second street test on the MEGA65

@@ -746,6 +746,7 @@ readMsg:
 !gone:
  rts
 !:
+ jsr drawScene
  lda trailBank
  beq !city+
  jsr drawSwing
@@ -753,7 +754,6 @@ readMsg:
  jsr drawTrail
  jmp !trail+
 !city:
- jsr drawScene
  jsr drawSwing
  jsr drawGuide
 !trail:

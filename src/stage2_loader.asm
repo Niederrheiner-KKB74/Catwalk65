@@ -22,6 +22,7 @@
 .const LD_SRC_MB = 2
 .const LD_DST_MB = 4
 .const LD_STRIDE = 6
+.const LD_TARGET = 3
 .const LD_ATTIC_ONLY = 0
 
 .macro LdJob(srcAddr, dstAddr, bytes) {
@@ -131,7 +132,7 @@ ld_copies:
     jsr ld_verify
     bcs ld_wrong_sum
     ldx ld_index
-    cpx #(ld_col_slot-ld_table)
+    cpx #((ld_col_slot-ld_table)/2)
     bne !+
     jsr checkCollisionStrips
     bcs ld_invalid
@@ -181,19 +182,47 @@ ld_probe:
 ld_next:
     lda ld_index
     clc
-    adc #LD_STRIDE
+    adc #LD_TARGET
     sta ld_index
-    cmp #(ld_table_end-ld_table)
+    cmp #((ld_table_end-ld_table)/2)
     rts
 
 // Addresses always come from the program. Lengths and checksums for
 // the last five members are replaced after checking the level header.
+ld_record: .fill LD_STRIDE,0
 ld_prepare:
+    lda ld_index
+    cmp #((ld_level_table-ld_table)/2)
+    bcs !level+
+    asl
+    tax
+    ldy #0
+!core:
+    lda ld_table,x
+    sta ld_record,y
+    inx
+    iny
+    cpy #LD_STRIDE
+    bne !core-
+    beq !ready+
+!level:
+    sbc #((ld_level_table-ld_table)/2)
+    asl
+    tax
+    ldy #0
+!local:
+    lda ld_level_table,x
+    sta ld_record,y
+    inx
+    iny
+    cpy #LD_STRIDE
+    bne !local-
+!ready:
     ldx ld_index
     // All members of a bundle share one filename.
     lda #<ld_core
     ldy #(ld_level-ld_core)
-    cpx #(ld_level_table-ld_table)
+    cpx #((ld_level_table-ld_table)/2)
     bcc !+
     lda #<ld_level
     ldy #(ld_names_end-ld_level)
@@ -201,14 +230,13 @@ ld_prepare:
     sty ld_len
     lda #>ld_core
     sta ld_name+1
-    lda ld_table+4,x
+    lda ld_record+4
     sta wz_input
-    lda ld_table+5,x
+    lda ld_record+5
     sta wz_input+1
     // Each six-byte size entry has one three-byte destination record.
     // The Attic page is 0 or $20. The high bit selects $20 for Ami.
     txa
-    lsr
     tay
     lda ld_targets,y
     sta ld_copy+LD_DST+1
@@ -233,10 +261,10 @@ ld_prepare:
     ora #$80
     sta ld_write+LD_DST_MB
     sta ld_copy+LD_SRC_MB
-    lda ld_table+0,x
+    lda ld_record+0
     sta ld_copy+LD_COUNT
     sta ld_remaining
-    lda ld_table+1,x
+    lda ld_record+1
     sta ld_copy+LD_COUNT+1
     sta ld_remaining+1
     // Verify the exact chip bank and page used during play.
@@ -269,9 +297,9 @@ ld_seq:
     tsx
     stx wz_stack
     ldx ld_index
-    cpx #(ld_level_table-ld_table-LD_STRIDE)
+    cpx #((ld_level_table-ld_table-LD_STRIDE)/2)
     beq !final+
-    cpx #(ld_table_end-ld_table-LD_STRIDE)
+    cpx #((ld_table_end-ld_table-LD_STRIDE)/2)
     bne !set+
 !final:
     lda #$40                    // READST reports EOI only here.
@@ -279,7 +307,7 @@ ld_seq:
     sta wz_eoi
     cpx #0
     beq !open+
-    cpx #(ld_level_table-ld_table)
+    cpx #((ld_level_table-ld_table)/2)
     bne wz_begin                // Continue reading from the current channel.
 !open:
     LdPrint(ld_msg_load)
@@ -365,12 +393,11 @@ ld_add_byte:
     sta ld_sum
     jmp ld_check_page
 ld_check_sum:
-    ldx ld_index
     lda ld_sum
-    cmp ld_table+2,x
+    cmp ld_record+2
     bne !+
     lda ld_sum+1
-    cmp ld_table+3,x
+    cmp ld_record+3
     bne !+
     clc
     rts
@@ -479,6 +506,10 @@ ld_table:
     LdFile(LD_ATTIC_ONLY, $82a0000, CW_LEN_TREE, CW_SUM_TREE, CW_PACK_TREE)
     LdFile(LD_ATTIC_ONLY, $82b0000, CW_LEN_LOFT, CW_SUM_LOFT, CW_PACK_LOFT)
     LdFile(LD_ATTIC_ONLY, $82d0000, CW_LEN_ROSE, CW_SUM_ROSE, CW_PACK_ROSE)
+    LdFile(LD_ATTIC_ONLY, $8350000, CW_LEN_MOTES, CW_SUM_MOTES, CW_PACK_MOTES)
+    LdFile(LD_ATTIC_ONLY, $8360000, CW_LEN_BREEZE, CW_SUM_BREEZE, CW_PACK_BREEZE)
+    LdFile(LD_ATTIC_ONLY, $8370000, CW_LEN_LIGHTS, CW_SUM_LIGHTS, CW_PACK_LIGHTS)
+    LdFile(LD_ATTIC_ONLY, $8380000, CW_LEN_POLLEN, CW_SUM_POLLEN, CW_PACK_POLLEN)
     LdFile(LD_ATTIC_ONLY, AUDIO_BANK, CW_LEN_AUDIO, CW_SUM_AUDIO, CW_PACK_AUDIO)
     LdFile(LD_ATTIC_ONLY, $8180000, CW_LEN_MUSIC12, CW_SUM_MUSIC12, CW_PACK_MUSIC12)
     LdFile(LD_ATTIC_ONLY, $8190000, CW_LEN_MUSIC34, CW_SUM_MUSIC34, CW_PACK_MUSIC34)
@@ -498,8 +529,8 @@ ld_targets:
     .byte ((address >> 16) & $7f) | ((address & $2000) >> 6)
 }
 .if ((*-ld_targets)*2 != ld_table_end-ld_table) { .error "Mismatched target and size tables" }
-.if (ld_table_end-ld_table > 255) { .error "Member table exceeds byte index" }
-.if (ld_level_table-ld_table != 37*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
+.if (ld_level_table-ld_table > 256 || ld_table_end-ld_level_table > 256 || *-ld_targets > 255) { .error "Member table exceeds byte index" }
+.if (ld_level_table-ld_table != 41*LD_STRIDE || ld_table_end-ld_level_table != LEVEL_SLOTS*LD_STRIDE) { .error "Invalid loader table stride" }
 loaderEnd:
 }
 prgEnd:
@@ -516,7 +547,7 @@ ld_core:      .text "CORE,S,R"
 ld_level:     .text "LEVEL1,S,R"
 ld_names_end:
 .if ((ld_core >> 8) != (ld_level >> 8)) { .error "Loader filenames must share a page" }
-ld_msg_ready: .text "CATWALK65 8C - ATTIC OK"
+ld_msg_ready: .text "CATWALK65 8D - ATTIC OK"
               .byte 13,0
 ld_msg_load:  .text "LOADING "
               .byte 0

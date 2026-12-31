@@ -46,6 +46,10 @@ SLOTS = {
     'TREE': (0x82a0000, None, 'tree.bin'),
     'LOFT': (0x82b0000, None, 'loft.bin'),
     'ROSE': (0x82d0000, None, 'rose.bin'),
+    'MOTES': (0x8350000, None, 'motes.bin'),
+    'BREEZE': (0x8360000, None, 'breeze.bin'),
+    'LIGHTS': (0x8370000, None, 'lights.bin'),
+    'POLLEN': (0x8380000, None, 'pollen.bin'),
     'AUDIO': (0x8040000, None, 'audio.bin'),
     'MUSIC12': (0x8180000, None, 'music12.bin'),
     'MUSIC34': (0x8190000, None, 'music34.bin'),
@@ -359,7 +363,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
     before = ram[CODE_SAVE+length:0x5a800], ram[0x5a800+len(files['L1BACK']):0x60000]
     cpu = MPU(memory=ram, pc=entry)
     if warm is not None:
-        cpu.a = len(CORE)*STRIDE
+        cpu.a = len(CORE)*3
     cpu.p &= ~cpu.INTERRUPT
     cpu.stPushWord(0xffe)
     active = opened = bank_set = awaiting_status = False
@@ -382,7 +386,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         if pc == labels['wz_begin']:
             # Check every member boundary while the KERNAL channel stays open.
             assert active and opened and not awaiting_status
-            index, rem = divmod(ram[labels['ld_index']], STRIDE)
+            index, rem = divmod(ram[labels['ld_index']], 3)
             assert index == len(members)+len(SLOTS)-len(expected) and rem == 0
             member = tuple(SLOTS)[index]
             assert member in BUNDLES[name]
@@ -467,7 +471,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         ram[BOOT:labels['loaderEnd']] = ram[CODE_SAVE:CODE_SAVE+length]
     assert ram[BOOT:labels['loaderEnd']] == ram[CODE_SAVE:CODE_SAVE+length], fault
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 8C - ATTIC OK' in text
+        assert 'CATWALK65 8D - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -736,4 +740,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 8c loader OK, {len(faults)+2+count+rejected} simulated errors rejected')
+    print(f'Stage 8d loader OK, {len(faults)+2+count+rejected} simulated errors rejected')

@@ -80,6 +80,15 @@ startleBirds:
  bpl !clock-
  rts
 
+// Four chapter banks at $8350000..$838ffff. Each starts with the
+// site directory. Only the lists and their non-empty cells stream in play.
+lifeJob: FromAttic($8350000,sceneX,SITE_BYTES)
+lifeClock: .word 0
+lifeHigh: .byte 0
+lifeSeed: .byte 0
+// Uneven rest intervals. Entry time and position choose a different
+// offset at each site. Neither clock nor seed belongs to the simulation.
+lifeRest: .byte 0,0,0,1,0,1,0,0,0,0,1,0,0,0,0,1
 drawScene:
  lda byteX+1
  lsr
@@ -87,9 +96,13 @@ drawScene:
  lda byteX
  ror
  sta sceneLeft
- lda #0
+ lda sceneBase
  sta sceneSlot
- ldx #SCENE_COUNT-1
+ ldx sceneLast
+ lda lifeJob+11
+!bank:
+ sta listJob+11
+ sta stampJob+11
 !site:
  lda sceneX,x
  sec
@@ -123,12 +136,63 @@ drawScene:
  ldx sceneSite
 !next:
  dex
- bpl !site-
+ bmi !done+
+ cpx #SCENE_COUNT-1
+ bne !site-
+ lda trailBank
+ bne !done+
+ // Only the street has a second pass for pigeons, pots and residents.
+ lda #3
+ bne !bank-
+!done:
  rts
 
 // Delay selects the persistent object slot for cartons and bin lids.
 // The count runs down from 10, with four ticks at full extension.
 lidFrame: .byte 0,1,1,2,2,3,3,3,3,2,1
+lifeFrame:
+ lda lifeClock+1
+ sta lifeHigh
+ lda lifeClock
+!shift:
+ lsr lifeHigh
+ ror
+ dey
+ bne !shift-
+ clc
+ adc sceneDelay,x
+ ldy sceneDelay,x
+ bpl !mask+
+ // Identify the current group of 64 steps after the position offset.
+ // The first two groups always play. Later pauses start and end on
+ // loop boundaries, never mid-flight. Hold the final, resting pose.
+ tay
+ bcc !+
+ inc lifeHigh
+!:
+ asl
+ rol lifeHigh
+ asl
+ rol lifeHigh
+ lda lifeHigh
+ cmp #4
+ bcc !active+
+ eor sceneX,x
+ eor lifeSeed
+ and #15
+ tax
+ lda lifeRest,x
+ ldx sceneSite
+ cmp #0
+ beq !active+
+ lda sceneMask,x
+ jmp drawLifeFrame
+!active:
+ tya
+!mask:
+ and sceneMask,x
+ jmp drawLifeFrame
+
 sceneFrame:
  ldy sceneRate,x
  beq !birds+
@@ -152,6 +216,10 @@ sceneFrame:
  jsr clayFrame
  jmp !frame+
 !clock:
+ cpx #SCENE_COUNT
+ bcc !original+
+ jmp lifeFrame
+!original:
  lda timer
 !divide:
  lsr
@@ -179,6 +247,7 @@ sceneFrame:
  and #3
  beq !frame+
  lda #31
+drawLifeFrame:
 !frame:
  clc
  adc sceneFirst,x

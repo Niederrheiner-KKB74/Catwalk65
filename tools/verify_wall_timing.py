@@ -1,4 +1,4 @@
-"""Compare PAL wall jumps in both alleys. Pass a Stage 4f build directory."""
+"""Compare PAL wall jumps in both alleys. Pass a Stage 4f or 8c build directory."""
 import argparse
 import re
 from pathlib import Path
@@ -66,19 +66,24 @@ def verify(reference):
     old, new = load(reference), load(Path.cwd())
     files = assets()
     assert new[1:] == (files['CATWALK'], files['L1COL'])
-    release = Path(__file__).resolve().parents[1]/'releases/stage4f'
+    releases = Path(__file__).resolve().parents[1]/'releases'
     disk = (reference/'CATWALK65.D81').read_bytes()
-    assert disk == (release/'CATWALK65.D81').read_bytes(), 'Expected Stage 4f D81'
+    stage = '8c' if disk == (releases/'stage8c/CATWALK65.D81').read_bytes() else '4f'
+    assert disk == (releases/('stage'+stage)/'CATWALK65.D81').read_bytes(), 'Expected Stage 4f or 8c D81'
     assert old[1] == d81.read_file(disk, 'CATWALK')
     # Both programs use CWLV v7. Check every shared input to install_level.
     assert old[2] == new[2] and len(old[2]) == 1024
     assert d81.read_file(disk, 'LEVEL1')[:431] == files['HEADER']
     assert (reference/'gen/street_records.bin').read_bytes()[342:] == files['PATROLS']
-    # Only the former padding at $8410..$847f now carries PCM descriptors.
-    dens = bytearray((reference/'gen/dens.bin').read_bytes())
-    assert dens[0xf610:0xf680] == bytes(112)
-    dens[0xf610:0xf680] = Path('gen/cue_tables.bin').read_bytes()
-    assert dens == files['DENS']
+    # Give each program its own table addresses. The street records at
+    # $8000 changed in Stage 8d, and Stage 4f predates the cue table.
+    dens = (reference/'gen/dens.bin').read_bytes()
+    earlier = dict(files, DENS=dens)
+    assert dens[:0xf200] == files['DENS'][:0xf200]
+    assert dens[0xf680:] == files['DENS'][0xf680:]
+    assert dens[0xf610:0xf680] == (bytes(112) if stage == '4f' else files['DENS'][0xf610:0xf680])
+    assert dens[0xf53a:0xf604] == files['DENS'][0xf478:0xf542]
+    assert dens[0xf44e:0xf466] == files['DENS'][0xf5ec:0xf604]
     total = 0
     # The left wall ends above the deck. On the right Ami can slide
     # until landing, so the last possible kick is on a different frame.
@@ -103,7 +108,7 @@ def verify(reference):
                     if f == 16 or (f == press and press % 2):
                         keys |= SWAT
                     inputs.append(keys)
-                frames = zip(replay(old, x, inputs, files), replay(new, x, inputs, files), strict=True)
+                frames = zip(replay(old, x, inputs, earlier), replay(new, x, inputs, files), strict=True)
                 kick = None
                 for f, (a, b) in enumerate(frames, 1):
                     if a != b:
@@ -115,10 +120,10 @@ def verify(reference):
                 expected = (press + int(press % 5 == 0), away) if expect else None
                 assert kick == expected, (x, jump, press, kick, expected)
                 assert f > press and a['grounded'] and a['feet'] == 640 and a['hp'] == 9
-    print(f'{total:,} PAL frames match Stage 4f in both alleys, including grip, grace, steering and landing')
+    print(f'{total:,} PAL frames match Stage {stage} in both alleys, including grip, grace, steering and landing')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', type=Path, help='build directory for stage4f-stable')
+    parser.add_argument('reference', type=Path, help='build directory for stage4f-stable or stage8c-stable')
     verify(parser.parse_args().reference)

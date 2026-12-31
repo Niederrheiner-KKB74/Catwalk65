@@ -1,4 +1,4 @@
-"""Run Stage 8c from build/ with py65 and an independent pixel reference.
+"""Run Stage 8d from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -203,6 +203,7 @@ class Ram(list):
             s['trailColors']: (base+0xa40, 0x9c00, 260),
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
+            s['lifeJob']: (0x8340000+world*65536, 0x8000, 632),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
             s['webJob']: (0x80e6000+(world-1)*1024, 0x56200, 512),
             s['webEnd']: (0x80e6200+(world-1)*1024, 0x56c00, 512),
@@ -299,7 +300,15 @@ class Ram(list):
         elif j in (s['listJob'], s['stampJob']):
             pose, off = divmod(src-0x8330000, 512)
             padding = j == s['stampJob'] and 31 <= pose < 66 and off in (384, 448)
-            assert (padding or 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64) and src % 64 == 0
+            if self[s['sceneSite']] >= 58:
+                world = self[s['worldId']]
+                data = files[('MOTES','BREEZE','LIGHTS','POLLEN')[world-1]]
+                address = src-(0x8340000+world*65536)
+                assert 0x300 <= address <= len(data)-64
+                assert (j == s['listJob']) == (0x8e00 <= address < 0xce00)
+            else:
+                assert padding or 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64
+            assert src % 64 == 0
             assert n == 64 and dst == (0x9e00 if j == s['listJob'] else 0x9e40)
         elif j == s['alleyJob']:
             hello = self[s['helloTicks']]
@@ -411,7 +420,7 @@ class Ram(list):
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['titleArtA'], s['titleArtB'],
                   s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
-                  s['tablesJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
+                  s['tablesJob'], s['lifeJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt'], s['warningJob'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
             return
@@ -1879,7 +1888,7 @@ def street_trip(preview):
                 motion.append(colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST))
             if t % 8 and not (120 <= t <= 134 or 875 <= t <= 891 or 305 <= t <= 325):
                 continue
-            overlays = projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
+            overlays = projected_objects(m, s, left, top, files)
             for row in range(1, 25 if top == BOTTOM else 26):
                 addr = row*STRIDE+FG
                 for col in range(41):
@@ -1936,7 +1945,7 @@ def pot_trip():
             set_word('cameraY', min(BOTTOM, y-64))
             call('render')
             x0, y0, _, _ = displayed()
-            overlays = projected_objects(m, s, x0, y0, files['FOES'], files['CRADLE'])
+            overlays = projected_objects(m, s, x0, y0, files)
             for row in range(1, 25 if y0 == BOTTOM else 26):
                 for col in range(41):
                     pos = (x0//8+col, y0//8+row)
@@ -2442,7 +2451,7 @@ def prop_trip():
                 m[addr] = t
                 call('render')
                 left, top, _, _ = displayed()
-                overlays = projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
+                overlays = projected_objects(m, s, left, top, files)
                 pixels = bytearray()
                 for v in range(y//8, (y+height)//8):
                     for u in range(x//8, (x+width)//8):
@@ -2468,7 +2477,7 @@ def resident_trip():
     game_start()
     poses = 0
     samples = {}
-    for i in range(s['sceneHigh']-s['sceneX']):
+    for i in range(s['sceneHigh']-s['sceneX']-32):
         if get('sceneRate', i) != 4 or get('sceneMask', i) != 15:
             continue
         x = (get('sceneX', i)+256*get('sceneHigh', i))*8
@@ -2501,7 +2510,7 @@ def resident_trip():
         for t in range(7, 23):  # Open the looping preview in mid-wave.
             m[s['timer']] = ((t-delay) & 15)*16
             call('render')
-            projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
+            projected_objects(m, s, left, top, files)
             panel.append(snap(False).crop((104, 48, 200, 160)))
         panels.append(panel)
     frames = []
@@ -2526,7 +2535,7 @@ def ambience_trip():
 
     def capture():
         left, top, _, _ = displayed()
-        projected_objects(m, s, left, top, files['FOES'], files['CRADLE'])
+        projected_objects(m, s, left, top, files)
         return colour(snap(False)).resize((640, 400), Image.Resampling.NEAREST)
 
     game_start()

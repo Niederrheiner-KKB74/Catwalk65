@@ -15,6 +15,13 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
+**[Stage 8d · Lebendige Hintergründe](docs/stage8d.md)** · [CW65-8D.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8d/CW65-8D.D81) · [Vorschau](docs/img/Catwalk65-Stage-8d-Panorama.gif)
+
+Im Wald knabbert ein Eichhörnchen an seiner Nuss. In den Hinterhöfen
+öffnet sich ein Fenster, hinter dem Zaun der Straße fährt bei Grün
+ein Auto vorbei und im Garten flattert eine Blaumeise aus dem Vogelhaus.
+Die neue Diskette ist für den Hardwaretest bereit.
+
 **[Stage 8c · Toffi zeigt den Weg](docs/stage8c.md)** · [CW65-8C.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8c/CW65-8C.D81) · [Begrüßung](docs/img/Catwalk65-Stage-8c-Toffi.gif) · [Kellerluke](docs/img/Catwalk65-Stage-8c-Cafe.gif)
 
 Wähle am Sessel **3** und lass den Joystick kurz los. Toffi hüpft zu
@@ -697,7 +704,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run `python3 tools/check_stage8c.py` from the root. See the [build and test notes](releases/stage8c/) for a full replay. No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run `python3 tools/check_stage8d.py` from the root. See the [build and test notes](releases/stage8d/) for a full replay. No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 
