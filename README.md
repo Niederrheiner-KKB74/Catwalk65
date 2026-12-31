@@ -20,7 +20,8 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 Wähle am Sessel **3** und lass den Joystick kurz los. Toffi hüpft zu
 Ami und die beiden reiben die Köpfchen aneinander. Auf dem Weg durch die
 Straße weist er auf den nächsten Sprung und die Kellerluke beim Café hin.
-Der Hardwaretest für Stage 8c steht noch aus.
+Der Straßentest auf dem MEGA65 ergab **76 logische PAL-Rasterzeilen**.
+[Stage 8c ist auf Hardware bestätigt.](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8c-stable)
 
 **[Stage 8b · Amis Pfotenwäsche](docs/stage8b.md)** ist auf einem echten
 MEGA65 bestätigt. Nach 20 Sekunden Stillstand in der Straße ergab die

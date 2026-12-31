@@ -1,8 +1,8 @@
-# Stage 8c PAL test · Toffi on the street
+# Stage 8c stable · Toffi on the street
 
-Stage 8b is hardware-approved. The 20-second street test on the MEGA65
-measured 81 logical PAL lines. Use it for comparison until Stage 8c has
-been confirmed on the machine. Keep releases/stage8b and earlier archives
+Stage 8c is hardware-approved. The 20-second street test on the MEGA65
+measured 76 logical PAL lines, down from 81 in 8b. Use 76 as the reference
+for the next hardware test. Keep releases/stage8c and earlier archives
 intact.
 
 Read docs/stage8c.md. Build with `python3 tools/build.py` and run

@@ -2,9 +2,9 @@
 
 [CW65-8C.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8c/CW65-8C.D81) · [Testpaket und Build](../releases/stage8c/) · [Prüfsummen](../releases/stage8c/SHA256SUMS)
 
-**Teststand für Version 1.1.** Build, py65 und Xemu PAL sind geprüft.
-Die Bestätigung auf einem echten MEGA65 steht für Stage 8c noch aus.
-Der letzte bestätigte Stand ist [Stage 8b mit 81 Rasterzeilen](stage8b.md).
+**[Stage 8c](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8c-stable) wurde am 31.12.2026 auf einem echten MEGA65 bestätigt.**
+Der Straßentest ergab **76 logische PAL-Rasterzeilen**, fünf weniger als
+bei [Stage 8b](stage8b.md). Für den nächsten Hardwaretest gilt 76 als Referenz.
 
 ## Die Begrüßung
 
