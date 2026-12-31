@@ -295,6 +295,10 @@ reset:
  lda #0
  sta points
  sta points+1
+ sta chaptersDone
+ sta runItems
+ sta runDens
+ sta runAwards
 resetLevel:
  jsr startClock
  lda #0
@@ -303,8 +307,8 @@ resetLevel:
  sta score
  sta treats
  sta coils
- // The single saved flag immediately follows the collectible flags.
- ldx #PICKUPS
+ // The basket, actual hits and den visit belong to the chapter, across retries.
+ ldx #(denFound-got)
 !clearLoot:
  sta got,x
  dex
@@ -421,9 +425,12 @@ tick:
  sta keys
 !:
  jsr update
+ bit chapterFrames
+ bmi !summary+
  jsr stepWash
  lda homeMode
  beq !+
+!summary:
  rts
 !:
  lda #0
@@ -1173,4 +1180,5 @@ currentLevel:   .byte 1
 #import "cw6.asm"
 #import "toffi_hello.asm"
 #import "wash.asm"
+#import "results.asm"
 #import "stage2_loader.asm"

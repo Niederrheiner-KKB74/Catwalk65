@@ -278,6 +278,7 @@ def verify():
     assert bytes(ram[terrain]) == collision
     setup(GOAL-2)
     tick(RIGHT)
+    game.read_results()
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
     assert word('worldX') == 0 and word('feet') == GROUND
     assert bytes(ram[COLLISION:COLLISION+0x600]) == game.files['GROVE'][0xc300:0xc900]

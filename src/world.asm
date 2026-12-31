@@ -38,7 +38,7 @@
  lda feet+1
  cmp #>GROUND
  bne !air+
- jmp nextWorld
+ jmp openAlbum
 !air:
  jsr stepLeft
 moved:
@@ -375,6 +375,7 @@ damage:
  sta hurt
  lda #3
  jsr beep
+ inc injuryCount
  dec hp
  bne survive
 loseLife:

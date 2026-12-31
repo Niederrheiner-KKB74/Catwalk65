@@ -30,7 +30,8 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 8D'
+DISK_TITLE = 'CATWALK65 8E'
+RESULT_BYTES = 0x700
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
@@ -50,7 +51,16 @@ def blocks(size):
     return (size + 253) // 254
 
 
-def stage2_files(gen):
+def stage2_files(gen, assemble):
+    sys.path.insert(0, str(ROOT / 'assets/source'))
+    import album
+
+    lv.join_street(gen)
+    album.build(gen)
+    artwork = (gen / 'album.bin').read_bytes()
+    atlas_bytes = len(artwork) - RESULT_BYTES - 4*1920
+    if artwork[:RESULT_BYTES] != bytes(RESULT_BYTES) or atlas_bytes <= 0 or atlas_bytes % 64:
+        sys.exit('ALBUM must reserve the first 1792 bytes before the maps and glyphs')
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {lv.ROOMS}', f'.const CW_ROWS = {lv.MAP_ROWS}',
                  f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.BAND_BYTES}',
@@ -59,6 +69,18 @@ def stage2_files(gen):
     # The greeting uses the last WALL slot and three additional guide poses.
     ami_count, guide_count = 13, 3
     core = {}
+    descriptors = {}
+
+    def pack_member(name, suffix, data):
+        try:
+            packed = lzpack.pack_checked(data)
+        except ValueError as exc:
+            sys.exit(f'{name}: {exc}')
+        core[name] = packed
+        descriptors[name] = (f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}\n'
+                             f'.const CW_LEN_{suffix} = {len(data)}\n'
+                             f'.const CW_PACK_{suffix} = {len(packed)}')
+
     for name, source, suffix, size in CORE_FILES:
         data = (gen / source).read_bytes()
         if name == 'AMIRRB':
@@ -78,24 +100,29 @@ def stage2_files(gen):
                 sys.exit('Rat compositor needs a transparent first tile row')
             constants.append('.const CW_RAT_TOP = 8')
             constants.append('.const CW_RAT_ROWS = 16')
-        constants.append(f'.const CW_SUM_{suffix} = ${sum(data) & 0xffff:04x}')
-        constants.append(f'.const CW_LEN_{suffix} = {len(data)}')
-        try:
-            packed = lzpack.pack_checked(data)
-        except ValueError as exc:
-            sys.exit(f'{source}: {exc}')
-        constants.append(f'.const CW_PACK_{suffix} = {len(packed)}')
+        pack_member(name, suffix, data)
         raw_sizes.append(len(data))
-        core[name] = packed
     constants.extend((f'.const CW_EXTRA_AMI = {ami_count}',
                       f'.const CW_EXTRA_GUIDE = {guide_count}'))
     if tuple(core) != lv.CORE_MEMBERS:
         sys.exit('Invalid CORE member order')
-    entries = [('CORE', b''.join(core.values()), d81.SEQ)]
-    lv.join_street(gen)
     library = lv.Library(gen)
     (gen/'library.asm').write_text(library.assembly(), encoding='ascii')
     print(f'{len(library.profiles)} shared patrol profiles, library ID {library.signature.hex()}')
+
+    # Resolve resident references in the result overlay first. Only the
+    # ALBUM stream and its loader descriptor change for the final pass.
+    def assemble_game():
+        (gen / 'stage2.inc').write_text('\n'.join([*constants, *descriptors.values()]) + '\n', encoding='ascii')
+        return assemble()
+
+    code = assemble_game()
+    data = code.ljust(RESULT_BYTES, b'\0') + artwork[RESULT_BYTES:]
+    (gen / 'album.bin').write_bytes(data)
+    pack_member('ALBUM', 'ALBUM', data)
+    if assemble_game() != code:
+        sys.exit('Unstable results.bin across assembly passes')
+    entries = [('CORE', b''.join(core.values()), d81.SEQ)]
     for level_id in lv.LEVEL_IDS:
         folder = gen if level_id == 1 else gen / f'level{level_id}'
         raw = {name: (folder / source).read_bytes() for name, source in lv.LEVEL_SOURCES.items()}
@@ -106,7 +133,6 @@ def stage2_files(gen):
             sys.exit(f'LEVEL{level_id}: {exc}')
         entries.append((f'LEVEL{level_id}', payload, d81.SEQ))
         raw_sizes.extend(map(len, raw.values()))
-    (gen / 'stage2.inc').write_text('\n'.join(constants) + '\n', encoding='ascii')
     packed_sizes = [len(payload) for _, payload, _ in entries]
     print(f'Raw WZ inputs {sum(raw_sizes):,} bytes, SEQs including headers '
           f'{sum(packed_sizes):,} bytes ({sum(map(blocks, packed_sizes))} blocks)')
@@ -153,20 +179,35 @@ def main():
     pose_probe = 'POSE_PROBE' in a.define
     if pose_probe and set(a.define) != {'POSE_PROBE'}:
         sys.exit('Build the pose probe separately')
-    payloads = stage2_files(ROOT / 'build/gen')
     defines = [x for d in a.define for x in ('-define', d)]
-    run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
-                          '-symbolfile', '-odir', str(out), '-showmem'] + defines,
-                         cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    log = run.stdout
-    (out / 'assembly.txt').write_text(log)
-    if run.returncode or 'Error' in log or not prg.is_file():
-        print(log)
-        sys.exit('assembly failed')
-    for line in log.splitlines():
+    overlay = out / 'results.bin'
+    log = out / 'assembly.txt'
+    candidate = out / f'{PRG_NAME}.pass.prg'
+
+    def assemble():
+        candidate.unlink(missing_ok=True)
+        overlay.unlink(missing_ok=True)
+        run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(candidate),
+                              '-symbolfile', '-odir', str(out), '-showmem'] + defines,
+                             cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        log.write_text(run.stdout)
+        if run.returncode or 'Error' in run.stdout or not candidate.is_file() or not overlay.is_file():
+            print(run.stdout)
+            sys.exit('assembly failed')
+        code = overlay.read_bytes()
+        if not 1 <= len(code) <= RESULT_BYTES:
+            sys.exit(f'results.bin must occupy 1..{RESULT_BYTES} bytes, got {len(code)}')
+        return code
+
+    # Never leave a first-pass PRG that describes an all-zero overlay.
+    try:
+        payloads = stage2_files(ROOT / 'build/gen', assemble)
+        data = candidate.read_bytes()
+    finally:
+        candidate.unlink(missing_ok=True)
+    for line in log.read_text().splitlines():
         if line.startswith('  $') or 'Memory' in line:
             print(line)
-    data = prg.read_bytes()
     if data[:2] != b'\x01\x20':
         sys.exit('PRG must load at $2001')
     symbols = dict((k, int(v, 16)) for k, v in re.findall(
@@ -183,7 +224,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, '8D'
+    title, disk_id = DISK_TITLE, '8E'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:
@@ -192,6 +233,7 @@ def main():
     for fname, payload, _ in files:
         if d81.read_file(image, fname) != payload:
             sys.exit(f'D81 verification failed: {fname}')
+    prg.write_bytes(data)
     disk.write_bytes(image)
     print(f'{prg.name}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}')
     # d81.build_disk reserves all of track 40 for the BAM and directory.

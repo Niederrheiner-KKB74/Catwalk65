@@ -552,11 +552,19 @@ drawStreetActions:
  sta piece
 !loop:
  ldx piece
+ lda ladderXY,x
+ and #15
+ asl
+ asl
+ asl
+ sta temp
  lda #72
  sec
- sbc ladderY,x
+ sbc temp
  tay
- lda ladderX,x
+ lda ladderXY,x
+ and #$f0
+ lsr
  tax
  lda part
  cmp #3

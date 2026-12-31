@@ -1,3 +1,62 @@
+# Stage 8e · End-of-chapter results
+
+[Controls, awards and captures](stage8e.md) · [Build](../releases/stage8e/) · [Memory map](memory_map.md)
+
+## Data and eligibility
+
+The exit at ground level calls `openAlbum` before `nextWorld`. The latter
+still handles chapter changes and the ending. The award routine reads the
+existing counters for normal fish, springs, biscuits and the three den
+fish. A successful entry sets a separate den flag. An HP decrement adds
+one injury. A timeout costs a life but adds no hit. A biscuit can heal
+the player without removing an injury. Neither damage, sleep, nor a
+retry clears the flags. Only `resetLevel` starts a new chapter tally.
+
+The generator walks the eight reachable 512-pixel pickup lists of each
+world. It rejects duplicate or out-of-range slots. The three trails have
+25 ordinary objects each and the street has 23. The three goldfish per
+world bring the sum to 110. A complete run visits each chapter exactly
+once. The four-chapter gate excludes later direct starts from the three
+journey medals, even with three lives remaining.
+
+The rating gives one paw for finishing and one each for half the items,
+all the items, visiting the den and avoiding injury. The two collection
+thresholds include gold. Score, points for other actions and health are
+independent of this rating. The clock for the speed medal is `lifeClock`
+in active PAL frames. The inclusive cutoff is 4,500 frames. A retry
+cannot zero this clock. Even three full attempts fit in 16 bits.
+
+## Display and controls
+
+The actor workspace is free between reaching a goal and loading the
+next scene. A single DMA transfer installs the assembled result code and
+its text in that space. The first presentation copies the FCM atlas and
+the chapter's 24 map rows. It reuses the room renderer, holding back the
+live actors and the camera. The regular HUD remains visible. Further
+frames only reveal earned paw prints and handle input. The six labels
+switch to hints without changing the map around them.
+
+`chapterFrames` uses zero for play, 100 down to 1 for the existing
+chapter cards and $FF for a result. The input latch still samples at
+50 Hz. A held button cannot advance, and the fresh paw edge is consumed
+before entering `nextWorld`. The fourth dismissal goes to the armchair.
+Returning to the title starts a fresh run. The card does not time out.
+
+## Build and regression tests
+
+The first assembler pass resolves the overlay's resident references.
+The build pads that segment to $700 bytes, installs it in ALBUM, repacks
+only this member, and regenerates the directory. A second assembly must
+produce exactly the same overlay. The folding ladder's two coordinate
+tables now share one byte per cell, storing X and Y in separate nibbles.
+The angles, collisions and artwork are unchanged.
+
+`verify_results.py` drives the PAL loop and checks display words, input
+edges, retries, direct starts and award cutoffs. `verify_perfect.py`
+follows a continuous joystick route from the title through all four
+secret rooms to the ending. `check_stage8e.py` compares the original
+streams, the new overlay, map entries and text glyphs with the disk.
+
 # Stage 8d · Moving details in all four chapters
 
 [PAL test and captures](stage8d.md) · [Memory map](memory_map.md) · [Build](../releases/stage8d/)

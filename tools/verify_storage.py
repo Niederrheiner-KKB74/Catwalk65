@@ -255,7 +255,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 8D', disk_id='8D')
+    assert image == d81.build_disk(entries, title='CATWALK65 8E', disk_id='8E')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')
@@ -265,6 +265,13 @@ def verify():
     old = (root/'releases/stage4b1/CATWALK65.D81').read_bytes()
     members = disk_members(image, symbols())
     raw = {name: unpack(data) for name,data in members.items()}
+    code = Path('results.bin').read_bytes()
+    assert 0 < len(code) <= 0x700
+    assert SLOTS['ALBUM'][:2] == (0x8390000, None)
+    assert raw['ALBUM'][:0x700] == code.ljust(0x700, b'\0')
+    atlas = len(raw['ALBUM']) - 0x700 - 4*1920
+    assert atlas > 0 and atlas % 64 == 0
+    print(f'ALBUM: {len(code)} overlay bytes, four chapter maps and {atlas//64} glyphs')
     assert not {'EAST', 'L1E', 'L1SE'} & set(raw)
     verify_postcards(raw)
     verify_title(raw)

@@ -151,6 +151,7 @@ def verify():
     # The last odd pixel at the garden passage must enter the gardens in one tick.
     setup(GOAL-1)
     tick(RIGHT)
+    game.read_results()
     assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
     assert word('worldX') == 0 and word('feet') == GROUND and not get('ducked')
     print('World edges, section crossing, puddle, rat contact and garden transition OK')

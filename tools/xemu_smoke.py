@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 8d smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 8e smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -535,6 +535,9 @@ def story_play(hwnd, mode):
                 if (old ^ new) & bit:
                     send_key(hwnd,0x60+num,scan,not(new & bit))
             old = new
+        if mode in ('forest-end','yard-end','home'):
+            time.sleep(.15)
+            fire()  # Dismiss the results before the chapter card or homecoming.
         if mode in DENS:
             time.sleep(.30)
             if mode == 'yard-den':
@@ -710,6 +713,12 @@ def play(hwnd, mode):
         run_street(stop.get(mode, STREET_TICKS+24))
         key(5, 0x4c, True)
         key(6, 0x4d, True)
+        if mode in STREET_END:
+            time.sleep(.15)
+            key(5, 0x4c)
+            time.sleep(.12)
+            key(5, 0x4c, True)
+            time.sleep(.12)
         if mode in CONTINUE:
             if mode == 'chapter-skip':
                 time.sleep(.10)  # Let the release reach the PAL input scan.
@@ -965,7 +974,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 8D'
+    banner = b'CATWALK65 8E'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen

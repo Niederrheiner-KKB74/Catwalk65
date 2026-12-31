@@ -50,6 +50,7 @@ SLOTS = {
     'BREEZE': (0x8360000, None, 'breeze.bin'),
     'LIGHTS': (0x8370000, None, 'lights.bin'),
     'POLLEN': (0x8380000, None, 'pollen.bin'),
+    'ALBUM': (0x8390000, None, 'album.bin'),
     'AUDIO': (0x8040000, None, 'audio.bin'),
     'MUSIC12': (0x8180000, None, 'music12.bin'),
     'MUSIC34': (0x8190000, None, 'music34.bin'),
@@ -471,7 +472,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         ram[BOOT:labels['loaderEnd']] = ram[CODE_SAVE:CODE_SAVE+length]
     assert ram[BOOT:labels['loaderEnd']] == ram[CODE_SAVE:CODE_SAVE+length], fault
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 8D - ATTIC OK' in text
+        assert 'CATWALK65 8E - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -740,4 +741,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 8d loader OK, {len(faults)+2+count+rejected} simulated errors rejected')
+    print(f'Stage 8e loader OK, {len(faults)+2+count+rejected} simulated errors rejected')

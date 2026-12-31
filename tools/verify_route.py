@@ -49,6 +49,7 @@ class JourneyRam(list):
         self.banks.update({0x82a: files['TREE'], 0x82b: files['LOFT'],
                            0x82d: files['ROSE'], 0x834: files['LOOT']})
         self.banks.update({0x835+i: files[k] for i,k in enumerate(('MOTES','BREEZE','LIGHTS','POLLEN'))})
+        self.banks[0x839] = files['ALBUM']
         self.banks[0x828] = bytearray(65536)
 
     def __setitem__(self, key, value):
@@ -70,7 +71,7 @@ class JourneyRam(list):
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'titleArtA', 'titleArtB', 'cellarRows', 'motionJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
-                                           'tablesJob', 'lifeJob', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
+                                           'tablesJob', 'lifeJob', 'albumJob', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)
@@ -130,6 +131,14 @@ class Street:
             self.set('keys', key)
             self.call('sampleInput')
             self.call('tick')
+
+    def read_results(self):
+        """Dismiss the album through the normal PAL input path."""
+        assert self.get('chapterFrames') == 255 and self.get('state') == 1
+        for key in (0, PAW):
+            self.set('keys', key)
+            self.call('palFrame')
+        assert not self.get('edge') and self.get('chapterFrames') in (0, 100)
 
     def districts(self):
         # Both rides share a single terrain bank with the basket between them.
@@ -211,6 +220,7 @@ class Street:
         assert sum(bool(get('spent', i)) for i in range(16)) == 8, [get('spent', i) for i in range(16)]
         self.set('keys', route_keys(t))
         self.call('palFrame')
+        self.read_results()
         assert get('state') == 1 and get('worldId') == 4 and get('trailBank') == 9
         assert word('worldX') == 0 and word('feet') == 744 and word('timeLeft') == 390
         assert word('points') == 1790 and get('hp') == 9 and get('lives') == 3

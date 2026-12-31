@@ -1,3 +1,43 @@
+# Stage 8e · Result screen overlay
+
+[Controls and tests](stage8e.md) · [Build](../releases/stage8e/) · [CPU and DMA](stage8e-py65.csv)
+
+Inclusive addresses in the normal PAL build follow.
+
+| Address | Use |
+|---|---|
+| $2100–$728F | Resident game, 112 bytes free before $7300 |
+| $4C54–$4C64 | Chapter scenery directory DMA descriptor |
+| $4C65–$4C68 | PAL clock, shift scratch and seed |
+| $4C69–$4C78 | Background rest pattern |
+| $71E3–$71F3 | Result overlay DMA descriptor |
+| $7290–$7BF2 | 2,403-byte loader image, relocated to $3000–$3962 |
+| $37BC–$38B7 | 42 CORE size records in the relocated loader |
+| $38B8–$38D5 | Five records filled by the level header |
+| $38D6–$3962 | 47 three-byte targets |
+| $B700–$BDFF | Actor workspace during play, 1,792-byte overlay at the goal |
+| $B700–$BCC2 | Actual overlay including both sets of labels, 317 bytes spare |
+| $BE31–$BE32 | Hits and den flag, cleared by resetLevel |
+| $BE33–$BE36 | Chapters finished, items, dens, earned medal bits, cleared by reset |
+| $BE37–$BE3A | Chapter medals, goldfish, paw count and total items this chapter |
+| $40000–$4A8BF | 675 result glyphs in the invalidated viewport cache |
+| $8390000–$83906FF | ALBUM code and text including padding |
+| $8390700–$83924FF | Four maps, 40 × 24 words each |
+| $8392500–$839CDBF | Result atlas, 43,200 bytes |
+
+ALBUM expands to 52,672 bytes and occupies 12,461 compressed bytes.
+All streams together expand to 2,666,216 bytes. Attic RAM use including
+reservations is 2,695,179 bytes. The D81 has 796 free blocks. The loader
+has 157 spare bytes and the audio test profile has 22 free resident
+bytes. The CORE size directory now uses 252 of 256 addressable bytes.
+A further six-byte record would require a change to the indexing or
+reuse of existing bundles.
+
+Bits 0–5 are Samtpfote, Fischliebhaberin, Wirbelwind, Schatzjägerin,
+Neun Leben and Perfekter Heimweg. The upper three medals require all
+four chapters. The screen shows the lower three for this chapter only.
+The cumulative mask and counts belong to the current run in RAM.
+
 # Stage 8d · Chapter scenery
 
 [Stage notes](stage8d.md) · [Build](../releases/stage8d/) · [CPU and DMA](stage8d-py65.csv)

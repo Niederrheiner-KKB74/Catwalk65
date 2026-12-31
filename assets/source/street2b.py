@@ -348,12 +348,11 @@ def tables(out, level):
     ))
     # Eleven angles of an 80px iron ladder, snapped to character cells.
     # Measure from the fixed hinge and use the same end angles as collision.
-    for label, fn in [('ladderX', math.sin), ('ladderY', math.cos)]:
-        offsets = [round((i+1)*fn(step*math.pi/20))*8
-                   for step in range(11) for i in range(10)]
-        if label == 'ladderX':
-            offsets = [max(8, x) for x in offsets]
-        lines.append(label + ': .byte ' + ','.join(map(str, offsets)))
+    # One nibble per axis, in cells. Keep the low stop one cell from zero.
+    offsets = [(max(1, round(i*math.sin(step*math.pi/20))) << 4)
+               | round(i*math.cos(step*math.pi/20))
+               for step in range(11) for i in range(1, 11)]
+    lines.append('ladderXY: .byte ' + ','.join(map(str, offsets)))
     positions('fishX', [x for x, _ in items])
     positions('fishY', [y for _, y in items])
     # Use the same coordinates for collision and the masked FCM pictures.

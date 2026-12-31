@@ -159,6 +159,7 @@ def verify(level, slots):
         assert bytes(ram[TERRAIN]) == street
         run = get('lives'), get('hp'), word('points')
         tick(RIGHT)
+        game.read_results()
         assert get('state') == 1 and get('worldId') == 4 and word('worldX') == 0
         assert (get('lives'), get('hp'), word('points')) == run
         assert bytes(ram[TERRAIN]) == files['GROVE'][0xc300:0xc300+len(files['L1COL'])]

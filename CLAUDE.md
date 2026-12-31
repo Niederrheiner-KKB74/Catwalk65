@@ -1,3 +1,22 @@
+# Stage 8e PAL test · Results and medals
+
+Stage 8d is hardware-approved. The 20-second street test on the MEGA65
+measured 81 logical PAL lines. Use 81 until 8e is approved. Keep the
+released archives through releases/stage8d intact. See docs/stage8e.md.
+
+Use `python3 tools/build.py` and `python3 tools/check_stage8e.py`. Add
+`--full` for the previous regression suite, score checks and loader faults.
+The normal build now assembles twice. Keep results.bin with its matching
+PRG and symbols during testing. The ALBUM code is already on the disk
+inside CORE. Use verify_results.py for award cutoffs and verify_perfect.py
+for a continuous 110-item playthrough.
+
+Read docs/memory_map.md before allocating memory. During the result
+screen chapterFrames is $FF. The overlay executes in the actor workspace.
+A new actor render can replace the overlay immediately on dismissal.
+Only the four run bytes at $BE33 through $BE36 carry across chapters.
+The loader has room for 42 CORE entries and all 42 are now in use.
+
 # Stage 8d stable · Animated backgrounds
 
 Stage 8d is hardware-approved. The 20-second street test on the MEGA65

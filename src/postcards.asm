@@ -22,6 +22,23 @@ cardRow: FromAttic(CARD_MAP,SCREEN,80)
 cardPaws: FromAttic(CARD_FRAMES,AMI_BASE,256)
 
 waitChapter:
+ bit chapterFrames
+ bpl !normal+
+ // Never turn a held paw into a dismissal or an attack in the next chapter.
+ lda edge
+ and #16
+ bne !advance+
+ lda edge
+ and #12
+ beq !reset+
+ jsr albumToggle
+ jmp !reset+
+!advance:
+ lda #0
+ sta chapterFrames
+ sta edge
+ jmp nextWorld
+!normal:
  // sampleInput has updated last. Never pass a dismissal to the paw.
  dec chapterFrames
  lda edge
@@ -30,6 +47,7 @@ waitChapter:
  lda #0
  sta chapterFrames
 !:
+!reset:
  lda #0
  sta edge
  rts
@@ -62,6 +80,9 @@ cardPose:
 
 presentFrame:
  lda chapterFrames
+ bpl !+
+ jmp albumPresent
+!:
  beq !status+
  ldx worldId
  dex

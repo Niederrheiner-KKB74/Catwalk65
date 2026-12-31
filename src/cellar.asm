@@ -66,6 +66,7 @@ cellarDoor:
  sta camera+1
  sta room
  lda #>268
+ sta denFound
  sta worldX+1
  lda #5
  sta face

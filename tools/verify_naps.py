@@ -222,6 +222,7 @@ def verify():
     call('saveStreet')
 
     def check_gardens(lives):
+        game.read_results()
         assert get('state') == PLAY and get('worldId') == 4 and get('trailBank') == 9
         assert word('worldX') == 0 and word('feet') == GROUND
         assert get('hp') and get('lives') == lives and not get('rested')
@@ -253,6 +254,8 @@ def verify():
             assert get('rested')
             place(GOAL-2)
             tick(RIGHT)
+            game.read_results()
+            tick()
             assert get('homeMode') == 3
         else:
             ram[s['hp']] = ram[s['lives']] = 1
@@ -287,7 +290,7 @@ def verify():
         if word('worldX') == GOAL-2:
             assert get('rested') and bytes(ram[TERRAIN]) == game.terrain
         tick(route_keys(t))
-        if get('worldId') == 4:
+        if get('chapterFrames') == 255:
             break
     assert t == STREET_TICKS - 1
     check_gardens(3)

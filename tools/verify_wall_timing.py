@@ -1,4 +1,4 @@
-"""Compare PAL wall jumps in both alleys. Pass a Stage 4f or 8c build directory."""
+"""Compare PAL wall jumps in both alleys. Pass a Stage 4f, 8c or 8d build directory."""
 import argparse
 import re
 from pathlib import Path
@@ -68,8 +68,9 @@ def verify(reference):
     assert new[1:] == (files['CATWALK'], files['L1COL'])
     releases = Path(__file__).resolve().parents[1]/'releases'
     disk = (reference/'CATWALK65.D81').read_bytes()
-    stage = '8c' if disk == (releases/'stage8c/CATWALK65.D81').read_bytes() else '4f'
-    assert disk == (releases/('stage'+stage)/'CATWALK65.D81').read_bytes(), 'Expected Stage 4f or 8c D81'
+    stage = next((name for name in ('8d', '8c', '4f')
+                  if disk == (releases/f'stage{name}/CATWALK65.D81').read_bytes()), None)
+    assert stage, 'Expected Stage 4f, 8c or 8d D81'
     assert old[1] == d81.read_file(disk, 'CATWALK')
     # Both programs use CWLV v7. Check every shared input to install_level.
     assert old[2] == new[2] and len(old[2]) == 1024
@@ -82,8 +83,11 @@ def verify(reference):
     assert dens[:0xf200] == files['DENS'][:0xf200]
     assert dens[0xf680:] == files['DENS'][0xf680:]
     assert dens[0xf610:0xf680] == (bytes(112) if stage == '4f' else files['DENS'][0xf610:0xf680])
-    assert dens[0xf53a:0xf604] == files['DENS'][0xf478:0xf542]
-    assert dens[0xf44e:0xf466] == files['DENS'][0xf5ec:0xf604]
+    if stage == '8d':
+        assert dens == files['DENS']
+    else:
+        assert dens[0xf53a:0xf604] == files['DENS'][0xf478:0xf542]
+        assert dens[0xf44e:0xf466] == files['DENS'][0xf5ec:0xf604]
     total = 0
     # The left wall ends above the deck. On the right Ami can slide
     # until landing, so the last possible kick is on a different frame.
@@ -125,5 +129,5 @@ def verify(reference):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('reference', type=Path, help='build directory for stage4f-stable or stage8c-stable')
+    parser.add_argument('reference', type=Path, help='build directory for stage4f-stable, stage8c-stable or stage8d-stable')
     verify(parser.parse_args().reference)

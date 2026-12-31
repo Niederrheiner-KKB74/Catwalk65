@@ -13,7 +13,7 @@ def frozen(game):
             tuple(bytes(game.ram[game.s[k]:game.s[k]+16]) for k in foes))
 
 
-def wait_chapter(game, world):
+def wait_chapter(game, world, held=None):
     # Keep holding the input from the preceding exit, even if it includes
     # fire. The first regular tick must receive exactly the old edge history.
     get = game.get
@@ -22,7 +22,9 @@ def wait_chapter(game, world):
         assert get('chapterFrames') == 0
         return
     assert get('chapterFrames') == 100
-    held, start = get('last'), frozen(game)
+    if held is None:
+        held = get('last')
+    start = frozen(game)
     for remaining in reversed(range(100)):
         game.set('keys', held)
         game.call('palFrame')
@@ -50,6 +52,12 @@ def verify():
         game.set('lives', 2)
         game.set('hp', 6)
         frame(RIGHT | PAW)
+        assert get('chapterFrames') == 255 and get('worldId') == world
+        start = frozen(game)
+        for _ in range(270):
+            frame(RIGHT | PAW)
+            assert get('chapterFrames') == 255 and frozen(game) == start
+        game.read_results()
         assert (word('points'), get('lives'), get('hp')) == (1234, 2, 6)
         if world == 4:
             assert (get('state'), get('homeMode'), get('chapterFrames')) == (2, 3, 0)

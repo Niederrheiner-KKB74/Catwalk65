@@ -99,10 +99,15 @@ def replay():
     # Relative py65 cost of the same simulation and projection calls.
     # This excludes pixel rendering and real DMA or PAL bus timing.
     cycles = {}
+    exit_keys = 0
     for n, world in enumerate(WORLDS, 1):
         # Stage 6b adds a pause between worlds. Check every frame of the
         # pause separately, then compare the original gameplay windows.
-        if 'chapterFrames' in a.s:
+        if 'albumScore' in a.s:
+            # Release the extra results press and replay the old held
+            # direction/buttons throughout the entire 100-frame card.
+            wait_chapter(a, n, held=exit_keys)
+        elif 'chapterFrames' in a.s:
             wait_chapter(a, n)
         start_cycles = a.cpu.processorCycles
         assert (get('worldId'), get('state'), word('timeLeft')) == (n, 1, 390)
@@ -117,6 +122,9 @@ def replay():
             a.call('palFrame')
             assert (get('hp'), get('lives')) == (9, 3), (world, f)
             if f == frames-1:
+                if 'albumScore' in a.s:
+                    exit_keys = key
+                    a.read_results()
                 assert t + 1 == ticks and word('points') == SCORES[n-1], (world, t)
                 state.update(struct.pack('<4BH', key, get('state'), get('worldId'),
                                          get('homeMode'), word('points')))

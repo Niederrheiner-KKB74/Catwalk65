@@ -1,4 +1,4 @@
-"""Run Stage 8d from build/ with py65 and an independent pixel reference.
+"""Run Stage 8e from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -204,6 +204,8 @@ class Ram(list):
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['lifeJob']: (0x8340000+world*65536, 0x8000, 632),
+            s['albumJob']: (0x8390000, 0xb700, 1792),
+            s['albumTiles']: (0x8392500, 0x40000, len(files['ALBUM'])-0x2500),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
             s['webJob']: (0x80e6000+(world-1)*1024, 0x56200, 512),
             s['webEnd']: (0x80e6200+(world-1)*1024, 0x56c00, 512),
@@ -386,6 +388,8 @@ class Ram(list):
                 page = self[s['titleHelp']] or self[s['titleChoice']]
                 assert page < 7 and src == 0x816c000+page*1920+(row-1)*80
                 self.title_rows += 1
+            elif self[s['homeMode']] == 4:
+                assert src == 0x8390700+(self[s['worldId']]-1)*1920+(row-1)*80
             elif self[s['homeMode']]:
                 light = self[s['homeLight']]
                 assert light < 8 and src == 0x813c000+light*1920+(row-1)*80
@@ -420,7 +424,7 @@ class Ram(list):
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['titleArtA'], s['titleArtB'],
                   s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
-                  s['tablesJob'], s['lifeJob'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
+                  s['tablesJob'], s['lifeJob'], s['albumJob'], s['albumTiles'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt'], s['warningJob'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
             return

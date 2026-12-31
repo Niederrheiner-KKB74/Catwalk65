@@ -107,6 +107,8 @@ def visit(a, n):
             assert get('escapeStep',half) == 10 and y == {1:584, 2:472, 4:528}[n]
             crossed.add(half)
         a.call('palFrame')
+        if get('chapterFrames') == 255:
+            a.read_results()
         if get('worldId') != n or get('homeMode'):
             t += 1
             break
