@@ -67,6 +67,12 @@ poll_exit:
  lda EXIT_QUEUE
  beq !done+
  sta EXIT_QUEUE
+#if !AUDIO_TEST_KEYS
+ bit titleHelp
+ bpl !+
+ jmp bookKey
+!:
+#endif
  cmp #$31
  bcc !letter+
  cmp #$35

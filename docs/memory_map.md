@@ -1,3 +1,44 @@
+# Stage 8f · Persistent records
+
+[Controls and tests](stage8f.md) · [Build](../releases/stage8f/) · [Record format](design.md)
+
+Inclusive addresses in the PAL build follow. The game keeps only the
+profile, generation state and last write between chapters. The three
+new overlays execute exclusively at the title or the goal.
+
+| Address | Use |
+|---|---|
+| $2100–$72DE | Resident game, 33 bytes free before collision data |
+| $4C60–$4C70 | Scenery directory DMA descriptor |
+| $4C71–$4C74 | PAL clock, shift scratch and seed |
+| $7216–$7226 | Album DMA descriptor |
+| $7234–$7244 | Records menu DMA descriptor |
+| $72DF–$7C41 | 2,403-byte loader, relocated to $3000–$3962 |
+| $7300–$76FF | Collision strips in play, 931 bytes of disk code and buffers during file access |
+| $7900–$7BFF | Guide image in play, 388 bytes of scoring code and state at the goal |
+| $7B00–$7B5C | Temporary backup of 93 CW6 bytes during disk access |
+| $B4C0–$B4FF | 64-byte profile between clean screen rows and the BASIC palette |
+| $B5D9–$B5DD | Committed slot, status, previous cumulative score, pending slot |
+| $B6B8–$B6F7 | Last attempted write, for exact matching after a readback failure |
+| $B6F8–$B6FF | Eight unused bytes after loading |
+| $B700–$BDFF | Actor workspace, shared by the 1,584-byte album and 1,228-byte menu |
+| $40000–$4913F | Records atlas, 581 glyphs while the menu is open |
+| $40000–$4ABBF | Album atlas, 687 glyphs at a chapter goal |
+| $835C600–$835FDFF | First 224 record glyphs in MOTES |
+| $836B200–$836B5FF | Disk overlay in BREEZE, 256 bytes of padding follow |
+| $836B700–$836B9FF | Chapter scoring overlay in BREEZE |
+| $836BA00–$836C0FF | Menu overlay in BREEZE |
+| $836C100–$836CFFF | Two 40 × 24 menu maps in BREEZE |
+| $837CA00–$837FDFF | Next 208 record glyphs in LIGHTS |
+| $838C600–$838EB3F | Final 149 record glyphs in POLLEN |
+| $8390000–$839D0BF | ALBUM including code, four maps and status warning |
+
+The 42 CORE and five level members expand to 2,711,848 bytes.
+Attic RAM use including reservations is 2,740,811 bytes. A clean disk
+has 743 free blocks. Each new record file takes one data block. The
+first 47 descriptors use the same positions as Stage 8e. Neither the
+CWLV version nor the original scenery offsets changed.
+
 # Stage 8e · Result screen overlay
 
 [Controls and tests](stage8e.md) · [Build](../releases/stage8e/) · [CPU and DMA](stage8e-py65.csv)

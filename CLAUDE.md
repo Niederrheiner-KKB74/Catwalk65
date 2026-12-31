@@ -1,3 +1,17 @@
+# Stage 8f PAL test · Records on drive 8
+
+Stage 8e is hardware-approved at 84 logical PAL lines on the street.
+Keep releases through stage8e intact. Use `python3 tools/build.py` and
+`python3 tools/check_stage8f.py` or add `--full`. See docs/stage8f.md,
+docs/design.md and docs/memory_map.md. Test with writable copies of
+the D81. Never package personal CW65-A or CW65-B files.
+
+Keep book.bin, progress.bin, recordio.bin and results.bin with their
+matching PRG and symbols during tests. The loader still has 42 CORE
+entries. The last part of BREEZE carries the three new overlays and
+maps. MOTES, LIGHTS and POLLEN carry the extra atlas. In the audio
+comparison build, disk updates and the records shortcut are disabled.
+
 # Stage 8e · Results and medals, hardware approved
 
 The 20-second street test on the MEGA65 measured 84 logical PAL lines.

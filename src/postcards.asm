@@ -79,6 +79,12 @@ cardPose:
  rts
 
 presentFrame:
+#if !AUDIO_TEST_KEYS
+ bit titleHelp
+ bpl !+
+ rts                           // Two static pages, updated only on input.
+!:
+#endif
  lda chapterFrames
  bpl !+
  jmp albumPresent

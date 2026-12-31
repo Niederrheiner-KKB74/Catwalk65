@@ -154,8 +154,10 @@ def footer(d, page):
     name = names[page]
     label(d, 161-4*len(name), 178, name, 8)
     if page < 5:
-        label(d, 231, 178, '↑↓ / H', 47, 7)
-        label(d, 278, 178, 'HILFE', 9, 7)
+        label(d, 232, 173, '↑↓ H', 47, 7)
+        label(d, 265, 173, 'HILFE', 9, 7)
+        label(d, 232, 183, 'R', 47, 7)
+        label(d, 265, 183, 'REKORDE', 9, 7)
     else:
         label(d, 231, 178, '1-4', 47, 7)
         label(d, 261, 178, 'KAPITEL', 9, 7)

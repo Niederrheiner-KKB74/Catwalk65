@@ -216,6 +216,11 @@ def build(gen):
             im = Image.new('L',(112,16),2)
             text(Painter(im),0,5,string,9 if group==AWARDS else 45)
             lines.append([tile(p) for p in cells(im)])
+    # Replace the chapter number, leaving the world name in place, if
+    # writes failed. Use the same height and alignment as the caption.
+    warning = Image.new('L', (112,16), 1)
+    text(Painter(warning), 17, 5, 'NUR IM RAM', 6, 8)
+    warning_words = [tile(p) for p in cells(warning)]
     atlas = b''.join(inserts)+b''.join(ids)
     data = bytes(1792)+maps+atlas
     assert len(data) < 65536 and len(atlas) <= 65536, len(data)
@@ -227,5 +232,6 @@ def build(gen):
            '.label ALBUM_TOTAL = '+str(sum(map(sum,counts))),
            '.label ALBUM_GOLD = '+str(GOLD), 'albumText:']
     asm += [' .word '+','.join(map(str,row)) for row in lines]
+    asm += ['albumWarning:', ' .word '+','.join(map(str,warning_words))]
     (gen/'album.inc').write_text('\n'.join(asm)+'\n', encoding='ascii')
     print(f'Album: {len(atlas)//64} tiles, {len(data)} bytes. Targets {counts}')

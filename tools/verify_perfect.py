@@ -1,4 +1,5 @@
 """One continuous joystick-only playthrough collecting every item. Run in build/."""
+import struct
 from verify_route import Street, UP, DOWN, LEFT, RIGHT, JUMP, PAW
 from verify_trails import DETOURS, FINISH, trail_keys
 from xemu_smoke import street_keys
@@ -99,6 +100,8 @@ def verify():
         game.set('keys', key)
         game.call('palFrame')
 
+    game.call('loadBook')
+    game.call('initRecords')
     game.call('beginRound')
     frame()
     frame(PAW)
@@ -131,6 +134,15 @@ def verify():
             for _ in range(100):
                 frame()
     assert get('state') == 2 and get('homeMode') == 3 and word('points') == 18980
+    ram, s = game.ram, game.s
+    def saved(field, n):
+        p = s[field]
+        return bytes(ram[p:p+n])
+
+    assert saved('ranking', 25) == bytes((10,22,18))+struct.pack('<H',18980)+bytes(20)
+    assert saved('bestTicks', 8) == struct.pack('<4H', 3634,3753,5703,3713)
+    assert saved('bestScores', 8) == struct.pack('<4H', 4640,4570,5080,4690)
+    assert saved('bestPaws', 7) == bytes((5,5,5,5,15,63,15))
     print('All 110 items, four hideouts, no injuries, six awards and 18,980 points OK')
 
 

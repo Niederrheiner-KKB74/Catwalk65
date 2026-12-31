@@ -30,7 +30,7 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 8E'
+DISK_TITLE = 'CATWALK65 8F'
 RESULT_BYTES = 0x700
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
@@ -54,9 +54,27 @@ def blocks(size):
 def stage2_files(gen, assemble):
     sys.path.insert(0, str(ROOT / 'assets/source'))
     import album
+    import records
 
     lv.join_street(gen)
     album.build(gen)
+    records.build(gen)
+    # Share the unused ends of the four living scenery banks. The
+    # directory, list offsets and every existing frame stay in place.
+    pages = (gen/'records8f.bin').read_bytes()
+    atlas = pages[3840:]
+    if not 0x6c00 < len(atlas) <= 0xa400 or len(atlas) % 64:
+        sys.exit('Records atlas does not fit the three reserved tails')
+    parts = {'MOTES': (0xc600, atlas[:0x3800]),
+             'BREEZE': (0xb200, bytes(0xf00)+pages[:3840]),
+             'LIGHTS': (0xca00, atlas[0x3800:0x6c00]),
+             'POLLEN': (0xc600, atlas[0x6c00:])}
+    for key, (offset, extra) in parts.items():
+        path = gen/(key.lower()+'.bin')
+        prefix = path.read_bytes()
+        if len(prefix) != offset:
+            sys.exit(f'{key}: scenery crossed the records boundary')
+        path.write_bytes(prefix+extra)
     artwork = (gen / 'album.bin').read_bytes()
     atlas_bytes = len(artwork) - RESULT_BYTES - 4*1920
     if artwork[:RESULT_BYTES] != bytes(RESULT_BYTES) or atlas_bytes <= 0 or atlas_bytes % 64:
@@ -110,18 +128,23 @@ def stage2_files(gen, assemble):
     (gen/'library.asm').write_text(library.assembly(), encoding='ascii')
     print(f'{len(library.profiles)} shared patrol profiles, library ID {library.signature.hex()}')
 
-    # Resolve resident references in the result overlay first. Only the
-    # ALBUM stream and its loader descriptor change for the final pass.
+    # Resolve resident addresses before compressing the four overlays.
     def assemble_game():
         (gen / 'stage2.inc').write_text('\n'.join([*constants, *descriptors.values()]) + '\n', encoding='ascii')
         return assemble()
 
     code = assemble_game()
-    data = code.ljust(RESULT_BYTES, b'\0') + artwork[RESULT_BYTES:]
+    breeze = gen/'breeze.bin'
+    original = breeze.read_bytes()
+    payload = b''.join(blob.ljust(size, b'\0') for blob, size in zip(code[1:], (0x500, 0x300, 0x700)))
+    assert len(payload) == 0xf00
+    breeze.write_bytes(original[:0xb200]+payload+original[0xc100:])
+    pack_member('BREEZE', 'BREEZE', breeze.read_bytes())
+    data = code[0].ljust(RESULT_BYTES, b'\0') + artwork[RESULT_BYTES:]
     (gen / 'album.bin').write_bytes(data)
     pack_member('ALBUM', 'ALBUM', data)
     if assemble_game() != code:
-        sys.exit('Unstable results.bin across assembly passes')
+        sys.exit('Unstable overlay across assembly passes')
     entries = [('CORE', b''.join(core.values()), d81.SEQ)]
     for level_id in lv.LEVEL_IDS:
         folder = gen if level_id == 1 else gen / f'level{level_id}'
@@ -180,24 +203,27 @@ def main():
     if pose_probe and set(a.define) != {'POSE_PROBE'}:
         sys.exit('Build the pose probe separately')
     defines = [x for d in a.define for x in ('-define', d)]
-    overlay = out / 'results.bin'
+    overlays = {'results.bin': RESULT_BYTES, 'recordio.bin': 0x400,
+                'progress.bin': 0x300, 'book.bin': 0x700}
     log = out / 'assembly.txt'
     candidate = out / f'{PRG_NAME}.pass.prg'
 
     def assemble():
         candidate.unlink(missing_ok=True)
-        overlay.unlink(missing_ok=True)
+        for name in overlays:
+            (out/name).unlink(missing_ok=True)
         run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(candidate),
                               '-symbolfile', '-odir', str(out), '-showmem'] + defines,
                              cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         log.write_text(run.stdout)
-        if run.returncode or 'Error' in run.stdout or not candidate.is_file() or not overlay.is_file():
+        if run.returncode or 'Error' in run.stdout or not candidate.is_file() or not all((out/name).is_file() for name in overlays):
             print(run.stdout)
             sys.exit('assembly failed')
-        code = overlay.read_bytes()
-        if not 1 <= len(code) <= RESULT_BYTES:
-            sys.exit(f'results.bin must occupy 1..{RESULT_BYTES} bytes, got {len(code)}')
-        return code
+        blobs = [(out/name).read_bytes() for name in overlays]
+        for blob, (name, size) in zip(blobs, overlays.items()):
+            if not 1 <= len(blob) <= size:
+                sys.exit(f'{name} must occupy 1..{size} bytes, got {len(blob)}')
+        return blobs
 
     # Never leave a first-pass PRG that describes an all-zero overlay.
     try:
@@ -224,7 +250,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, '8E'
+    title, disk_id = DISK_TITLE, '8F'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:

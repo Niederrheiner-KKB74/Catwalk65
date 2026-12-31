@@ -217,6 +217,10 @@ setupDisplay:
  jsr initCache
  jsr initDepth
  jsr saveStreet
+#if !AUDIO_TEST_KEYS
+ jsr loadBook
+ jsr initRecords
+#endif
  jsr beginRound
  lda #0
  sta keys
@@ -295,6 +299,8 @@ reset:
  lda #0
  sta points
  sta points+1
+ sta priorPoints
+ sta priorPoints+1
  sta chaptersDone
  sta runItems
  sta runDens
@@ -1181,4 +1187,6 @@ currentLevel:   .byte 1
 #import "toffi_hello.asm"
 #import "wash.asm"
 #import "results.asm"
+#import "records.asm"
+#import "record_io.asm"
 #import "stage2_loader.asm"

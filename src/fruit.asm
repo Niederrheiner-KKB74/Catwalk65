@@ -18,7 +18,8 @@
 // The WZ loader owns this memory until startup finishes. spawn clears
 // washTicks. The profiler watches the remaining gap starting at postLoadFree.
 .label washTicks = fruitDanger+13
-.label postLoadFree = washTicks+1
+.label outgoing = washTicks+1   // Last write, retained until readback.
+.label postLoadFree = outgoing+64
 .label postLoadLimit = ACTOR_WORK
 .if (postLoadFree > postLoadLimit || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 

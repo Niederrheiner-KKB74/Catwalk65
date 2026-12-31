@@ -28,6 +28,16 @@ titleInit:
 
 // H always opens the controls. Repeated keys cannot close the page.
 titleKey:
+#if !AUDIO_TEST_KEYS
+ cmp #$52                    // R opens the records from the armchair.
+ bne !+
+ ldx homeMode
+ cpx #1
+ bne !done+
+ jsr loadBook
+ jmp bookOpen
+!:
+#endif
  cmp #$48
  bne !other+
  ldx homeMode
@@ -44,6 +54,12 @@ titleKey:
 // X contains only new edges. Leave a held direction alone until release,
 // including when a player returns to the title with the stick deflected.
 titleTick:
+#if !AUDIO_TEST_KEYS
+ bit titleHelp
+ bpl !+
+ jmp bookTick
+!:
+#endif
  txa
  and #16
  bne !fire+

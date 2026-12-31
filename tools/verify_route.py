@@ -71,7 +71,8 @@ class JourneyRam(list):
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
                                            'homeTiles', 'titleArtA', 'titleArtB', 'cellarRows', 'motionJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
-                                           'tablesJob', 'lifeJob', 'albumJob', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
+                                           'tablesJob', 'lifeJob', 'albumJob', 'progressJob', 'goalIOJob',
+                                           'bookJob', 'bookIOJob', 'bookArtA', 'bookArtB', 'bookArtC', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]
         off = src & 65535
         data = self.banks[src >> 16][off:off+size]
         assert len(data) == size and dst+size <= len(self)

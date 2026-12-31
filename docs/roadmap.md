@@ -104,6 +104,7 @@ and return with both jump controls before laying out additional worlds.
 | [8c](stage8c.md) | Toffi greets Ami, looks towards the next sill, calls before wall jumps and sniffs out the café vent. Confirmed on hardware, 76 logical PAL lines in the street test |
 | [8d](stage8d.md) | Background activity at 99 locations across all four chapters. Four new CORE banks and a separate PAL clock. Confirmed on hardware, 81 logical PAL lines in the street test |
 | [8e](stage8e.md) | Chapter results, up to five paw prints, 110 collectibles and six awards. Hardware confirmed at 84 logical PAL lines |
-| 8f | Proposed next step after the hardware test. High scores and persistent progress |
+| [8f](stage8f.md) | Top five with initials, chapter bests, rooms, paw prints and medals. Two alternating SEQ files on drive 8. Awaiting hardware confirmation |
+| 8g | Proposed after the hardware test. Exploration and time trial modes |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

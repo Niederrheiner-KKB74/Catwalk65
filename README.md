@@ -15,6 +15,15 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
+**[Stage 8f · Rekorde und Bestleistungen](docs/stage8f.md)** · [CW65-8F.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8f/CW65-8F.D81) · [Vorschau](docs/img/Catwalk65-Stage-8f-Fortschritt.png)
+
+Öffne am Sessel mit **R** die Top 5. Mit **RETURN** gibst du dein
+Kürzel ein, mit **links** oder **rechts** siehst du die Bestleistungen
+pro Kapitel und alle verdienten Medaillen. **Feuer 1** bringt dich
+zurück. Neue Rekorde speichert das Spiel auf deiner persönlichen
+D81-Kopie in Laufwerk 8. Bei Schreibschutz bleiben sie im RAM.
+Stage 8f ist für den Hardwaretest bereit.
+
 **[Stage 8e · Levelauswertung und Auszeichnungen](docs/stage8e.md)** · [CW65-8E.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8e/CW65-8E.D81) · [Vorschau](docs/img/Catwalk65-Stage-8e-Tipps.gif)
 
 Nach jedem Kapitel zeigen Ami und Toffi deine Fundstücke, Verletzungen,

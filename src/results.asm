@@ -11,6 +11,7 @@
 .label pawCount      = rested+9
 .label chapterItems  = rested+10
 .if (chapterItems >= rats) { .error "Results overlap patrols" }
+.const PANEL = SCREEN+PITCH+2*STREET_SLOT
 .const ALBUM = $8390000
 .const ALBUM_MAP = ALBUM+$700
 .const ALBUM_TILES = ALBUM_MAP+4*1920
@@ -115,7 +116,13 @@ albumScore:
  and #$38
  ora chapterAwards
  sta visibleAwards
+#if !AUDIO_TEST_KEYS
+ CacheRun(progressJob)
+ jmp updateRecords
+#else
  rts
+#endif
+progressJob: FromAttic($836b700,GUIDE_IMAGE,$300)
 
 // The map and tiles use the same path as the title and cellar. Only
 // one page copy per chapter. Neither cache nor sprites are live here.
@@ -157,6 +164,20 @@ albumPresent:
  sta homeMode
  jsr albumValues
  jsr albumLabels
+#if !AUDIO_TEST_KEYS
+ lda saveStatus
+ cmp #2
+ bne !ok+
+ ldx #27
+!warning:
+ lda albumWarning,x
+ sta PANEL+26,x
+ lda albumWarning+28,x
+ sta PANEL+26+PITCH,x
+ dex
+ bpl !warning-
+!ok:
+#endif
  ldx #5
 !award:
  lda visibleAwards
@@ -178,7 +199,6 @@ albumPresent:
  inc albumAge
  rts
 
-.const PANEL = SCREEN+PITCH+2*STREET_SLOT
 .const STATS = PANEL+7*PITCH+26
 .const RIBBONS = PANEL+6*PITCH+42
 .const RATING = PANEL+21*PITCH+4

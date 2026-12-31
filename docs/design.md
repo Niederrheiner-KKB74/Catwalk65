@@ -1,3 +1,83 @@
+# Stage 8f · Persistent records
+
+[Controls and tests](stage8f.md) · [Build](../releases/stage8f/) · [Memory map](memory_map.md)
+
+One D81 holds one profile. Initials identify individual leaderboard
+entries. The personal bests, rooms and medals belong to the whole
+profile, even when the initials change. A new copy starts with AMI,
+no completed chapters and no score files. M and game over reset only
+the current run. X restores BASIC. No file write depends on exiting.
+
+## Rules
+
+Every time the goal opens the album, update the completed chapter.
+Store the difference between the cumulative score and the previous
+chapter's final score. Use `lifeClock` for elapsed PAL ticks, including
+earlier attempts. Time, points and paw count have independent optima.
+The title renders time in whole seconds and keeps all 50 ticks per
+second for comparisons. Completion, rooms and medals use bitwise OR.
+A room counts if its chapter was finished after the visit.
+
+On the fourth consecutive completion, insert the run score into the
+top five in descending order. An earlier entry wins a tie. A repeat
+with the same initials and score does not take a second place. Empty
+rows have a score of zero. Direct starts in chapters 2–4 cannot qualify.
+
+The progress page awards one unit for each completed chapter, best
+paw, room and medal. The displayed value is the integer part of
+`100 × (chapters + sum of best paws + rooms + medals) / 34`.
+The perfect-home medal still requires all 110 items in one run.
+
+## Drive 8, SEQ format 1
+
+Offsets are decimal. Multi-byte quantities are unsigned, little endian.
+
+| Bytes | Contents |
+|---|---|
+| 0–3 | ASCII CW6 and version byte 1 |
+| 4–5 | Generation, incremented modulo 65,536 |
+| 6–7 | CRC-16/CCITT-FALSE of bytes 0–5 followed by 8–63 |
+| 8–10 | Current initials, 0–9 digits, 10–35 uppercase letters, 36 space |
+| 11–35 | Five rows of three initials and two score bytes |
+| 36–43 | Best elapsed PAL ticks per chapter |
+| 44–51 | Best points earned per chapter |
+| 52–55 | Best paw count per chapter |
+| 56 | Visited rooms in bits 0–3 in story order |
+| 57 | Six medals in album order, least significant bit first |
+| 58 | Completed chapters in bits 0–3 |
+| 59–63 | Reserved, initially zero |
+
+The title reads both reserved files, `CW65-A` and `CW65-B`, via KERNAL
+logical file 2, device 8, secondary address 2. Accept only the expected
+identifier, version, exact length with EOI at byte 64, and matching CRC.
+The newer valid generation wins across wrap, with A first on a tie.
+A save starts on a changed result, on another completion after failure
+or when confirming the initials. It verifies the current disk header
+and writes only the opposite slot. With no valid record, probe both
+names again and create without replace. Files of unknown version are
+left alone. A blank interrupted SEQ or an invalid format-1 copy can
+be repaired while a verified generation remains available.
+
+Only a complete byte-for-byte readback commits the new slot. If DOS
+completed the write but readback failed, keep its exact image in RAM.
+On retry, a matching slot supplies only the committed header, preserving
+any newer unsaved chapter results. A different valid record blocks
+replacement. An unreadable or protected disk leaves the profile in
+RAM and shows NUR IM RAM. Two files protect the previous generation
+against an interrupted record update. They cannot compensate for
+directory, media or filesystem damage.
+
+## Runtime
+
+The loader still reads CATWALK, CORE and LEVEL1. The first records access
+runs after the loaded street has been copied to Attic RAM. Outside gameplay
+the collision strips hold the I/O overlay. The guide buffer holds the
+chapter comparison, while the title and album alternate in the actor
+workspace. `startWorld` restores the terrain before gameplay. No play
+frame polls the disk. During KERNAL access, restore I/O and audio RAM,
+then resume the saved CW6 state, song and mute selection. A manual save
+uses the same raster-sample exclusion as a chapter change.
+
 # Stage 8e · End-of-chapter results
 
 [Controls, awards and captures](stage8e.md) · [Build](../releases/stage8e/) · [Memory map](memory_map.md)

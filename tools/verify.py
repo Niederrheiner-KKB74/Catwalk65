@@ -1,4 +1,4 @@
-"""Run Stage 8e from build/ with py65 and an independent pixel reference.
+"""Run Stage 8f from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -204,6 +204,13 @@ class Ram(list):
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['lifeJob']: (0x8340000+world*65536, 0x8000, 632),
+            s['progressJob']: (0x836b700, 0x7900, 0x300),
+            s['goalIOJob']: (0x836b200, 0x7300, 0x400),
+            s['bookIOJob']: (0x836b200, 0x7300, 0x400),
+            s['bookJob']: (0x836ba00, 0xb700, 0x700),
+            s['bookArtA']: (0x835c600, 0x40000, 0x3800),
+            s['bookArtB']: (0x837ca00, 0x43800, 0x3400),
+            s['bookArtC']: (0x838c600, 0x46c00, len(files['POLLEN'])-0xc600),
             s['albumJob']: (0x8390000, 0xb700, 1792),
             s['albumTiles']: (0x8392500, 0x40000, len(files['ALBUM'])-0x2500),
             s['flightJob']: (0x80cf000, 0x9c00, 500),
@@ -281,7 +288,7 @@ class Ram(list):
     def attic_dma(self, j):
         b = self[j:j+17]
         mb = 0x82 if j == s['indexJob'] else 0x83 if j in (s['cellarTiles'], s['cellarRows'], s['wallJob'], s['guideJob'], s['alleyJob'], s['listJob'], s['stampJob'], s['potJob'], s['foeJob'], s['lootJob'], s['iconJob'], s['motionJob']) else 0x80
-        if j == s['cellarRows'] and self[s['homeMode']]:
+        if j == s['cellarRows'] and 0 < self[s['homeMode']] < 4:
             mb = 0x81
         hedge = (j == s['foeJob'] and self[s['worldId']] in (1, 4)
                  and self[s['foeFrame']+self[s['index']]] >= 50)
@@ -388,6 +395,8 @@ class Ram(list):
                 page = self[s['titleHelp']] or self[s['titleChoice']]
                 assert page < 7 and src == 0x816c000+page*1920+(row-1)*80
                 self.title_rows += 1
+            elif self[s['homeMode']] == 5:
+                assert src == 0x836c100+self[s['bookPage']]*1920+(row-1)*80
             elif self[s['homeMode']] == 4:
                 assert src == 0x8390700+(self[s['worldId']]-1)*1920+(row-1)*80
             elif self[s['homeMode']]:
@@ -424,7 +433,8 @@ class Ram(list):
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
                   s['titleArtA'], s['titleArtB'],
                   s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
-                  s['tablesJob'], s['lifeJob'], s['albumJob'], s['albumTiles'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
+                  s['tablesJob'], s['lifeJob'], s['progressJob'], s['goalIOJob'], s['bookJob'],
+                  s['bookIOJob'], s['bookArtA'], s['bookArtB'], s['bookArtC'], s['albumJob'], s['albumTiles'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
                   s['swingList'], s['swingArt'], s['warningJob'], s['projectJob'], s['mapJob']):
             self.world_dma(j)
             return
