@@ -15,9 +15,10 @@
 .label fruitState = fruitWorkspace   // 0 intact, negative warning, positive falling/debris
 .label fruitFrame = fruitState+13    // last DMA page per shared slot, zero invalidates
 .label fruitDanger = fruitFrame+13   // zero for a deliberate strike
-// Only available after the WZ loader finishes. The stage 8a replay
-// watches the full gap for writes before it is assigned to animations.
-.label postLoadFree = fruitDanger+13
+// The WZ loader owns this memory until startup finishes. spawn clears
+// washTicks. The profiler watches the remaining gap starting at postLoadFree.
+.label washTicks = fruitDanger+13
+.label postLoadFree = washTicks+1
 .label postLoadLimit = ACTOR_WORK
 .if (postLoadFree > postLoadLimit || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 

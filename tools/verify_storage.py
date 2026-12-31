@@ -224,7 +224,8 @@ def animation_budget(labels, raw):
     loader = 0x3a00-labels['loaderEnd']
     start, limit = labels['postLoadFree'], labels['postLoadLimit']
     assert resident >= 0 and loader >= 0
-    assert labels['fruitDanger']+13 <= start <= limit == 0xb700
+    assert labels['fruitDanger']+13 == labels['washTicks']
+    assert labels['washTicks']+1 <= start <= limit == 0xb700
     table = labels['ld_table_end']-labels['ld_table']
     assert table == len(raw)*6 <= 255
     assert all(0 < len(data) <= 65535 for data in raw.values())
@@ -250,7 +251,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 1.0RC2', disk_id='R2')
+    assert image == d81.build_disk(entries, title='CATWALK65 8B', disk_id='8B')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')

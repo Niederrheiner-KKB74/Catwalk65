@@ -281,9 +281,16 @@ songEndHi: .byte >($7100+YARD_TUNE),>STREET_TUNE
 // Five AD/SR pairs, SFX attack/decay, filter routing and volume.
 // On song changes restore both percussion envelopes, even while muted.
 profile: .byte <yardAD,<streetAD
+// readProfile patches only the low byte. If a debug build puts the two
+// starts on different pages, pad before regAD (its length is yardAD-regAD).
+.const AD_SIZE = 13
+.if (((*+AD_SIZE) & $ff) > $ff-AD_SIZE) {
+ .fill $100-((*+AD_SIZE) & $ff),0
+}
 regAD:    .byte $25,$26, $2c,$2d, $33,$34, $0c,$0d, $13,$14, $05,$37,$38
 yardAD:   .byte $15,$63, $17,$a4, $08,$44, $52,$01, $05,$32, $04,$35,$1a
 streetAD: .byte $15,$63, $17,$a4, $08,$44, $02,$61, $05,$32, $04,$35,$1a
+.if (yardAD-regAD != AD_SIZE || streetAD-yardAD != AD_SIZE) { .error "Unexpected instrument profile size" }
 .if ((yardAD >> 8) != (streetAD >> 8)) { .error "Instrument table starts must share a page" }
 selectSong:
  stx songId

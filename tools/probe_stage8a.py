@@ -1,7 +1,7 @@
-"""Pack and exercise 12 additional Ami poses and 4 Toffi poses in a temporary build.
+"""Exercise the 12 real grooming poses with 4 extra Toffi poses in a test build.
 
-Run from the root after the regular build. This test borrows existing art.
-The game does not select the new IDs during normal play.
+Run from the root after the regular build. Only the four test poses use
+borrowed art. Their new IDs are never selected in normal play.
 """
 import os
 from pathlib import Path
@@ -11,22 +11,16 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-AMI = (*range(6), *range(23, 29))
 GUIDE = 4
 
 
 def extend_wall(gen, wall):
     """Called only by the POSE_PROBE build, after normal asset generation."""
-    sys.path.insert(0, str(ROOT/'assets/source'))
-    from ami_wall import encode
-
-    raw = (gen/'ami_frames.bin').read_bytes()
-    extra = encode([raw[768*i:768*(i+1)] for i in AMI])
     start = 44*1024+64
     guide = (gen/'ami_sneak.bin').read_bytes()[start:start+GUIDE*884]
-    if wall[-64:] != bytes(64) or extra[:64] != bytes(64) or len(guide) != 4*884:
+    if len(wall) != 60*1024+64 or wall[-64:] != bytes(64) or len(guide) != GUIDE*884:
         raise ValueError('Missing shared guard or guide data')
-    return wall[:-64]+extra+guide, len(AMI), GUIDE
+    return wall+guide, 12, GUIDE
 
 
 def check_frames(startup, labels, files):
@@ -88,10 +82,9 @@ def check_frames(startup, labels, files):
             check_dma('wallJob', source, 0x59c00, 1088)
             out = bytes(ram[0x59c00:0x5a040])
             assert all(out[n*256:n*256+64] == bytes(64) for n in range(5))
-            ref = i if i < 176 else AMI[i-176]
             pixels = b''.join(out[c*256+64+r*8:c*256+72+r*8]
                               for r in range(24) for c in range(4))
-            assert pixels == ami[ref*768:(ref+1)*768]
+            assert pixels == ami[i*768:(i+1)*768]
             for row in range(4):
                 addr = 0x8500+192*(10+row)+2*89
                 assert ram[addr+1] == (y << 5) | 0x10
@@ -137,8 +130,7 @@ def probe():
 
     jar = find_kickass(None).resolve()
     os.chdir(ROOT/'build')
-    baseline = (ROOT/'releases/v1.0/CATWALK65.D81').read_bytes()
-    assert Path('CATWALK65.D81').read_bytes() == baseline
+    baseline = Path('CATWALK65.D81').read_bytes()
     old = disk_members(baseline, symbols())
     files = assets()
     with tempfile.TemporaryDirectory(prefix='catwalk-probe-') as tmp:

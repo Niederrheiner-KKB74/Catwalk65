@@ -1,3 +1,35 @@
+# Stage 8b · Grooming
+
+[Stage notes](stage8b.md) · [Build](../releases/stage8b/)
+
+Only the following regions change or gain new users relative to 8a.
+Endpoints are inclusive. These addresses describe the player build.
+
+| Address | Use |
+|---|---|
+| $2100–$7252 | Resident game. The grooming routines and frame table occupy $713D–$71C3 |
+| $67A4 and $67B1 | Start addresses of the two comparison instrument profiles |
+| $7253–$72FF | 173 bytes available for resident growth after relocation |
+| $7253–$7B5B | Loader in the PRG. 420 bytes remain up to $7D00 |
+| $3000–$3908 | Relocated loader, 247 bytes left below $3A00. The table still holds 42 records |
+| $B6B7 | washTicks, cleared after the WZ loader and on every spawn |
+| $B6B8–$B6FF | 72 bytes of free post-load state monitored by the profiler |
+| $8310000–$831BFFF | Original WALL slots 0–47, logical poses 84–131 |
+| $831C000–$831EFFF | WALL slots 48–59, logical poses 176–187 |
+| $831F000–$831F03F | Shared final zero glyph |
+
+AMIWALL now uses 61,504 bytes expanded and 7,972 packed. This leaves
+4,031 encodable bytes in the member. AMISNEAK still contains IDs 132–175,
+Toffi and the motion records. A changed streamed ID transfers 1,088 bytes
+to $59C00–$5A03F. There is no second display slot. Expanded assets total
+2,410,668 bytes. The disk has 923 free data blocks.
+
+The separate POSE_PROBE build appends four Toffi fixtures to AMIWALL
+at $831F040–$831FE0F. The AUDIO_TEST_KEYS build places the instrument
+profiles at $6800 and $680D. Padding before the register list keeps both
+profile starts on the same page for the low-byte address patch. The
+normal build needs no padding.
+
 # Stage 8a · Capacity before new animations
 
 [PAL measurements](stage8a.md) · [Test disk and build](../releases/stage8a/)

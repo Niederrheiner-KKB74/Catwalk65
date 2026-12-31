@@ -112,7 +112,9 @@ choosePose:
  ldx attack
  bne orientPose
  lda landing
- beq orientPose
+ bne !landing+
+ jmp idlePose
+!landing:
  cmp #3
  lda #10
  bcs orientPose

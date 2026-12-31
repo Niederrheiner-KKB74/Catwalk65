@@ -52,6 +52,11 @@ sampleInput:
  sta edge
  lda keys
  sta last
+ // Cancel before taking fromPose, even on the fifth PAL frame.
+ beq !released+
+ lda #0
+ sta washTicks
+!released:
  rts
 
 // Render at 0.8, 1.6, 2.4, 3.2 and 4.0 ticks. Only the displayed

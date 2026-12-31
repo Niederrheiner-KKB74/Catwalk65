@@ -15,9 +15,14 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
-[Stage 8a](docs/stage8a.md) misst Speicherverbrauch und Laufzeit vor den
-nächsten Animationen. Die [Testdiskette](releases/stage8a/) ist identisch
-mit Version 1.0. Auf einem echten MEGA65 ergab der Straßentest 78 Rasterzeilen.
+**[Stage 8b · Amis Pfotenwäsche](docs/stage8b.md)** · [CW65-8B.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8b/CW65-8B.D81) · [Vorschau](docs/img/Catwalk65-Stage-8b-Ami.gif)
+
+Nach vier Sekunden Ruhe setzt sich Ami hin, leckt ihre Pfote und streicht
+sich übers Gesicht. Jede Joystickrichtung und beide Feuertasten unterbrechen
+die Bewegung sofort. Der Test auf echter Hardware steht noch aus.
+
+Die [Vergleichsmessung mit Stage 8a](docs/stage8a.md) ergab nach
+20 Sekunden Stillstand in der Straße 78 Rasterzeilen auf dem MEGA65.
 
 ## Release history
 
@@ -689,7 +694,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run the Stage 4d checks from build as described in [the test notes](docs/stage4d.md). No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run `python3 tools/check_stage8b.py` from the root. See the [build and test notes](releases/stage8b/) for a full replay. No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

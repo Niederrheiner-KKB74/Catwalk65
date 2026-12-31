@@ -319,6 +319,7 @@ spawn:
  lda #0
  sta hurt
  sta napTicks
+ sta washTicks
  ldx #7
 !guides:
  sta guideTime,x
@@ -420,6 +421,7 @@ tick:
  sta keys
 !:
  jsr update
+ jsr stepWash
  lda homeMode
  beq !+
  rts
@@ -1169,4 +1171,5 @@ currentLevel:   .byte 1
 #import "postcards.asm"
 #import "sid_mix.asm"
 #import "cw6.asm"
+#import "wash.asm"
 #import "stage2_loader.asm"

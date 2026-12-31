@@ -1,3 +1,19 @@
+# Stage 8b PAL test · Ami washes her face
+
+Stage 8a is the last hardware-approved build. Its 78 logical PAL lines
+in the street test are the hardware reference. Stage 8b awaits hardware
+confirmation. Keep releases/stage8a and releases/v1.0 intact.
+Read docs/stage8b.md for controls and measurements. Build with
+`python3 tools/build.py` and check with `python3 tools/check_stage8b.py`.
+Add `--full` for the regression and loader tests. The older check_stage7
+package check targets the archived RC2 binary.
+
+Keep washTicks on the 40 Hz simulation clock. Cancel on every 50 Hz input
+sample before capturing fromPose. The 12 new IDs occupy WALL slots 48–59.
+The normal build has 173 bytes of resident space and 72 bytes of post-load
+state free. Verify the separate AUDIO_TEST_KEYS and POSE_PROBE builds if
+changing table positions or adding guide frames.
+
 # Stage 8a stable · 78 PAL lines on hardware
 
 The normal build still matches the published 1.0 PRG and disk. Keep both

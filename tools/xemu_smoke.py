@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 7a smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 8b smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -83,7 +83,8 @@ RESIDENT_POSES = 84
 FIRST_CLIMB = RESIDENT_POSES + 32
 FIRST_DUCK = FIRST_CLIMB + 16
 FIRST_NAP = FIRST_DUCK + 36
-POSES = FIRST_NAP + 8
+FIRST_WASH = FIRST_NAP + 8
+POSES = FIRST_WASH + 12
 LEFT_SLIDE = range(92, 97)
 ACTOR_FIRST = 0x1640
 WALL_BUFFER = 0x59c00
@@ -964,7 +965,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 1.0 RC2'
+    banner = b'CATWALK65 8B'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1182,7 +1183,7 @@ def check_picture(mode, ram, files, labels, camera, top, feet, ami, blinking, fr
     if mode in ('duck', 'sneak', 'duck-crow', 'eis', 'eis-return', 'roof-dodge', 'scan', 'empty-spot'):
         assert shown == ami[2] == FIRST_DUCK, ('Crouch pose', shown, ami[2])
     if mode == 'nap':
-        assert FIRST_NAP <= shown < POSES and FIRST_NAP <= ami[2] < POSES, ('Nap poses', shown, ami[2])
+        assert FIRST_NAP <= shown < FIRST_WASH and FIRST_NAP <= ami[2] < FIRST_WASH, ('Nap poses', shown, ami[2])
     if mode == 'slide':
         # A phase transition may separate the screenshot from the RAM dump.
         assert shown in LEFT_SLIDE and ami[2] in LEFT_SLIDE, ('Slide poses', shown, ami[2])
@@ -1543,8 +1544,13 @@ def check_composites(ram, labels, files):
     pose = get('wallCache')
     if pose:
         assert RESIDENT_POSES <= pose < POSES
-        first, bank = (84, 'AMIWALL') if pose < 132 else (132, 'AMISNEAK')
-        offset = (pose-first)*1024
+        if pose >= FIRST_WASH:
+            bank, slot = 'AMIWALL', 48+pose-FIRST_WASH
+        elif pose >= FIRST_DUCK:
+            bank, slot = 'AMISNEAK', pose-FIRST_DUCK
+        else:
+            bank, slot = 'AMIWALL', pose-RESIDENT_POSES
+        offset = slot*1024
         assert ram[WALL_BUFFER:WALL_BUFFER+1088] == files[bank][offset:offset+1088], ('Ami buffer', pose)
     if get('homeMode') or get('inCellar'):
         return
@@ -2349,8 +2355,8 @@ def main():
     # Each bank has an extra trailing guard. The next bank starts with
     # its own identical zero guard, so use one continuous pose index.
     wall = files['AMIWALL']
-    assert len(wall) == (FIRST_DUCK-RESIDENT_POSES)*1024+64 and wall[-64:] == bytes(64)
-    streamed = wall[:-64] + files['AMISNEAK'][:44*1024+64]
+    assert len(wall) == (FIRST_DUCK-RESIDENT_POSES+12)*1024+64 and wall[-64:] == bytes(64)
+    streamed = wall[:48*1024] + files['AMISNEAK'][:44*1024] + wall[48*1024:]
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)
     check_picture(args.mode, ram, files, labels, camera, top, feet, ami, get('hurt') > 0, frames, card_rows)

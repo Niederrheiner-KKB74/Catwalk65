@@ -30,13 +30,13 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 1.0RC2'
+DISK_TITLE = 'CATWALK65 8B'
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
-    ('AMIWALL', 'ami_wall.bin', 'WALL', 48*1024+64),
+    ('AMIWALL', 'ami_wall.bin', 'WALL', 60*1024+64),
     ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64+21*34*26+(96+128)*5),
     ('FOES', 'foes.bin', 'FOES', None),
     *((name, source, name, None) for name, source in lv.SHARED_ART.items()),
@@ -56,9 +56,8 @@ def stage2_files(gen, *, pose_probe=False):
                  f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.BAND_BYTES}',
                  f'.const CW_LEN_LOW = {lv.BAND_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
                  f'.const CW_LEN_LOOT = {lv.LOOT_BYTES}']
-    # The normal build keeps the original 176 Ami and 21 Toffi poses.
-    # Only the isolated capacity test appends fixtures to the packed stream.
-    ami_count = guide_count = 0
+    # The wash uses WALL slots 48..59. Only the capacity test adds guide data.
+    ami_count, guide_count = 12, 0
     core = {}
     for name, source, suffix, size in CORE_FILES:
         data = (gen / source).read_bytes()
@@ -187,7 +186,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, 'R2'
+    title, disk_id = DISK_TITLE, '8B'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:

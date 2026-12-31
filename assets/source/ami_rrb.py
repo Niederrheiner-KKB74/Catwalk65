@@ -269,9 +269,15 @@ def generate(out):
     # stay at their Stage 3b addresses after the decoder releases RAM.
     assert len(columns) == 336 and len(planes) == 144
     (out/'actors.bin').write_bytes((out/'hud.bin').read_bytes()+columns+bytes(planes)+bytes(32)+rats)
-    (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls))
+    # Physical WALL slots 48..59 follow the original bank. Logical IDs
+    # 132..175 stay in SNEAK to preserve crouching and basket poses.
+    import ami_wash
+    grooming = ami_wash.frames()
+    assert len(grooming) == len(set(grooming)) == 12
+    assert grooming[6:] == [mirror(f) for f in grooming[:6]]
+    (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls+grooming))
     (out/'ami_sneak.bin').write_bytes(ami_wall.encode(low))
-    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls+low))
+    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls+low+grooming))
     (out/'ami_rrb.bin').write_bytes(data)
     (out/'ami_columns.bin').write_bytes(columns)
 
