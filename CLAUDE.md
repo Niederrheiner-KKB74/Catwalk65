@@ -1,8 +1,8 @@
-# Stage 8b PAL test · Ami washes her face
+# Stage 8b stable · 81 PAL lines on hardware
 
-Stage 8a is the last hardware-approved build. Its 78 logical PAL lines
-in the street test are the hardware reference. Stage 8b awaits hardware
-confirmation. Keep releases/stage8a and releases/v1.0 intact.
+Stage 8b is hardware-approved. The 20-second street test on the MEGA65
+measured 81 logical PAL lines, up from 78 in 8a. Use 81 as the reference
+for the next hardware test. Keep releases/stage8b and earlier archives intact.
 Read docs/stage8b.md for controls and measurements. Build with
 `python3 tools/build.py` and check with `python3 tools/check_stage8b.py`.
 Add `--full` for the regression and loader tests. The older check_stage7

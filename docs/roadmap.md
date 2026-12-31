@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 8a](stage8a.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 8b](stage8b.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -100,7 +100,7 @@ and return with both jump controls before laying out additional worlds.
 | Stage | Goal |
 |---|---|
 | [8a](stage8a.md) | Profile the unchanged 1.0 disk across all four chapters. Test extra pose capacity separately. Confirmed on hardware, 78 logical PAL lines in the street test |
-| [8b](stage8b.md) | Ami sits, licks her paw and washes her face after four seconds at rest. Immediate input response and basket priority. Awaiting hardware confirmation |
+| [8b](stage8b.md) | Ami sits, licks her paw and washes her face after four seconds at rest. Immediate input response and basket priority. Confirmed on hardware, 81 logical PAL lines in the street test |
 | 8c (proposed) | Additional Toffi interactions, with the street as the performance reference |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

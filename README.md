@@ -19,10 +19,11 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 Nach vier Sekunden Ruhe setzt sich Ami hin, leckt ihre Pfote und streicht
 sich übers Gesicht. Jede Joystickrichtung und beide Feuertasten unterbrechen
-die Bewegung sofort. Der Test auf echter Hardware steht noch aus.
+die Bewegung sofort. Stage 8b ist auf dem MEGA65 bestätigt.
 
 Die [Vergleichsmessung mit Stage 8a](docs/stage8a.md) ergab nach
 20 Sekunden Stillstand in der Straße 78 Rasterzeilen auf dem MEGA65.
+Mit Stage 8b wurden unter denselben Bedingungen 81 Rasterzeilen gemessen.
 
 ## Release history
 

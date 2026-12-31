@@ -2,8 +2,9 @@
 
 [CW65-8B.D81](../releases/stage8b/CW65-8B.D81) · [Build und Prüfsummen](../releases/stage8b/) · [Referenzmessung auf dem MEGA65](stage8a.md)
 
-**Teststand für Version 1.1.** Build, py65 und Xemu PAL sind geprüft.
-Die Bestätigung auf einem echten MEGA65 steht für Stage 8b noch aus.
+**[Stage 8b](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8b-stable) wurde am 31.12.2026 auf einem echten MEGA65 bestätigt.**
+Der Straßentest ergab **81 logische PAL-Rasterzeilen**, drei mehr als
+bei Stage 8a. Für die nächste Messung auf Hardware gilt 81 als Referenz.
 
 ![Ami setzt sich im Garten, leckt ihre Pfote und streicht sich übers Gesicht.](img/Catwalk65-Stage-8b-Ami.gif)
 
