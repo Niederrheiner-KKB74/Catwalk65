@@ -276,3 +276,48 @@ def pack():
     frames.append(mirror(frame(20)))
     assert len(set(frames)) == 21 and all(len(f) == W*H for f in frames)
     return b''.join(frames) + crossing(False) + crossing(True)
+
+
+def encounters():
+    """Two five-byte clips, addressed by the guide's existing DMA job."""
+    import struct
+    frames = []
+
+    def step(pose, x, feet):
+        assert not (x | feet) & 1
+        frames.append(struct.pack('<BHH', pose, x, feet))
+
+    def leap(start, end, ticks, arc):
+        x, y = start
+        dx, dy = end[0]-x, end[1]-y
+        for t in range(1, ticks+1):
+            u = t/ticks
+            feet = y + u*dy - 4*arc*u*(1-u)
+            if dx < 0:
+                pose = 16 if t <= 5 else 17
+            else:
+                pose = 7 if u < .4 else 8 if u < .8 else 9
+            step(pose, x+2*round(dx*u/2), 2*round(feet/2))
+
+    # Ticks 20..79. Approach, lean in twice and return to the table.
+    for _ in range(3):
+        step(11, 64, 696)
+    leap((64, 696), (26, 744), 14, 20)
+    for pose in [11, 21, 21, 22, 22, 22, 22, 21, 21, 21, 22, 22, 22, 22, 21, 21, 11]:
+        step(pose, 26, 744)
+    for _ in range(3):
+        step(6, 26, 744)
+    leap((26, 744), (64, 696), 18, 30)
+    for pose in [10, 10, 10, 11, 11]:
+        step(pose, 64, 696)
+    assert len(frames) == 60
+
+    # Look up between sniffs. When Ami approaches the vent, clear the
+    # rat's path by landing on the cafe table and look back at the vent.
+    for pose in [5]*5 + [23]*4 + [5]*3 + [23]*4:
+        step(pose, 1022, 744)
+    leap((1022, 744), (1100, 696), 22, 34)
+    for pose in [10]*4 + [0]*3 + [11]*3:
+        step(pose, 1100, 696)
+    assert len(frames) == 108
+    return bytes(4) + b''.join(frames)

@@ -3,7 +3,7 @@
 .const WASH_DELAY = 160
 .const WASH_FIRST = 176
 .const WASH_COUNT = 6
-.if (CW_EXTRA_AMI != 2*WASH_COUNT) { .error "Missing grooming poses" }
+.if (CW_EXTRA_AMI != 2*WASH_COUNT+1 || CW_EXTRA_GUIDE != 3) { .error "Missing grooming poses" }
 
 stepWash:
  lda state
@@ -55,6 +55,17 @@ idlePose:
  lda washTicks
  cmp #WASH_DELAY
  bcs !wash+
+ // Only reciprocate when both clocks have run together since spawn.
+ // sampleInput resets washTicks before the interpolation snapshot.
+ cmp #39
+ bcc !stand+
+ cmp #52
+ bcs !stand+
+ cmp helloTicks
+ bne !stand+
+ lda #188
+ rts
+!stand:
  lda #0
  jmp orientPose
 !wash:

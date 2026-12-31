@@ -1,26 +1,13 @@
-"""Exercise the 12 real grooming poses with 4 extra Toffi poses in a test build.
+"""Exercise the actual Ami and Toffi poses in the normal build.
 
-Run from the root after the regular build. Only the four test poses use
-borrowed art. Their new IDs are never selected in normal play.
+Run from the root after build.py. Stage 8c uses both banks in play,
+so the original capacity probe can check the player disk directly.
 """
 import os
 from pathlib import Path
-import shutil
-import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDE = 4
-
-
-def extend_wall(gen, wall):
-    """Called only by the POSE_PROBE build, after normal asset generation."""
-    start = 44*1024+64
-    guide = (gen/'ami_sneak.bin').read_bytes()[start:start+GUIDE*884]
-    if len(wall) != 60*1024+64 or wall[-64:] != bytes(64) or len(guide) != GUIDE*884:
-        raise ValueError('Missing shared guard or guide data')
-    return wall+guide, 12, GUIDE
 
 
 def check_frames(startup, labels, files):
@@ -38,7 +25,7 @@ def check_frames(startup, labels, files):
     ram = Trace(startup, labels)
     cpu = MPU(memory=ram)
     ami = Path('gen/ami_frames.bin').read_bytes()
-    guide = files['AMISNEAK'][44*1024+64:]
+    guide = files['AMISNEAK'][44*1024+64:44*1024+64+21*884]+files['AMIWALL'][61*1024+64:]
 
     def put(key, value, width=1):
         p = labels[key]
@@ -70,7 +57,7 @@ def check_frames(startup, labels, files):
     put('worldX', 96, 2)
     for y in range(8):
         put('viewFeet', 104+y, 2)
-        for i in (*range(84, 188), 132, 176, 175, 187):
+        for i in (*range(84, 189), 132, 176, 175, 188):
             put('fromPose', i)
             source = 0x8310000+(i-84)*1024
             if 132 <= i < 176:
@@ -92,7 +79,7 @@ def check_frames(startup, labels, files):
                     assert ram.word(addr+2+2*c) == (0x59c00 >> 6)+1+4*c+row
             call('drawAmi')
             assert not jobs, 'Redundant transfer for a repeated pose'
-    print('Ami: 864 transfers, guards, FCM rows and 864 cache hits OK')
+    print('Ami: 872 transfers, guards, FCM rows and 872 cache hits OK')
 
     # Use a blank tile as background so every nonzero pixel must be Toffi.
     put('coarseY', 0, 2)
@@ -101,17 +88,16 @@ def check_frames(startup, labels, files):
     for dy in range(0, 8, 2):
         put('guideFeet', 90+dy, 2)
         for dx in range(0, 8, 2):
-            for i in (*range(25), 1, 24):
+            for i in (*range(24), 1, 23):
                 ram[0x8500:0x9ac0] = [0, 16]*(29*96)
                 put('guidePose', i)
                 cpu.a, cpu.y = 96+dx, 0
                 call('guideProject')
-                ref = i if i < 21 else i-21
-                src = 0x832b040+884*i if i < 21 else 0x831f040+884*ref
+                src = 0x832b040+884*i if i < 21 else 0x831f440+884*(i-21)
                 assert jobs == [labels['tileJob']]*20 + [
                     labels[k] for k in ('guideJob', 'guideHead', 'guideTail')]
                 check_dma('guideJob', src, 0x7900, 884)
-                pose = guide[ref*884:(ref+1)*884]
+                pose = guide[i*884:(i+1)*884]
                 assert bytes(ram[0x7900:0x7c74]) == pose
                 data = bytes(ram[0x5a480:0x5a800]+ram[0x1f640:0x1f7c0])
                 canvas = bytearray(40*32)
@@ -121,42 +107,18 @@ def check_frames(startup, labels, files):
                 actual = bytes(data[(y//8*5+x//8)*64+(y%8)*8+x%8]
                                for y in range(32) for x in range(40))
                 assert actual == canvas, (i, dx, dy)
-    print('Toffi: 432 transfers, all 20 glyphs at each alignment OK')
+    print('Toffi: 416 transfers, all 20 glyphs at each alignment OK')
 
 
 def probe():
-    from build import find_kickass
-    from verify_loader import assets, boot, disk_members, symbols, unpack, d81
+    from verify_loader import assets, boot, symbols
 
-    jar = find_kickass(None).resolve()
     os.chdir(ROOT/'build')
-    baseline = Path('CATWALK65.D81').read_bytes()
-    old = disk_members(baseline, symbols())
     files = assets()
-    with tempfile.TemporaryDirectory(prefix='catwalk-probe-') as tmp:
-        for folder in ('src', 'tools', 'assets'):
-            shutil.copytree(ROOT/folder, Path(tmp)/folder,
-                            ignore=shutil.ignore_patterns('__pycache__', '*.jar', '*.rom', '*.ROM'))
-        subprocess.run([sys.executable, 'tools/build.py', '--kickass', str(jar),
-                        '--define', 'POSE_PROBE'], cwd=tmp, check=True)
-        try:
-            os.chdir(Path(tmp)/'build')
-            labels = symbols()
-            disk = Path('CATWALK65.D81').read_bytes()
-            new = disk_members(disk, labels)
-            assert new.keys() == old.keys()
-            assert [n for n in old if new[n] != old[n]] == ['AMIWALL']
-            assert d81.read_file(disk, 'LEVEL1') == d81.read_file(baseline, 'LEVEL1')
-            wall = unpack(new['AMIWALL'])
-            assert wall.startswith(files['AMIWALL']) and len(wall) == 65040
-            assert wall[60*1024:60*1024+64] == bytes(64)
-            print('AMIWALL packed bytes', len(old['AMIWALL']), '->', len(new['AMIWALL']))
-            files.update(AMIWALL=wall, CATWALK=d81.read_file(disk, 'CATWALK'))
-            startup = boot(files, labels)
-            print(f'Cold loader OK. {startup.chrin} bytes read, {len(new)} members')
-            check_frames(startup, labels, files)
-        finally:
-            os.chdir(ROOT)
+    labels = symbols()
+    startup = boot(files, labels)
+    print(f'Cold loader OK. {startup.chrin} bytes read')
+    check_frames(startup, labels, files)
 
 
 if __name__ == '__main__':

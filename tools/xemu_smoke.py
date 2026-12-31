@@ -1,4 +1,4 @@
-"""Windows Xemu Stage 8b smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 8c smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
@@ -84,7 +84,7 @@ FIRST_CLIMB = RESIDENT_POSES + 32
 FIRST_DUCK = FIRST_CLIMB + 16
 FIRST_NAP = FIRST_DUCK + 36
 FIRST_WASH = FIRST_NAP + 8
-POSES = FIRST_WASH + 12
+POSES = FIRST_WASH + 13
 LEFT_SLIDE = range(92, 97)
 ACTOR_FIRST = 0x1640
 WALL_BUFFER = 0x59c00
@@ -965,7 +965,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 8B'
+    banner = b'CATWALK65 8C'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen
@@ -1063,6 +1063,7 @@ def check_ami_pixels(image, colors, frames, ami, blinking, files, card_y):
     foes, loot = files['FOES'], files['LOOT']
     art = foes[:71*512] + foes[71*512+167*64:] + loot[:452*64] + loot[0x7880:]
     art += files['AMISNEAK'][44*1024+64:44*1024+64+21*34*26]
+    art += files['AMIWALL'][61*1024+64:]
     shared = set(art) & set(ink.values())
     assert len(ink)-len(shared) >= 8
     pixels = [(x, y, ink[c]) for y in range(200) if y not in card_y for x in range(320)
@@ -1556,9 +1557,10 @@ def check_composites(ram, labels, files):
         return
     if get('guideShown'):
         pose = get('guidePose')
-        assert pose < 21
-        offset = 44*1024+64+pose*884
-        painted(files['AMISNEAK'][offset:offset+884], 34, 5,
+        assert pose < 24
+        bank, offset = ('AMISNEAK', 44*1024+64+pose*884) if pose < 21 else (
+            'AMIWALL', 61*1024+64+(pose-21)*884)
+        painted(files[bank][offset:offset+884], 34, 5,
                 word('guideX'), word('guideFeet')-26, GUIDE_WORDS)
 
     # The street pins one slot per patrol. Other worlds allocate in
@@ -2354,8 +2356,8 @@ def main():
     frames = Path('gen/ami_frames.bin').read_bytes()
     # Each bank has an extra trailing guard. The next bank starts with
     # its own identical zero guard, so use one continuous pose index.
-    wall = files['AMIWALL']
-    assert len(wall) == (FIRST_DUCK-RESIDENT_POSES+12)*1024+64 and wall[-64:] == bytes(64)
+    wall = files['AMIWALL'][:61*1024+64]
+    assert len(wall) == (FIRST_DUCK-RESIDENT_POSES+13)*1024+64 and wall[-64:] == bytes(64)
     streamed = wall[:48*1024] + files['AMISNEAK'][:44*1024] + wall[48*1024:]
     poses = ami_lookup(files['AMIRRB'], streamed, frames)
     ami = check_rrb(ram, get, camera, top, feet, world_x, dx, poses, streamed)

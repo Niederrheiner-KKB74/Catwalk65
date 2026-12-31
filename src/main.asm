@@ -528,7 +528,7 @@ play:
  jsr stepSwing
  lda trailBank
  bne !step+
- jsr stepGuide
+ jsr stepFriend
 !step:
  lda worldX
  sta prevX
@@ -1171,5 +1171,6 @@ currentLevel:   .byte 1
 #import "postcards.asm"
 #import "sid_mix.asm"
 #import "cw6.asm"
+#import "toffi_hello.asm"
 #import "wash.asm"
 #import "stage2_loader.asm"

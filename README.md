@@ -15,15 +15,16 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
-**[Stage 8b · Amis Pfotenwäsche](docs/stage8b.md)** · [CW65-8B.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8b/CW65-8B.D81) · [Vorschau](docs/img/Catwalk65-Stage-8b-Ami.gif)
+**[Stage 8c · Toffi zeigt den Weg](docs/stage8c.md)** · [CW65-8C.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8c/CW65-8C.D81) · [Begrüßung](docs/img/Catwalk65-Stage-8c-Toffi.gif) · [Kellerluke](docs/img/Catwalk65-Stage-8c-Cafe.gif)
 
-Nach vier Sekunden Ruhe setzt sich Ami hin, leckt ihre Pfote und streicht
-sich übers Gesicht. Jede Joystickrichtung und beide Feuertasten unterbrechen
-die Bewegung sofort. Stage 8b ist auf dem MEGA65 bestätigt.
+Wähle am Sessel **3** und lass den Joystick kurz los. Toffi hüpft zu
+Ami und die beiden reiben die Köpfchen aneinander. Auf dem Weg durch die
+Straße weist er auf den nächsten Sprung und die Kellerluke beim Café hin.
+Der Hardwaretest für Stage 8c steht noch aus.
 
-Die [Vergleichsmessung mit Stage 8a](docs/stage8a.md) ergab nach
-20 Sekunden Stillstand in der Straße 78 Rasterzeilen auf dem MEGA65.
-Mit Stage 8b wurden unter denselben Bedingungen 81 Rasterzeilen gemessen.
+**[Stage 8b · Amis Pfotenwäsche](docs/stage8b.md)** ist auf einem echten
+MEGA65 bestätigt. Nach 20 Sekunden Stillstand in der Straße ergab die
+Messung 81 Rasterzeilen. Bei [Stage 8a](docs/stage8a.md) waren es 78.
 
 ## Release history
 
@@ -695,7 +696,7 @@ worked as intended.
 
 ## Build
 
-Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run `python3 tools/check_stage8b.py` from the root. See the [build and test notes](releases/stage8b/) for a full replay. No ROM or assembler is distributed.
+Install Python 3.10 or later with Pillow and py65, plus Java. Place KickAss65CE02-5.25.jar in tools/bin or set KICKASS_JAR. Run `python3 tools/build.py` from the repository root. Outputs are build/CATWALK.PRG and build/CATWALK65.D81. Run `python3 tools/check_stage8c.py` from the root. See the [build and test notes](releases/stage8c/) for a full replay. No ROM or assembler is distributed.
 
 [Stage 1a tests and art](docs/stage1a.md) · [Design](docs/design.md) · [Memory](docs/memory_map.md) · [Working rules](CLAUDE.md)
 

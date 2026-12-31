@@ -30,14 +30,14 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 8B'
+DISK_TITLE = 'CATWALK65 8C'
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
 CORE_FILES = (
     ('ACTORS', 'actors.bin', 'ACTORS', 768 + 2 * 576),
     ('AMIRRB', 'ami_rrb.bin', 'RRB', None),
-    ('AMIWALL', 'ami_wall.bin', 'WALL', 60*1024+64),
-    ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64+21*34*26+(96+128)*5),
+    ('AMIWALL', 'ami_wall.bin', 'WALL', 61*1024+64+3*884),
+    ('AMISNEAK', 'ami_sneak.bin', 'SNEAK', 44*1024+64+21*34*26+(96+128)*5+4+108*5),
     ('FOES', 'foes.bin', 'FOES', None),
     *((name, source, name, None) for name, source in lv.SHARED_ART.items()),
     ('L1BACK', 'backdrop.bin', 'BACK', None),
@@ -50,14 +50,14 @@ def blocks(size):
     return (size + 253) // 254
 
 
-def stage2_files(gen, *, pose_probe=False):
+def stage2_files(gen):
     raw_sizes = []
     constants = [f'.const CW_ROOMS = {lv.ROOMS}', f'.const CW_ROWS = {lv.MAP_ROWS}',
                  f'.const CW_COLS = {lv.MAP_COLS}', f'.const CW_LEN_MAP = {lv.BAND_BYTES}',
                  f'.const CW_LEN_LOW = {lv.BAND_BYTES}', f'.const CW_LEN_COL = {lv.COLLISION_BYTES}',
                  f'.const CW_LEN_LOOT = {lv.LOOT_BYTES}']
-    # The wash uses WALL slots 48..59. Only the capacity test adds guide data.
-    ami_count, guide_count = 12, 0
+    # The greeting uses the last WALL slot and three additional guide poses.
+    ami_count, guide_count = 13, 3
     core = {}
     for name, source, suffix, size in CORE_FILES:
         data = (gen / source).read_bytes()
@@ -70,9 +70,6 @@ def stage2_files(gen, *, pose_probe=False):
             size = strips*256 + 64
         if size is not None and len(data) != size:
             sys.exit(f'{source}: expected {size} bytes, got {len(data)}')
-        if name == 'AMIWALL' and pose_probe:
-            from probe_stage8a import extend_wall
-            data, ami_count, guide_count = extend_wall(gen, data)
         if name == 'ACTORS':
             # All enemy poses use the last 16 rows of the 24x24 canvas.
             rats = data[768:]
@@ -156,7 +153,7 @@ def main():
     pose_probe = 'POSE_PROBE' in a.define
     if pose_probe and set(a.define) != {'POSE_PROBE'}:
         sys.exit('Build the pose probe separately')
-    payloads = stage2_files(ROOT / 'build/gen', pose_probe=pose_probe)
+    payloads = stage2_files(ROOT / 'build/gen')
     defines = [x for d in a.define for x in ('-define', d)]
     run = subprocess.run(['java', '-jar', str(jar), str(ROOT / 'src/main.asm'), '-o', str(prg),
                           '-symbolfile', '-odir', str(out), '-showmem'] + defines,
@@ -186,7 +183,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, '8B'
+    title, disk_id = DISK_TITLE, '8C'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:

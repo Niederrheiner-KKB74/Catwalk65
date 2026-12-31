@@ -275,9 +275,16 @@ def generate(out):
     grooming = ami_wash.frames()
     assert len(grooming) == len(set(grooming)) == 12
     assert grooming[6:] == [mirror(f) for f in grooming[:6]]
-    (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls+grooming))
+    # One more Ami frame followed by three full-size Toffi frames.
+    # Preserve the shared zero guard between the last two Ami poses.
+    import toffi_hello
+    extra = grooming+[toffi_hello.ami_frame()]
+    friends = toffi_hello.toffi_frames()
+    assert len(set(extra)) == 13 and len(set(friends)) == 3
+    assert all(len(f) == 34*26 for f in friends)
+    (out/'ami_wall.bin').write_bytes(ami_wall.encode(walls+extra)+b''.join(friends))
     (out/'ami_sneak.bin').write_bytes(ami_wall.encode(low))
-    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls+low+grooming))
+    (out/'ami_frames.bin').write_bytes(b''.join(frames+walls+low+extra))
     (out/'ami_rrb.bin').write_bytes(data)
     (out/'ami_columns.bin').write_bytes(columns)
 

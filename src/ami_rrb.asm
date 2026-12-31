@@ -250,7 +250,7 @@ stripWord:
 .if (WALL_BASE+1088 > GUIDE_A || (WALL_BASE & $ff) != 0 || (WALL_BASE & $3fff) > $3c00) { .error "Wall buffer overlap" }
 .if (CW_EXTRA_AMI > 15 || CW_LEN_WALL > $ffff || WALL_SOURCE+CW_LEN_WALL > SNEAK_SOURCE) { .error "Extra poses overflow WALL" }
 .if (CW_LEN_WALL != (48+CW_EXTRA_AMI)*1024+64+CW_EXTRA_GUIDE*GUIDE_BYTES || (WALL_SOURCE & $ffff) != 0) { .error "Invalid wall frames" }
-.if (CW_LEN_SNEAK != 44*1024+64+21*GUIDE_BYTES+(96+128)*5 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
+.if (CW_LEN_SNEAK != 44*1024+64+21*GUIDE_BYTES+(96+128)*5+4+108*5 || SNEAK_SOURCE != WALL_SOURCE+$10000) { .error "Invalid low poses" }
 wallCache: .byte 0
 wallJob: FromAttic(WALL_SOURCE,WALL_BASE,1088)
 

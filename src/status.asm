@@ -32,31 +32,48 @@ stepClock:
  clc
  rts
 
-// Pickup flags still govern one-time collection. A separate score also
-// counts successful stuns. Preserve A, X and Y across all four calls.
-.macro Award(value) {
+// Each caller preserves A, X and Y. The largest award (300) contributes
+// one full high byte before taking the shared low-byte addition.
+awardFoe:
  pha
+ lda #50
+ bne addPoints
+awardFish:
+ pha
+ lda #100
+ bne addPoints
+awardCoil:
+ pha
+ lda #200
+ bne addPoints
+awardPot:
+ pha
+ lda #10
+ bne addPoints
+awardGold:
+ pha
+ lda #250
+ bne addPoints
+awardBiscuit:
+ pha
+ inc points+1
+ beq fullScore
+ lda #44
+addPoints:
  clc
- lda points
- adc #<value
+ adc points
  sta points
  lda points+1
- adc #>value
+ adc #0
  bcc !store+
+fullScore:
+ sec
  lda #$ff
  sta points
 !store:
  sta points+1
  pla
  rts
-}
-awardFoe:     Award(50)
-awardFish:    Award(100)
-awardCoil:    Award(200)
-awardBiscuit: Award(300)
-
-awardPot:     Award(10)
-awardGold:    Award(250)
 
 // Only called when the HUD changes. The five digits have one sky
 // guard each. Use binary subtraction, independent of digit glyph order.

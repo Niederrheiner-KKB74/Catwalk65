@@ -1,3 +1,40 @@
+# Stage 8c · Toffi on the street
+
+[Stage notes](stage8c.md) · [Build](../releases/stage8c/) · [CPU and DMA](stage8c-py65.csv)
+
+Addresses below refer to the normal player build. Endpoints are inclusive.
+
+| Address | Use |
+|---|---|
+| $2100–$7282 | Resident game. 125 bytes left below collision data at $7300 |
+| $679A and $67A7 | Comparison instrument profiles |
+| $70D6–$715C | Street encounter clocks and record selection code |
+| $7283–$7B8B | 2,313-byte loader in the PRG, relocated to $3000–$3908 at boot |
+| $B672 and $B673 | helloTicks and ventTicks reuse the last two alleyTime slots. Spawn clears all eight guide clocks |
+| $B6B7 | Ami's idle clock washTicks. The 72 bytes at $B6B8–$B6FF remain free |
+| $BF58–$BF99 | Saved DMA audio registers |
+| $BF9A–$BFF6 | CW6 decoder state, 93 bytes after loader verification releases the page |
+| $831F000–$831F3FF | Ami 188, WALL slot 60. The first cell reuses the old guard |
+| $831F400–$831F43F | Final transparent guard for the last 1,088-byte transfer |
+| $831F440–$831FE9B | Toffi 21–23, three 884-byte poses |
+| $832FD24–$832FD27 | Four padding bytes after the two original wall routes |
+| $832FD28–$832FE53 | Greeting, 60 records |
+| $832FE54–$832FEA3 | Sniff loop, 16 records |
+| $832FEA4–$832FF43 | Jump to the table, 32 records |
+
+The loader still uses 42 records. AMIWALL expands to 65,180 bytes and
+AMISNEAK to 65,348. The 16-bit length fields leave 355 and 187 usable
+bytes respectively. Neither stream has room for another full pose.
+Expanded assets total 2,414,888 bytes. Including runtime reservations,
+Attic RAM uses 2,443,761 bytes. There are 916 free disk blocks.
+
+The shared award code saves 104 resident bytes, and moving the CW6 state
+saves 93. Only the decoder data is virtual. Its initial contents are
+undefined. `cw6Init` clears the countdown and register image, and playback
+initialises the track cursors before using them. The diagnostic
+AUDIO_TEST_KEYS build leaves 23 resident bytes and puts its comparison
+profiles at $6800 and $680D.
+
 # Stage 8b · Grooming
 
 [Stage notes](stage8b.md) · [Build](../releases/stage8b/)

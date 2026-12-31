@@ -235,7 +235,10 @@ def animation_budget(labels, raw):
     # retain it and share the guard between consecutive poses.
     assert SLOTS['AMIWALL'][0]+65536 == SLOTS['AMISNEAK'][0]
     assert SLOTS['AMISNEAK'][0]+65536 == SLOTS['FOES'][0]
-    assert raw['AMIWALL'][-64:] == bytes(64)
+    assert raw['AMIWALL'][61*1024:61*1024+64] == bytes(64)
+    assert labels['helloTicks'] == labels['alleyTime']+2
+    assert labels['ventTicks']+1 == labels['cartonFrame']
+    assert labels['savedAudio']+66 == labels['cw6Left'] < labels['cw6End'] <= 0xc000
     assert 0x12000+len(raw['AMIRRB']) <= 0x1f640
     print(f'Resident +{resident}, boot overlay +{loader}, post-load state +{limit-start} bytes')
     print(f'Loader {table}/255 bytes, {(255-table)//6} additional members')
@@ -251,7 +254,7 @@ def verify():
     bundled = {name: d81.read_file(image, name) for name in BUNDLES}
     entries = [('CATWALK', prg, d81.PRG)] + [
         (name, data, d81.SEQ) for name, data in bundled.items()]
-    assert image == d81.build_disk(entries, title='CATWALK65 8B', disk_id='8B')
+    assert image == d81.build_disk(entries, title='CATWALK65 8C', disk_id='8C')
     free = free_blocks(image)
     assert free + sum((len(data)+253)//254 for _, data, _ in entries) == 3160
     print(f'Disk, {len(entries)} files, {3160-free} blocks used, {free} free')

@@ -132,6 +132,11 @@ stepAlley:
  lda feet
  cmp #<584
  bcc !done+
+ // A single call just before each wall demonstration, never while
+ // Toffi waits. Leave a queued hit or other cat sound intact.
+ lda sampleRequest
+ bne !advance+
+ jsr requestMeow
 !advance:
  inc alleyTime,x
 !done:
@@ -141,7 +146,7 @@ stepAlley:
 // Compose local X with the current half after the DMA. Only one
 // alley can be on screen at any one time.
 alleyEnd: .byte 96,128
-alleyPage: .byte 0,8
+alleyPage: .byte 0,8,0
 alleyJob: FromAttic(ALLEY_SRC,guidePose,5)
 alleyState:
  lda worldX+1
@@ -175,6 +180,7 @@ alleyFrame:
  adc alleyTime,x
  tay
  lda #0
+guideRecord:
  sta alleyJob+10
  tya
  asl
@@ -208,8 +214,32 @@ alleyFrame:
  inc guidePose
  bne !ready+
 !seated:
+ cpx #2
+ beq !friend+
  lda alleyTime,x
  bne !ready+
+ beq !sit+
+!friend:
+ // If Ami has moved, turn towards her instead of rubbing empty air.
+ cmp #21
+ bcc !cafe+
+ cmp #23
+ bcs !ready+
+ ldy helloTicks
+ cpy washTicks
+ beq !ready+
+ lda #11
+ sta guidePose
+ bne !ready+
+!cafe:
+ // Alternate a look back at the vent with the original seated idle.
+ lda ventTicks
+ cmp #32
+ bne !ready+
+ lda timer
+ and #64
+ bne !ready+
+!sit:
  jsr guideSit
 !ready:
  sec
@@ -233,7 +263,7 @@ guideLong: .fill 29, 2*round(44*i/28)
 guideIdle: .byte 0,1,2,3,2,1,0,4,0,1,2,3,2,1,0,0
 
 drawGuide:
- jsr alleyFrame
+ jsr friendFrame
  bcc !shops+
  ldx #2
  ldy guideX+1
@@ -272,7 +302,23 @@ drawGuide:
  ldy #28
  bne !which+
 !sit:
+ // On the awning look back at Ami, then towards the next sill.
+ lda guideTime,x
+ cmp #60
+ bne !idle+
+ lda timer
+ and #32
+ beq !hint+
+ lda #11
+ bne !turn+
+!hint:
+ lda #5
+!turn:
+ sta guidePose
+ bne !where+
+!idle:
  jsr guideSit
+!where:
  lda guideTime,x
  beq !zero+
  cmp #64

@@ -14,6 +14,7 @@ sys.path.insert(0, str(base / 'assets/source'))
 import toffi
 with (gen/'ami_sneak.bin').open('ab') as stream:
     stream.write(toffi.pack())
+    stream.write(toffi.encounters())
 
 import pack_audio
 pack_audio.build(base / 'assets/audio', gen)

@@ -191,6 +191,10 @@ cw6Reg:     .byte $15,$16,$17,$18,$55,$56,$57,$58
             .byte $40,$41,$42,$43,$45,$46,$44
             .byte $47,$48,$49,$4a,$4c,$4d,$4b
             .byte $4e,$4f,$50,$51,$53,$54,$52
+// This part of WZ history is free after boot. cw6Init clears the
+// countdown and register image. Decoding seeds the track cursors.
+.label afterCW6 = *
+.pc = savedAudio+66 "Post-load CW6" virtual
 cw6Left:    .byte 0,0
 cw6Mask:    .byte 0
 cw6Lo:      .fill 8,0
@@ -200,4 +204,5 @@ cw6RetHi:   .fill 8,0
 cw6Wait:    .fill 8,0
 cw6Image:   .fill 50,0
 cw6End:
-.if (cw6End > $7300 || cw6Ptr+4 > $fa) { .error "CW6 state exceeds resident or ZP space" }
+*=afterCW6 "Game"
+.if (cw6End > $c000 || cw6Ptr+4 > $fa) { .error "CW6 state exceeds resident or ZP space" }

@@ -1,4 +1,4 @@
-"""Run Stage 8b from build/ with py65 and an independent pixel reference.
+"""Run Stage 8c from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -65,7 +65,7 @@ baseline = (root/'releases/stage3e/CATWALK65.D81').read_bytes()
 old_loot = decode_wz(d81.read_file(baseline, 'LOOT'))
 rats = [files['ACTORS'][768:1344], files['ACTORS'][1344:]]
 raw = Path('gen/ami_frames.bin').read_bytes()
-assert len(raw) == 188*32*24 and set(raw) <= {0, *range(32, 48)}
+assert len(raw) == 189*32*24 and set(raw) <= {0, *range(32, 48)}
 ami_frames = [Image.frombytes('L', (32, 24), raw[i:i+768]) for i in range(0, len(raw), 768)]
 
 # Derive the FCM words from unencoded art, independently of the generated
@@ -91,7 +91,7 @@ wall_words = (0x1671, 0x1675, 0x1679, 0x167d)
 wall_data = b''.join(bytes(64)+im.crop((x, 0, x+8, 24)).tobytes()
                      for im in ami_frames[84:] for x in range(0, 32, 8)) + bytes(64)
 wall = files['AMIWALL']
-assert wall_data == wall[:48*1024]+files['AMISNEAK'][:44*1024]+wall[48*1024:]
+assert wall_data == wall[:48*1024]+files['AMISNEAK'][:44*1024]+wall[48*1024:61*1024+64]
 for i, im in enumerate(ami_frames[176:182]):
     assert im.getbbox()[3] == 24
     assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[182+i].tobytes()
@@ -100,12 +100,12 @@ for first in (132, 150):
         im = ami_frames[first+i]
         assert im.getbbox()[1] >= 8 and im.getbbox()[3] == 24
         assert im.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes() == ami_frames[first+i+9].tobytes()
-wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(104)}
-assert len(wall_ids) == 104
+wall_ids = {wall_data[i*1024:i*1024+1088]: 84+i for i in range(105)}
+assert len(wall_ids) == 105
 card_ids = {b''.join(expected_rrb[(w-0x481)*64:(w-0x481)*64+256] for w in words)
             + bytes(64): i for words, i in pose_ids.items()}
 assert len(card_ids) == 84
-pose_words.extend([wall_words]*104)
+pose_words.extend([wall_words]*105)
 # The wicker front remains visible under the sleeping cat.
 assert all(im.getbbox()[3] == 21 for im in ami_frames[168:176])
 for first in (84, 100):
@@ -302,15 +302,26 @@ class Ram(list):
             assert (padding or 0x8338e00 <= src <= 0x8330000+len(files['FOES'])-64) and src % 64 == 0
             assert n == 64 and dst == (0x9e00 if j == s['listJob'] else 0x9e40)
         elif j == s['alleyJob']:
-            site = self.word(s['worldX'])//2048
-            tick = self[s['alleyTime']+site]
-            assert tick < (128 if site%2 else 96)
-            index = tick + (96 if site%2 else 0)
-            assert (src, dst, n) == (0x832f8c4+index*5, s['guidePose'], 5)
+            hello = self[s['helloTicks']]
+            if 20 <= hello < 80:
+                expected = 0x832fd28+(hello-20)*5
+            elif src >= 0x832fd28:
+                assert 768 <= self.word(s['worldX']) < 1536
+                age = self[s['ventTicks']]
+                assert age <= 32
+                frame = age+15 if age else (self[s['timer']] >> 2) & 15
+                expected = 0x832fe54+frame*5
+            else:
+                site = self.word(s['worldX'])//2048
+                tick = self[s['alleyTime']+site]
+                assert tick < (128 if site else 96)
+                expected = 0x832f8c4+(tick+(96 if site else 0))*5
+            assert (src, dst, n) == (expected, s['guidePose'], 5)
         elif j == s['guideJob']:
             pose = self[s['guidePose']]
-            assert 0 <= pose < 21
-            assert (src, dst, n) == (0x832b040+pose*884, 0x7900, 884)
+            assert 0 <= pose < 24
+            expected = 0x832b040+pose*884 if pose < 21 else 0x831f440+(pose-21)*884
+            assert (src, dst, n) == (expected, 0x7900, 884)
         elif j == s['potJob']:
             pose, off = divmod(src-0x8330000, 512)
             assert 66 <= pose < FOE_POSES and not off and n == 512 and dst == 0x9c00
@@ -328,7 +339,7 @@ class Ram(list):
                 assert pose == self[s['foeFrame']+self[s['index']]]
         elif j == s['wallJob']:
             pose = self[s['wallCache']]
-            assert 84 <= pose < 188
+            assert 84 <= pose < 189
             if pose < 132:
                 assert src == 0x8310000+(pose-84)*1024
             elif pose >= 176:
@@ -2133,8 +2144,10 @@ def guide_trip():
             assert get('guideShown'), (t, get('guideTime'), value16('viewY'))
     reel[0].save('stage4e-toffi.gif', save_all=True, append_images=reel[1:],
                  duration=80, loop=0)
-    assert seen == set(range(16)) and get('guideTime') == 176 and get('hp') == 9
-    print('16 guide poses, whole PAL approach and return to the window OK')
+    # The first second at rest now includes the leftward hop and contact.
+    assert seen == {*range(18), 21, 22}, sorted(seen)
+    assert get('guideTime') == 176 and get('hp') == 9, (get('guideTime'), get('hp'))
+    print('All 16 shop poses plus the greeting, PAL approach and return to the window OK')
 
 
 if '--toffi' in sys.argv:
@@ -2187,7 +2200,8 @@ def alley_trip():
         assert visible == set(range(end))
         assert contacts == [750, 736]*(1+tall)
         assert not get('guideShown') and get('alleyTime', site) == end
-        assert sum(get('alleyTime', i) for i in range(4)) == end
+        assert sum(get('alleyTime', i) for i in range(2)) == end
+        assert get('helloTicks') == 80 and not get('ventTicks')
         assert value16('feet') == roof and get('hp') == 9
         if frames:
             frames[0].save('stage4e-guide-%d.gif' % (site+1), save_all=True,
@@ -2936,7 +2950,7 @@ for i in range(32):
     compare()
 # Decouple the previous displayed pose from the current foot position
 # to cover even offsets that would not occur in a steady climbing cycle.
-for pose in range(116, 188):
+for pose in range(116, 189):
     setup(272, scroll=5)
     no_rats()
     m[s['phase']] = 3
@@ -2951,8 +2965,8 @@ for pose in range(116, 188):
         seen.add((pose, dy))
     assert m.wall_loads[before:] == [pose]
 setup()
-assert len(seen) == 188*8
-print('188 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
+assert len(seen) == 189*8
+print('189 RRB poses, eight Y offsets, wall DMA, attack, high X and blink OK')
 
 
 # Read back all the physical FCM tiles including the stun and return poses.

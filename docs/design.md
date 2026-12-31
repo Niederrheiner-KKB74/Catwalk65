@@ -1,3 +1,49 @@
+# Stage 8c · Toffi meets Ami
+
+[PAL test and captures](stage8c.md) · [Memory map](memory_map.md) · [Build](../releases/stage8c/)
+
+The street uses the existing guide compositor. A single 34 × 26 image
+occupies 20 background cells. Ami is drawn in front of it with the
+original RRB slot and collision box. All other chapters, the title and
+the ending retain their existing choreography. Toffi has no hit box.
+
+At the street entrance `stepFriend` checks the first 20 simulation ticks.
+Movement, a button or a spawn away from the origin skips the greeting.
+Otherwise Toffi jumps down, lands with his left edge at X = 26, rubs his
+cheek twice and jumps back. The sequence ends at tick 80. The shop
+trigger can latch during the jump so that a player who runs ahead still
+gets the demonstration after Toffi lands. When Ami is on the awning
+approach and Toffi waits at tick 60, he looks back at her and towards
+the next sill in turn.
+
+The greeting never takes over input. Ami uses pose 188 only during ticks
+39–51 when the greeting clock still matches her idle clock. The original
+50 Hz input sampler clears the latter before either interpolation or
+rendering. Toffi then uses pose 11 in place of either cheek pose, even
+on a PAL frame with no simulation tick. No time is added to the four
+seconds before grooming.
+
+At each alley the transition from timer 0 to 1 requests the existing
+meow sample once. A pending sample request keeps priority. The two
+wall demonstrations still use their original movement records. After
+the first one Toffi sniffs the grate at the café. From X = 1006 he
+jumps clear of the entrance, lands at (1100, 696) and watches from the
+table. The cellar suppresses the street layer and leaves his progress
+intact for the return.
+
+Each motion record contains a pose byte and two little-endian coordinates.
+The additional clips reuse the alley DMA job, with a bias of 1024 in
+the existing multiply-by-five calculation. Records 20–79 contain the
+greeting, 80–95 the sniff loop and 96–127 the leap and landing.
+The new artwork is in `assets/source/toffi_hello.py`. The timing and
+arcs are generated in `assets/source/toffi.py`.
+
+To make room, six awards now share a saturating 16-bit addition. The
+300-point biscuit adds its high byte first and handles overflow on
+either byte. The CW6 decoder now keeps its mutable state in the last
+page of the retired decompressor history. The music streams, instrument
+settings and samples are unchanged.
+
 # Stage 8b · Ami washes her face
 
 [PAL test](stage8b.md) · [Memory map](memory_map.md) · [Build](../releases/stage8b/)

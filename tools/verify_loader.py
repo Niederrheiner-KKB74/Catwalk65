@@ -171,9 +171,9 @@ def assets(level=1):
     font = files['L1GFX'][:64*64]
     assert font[61*64:62*64] == font[63*64:] == bytes([1])*64
     assert len(set(font[62*64:63*64])) > 1
-    assert len(files['AMIWALL']) == 60*1024+64
+    assert len(files['AMIWALL']) == 61*1024+64+3*884
     # The sleeping frames follow the 36 low poses in the same DMA bank.
-    assert len(files['AMISNEAK']) == 44*1024+64+21*34*26+(96+128)*5
+    assert len(files['AMISNEAK']) == 44*1024+64+21*34*26+(96+128)*5+4+108*5
     assert 71*512 < len(files['FOES']) < 65536 and len(files['FOES']) % 64 == 0
     loot = files['LOOT']
     assert len(loot) == 164*64+20352+3*144*64
@@ -467,7 +467,7 @@ def boot(files, labels, fault='', device=8, streams=None, *, warm=None, level=1)
         ram[BOOT:labels['loaderEnd']] = ram[CODE_SAVE:CODE_SAVE+length]
     assert ram[BOOT:labels['loaderEnd']] == ram[CODE_SAVE:CODE_SAVE+length], fault
     if warm is None and fault != 'no attic':
-        assert 'CATWALK65 8B - ATTIC OK' in text
+        assert 'CATWALK65 8C - ATTIC OK' in text
     if fault == 'bank5':
         assert bytes(ram[0x5a800:0x5a800+len(files['L1BACK'])]) != files['L1BACK']
     if fault:
@@ -736,4 +736,4 @@ if __name__ == '__main__':
     result = boot(fixture(bad, labels, packed), labels, 'collision strip', streams=packed)
     assert 'INVALID LEVEL: LEVEL1' in result.splitlines(), result
     count = test_wz(files, labels, streams)
-    print(f'Stage 8b loader OK, {len(faults)+2+count+rejected} simulated errors rejected')
+    print(f'Stage 8c loader OK, {len(faults)+2+count+rejected} simulated errors rejected')

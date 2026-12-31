@@ -1,3 +1,21 @@
+# Stage 8c PAL test · Toffi on the street
+
+Stage 8b is hardware-approved. The 20-second street test on the MEGA65
+measured 81 logical PAL lines. Use it for comparison until Stage 8c has
+been confirmed on the machine. Keep releases/stage8b and earlier archives
+intact.
+
+Read docs/stage8c.md. Build with `python3 tools/build.py` and run
+`python3 tools/check_stage8c.py`. Add `--full` for score saturation,
+regressions and loader faults. `tools/probe_stage8a.py` now tests the
+real poses on the normal build. The separate AUDIO_TEST_KEYS profile
+has only 23 bytes free before $7300.
+
+Keep the greeting responsive on all five PAL phases. Toffi and the
+wall-jump demonstrations share the guide slot. Clock bytes $B672 and
+$B673 are part of the spawn reset. CW6 mutable data uses the space after
+savedAudio during play. See docs/memory_map.md before changing that page.
+
 # Stage 8b stable · 81 PAL lines on hardware
 
 Stage 8b is hardware-approved. The 20-second street test on the MEGA65
