@@ -4,8 +4,10 @@
 
 **Der normale Build entspricht Version 1.0 bis zum letzten Byte.**
 Diese Diskette eignet sich als Vergleich für die kommenden Animationen.
-Die Hardwarebestätigung für Stage 7a gilt weiterhin. Die Messung für
-Stage 8a auf einem echten MEGA65 steht noch aus.
+[Stage 8a](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8a-stable) wurde am 31.12.2026 auf einem echten MEGA65 bestätigt.
+Der Besitzer hat beim Straßentest **78 logische PAL-Rasterzeilen** gemessen.
+Der vergleichbare Xemu-Direktstart ergab 48. Für spätere Vergleiche auf
+echter Hardware ist 78 der Referenzwert für diesen Test.
 
 ## Kurzer Test am MEGA65
 

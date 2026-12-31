@@ -17,7 +17,7 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 [Stage 8a](docs/stage8a.md) misst Speicherverbrauch und Laufzeit vor den
 nächsten Animationen. Die [Testdiskette](releases/stage8a/) ist identisch
-mit Version 1.0. Die Messung am echten MEGA65 steht noch aus.
+mit Version 1.0. Auf einem echten MEGA65 ergab der Straßentest 78 Rasterzeilen.
 
 ## Release history
 

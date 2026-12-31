@@ -1,4 +1,4 @@
-# Stage 8a · PAL measurement pending
+# Stage 8a stable · 78 PAL lines on hardware
 
 The normal build still matches the published 1.0 PRG and disk. Keep both
 release archives intact. See docs/stage8a.md for raster readings, routes
