@@ -22,7 +22,8 @@ Kürzel ein, mit **links** oder **rechts** siehst du die Bestleistungen
 pro Kapitel und alle verdienten Medaillen. **Feuer 1** bringt dich
 zurück. Neue Rekorde speichert das Spiel auf deiner persönlichen
 D81-Kopie in Laufwerk 8. Bei Schreibschutz bleiben sie im RAM.
-Stage 8f ist für den Hardwaretest bereit.
+[Stage 8f ist auf dem MEGA65 bestätigt.](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8f-stable)
+Der Straßentest ergab wie bei Stage 8e 84 logische PAL-Rasterzeilen.
 
 **[Stage 8e · Levelauswertung und Auszeichnungen](docs/stage8e.md)** · [CW65-8E.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8e/CW65-8E.D81) · [Vorschau](docs/img/Catwalk65-Stage-8e-Tipps.gif)
 

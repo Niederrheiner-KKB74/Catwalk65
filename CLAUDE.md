@@ -1,7 +1,8 @@
-# Stage 8f PAL test · Records on drive 8
+# Stage 8f · Records on drive 8, hardware approved
 
-Stage 8e is hardware-approved at 84 logical PAL lines on the street.
-Keep releases through stage8e intact. Use `python3 tools/build.py` and
+The 20-second street test on the MEGA65 measured 84 logical PAL lines,
+unchanged from Stage 8e. Keep releases through stage8f intact.
+Use `python3 tools/build.py` and
 `python3 tools/check_stage8f.py` or add `--full`. See docs/stage8f.md,
 docs/design.md and docs/memory_map.md. Test with writable copies of
 the D81. Never package personal CW65-A or CW65-B files.

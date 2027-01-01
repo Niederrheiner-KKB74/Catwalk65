@@ -2,7 +2,9 @@
 
 [CW65-8F.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8f/CW65-8F.D81) · [Testpaket und Build](../releases/stage8f/) · [Prüfsummen](../releases/stage8f/SHA256SUMS)
 
-**Teststand für Version 1.1.** Nimm eine beschreibbare Kopie der D81 und
+**[Auf dem MEGA65 bestätigt](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8f-stable) · 84 logische PAL-Rasterzeilen.**
+
+Nimm eine beschreibbare Kopie der D81 und
 lass sie in Laufwerk 8. Das Spiel speichert neue Rekorde beim Zieleinlauf
 und liest sie beim nächsten Start wieder ein. Du kannst direkt mit dem
 Kürzel **AMI** losspielen oder vor dem Start dein eigenes Kürzel eingeben.
@@ -96,8 +98,8 @@ ersetzt. Mit einem Diskettenwerkzeug kannst du die vorhandenen
    PRINT PEEK(46592)+256*PEEK(46593)
    ```
 
-   Auf dem echten MEGA65 erreichte [Stage 8e](stage8e.md) **84 logische
-   PAL-Rasterzeilen**.
+   Stage 8f erreichte im Straßentest auf dem MEGA65 **84 logische
+   PAL-Rasterzeilen**, genauso wie [Stage 8e](stage8e.md).
 
 ## Prüfergebnisse
 
@@ -112,7 +114,7 @@ Beide Läufe endeten mit neun Herzen und drei Leben.
 Alle Werte in der Tabelle sind logische PAL-Rasterzeilen aus Xemu.
 Die Routen reichen bis X = 4046, unmittelbar vor der Auswertung.
 Auf dem MEGA65 kann der Wert deutlich abweichen. Beim Vergleich auf
-echter Hardware gilt der bestätigte Wert **84** aus Stage 8e.
+echter Hardware gilt der bestätigte Wert **84** aus Stage 8f.
 
 | Kapitel | 20 s Stand 8e | 20 s Stand 8f | Route 8e | Route 8f |
 |---|---:|---:|---:|---:|
