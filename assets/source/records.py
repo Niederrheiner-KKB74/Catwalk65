@@ -1,4 +1,4 @@
-"""Stage 8f. Two 40 x 24 record pages sharing one FCM character set."""
+"""Stage 8g. Three 40 x 24 record pages sharing one FCM character set."""
 import struct
 
 from PIL import Image
@@ -14,7 +14,8 @@ BASE = 0x1000
 LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ -:ÄÖÜ'
 FIELDS = dict(NAME=(16, 7), POINTS=(24, 7), EDIT=(16, 18),
               TIME=(12, 7), BEST=(19, 7), PAWS=(28, 7), DEN=(33, 7),
-              LEFT=(2, 15), RIGHT=(21, 15), PERCENT=(26, 3), STATUS=(10, 21))
+              LEFT=(2, 15), RIGHT=(21, 15), PERCENT=(26, 3), STATUS=(10, 21),
+              RACE=(22, 7))
 STATUS_WIDTH = 20
 STEP = 2*40
 STATUS = (('NOCH KEINE DATEN', 8), ('GESPEICHERT', 8), ('NUR IM RAM', 6),
@@ -58,30 +59,43 @@ def sheet(page):
     d.box(71, 22, 178, 11, 2)
     if page == 1:
         centered(d, 160, 24, 'TOP 5  /  GANZER HEIMWEG', 47, 7)
-    else:
+    elif page == 2:
         album.text(d, 81, 24, 'GESAMTFORTSCHRITT', 47, 7)
         for j, bits in enumerate((25, 26, 2, 4, 8, 11, 19)):
             for i in range(5):
                 if bits & 16 >> i:
                     d.point((233+i, 24+j), 8)
 
-    # Both pages use exactly the same 20-character status slot.
+    else:
+        centered(d, 160, 24, 'ZEITRENNEN', 47, 7)
+
+    # All pages use exactly the same 20-character status slot.
     d.box(77, 167, 166, 10, 2)
     for x in (68, 251):
         title.star(d, x, 171, 1)
     album.text(d, 12, 182, '← → SEITE', 45, 7)
-    centered(d, 160, 182, str(page)+' / 2', 10)
+    centered(d, 160, 182, str(page)+' / 3', 10)
     album.text(d, 213, 182, 'FEUER 1 ZURÜCK', 47, 7)
     return image
 
 
-def ranking():
-    image = sheet(1)
+def five_rows(page):
+    image = sheet(page)
     d = Painter(image)
     frame(d, 59, 38, 202, 95)
+    d.box(65, 52, 190, 1, 31)
+    # Paw prints climb towards the cats at the head of the leaderboard.
+    for i in range(3):
+        for x in (16+i%2*13, 288-i%2*13):
+            album.paw(d, x, 65+i*24, i == 0)
+    return image
+
+
+def ranking():
+    image = five_rows(1)
+    d = Painter(image)
     for x, heading in ((84, 'PLATZ'), (140, 'NAME'), (212, 'PUNKTE')):
         centered(d, x, 43, heading, 47)
-    d.box(65, 52, 190, 1, 31)
     for i in range(5):
         y = 56+16*i
         color = (8, 41, 7, 10, 10)[i]
@@ -91,11 +105,6 @@ def ranking():
                 title.star(d, x, y+3, 2)
         for x in (109, 172):
             d.box(x, y, 1, 7, 31)
-    # Paw prints climb towards the cats at the head of the leaderboard.
-    for i in range(3):
-        for x in (16+i%2*13, 288-i%2*13):
-            album.paw(d, x, 65+i*24, i == 0)
-
     d.box(59, 139, 202, 16, 2)
     album.text(d, 66, 144, 'DEIN NAME', 41)
     for x in (128, 136, 144):
@@ -137,6 +146,22 @@ def progress():
     return image
 
 
+def race():
+    image = five_rows(3)
+    d = Painter(image)
+    centered(d, 108, 43, 'STRECKE', 47)
+    centered(d, 204, 43, 'BESTZEIT', 47)
+    d.box(65, 115, 190, 1, 31)
+    for i, name in enumerate((*album.WORLDS, 'GANZER HEIMWEG')):
+        y = 56+16*i
+        album.text(d, 72, y, name, 41 if i < 4 else 47)
+        d.box(164, y, 1, 7, 31)
+    for x in (48, 272):
+        album.icon(d, x, 148, 6)
+    centered(d, 160, 144, 'MINUTEN / SEKUNDEN / HUNDERTSTEL', 41)
+    return image
+
+
 def cells(image):
     return [image.crop((x, y, x+8, y+8)).tobytes() for y in range(0, image.height, 8)
             for x in range(0, image.width, 8)]
@@ -145,11 +170,15 @@ def cells(image):
 def build(gen):
     # All writable fields use an opaque dark-blue ground and one FCM
     # character per digit or letter. The accent dots stay inside each cell.
-    line = Image.new('L', (8*(len(LETTERS)+6), 8), 2)
+    # Append the decimal comma after the medals to preserve the 8f glyph IDs.
+    comma = len(LETTERS)+6
+    line = Image.new('L', (8*(comma+1), 8), 2)
     d = Painter(line)
     album.text(d, 1, 0, LETTERS, 8, 8)
     for i in range(6):
         medal(d, 8*(len(LETTERS)+i), 0, i)
+    d.box(8*comma+3, 5, 2, 2, 8)
+    d.point((8*comma+2, 7), 8)
     atlas = cells(line)
     ids = {tile: i for i, tile in enumerate(atlas)}
     assert len(ids) == len(atlas)
@@ -172,16 +201,25 @@ def build(gen):
         album.text(Painter(line), 1, 0, string.center(STATUS_WIDTH), colour, 8)
         status.extend(encode(line))
     assert len(status) == 5*STATUS_WIDTH*2
+    # Empty times are part of the map. The game only has to draw real records.
+    race_map = encode(race())
+    empty = [LETTERS.index(c) if c != ',' else comma for c in '--:--,--']
+    x, y = FIELDS['RACE']
+    for row in range(5):
+        struct.pack_into('<8H', race_map, 2*(40*y+x+row*STEP), *(BASE+i for i in empty))
+    assert len(race_map) == 1920
     raw = b''.join(atlas)
     assert 0 < min(raw) <= max(raw) < 48
     data = maps+raw
-    assert len(data)+len(status) <= 42500, len(data)
+    assert len(atlas) <= 656, len(atlas)
     # records.bin is the street compiler's existing CWLV source.
     (gen/'records8f.bin').write_bytes(data)
+    (gen/'race_map.bin').write_bytes(race_map)
     (gen/'records-status.bin').write_bytes(status)
     table = dict(BASE=BASE, ATLAS=len(maps), ATLAS_BYTES=len(raw),
                  DIGIT=0, LETTER=LETTERS.index('A'), SPACE=LETTERS.index(' '),
                  DASH=LETTERS.index('-'), COLON=LETTERS.index(':'), MEDAL=len(LETTERS),
+                 COMMA=comma,
                  STEP=STEP, STATUS_WIDTH=STATUS_WIDTH)
     table.update((name, y*40+x) for name, (x, y) in FIELDS.items())
     asm = ''.join(f'.label REC_{key} = {value}\n' for key, value in table.items())

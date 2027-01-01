@@ -12,6 +12,9 @@ startClock:
 
 // Set carry only on the tick which consumes the final second.
 stepClock:
+ lda gameMode
+ cmp #1
+ beq !running+             // Exploration keeps a nonzero retry clock.
  inc subSecond
  lda subSecond
  cmp #40
@@ -118,6 +121,81 @@ placeHi: .byte >10000,>1000,0,0,0
 digitsLeft: .word 0
 placeIndex: .byte 0
 digitValue: .byte 0
+
+// Keep classic HUD and retry offsets. The race shows elapsed MM:SS
+// and the usual chapter deadline. Its result has full PAL precision.
+drawStatus:
+ lda gameMode
+ cmp #2
+ beq !race+
+ jsr drawPoints
+ lda gameMode
+ beq drawClock
+ ldx #3
+!word:
+ // Write in reverse with spacing for FCM high bytes.
+ txa
+ asl
+ tay
+ lda tourLabel,x
+ sta HUD+66,y
+ dex
+ bpl !word-
+ rts
+tourLabel: .byte 16,20,10,6       // FREI in the guarded HUD font
+!race:
+ cpy #46
+ bne !retry+
+ ldx #3
+!label:
+ txa
+ asl
+ tay
+ lda raceLabel,x
+ sta HUD+42,y
+ dex
+ bpl !label-
+ lda #1
+ sta HUD+50
+ ldy #52
+ bne !time+
+!retry:
+ lda #1                           // Leave the retry prompt intact.
+ sta HUD-2,y
+!time:
+ lda raceElapsed
+ jsr racePair
+ lda #$fa
+ sta HUD,y
+ lda #FONT_HI+1
+ sta HUD+1,y
+ iny
+ iny
+ lda raceElapsed+1
+ jsr racePair
+ jmp drawClock
+raceLabel: .byte 22,10,6,26       // ZEIT
+racePair:
+ ldx #0
+!ten:
+ cmp #10
+ bcc !emit+
+ sbc #10
+ inx
+ bne !ten-
+!emit:
+ pha
+ lda msg4,x
+ sta HUD,y
+ iny
+ iny
+ pla
+ tax
+ lda msg4,x
+ sta HUD,y
+ iny
+ iny
+ rts
 
 // timeLeft is in 0..LEVEL_SECONDS. Emit M:SS at columns 33..36.
 drawClock:

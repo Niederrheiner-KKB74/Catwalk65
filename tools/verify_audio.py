@@ -23,9 +23,24 @@ class Trace(ExitRam):
         self.events = []
         self.sid = []
         super().__init__(files)
+        # The title and departure now execute from an overlay in BREEZE.
+        self[0x7900:0x7c00] = files['BREEZE'][0xd000:0xd300]
+        self.cradle = files['CRADLE']
 
     def __setitem__(self, addr, value):
         if isinstance(addr, int):
+            if addr == 0xd705:
+                # In a release build T redraws the title and mode bar.
+                job = self[0xd701]*256 + value
+                if job in (self.sym['cellarRows'], self.sym['modeJob']):
+                    desc = bytes(self[job:job+17])
+                    assert desc[:9] == bytes((10,128,0x81,129,0,0,0,80,0))
+                    assert desc[11] == 6 and desc[14:] == bytes(3)
+                    src = int.from_bytes(desc[9:11], 'little')
+                    dst = int.from_bytes(desc[12:14], 'little')
+                    assert 0xc000 <= src <= 0xfc00-80 and 0x9f00 <= dst < 0xb400
+                    self[dst:dst+80] = self.cradle[src:src+80]
+                    return
             if 0xd400 <= addr < 0xd480:
                 assert addr % 32 < 25, hex(addr)
                 self.sid.append(addr)
@@ -117,8 +132,12 @@ def verify():
                  'titleHelp', *queues)
         before = cursor(), [m[s[v]] for v in guard]
         m.sid.clear()
-        for ch in 'AaFfVvGgTtBb':
+        mode = m[s['gameMode']]
+        for ch in 'AaFfVvGgTtTBb':
             key(ch)
+            if ch.upper() == 'T' and not m[s['state']]:
+                mode = (mode+1) % 3
+            assert m[s['gameMode']] == mode
             assert not m.sid and (cursor(), [m[s[v]] for v in guard]) == before, ch
         m[s['state']] = saved
 
@@ -488,7 +507,7 @@ def verify():
             requests = [0]*4
             requests[channel] = index
             play(*requests)
-    print('Audio test shortcuts active' if auditions else 'Release shortcuts inert at title and in all four worlds')
+    print('Audio test shortcuts active' if auditions else 'Title mode changes and release keys leave audio untouched in all worlds')
     key('S')
     call('audioTick')
     call('audioTick')

@@ -30,7 +30,7 @@ KICKASS_NAME = 'KickAss65CE02-5.25.jar'
 KICKASS_SHA256 = '5d8544280dae2d018c79151d8c7b877eca1fb994096e54ca380b26d0cd79f847'
 PRG_NAME = 'CATWALK'
 DISK_NAME = 'CATWALK65.D81'
-DISK_TITLE = 'CATWALK65 8F'
+DISK_TITLE = 'CATWALK65 8G'
 RESULT_BYTES = 0x700
 # Only the CORE member descriptors and fixed CWLV v7 layout belong in
 # the executable. Every variable level length and checksum is on disk.
@@ -65,8 +65,11 @@ def stage2_files(gen, assemble):
     atlas = pages[3840:]
     if not 0x6c00 < len(atlas) <= 0xa400 or len(atlas) % 64:
         sys.exit('Records atlas does not fit the three reserved tails')
+    # BREEZE ends with main book maps at C100, title code at D000,
+    # race map at D300, then 128 padding bytes and time display at DB00.
     parts = {'MOTES': (0xc600, atlas[:0x3800]),
-             'BREEZE': (0xb200, bytes(0xf00)+pages[:3840]),
+             'BREEZE': (0xb200, bytes(0xf00)+pages[:3840]+bytes(0x300)
+                        +(gen/'race_map.bin').read_bytes()+bytes(0x480)),
              'LIGHTS': (0xca00, atlas[0x3800:0x6c00]),
              'POLLEN': (0xc600, atlas[0x6c00:])}
     for key, (offset, extra) in parts.items():
@@ -128,7 +131,7 @@ def stage2_files(gen, assemble):
     (gen/'library.asm').write_text(library.assembly(), encoding='ascii')
     print(f'{len(library.profiles)} shared patrol profiles, library ID {library.signature.hex()}')
 
-    # Resolve resident addresses before compressing the four overlays.
+    # Resolve resident addresses before compressing the overlays.
     def assemble_game():
         (gen / 'stage2.inc').write_text('\n'.join([*constants, *descriptors.values()]) + '\n', encoding='ascii')
         return assemble()
@@ -136,9 +139,11 @@ def stage2_files(gen, assemble):
     code = assemble_game()
     breeze = gen/'breeze.bin'
     original = breeze.read_bytes()
-    payload = b''.join(blob.ljust(size, b'\0') for blob, size in zip(code[1:], (0x500, 0x300, 0x700)))
+    payload = b''.join(blob.ljust(size, b'\0') for blob, size in zip(code[1:4], (0x500, 0x300, 0x700)))
     assert len(payload) == 0xf00
-    breeze.write_bytes(original[:0xb200]+payload+original[0xc100:])
+    breeze.write_bytes(original[:0xb200]+payload+original[0xc100:0xd000]
+                       +code[4].ljust(0x300, b'\0')+original[0xd300:0xdb00]
+                       +code[5].ljust(0x400, b'\0'))
     pack_member('BREEZE', 'BREEZE', breeze.read_bytes())
     data = code[0].ljust(RESULT_BYTES, b'\0') + artwork[RESULT_BYTES:]
     (gen / 'album.bin').write_bytes(data)
@@ -204,7 +209,8 @@ def main():
         sys.exit('Build the pose probe separately')
     defines = [x for d in a.define for x in ('-define', d)]
     overlays = {'results.bin': RESULT_BYTES, 'recordio.bin': 0x400,
-                'progress.bin': 0x300, 'book.bin': 0x700}
+                'progress.bin': 0x300, 'book.bin': 0x700,
+                'title.bin': 0x2a0, 'times.bin': 0x400}
     log = out / 'assembly.txt'
     candidate = out / f'{PRG_NAME}.pass.prg'
 
@@ -250,7 +256,7 @@ def main():
     auditions = 'AUDIO_TEST_KEYS' in a.define
     if ('auditionKey' in symbols) != auditions:
         sys.exit('Assembly did not match the selected keyboard profile')
-    title, disk_id = DISK_TITLE, '8F'
+    title, disk_id = DISK_TITLE, '8G'
     if auditions:
         title, disk_id = 'CW65 AUDIO TEST', 'AT'
     elif pose_probe:

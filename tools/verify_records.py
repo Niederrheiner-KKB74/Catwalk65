@@ -6,7 +6,7 @@ from verify_cw6 import MPU
 from verify_route import LEFT, RIGHT, PAW
 from verify_wash import GROUND, game_with_graphics
 
-GLYPHS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ -:ÄÖÜ'
+GLYPHS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ -:ÄÖÜ......,'
 PANEL = 0x8500+192+90
 
 
@@ -99,6 +99,9 @@ def verify():
     assert bytes(ram[at(0,13):at(0,27)]+ram[at(1,13):at(1,27)]) == saved('albumWarning',56)
     type_keys('Mr')
     assert field(18,16,3) == 'KAI'
+    frame(LEFT)
+    assert field(7,22,8) == field(15,22,8) == '--:--,--'
+    frame()
     frame(LEFT)
     assert field(3,26,3) == ' 11'  # 1 chapter, 2 paws and 1 medal
     assert field(13,12,5) == '01:30' and field(13,19,5) == '03135'

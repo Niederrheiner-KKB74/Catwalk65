@@ -19,7 +19,7 @@
 // washTicks. The profiler watches the remaining gap starting at postLoadFree.
 .label washTicks = fruitDanger+13
 .label outgoing = washTicks+1   // Last write, retained until readback.
-.label postLoadFree = outgoing+64
+.label postLoadFree = outgoing+72
 .label postLoadLimit = ACTOR_WORK
 .if (postLoadFree > postLoadLimit || firstHazard >= trailPalette+260 || trailPalette+260 > LIST) { .error "Fruit workspace overlap" }
 

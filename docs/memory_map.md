@@ -1,3 +1,44 @@
+# Stage 8g · Race clock and overlays
+
+[Controls and tests](stage8g.md) · [Build](../releases/stage8g/) · [Record format](design.md)
+
+Addresses are inclusive. Title and progress share the idle guide area.
+Disk I/O and race result formatting share the collision area in that
+order. Entering a world restores its collision data. Loading an overlay
+requires a DMA transfer from Attic RAM, with no extra disk read.
+
+| Address | PAL build |
+|---|---|
+| $2100–$71BF | Resident game, 320 bytes before collision data |
+| $4D30–$4D31 | Chapter PAL frame counter |
+| $6A47 | Mode byte |
+| $71C0–$7B22 | Cold loader, relocated to $3000–$3962 |
+| $7300–$76FF | Collision data, 1,016-byte disk code or 390-byte time display |
+| $7900–$7B5F | 608 bytes of title code, or 513 bytes of progress code at a goal |
+| $7BA0–$7BFC | CW6 backup during KERNAL disk access |
+| $B4C0–$B4FF | Profile bytes 0–63 including full race time at $B4FB–$B4FD |
+| $B5D9–$B5DD | Committed slot, status, previous cumulative score, pending slot |
+| $B5DE–$B5E5 | Profile bytes 64–71, four chapter race times |
+| $B5E6–$B5E9 | Run minutes, seconds, frames and record flags |
+| $B600–$B601 | Peak logical PAL lines, retained on exit |
+| $B6B8–$B6FF | Full outgoing profile for readback recovery, no remaining gap |
+| $B700–$BDFF | Actor workspace, 1,626-byte album or 1,464-byte records menu |
+| $40000–$4A23F | 649 records glyphs during menu display |
+| $40000–$4B33F | 717 album glyphs at a chapter goal |
+| $816F480–$816F51F | Tour and race title rows, after seven title maps |
+| $835C600–$835FDFF | First 224 record glyphs |
+| $836B200–$836CFFF | Record I/O, progress, records menu and two original maps |
+| $836D000–$836D2FF | Title and prologue |
+| $836D300–$836DA7F | Third menu map for race times |
+| $836DB00–$836DEFF | Time formatting and labels |
+| $837CA00–$837FDFF | Next 208 record glyphs |
+| $838C600–$838FC3F | Final 217 record glyphs |
+| $8390000–$839D83F | Album, four maps and glyphs |
+
+The 42 CORE and five LEVEL1 members expand to 2,721,960 bytes. Total
+Attic use including reservations is 2,750,923 bytes. The clean D81
+has 730 free blocks. Each profile slot still uses one data block.
+
 # Stage 8f · Persistent records
 
 [Controls and tests](stage8f.md) · [Build](../releases/stage8f/) · [Record format](design.md)

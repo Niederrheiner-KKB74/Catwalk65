@@ -69,7 +69,8 @@ class JourneyRam(list):
             self.banks[0x828][off:off+size] = bytes(self[src:src+size])
             return
         assert job in [self.s[k] for k in ('trailTerrain', 'trailActors', 'trailColors',
-                                           'homeTiles', 'titleArtA', 'titleArtB', 'cellarRows', 'motionJob',
+                                           'homeTiles', 'titleJob', 'titleArtA', 'titleArtB', 'modeJob',
+                                           'cellarRows', 'motionJob', 'timesJob',
                                            'trailTiles', 'cellarTiles', 'foeJob', 'flightJob',
                                            'tablesJob', 'lifeJob', 'albumJob', 'progressJob', 'goalIOJob',
                                            'bookJob', 'bookIOJob', 'bookArtA', 'bookArtB', 'bookArtC', 'webJob', 'fruitJob', 'warningJob', 'seatJob', 'webEnd', 'lootJob', 'swingList', 'swingArt')]

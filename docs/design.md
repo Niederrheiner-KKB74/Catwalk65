@@ -1,3 +1,60 @@
+# Stage 8g · Game modes and profile version 2
+
+[Controls and tests](stage8g.md) · [PAL disk](../releases/stage8g/) · [Memory map](memory_map.md)
+
+The cold entry clears `gameMode`. At the armchair, a fresh Down edge
+or the T key advances 0 → 1 → 2 → 0. Up and H open the guide. M starts
+a new run in the selected mode. Changing modes never touches the disk.
+The goal routes the result to one of three scoring rules.
+
+| Mode | Chapter | Whole journey |
+|---|---|---|
+| 0 Klassik | Existing best PAL time, chapter score, paws, rooms, awards | Top five and campaign awards |
+| 1 Entdeckungstour | Completion, paws, rooms and untimed awards | Campaign awards |
+| 2 Zeitrennen | Dedicated best PAL time | Dedicated total time |
+
+In the tour the game skips countdown updates. Keeping the clock nonzero
+preserves the retry prompt. Damage, lives and baskets work as before.
+The scenery clock can wrap without awarding a speed medal. A chapter
+cleared only on tour can show its paws and room alongside missing
+classic records. A zero best time means no classic result yet.
+
+The time trial counts every active PAL frame, including interpolation
+frames and earlier attempts. Title, departure, chapter cards, retries,
+disk access and results consume no race time. The 40 Hz simulation
+still controls the 6:30 chapter deadline. The live stopwatch counts
+up across chapters at 50 Hz. The separate chapter counter resets on
+entry to each world. A timeout restarts only the countdown.
+
+The four 16-bit chapter records allow three attempts of 19,500 frames
+each. The journey uses three independent bytes for minutes, seconds
+and frames, compared in that order. This handles all six possible
+attempts across four chapters. Display hundredths as twice the frame
+remainder. Equal times keep the original record. Only finishing four
+chapters in one run qualifies for a total. A sum of independent best
+times would allow incompatible attempts.
+
+## Profile migration
+
+The game reads CW6 version 1 (64 bytes) and version 2 (72 bytes).
+The layout of bytes 0–58 follows the Stage 8f table below. New saves
+set byte 3 to 2. CRC-16/CCITT-FALSE covers bytes 0–5 and 8 through
+the end of the exact-length record. Accept EOI only on the last byte
+of that version. Generation comparison works across mixed versions.
+
+| Offsets, decimal | Version 2 |
+|---|---|
+| 59–61 | Best full race, minutes, seconds and frame 0–49 |
+| 62–63 | Reserved |
+| 64–71 | Four little-endian PAL frame counts, in story order |
+
+A v1 load clears 59–71 in RAM. The original eight header bytes remain
+available for checking the disk before the first write. The next valid
+save writes v2 to the other slot and verifies all 72 bytes on readback.
+Loading alone never rewrites an old file. The optional local transfer
+tool copies valid SEQ files verbatim onto a clean 8g disk. The game
+retains responsibility for selecting the newest generation.
+
 # Stage 8f · Persistent records
 
 [Controls and tests](stage8f.md) · [Build](../releases/stage8f/) · [Memory map](memory_map.md)

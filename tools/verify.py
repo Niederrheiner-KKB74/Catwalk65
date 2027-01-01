@@ -1,4 +1,4 @@
-"""Run Stage 8f from build/ with py65 and an independent pixel reference.
+"""Run Stage 8g from build/ with py65 and an independent pixel reference.
 
 The DMA model checks descriptor ranges and executes copies. The reference
 crops the 4096 x 768 raw artwork, without using the game's page or
@@ -204,6 +204,8 @@ class Ram(list):
             s['trailTiles']: (0x80d9000 + (world-1)*4096, 0x57500, 44*64),
             s['tablesJob']: (0x80cf200, 0x8000, 0x500),
             s['lifeJob']: (0x8340000+world*65536, 0x8000, 632),
+            s['titleJob']: (0x836d000, 0x7900, 0x300),
+            s['timesJob']: (0x836db00, 0x7300, 0x400),
             s['progressJob']: (0x836b700, 0x7900, 0x300),
             s['goalIOJob']: (0x836b200, 0x7300, 0x400),
             s['bookIOJob']: (0x836b200, 0x7300, 0x400),
@@ -227,7 +229,11 @@ class Ram(list):
             s['swingList']: (pose,0x9e00,128),
             s['swingArt']: (pose+128,0x54800,61*64),
         }
-        if j in (s['titleArtA'], s['titleArtB']):
+        if j == s['modeJob']:
+            mode = self[s['gameMode']]
+            assert self[s['homeMode']] == 1 and not self[s['titleHelp']] and mode in (1, 2)
+            jobs[j] = (0x816c000+7*1920+(mode-1)*80, PAGE+21*STRIDE+FG, 80)
+        elif j in (s['titleArtA'], s['titleArtB']):
             assert self[s['homeMode']] == 1
             self.title_loads.append(j)
         elif j == s['warningJob']:
@@ -396,7 +402,10 @@ class Ram(list):
                 assert page < 7 and src == 0x816c000+page*1920+(row-1)*80
                 self.title_rows += 1
             elif self[s['homeMode']] == 5:
-                assert src == 0x836c100+self[s['bookPage']]*1920+(row-1)*80
+                page = self[s['bookPage']]
+                assert page in (0, 1, 2)
+                base = 0x836d300 if page == 2 else 0x836c100+page*1920
+                assert src == base+(row-1)*80
             elif self[s['homeMode']] == 4:
                 assert src == 0x8390700+(self[s['worldId']]-1)*1920+(row-1)*80
             elif self[s['homeMode']]:
@@ -431,7 +440,7 @@ class Ram(list):
             return
         if j in (s['streetTerrain'], s['streetActors'], s['trailTerrain'],
                   s['trailActors'], s['trailColors'], s['trailTiles'], s['homeTiles'],
-                  s['titleArtA'], s['titleArtB'],
+                  s['titleJob'], s['titleArtA'], s['titleArtB'], s['modeJob'], s['timesJob'],
                   s['cardArtA'], s['cardArtB'], s['cardUndo'], s['cardPaws'], s['cardStrip'], s['cardRow'],
                   s['tablesJob'], s['lifeJob'], s['progressJob'], s['goalIOJob'], s['bookJob'],
                   s['bookIOJob'], s['bookArtA'], s['bookArtB'], s['bookArtC'], s['albumJob'], s['albumTiles'], s['flightJob'], s['webJob'], s['seatJob'], s['webEnd'],
@@ -578,6 +587,7 @@ def check_cache():
         if get('homeMode') == 1:
             assert get('homeLight') == 0 and get('titleChoice') < 5
             assert get('titleHelp') in (0, 5, 6)
+            assert get('gameMode') in (0, 1, 2)
             bank, page = 'CRADLE', get('titleHelp') or get('titleChoice')
         else:
             bank, page = 'POND', get('homeLight')
@@ -585,6 +595,9 @@ def check_cache():
         for row in range(24):
             off = SCREEN+(row+1)*STRIDE+FG
             expected = files[bank][base+80*row:base+80*(row+1)]
+            if bank == 'CRADLE' and page < 5 and row == 20 and get('gameMode'):
+                pos = 0xc000+7*1920+80*(get('gameMode')-1)
+                expected = files[bank][pos:pos+80]
             assert bytes(m[off+PAGE-SCREEN:off+PAGE-SCREEN+80]) == expected
             if get('cardShown') and get('cardTop') <= row+1 < get('cardTop')+8:
                 pos = 0xc000 + 640*8 + 80*(row+1-get('cardTop'))
@@ -697,6 +710,12 @@ def expected_hud():
         else:
             row = f' ax{lives}   WEITER MIT FEUER *{points:05d}'
         line = f'{row} {moon} {minutes}:{seconds:02d}   '
+        if get('gameMode') == 1:
+            line = line[:33] + 'FREI' + line[37:]
+        elif get('gameMode') == 2:
+            elapsed = f'{get("raceElapsed"):02d}:{get("raceElapsed", 1):02d}'
+            prefix = line[:21] + 'ZEIT ' if state == 1 else line[:24] + ' '
+            line = prefix + elapsed + (' ' if state == 4 else '') + line[31:]
     assert len(line) == 40, line
     return tuple(hud_words[c] for c in line)
 
@@ -1057,7 +1076,7 @@ def game_start(street_start=True):
     assert m.audio.saved and m.audio.ram == before
     assert get('state') == get('room') == camera() == 0
     assert get('homeMode') == 1 and (value16('worldX'), value16('feet')) == (68, 707)
-    assert get('titleChoice') == get('titleHelp') == 0
+    assert get('titleChoice') == get('titleHelp') == get('gameMode') == 0
     assert sorted(m.title_loads) == sorted((s['titleArtA'], s['titleArtB']))
     assert m.title_rows == 24
     assert get('timer') == get('sound') == 0 and get('last') == 31
@@ -1107,11 +1126,12 @@ def home_trip():
     observed = set()
     seen = set()
 
-    def compare(choice=None, help_page=0):
+    def compare(choice=None, help_page=0, mode=0):
         pose = get('homePose')
         if choice is not None:
             assert get('state') == 0 and get('homeMode') == 1
             assert get('titleChoice') == choice and get('titleHelp') == help_page
+            assert get('gameMode') == mode
             assert get('homeClock') == get('homeLight') == get('edge') == 0
             assert value16('timeLeft') == 390 and get('subSecond') == 0
             assert value16('points') == 0 and get('hp') == 9 and get('lives') == 3
@@ -1120,6 +1140,8 @@ def home_trip():
             phase = help_page or choice
             seen.add(phase)
             expected = pages[phase].copy()
+            if mode and not help_page:
+                title.mode_bar(title.Painter(expected), mode)
         else:
             phase = get('homeLight')
             observed.add(phase)
@@ -1135,16 +1157,16 @@ def home_trip():
         diff = ImageChops.difference(actual, expected).getbbox()
         assert diff is None, (phase, pose, diff)
 
-    def press(button, choice, help_page=0):
+    def press(button, choice, help_page=0, mode=0):
         # A long hold and release are still one edge. The room map
         # changes once, while Ami's breathing continues on the RRB.
         rows, loads = m.title_rows, len(m.title_loads)
         for keys in (button, button, button, 0):
             frame(255-keys, 255)
-            compare(choice, help_page)
+            compare(choice, help_page, mode)
             assert m.title_rows == rows+24 and len(m.title_loads) == loads
 
-    def back_to_title(held):
+    def back_to_title(held, mode=0):
         # M resets the destination. A deflected stick held across the
         # transition must not immediately select a chapter or open help.
         loads, rows = len(m.title_loads), m.title_rows
@@ -1152,7 +1174,7 @@ def home_trip():
         cpu.pc = s['loop']
         for keys in (held, held, 0):
             frame(255-keys, 255)
-            compare(0)
+            compare(0, mode=mode)
         assert sorted(m.title_loads[loads:]) == sorted((s['titleArtA'], s['titleArtB']))
         assert m.title_rows == rows+24
 
@@ -1186,7 +1208,29 @@ def home_trip():
     press(right, 1, 5)
     press(left, 1, 6)
     press(fire, 1)
-    press(down, 1, 5)
+    # DOWN cycles only on the main page and only once per stick edge.
+    # Changing the destination or reading the guide preserves the mode.
+    press(down, 1, mode=1)
+    press(right, 2, mode=1)
+    press(up, 2, 5, mode=1)
+    if 'auditionKey' not in s:
+        rows = m.title_rows
+        m.key('T')
+        frame(255, 255)
+        compare(2, 5, mode=1)
+        assert m.title_rows == rows
+    press(down, 2, mode=1)
+    press(down, 2, mode=2)
+    press(left, 1, mode=2)
+    press(down, 1)
+    if 'auditionKey' not in s:
+        for key, mode in zip('TtT', (1, 2, 0)):
+            rows = m.title_rows
+            m.key(key)
+            frame(255, 255)
+            compare(1, mode=mode)
+            assert m.title_rows == rows+24
+    press(up, 1, 5)
     press(up, 1)
     rows = m.title_rows
     for key in ('h', 'H', 'H'):
@@ -1199,6 +1243,19 @@ def home_trip():
     press(up, 1, 5)
     press(right, 1, 6)
     back_to_title(down)
+    # Follow the numeric shortcut into actual play. Check both HUD spans
+    # for the first second, then return with DOWN held across the switch.
+    for mode in (1, 2):
+        press(down, 0, mode=mode)
+        m.key('3')
+        frame(255, 255)
+        assert get('state') == 1 and get('worldId') == 3 and get('gameMode') == mode
+        for _ in range(50):
+            frame(255, 255)
+        assert value16('timeLeft') == (390 if mode == 1 else 389)
+        assert tuple(get('raceElapsed', i) for i in range(3)) == (0, mode-1, 0)
+        back_to_title(down, mode)
+    press(down, 0)
     for world in range(1, 5):
         for choice in range(1, world+1):
             press(right, choice)
@@ -1206,11 +1263,11 @@ def home_trip():
         press(left, 4)
         press(up, 4, 5)
         start_chapter(world, digit=True)
-    print('Seven title pages, held inputs, H, selection wrap, four direct starts, numeric overrides and M OK')
+    print('Seven title pages, three modes, held inputs, H, selection wrap, four direct starts, numeric overrides and M OK')
 
     # Fire dismisses help without launching the story until released
     # and pressed again. Holding fire on departure must not skip it.
-    press(down, 0, 5)
+    press(up, 0, 5)
     press(fire, 0)
     loads = len(m.title_loads)
     for clock in range(1, 250):

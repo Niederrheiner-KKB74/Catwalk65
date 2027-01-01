@@ -20,7 +20,7 @@ HINTS = ('OHNE VERLETZUNG', 'ALLE FISCHE + GOLD', 'MAX. 90 SEKUNDEN',
 # half of the old street is still present in storage, outside the camera.
 GOLD = 3
 EXTRA = {'5':'1f10101e01011e', '6':'0e10101e11110e', '7':'1f010204080808',
-         '8':'0e11110e11110e', '9':'0e11110f01010e', ':':'000c0c000c0c00'}
+         '8':'0e11110e11110e', '9':'0e11110f01010e', ':':'000c0c000c0c00', ',':'00000000000c0c08'}
 
 
 def totals(gen):
@@ -203,6 +203,8 @@ def build(gen):
     im = Image.new('L',(16,24),1)
     paw(Painter(im),0,3,True)
     inserts.extend(cells(im))
+    assert len(inserts) == 48
+    strip(':,')
     ids = {}
     def tile(pix):
         return 0x1000+len(inserts)+ids.setdefault(pix,len(ids))
@@ -221,6 +223,15 @@ def build(gen):
     warning = Image.new('L', (112,16), 1)
     text(Painter(warning), 17, 5, 'NUR IM RAM', 6, 8)
     warning_words = [tile(p) for p in cells(warning)]
+    # Race numbers use the same opaque ground as the existing results.
+    variants = []
+    for label, colour in (('OHNE ZEITLIMIT', 45), ('ZEIT          ', 41),
+                          ('BESTE         ', 47), ('GANZER HEIMWEG', 41),
+                          ('NEUE BESTZEIT ', 47)):
+        im = Image.new('L', (112, 8), 2)
+        text(Painter(im), 1, 0, label, colour, 8)
+        variants.extend(tile(p) for p in cells(im))
+    (gen/'time-labels.bin').write_bytes(struct.pack('<70H', *variants))
     atlas = b''.join(inserts)+b''.join(ids)
     data = bytes(1792)+maps+atlas
     assert len(data) < 65536 and len(atlas) <= 65536, len(data)

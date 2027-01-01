@@ -1,7 +1,8 @@
-// Stage 8f. Temporary code while the title or chapter result owns the screen.
+// Stage 8g. Temporary code while the title or chapter result owns the screen.
 // Load after audioInit, before startWorld restores the collision dictionary.
-// Record layout: CW6, format, generation LE16, CRC-16 LE16, 56 user bytes.
-// CRC-16/CCITT-FALSE covers bytes 0..5 and 8..63, initial value $ffff.
+// CW6, format, generation LE16, CRC-16 LE16, 56 (v1) or 64 (v2) user bytes.
+// CRC-16/CCITT-FALSE covers bytes 0..5 and 8..EOF, initial value $ffff.
+.const RECORD_BYTES = 72
 .segmentdef RecordIO [start=$7300]
 .file [name="recordio.bin",segments="RecordIO",type="bin"]
 .segment RecordIO
@@ -135,7 +136,7 @@ diskSave:
  jmp diskLeave
 
 diskMatches:
- ldx #63
+ ldx #RECORD_BYTES-1
 !verify:
  lda incoming,x
  cmp outgoing,x
@@ -156,6 +157,24 @@ diskDifference:
  rts
 
 diskAdopt:
+ // Keep the original header for the next save's disk check. The five
+ // reserved v1 bytes and all eight new bytes start empty after migration.
+ lda incoming+3
+ cmp #1
+ bne !v2+
+ lda #0
+ ldx #(RECORD_BYTES-59-1)
+!clear:
+ sta incoming+59,x
+ dex
+ bpl !clear-
+!v2:
+ ldx #7
+!tail:
+ lda incoming+64,x
+ sta profileTail,x
+ dex
+ bpl !tail-
  ldx #63
 !copy:
  lda incoming,x
@@ -169,6 +188,14 @@ diskAdopt:
  rts
 
 diskPrepare:
+ lda #RECORD_BYTES
+ sta diskLength
+ ldx #7
+!tail:
+ lda profileTail,x
+ sta incoming+64,x
+ dex
+ bpl !tail-
  ldx #63
 !copy:
  lda playerProfile,x
@@ -190,7 +217,7 @@ diskPrepare:
  sta incoming+6
  lda diskSum+1
  sta incoming+7
- ldx #63
+ ldx #RECORD_BYTES-1
 !ready:
  lda incoming,x
  sta outgoing,x
@@ -226,7 +253,7 @@ diskCRC:
  bne !+
  ldx #8
 !:
- cpx #64
+ cpx diskLength
  bne !byte-
  rts
 
@@ -292,9 +319,11 @@ diskLeave:
  rts
 
 // diskMode 0 creates only, 1 permits @ for an old or interrupted slot,
-// 2 protects unknown files. A read succeeds only on EOI at byte 64.
+// 2 protects unknown files. EOI must coincide with the format's last byte.
 // The ROM may report file-not-found only on the first CHRIN ($42).
 diskFetch:
+ lda #RECORD_BYTES
+ sta diskLength
  lda #0
  sta diskMode
  lda #$52
@@ -308,13 +337,20 @@ diskFetch:
  ldx diskPos
  sta incoming,x
  inc diskPos
+ cpx #3
+ bne !+
+ cmp #1
+ bne !+
+ lda #64
+ sta diskLength
+!:
  jsr $ffb7
  cmp #$40
  beq !eoi+
  cmp #0
  bne !failed+
  lda diskPos
- cmp #64
+ cmp diskLength
  bcc !read-
  // A 1581-format empty file can look like 254 zero bytes. Check
  // the entire tail and its exact EOI before allowing repair.
@@ -352,16 +388,22 @@ diskFetch:
  lda diskPos
  cmp #4
  bcc diskBlank
- ldx #3
+ ldx #2
 !magic:
  lda incoming,x
  cmp diskMagic,x
  bne diskProtect
  dex
  bpl !magic-
+ lda incoming+3
+ cmp #1
+ beq !known+
+ cmp #2
+ bne diskProtect
+!known:
  inc diskMode
  lda diskPos
- cmp #64
+ cmp diskLength
  bne !bad+
  jsr diskCRC
  lda diskSum
@@ -376,7 +418,7 @@ diskFetch:
  sec
  rts
 
-// An empty SEQ can return a block of zeroes with no EOI in its first 64
+// An empty SEQ can return a block of zeroes with no EOI in its first 72
 // bytes. Permit repair only when diskSave has another verified generation.
 diskBlank:
  ldx diskPos
@@ -411,7 +453,7 @@ diskWrite:
  bne !failed+
  inc diskPos
  lda diskPos
- cmp #64
+ cmp #RECORD_BYTES
  bcc !send-
  jsr diskClose
  clc
@@ -460,7 +502,8 @@ diskName:   .text "@0:CW65-"
 diskLetter: .byte $41
             .text ",S,"
 diskAccess: .byte $52
-diskMagic:  .byte $43,$57,$36,1
+diskMagic:  .byte $43,$57,$36,2
+diskLength: .byte 0
 diskSlot:   .byte 0
 diskMode:   .byte 0
 diskPos:    .byte 0
@@ -469,6 +512,6 @@ diskSong:   .byte 0
 diskFa:     .byte 0
 diskFb:     .byte 0
 diskSum:    .word 0
-incoming:   .fill 64,0
+incoming:   .fill RECORD_BYTES,0
 .if (* > $7700) { .error "Record I/O exceeds 1024 bytes" }
 .segment Default

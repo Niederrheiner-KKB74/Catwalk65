@@ -44,8 +44,6 @@ trailTiles: FromAttic($80d9000, LOOT+108*64, 44*64)
 webJob: FromAttic($80e6000, LOOT+32*64, 8*64)
 webEnd: FromAttic($80e6200, LOOT+72*64, 8*64)
 tablesJob: FromAttic($80cf200, $8000, $500)
-flightJob: FromAttic($80cf000, $9c00, 500)
-homeTiles: FromAttic(HOME_ART,ATLAS,895*64)
 
 nextWorld:
  lda worldId
@@ -163,6 +161,19 @@ enterHome:
  lda #1
 !init:
  sta homeMode
+ CacheRun(titleJob)
+ jmp titleSetup
+titleJob: FromAttic($836d000,GUIDE_IMAGE,$300)
+
+// The guide is idle until the first world. Reload after every visit
+// to the result screen, which uses this same area for progress.
+.label diskMusic = $7ba0
+.segmentdef Title [start=$7900]
+.file [name="title.bin",segments="Title",type="bin"]
+.segment Title
+flightJob: FromAttic($80cf000, $9c00, 500)
+homeTiles: FromAttic(HOME_ART,ATLAS,895*64)
+titleSetup:
  jsr cellarSwitch
  lda #0
  sta inCellar
@@ -285,3 +296,4 @@ homeHi: .fill 8, >(HOME_MAP+i*1920)
 .label flightPose = flightY+125
 .label flightLight = flightPose+125
 .if (flightLight+125 > $9e00) { .error "Invalid intro duration" }
+.segment Default

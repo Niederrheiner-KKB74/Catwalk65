@@ -1,4 +1,4 @@
-// Stage 8f. One RAM profile survives M, game over and new runs. The
+// Stage 8g. One RAM profile survives M, game over and new runs. The
 // previous chapter's score is deliberately outside the on-disk record.
 #import "../build/gen/records.inc"
 .label playerProfile = PAGE+PAGE_BYTES
@@ -14,16 +14,19 @@
 .label saveStatus    = saveSlot+1
 .label priorPoints   = saveStatus+1
 .label pendingSlot   = priorPoints+2
-.label diskMusic     = $7b00
+.label profileTail   = pendingSlot+1  // Four little-endian PAL times in CW6 v2
+.label raceBest      = playerProfile+59 // Whole journey in minutes, seconds, frames
+.label raceElapsed   = profileTail+8
+.label raceFlags     = raceElapsed+3    // 1 chapter, 2 journey
 .if (diskMusic+cw6End-cw6Left > SCRATCH) { .error "Music scratch overlaps projection" }
-.if (playerProfile+64 > savedPalette || pendingSlot >= peakLines) { .error "Records overlap state" }
+.if (playerProfile+64 > savedPalette || raceFlags >= peakLines) { .error "Records overlap state" }
 
 // Only the title and album can access the disk. Neither needs collision
 // strips or guide cels. startWorld installs the terrain before playing.
 .const RECORD_IO = $836b200
 .const RECORD_UI = $836ba00
 .const RECORD_MAP = $836c100
-.if (CW_LEN_BREEZE != $d000 || CW_LEN_MOTES != $fe00 || CW_LEN_LIGHTS != $fe00 || CW_LEN_POLLEN != $c600+REC_ATLAS_BYTES-$6c00) { .error "Wrong record tails" }
+.if (CW_LEN_BREEZE != $df00 || CW_LEN_MOTES != $fe00 || CW_LEN_LIGHTS != $fe00 || CW_LEN_POLLEN != $c600+REC_ATLAS_BYTES-$6c00) { .error "Wrong record tails" }
 #if !AUDIO_TEST_KEYS
 bookJob: FromAttic(RECORD_UI,ACTOR_WORK,$700)
 loadBook:
@@ -43,6 +46,13 @@ updateRecords:
  sta oldProfile,x
  dex
  bpl !snapshot-
+ lda #0
+ sta raceFlags
+ lda gameMode
+ cmp #2
+ bne !shared+
+ jmp scoreRace
+!shared:
  lda runAwards
  ora knownAwards
  sta knownAwards
@@ -60,15 +70,15 @@ updateRecords:
  sta bestPaws,x
 !:
  lda worldBits,x
- and clearedWorlds
- sta playedBefore
- lda worldBits,x
  ora clearedWorlds
  sta clearedWorlds
+ lda gameMode
+ bne compareProfile      // Exploration updates paws, rooms and awards only.
  txa
  asl
  tax
- lda playedBefore
+ lda bestTicks,x
+ ora bestTicks+1,x
  beq !faster+
  lda lifeClock
  cmp bestTicks,x
@@ -107,6 +117,7 @@ updateRecords:
  bne !compare+
  jsr insertScore
 !compare:
+compareProfile:
  lda saveStatus
  cmp #2                       // Retry after a failed save.
  beq !save+
@@ -119,6 +130,7 @@ updateRecords:
  bpl !changed-
  rts
 !save:
+saveChanges:
  CacheRun(goalIOJob)
  jmp diskSave
 
@@ -171,7 +183,62 @@ insertScore:
  sta ranking+4,x
  rts
 worldBits: .byte 1,2,4,8
-playedBefore: .byte 0
+// A level is bounded by three 6:30 attempts (58,500 PAL frames).
+// Compare the longer full journey lexicographically in M, S, F order.
+scoreRace:
+ lda worldId
+ sec
+ sbc #1
+ asl
+ tax
+ lda profileTail,x
+ ora profileTail+1,x
+ beq !better+
+ lda lifeClock
+ cmp profileTail,x
+ lda lifeClock+1
+ sbc profileTail+1,x
+ bcs !full+
+!better:
+ inc raceFlags
+ lda lifeClock
+ sta profileTail,x
+ lda lifeClock+1
+ sta profileTail+1,x
+!full:
+ lda chaptersDone
+ cmp #4
+ bne !check+
+ lda raceBest
+ ora raceBest+1
+ ora raceBest+2
+ beq !record+
+ ldx #0
+!compare:
+ lda raceElapsed,x
+ cmp raceBest,x
+ bcc !record+
+ bne !check+
+ inx
+ cpx #3
+ bcc !compare-
+ bcs !check+
+!record:
+ lda raceFlags
+ ora #2
+ sta raceFlags
+ ldx #2
+!copy:
+ lda raceElapsed,x
+ sta raceBest,x
+ dex
+ bpl !copy-
+!check:
+ lda raceFlags
+ beq !unchanged+
+ jmp saveChanges
+!unchanged:
+ jmp compareProfile
 firstMoved: .byte 0
 scoreHigh: .byte 0
 oldProfile: .fill 56,0
@@ -183,8 +250,13 @@ goalIOJob: FromAttic(RECORD_IO,COLLISION,$400)
 .file [name="book.bin",segments="Book",type="bin"]
 .segment Book
 initRecords:
- ldx #63
  lda #0
+ ldx #7
+!tail:
+ sta profileTail,x
+ dex
+ bpl !tail-
+ ldx #63
  sta saveSlot
  sta saveStatus
 !wipe:
@@ -234,9 +306,22 @@ bookTick:
  txa
  and #12
  beq !done+
- lda bookPage
- eor #1
- sta bookPage
+ cmp #12
+ beq !done+
+ cmp #8
+ ldx bookPage
+ bcc !back+
+ inx
+ cpx #3
+ bcc !show+
+ ldx #0
+ beq !show+
+!back:
+ dex
+ bpl !show+
+ ldx #2
+!show:
+ stx bookPage
  jsr cellarSwitch
  jmp bookDraw
 !done:
@@ -362,7 +447,13 @@ bookDraw:
  sta homeMode
  lda bookPage
  beq bookScores
+ cmp #2
+ bne !progress+
+ jsr bookRaces
+ jmp !status+
+!progress:
  jsr bookProgress
+!status:
  lda saveStatus
  jmp bookStatus
 
@@ -431,7 +522,9 @@ bookStatus:
 statusIndex: .fill 5,2*i*REC_STATUS_WIDTH
 statusWords: .import binary "../build/gen/records-status.bin"
 bookMapLo: .fill 2,<(RECORD_MAP+1920*i)
+ .byte <$836d300
 bookMapHi: .fill 2,>(RECORD_MAP+1920*i)
+ .byte >$836d300
 rankLo: .fill 5,<BookCell(REC_NAME+REC_STEP*i)
 rankHi: .fill 5,>BookCell(REC_NAME+REC_STEP*i)
 scoreOffset: .fill 5,i*5
@@ -448,7 +541,9 @@ bookProgress:
  sta $fb
  lda clearedWorlds
  and bookBits,x
- beq !skip+
+ bne !+
+ jmp !skip+
+!:
  inc bookEarned
  txa
  asl
@@ -457,6 +552,8 @@ bookProgress:
  sta bookValue
  lda bestTicks+1,x
  sta bookValue+1
+ ora bookValue
+ beq !untimed+
  // MM:SS at 50 Hz. Keep sub-second precision in the stored record.
  ldy #0
  ldx #0
@@ -475,6 +572,19 @@ bookProgress:
  sta bookValue+1
  ldy #(2*(REC_BEST-REC_TIME))
  jsr bookNumber
+ jmp !shared+
+!untimed:
+ ldy #0
+ jsr bookDashes
+ lda #REC_COLON
+ jsr bookGlyph
+ jsr bookDashes
+ ldy #(2*(REC_BEST-REC_TIME))
+ jsr bookDashes
+ jsr bookDashes
+ lda #REC_DASH
+ jsr bookGlyph
+!shared:
  ldx bookRow
  lda bestPaws,x
  cmp #6
@@ -602,6 +712,76 @@ bookGlyph:
  iny
  rts
 bookNumeral: .byte 0
+bookDashes:
+ lda #REC_DASH
+ jsr bookGlyph
+ lda #REC_DASH
+ jmp bookGlyph
+
+// A missing entry leaves the placeholders in the original map.
+bookRaces:
+ lda #0
+ sta bookRow
+!row:
+ ldx bookRow
+ lda raceLo,x
+ sta $fa
+ lda raceHi,x
+ sta $fb
+ txa
+ asl
+ tax
+ lda profileTail,x
+ sta bookValue
+ lda profileTail+1,x
+ sta bookValue+1
+ ora bookValue
+ beq !skip+
+ ldy #0
+ ldx #0
+ jsr bookDigit
+ jsr bookDigit
+ lda #REC_COLON
+ jsr bookGlyph
+ jsr bookDigit
+ jsr bookDigit
+ lda bookValue
+ jsr bookFraction
+!skip:
+ inc bookRow
+ lda bookRow
+ cmp #4
+ bne !row-
+ lda raceBest
+ ora raceBest+1
+ ora raceBest+2
+ beq !done+
+ BookCursor(REC_RACE+4*REC_STEP)
+ ldy #0
+ lda raceBest
+ jsr bookPair
+ lda #REC_COLON
+ jsr bookGlyph
+ lda raceBest+1
+ jsr bookPair
+ lda raceBest+2
+bookFraction:
+ asl
+ pha
+ lda #REC_COMMA
+ jsr bookGlyph
+ pla
+bookPair:
+ sta bookValue
+ lda #0
+ sta bookValue+1
+ ldx #7
+ jsr bookDigit
+ jmp bookDigit
+!done:
+ rts
+raceLo: .fill 4,<BookCell(REC_RACE+REC_STEP*i)
+raceHi: .fill 4,>BookCell(REC_RACE+REC_STEP*i)
 bookEnd:
 .if (bookEnd > got) { .error "Book overlaps pickups" }
 .segment Default

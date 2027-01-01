@@ -217,6 +217,8 @@ setupDisplay:
  jsr initCache
  jsr initDepth
  jsr saveStreet
+ lda #0
+ sta gameMode
 #if !AUDIO_TEST_KEYS
  jsr loadBook
  jsr initRecords
@@ -301,6 +303,9 @@ reset:
  sta points+1
  sta priorPoints
  sta priorPoints+1
+ sta raceElapsed
+ sta raceElapsed+1
+ sta raceElapsed+2
  sta chaptersDone
  sta runItems
  sta runDens
@@ -709,8 +714,7 @@ readMsg:
  lda #62                     // Only a saved midpoint lights the crescent
  sta HUD+62
 !plain:
- jsr drawPoints
- jsr drawClock
+ jsr drawStatus
 !wrapStart:
  // Stage 2i2. Even text cells wrap to their following sky guard.
  // A space uses $1601 on both rows. Its preceding cell is solid sky
@@ -1188,5 +1192,6 @@ currentLevel:   .byte 1
 #import "wash.asm"
 #import "results.asm"
 #import "records.asm"
+#import "times.asm"
 #import "record_io.asm"
 #import "stage2_loader.asm"

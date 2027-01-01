@@ -1,8 +1,8 @@
-"""Windows Xemu Stage 8f smoke test. Run in build/ after tools/build.py.
+"""Windows Xemu Stage 8g smoke test. Run in build/ after tools/build.py.
 
 --audio captures Xemu's stereo mix in xemu-<mode>.wav with any route.
 --chapters selects the courtyards with two right presses on the title.
---help-page wraps left to the gardens and opens the controls with down.
+--help-page wraps left to the gardens and opens the controls with up.
 --help-key opens the controls using H on the keyboard.
 --tips opens the controls with up and turns to the tips with right.
 --choose closes help with fire and starts the selected courtyards on a new press.
@@ -391,7 +391,7 @@ MUSIC_ROUTES = {'forest-music': (4800, 0x18, 0, 0), 'yard-music': (4800, 4, 0xb0
 MUSIC_ROUTES['yard-original'] = MUSIC_ROUTES['yard-previous']
 MUSIC_ROUTES['street-original'] = MUSIC_ROUTES['street-previous']
 # Keypad joystick presses. No simulated top-row chapter shortcuts.
-TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 2), 'tips': (8, 6),
+TITLE_KEYS = {'chapters': (6, 6), 'help-page': (4, 8), 'tips': (8, 6),
               'choose': (6, 6, 2, 5, 5)}
 TITLE_PAGES = {'chapters': (2, 0), 'help-page': (4, 5), 'help-key': (0, 5), 'tips': (0, 6)}
 ARRIVALS = ('forest-end', 'yard-end', 'finish')
@@ -974,7 +974,7 @@ def check_loads(ram, labels, mode):
     actual = [name for _, name in sorted(loads)]
     assert actual == expected, ('Unexpected disk loads', actual, expected)
     start = labels['ld_msg_ready']
-    banner = b'CATWALK65 8F'
+    banner = b'CATWALK65 8G'
     assert ram[start:start+len(banner)] == banner, 'Incorrect stage banner'
     print('Cold loads', *actual)
     return screen

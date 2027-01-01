@@ -15,6 +15,15 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
+**[Stage 8g · Entdeckungstour und Zeitrennen](docs/stage8g.md)** · [CW65-8G.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8g/CW65-8G.D81) · [Rennzeiten](docs/img/Catwalk65-Stage-8g-Bestzeiten.png)
+
+Am Sessel wechselst du mit **↓** oder **T** von Klassik zur
+Entdeckungstour ohne Zeitlimit und weiter zum Zeitrennen.
+Mit **← →** wählst du die Geschichte oder ein Kapitel, mit **Feuer 1**
+geht es los. **↑** oder **H** öffnet die Hilfe. Die fünf Rennbestzeiten
+findest du mit **R** und **←**. Der Test auf dem MEGA65 steht noch aus.
+[So übernimmst du dein 8f-Profil](docs/stage8g.md#profil-aus-stage-8f-übernehmen).
+
 **[Stage 8f · Rekorde und Bestleistungen](docs/stage8f.md)** · [CW65-8F.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8f/CW65-8F.D81) · [Vorschau](docs/img/Catwalk65-Stage-8f-Fortschritt.png)
 
 Öffne am Sessel mit **R** die Top 5. Mit **RETURN** gibst du dein

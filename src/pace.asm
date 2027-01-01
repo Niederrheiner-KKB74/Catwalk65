@@ -14,6 +14,25 @@ palFrame:
  bne !clock+
  inc lifeClock+1
 !clock:
+ lda gameMode
+ cmp #2
+ bne !stepPhase+
+ inc raceElapsed+2
+ lda raceElapsed+2
+ cmp #50
+ bcc !stepPhase+
+ lda #$ff
+ sta lastHud
+ lda #0
+ sta raceElapsed+2
+ inc raceElapsed+1
+ lda raceElapsed+1
+ cmp #60
+ bcc !stepPhase+
+ lda #0
+ sta raceElapsed+1
+ inc raceElapsed
+!stepPhase:
  inc phase
  lda phase
  cmp #5

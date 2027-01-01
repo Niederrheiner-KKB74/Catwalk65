@@ -82,6 +82,9 @@ albumScore:
  ora #2
  sta chapterAwards
 !fast:
+ lda gameMode
+ cmp #1
+ beq !run+                // Untimed tours do not earn Wirbelwind.
  // lifeClock includes earlier attempts even if a timeout reset the HUD.
  lda lifeClock
  cmp #<(90*50+1)
@@ -163,6 +166,11 @@ albumPresent:
  lda #0
  sta homeMode
  jsr albumValues
+ lda gameMode
+ beq !classic+
+ CacheRun(timesJob)
+ jsr drawTimes
+!classic:
  jsr albumLabels
 #if !AUDIO_TEST_KEYS
  lda saveStatus
@@ -397,6 +405,7 @@ albumRead:
 textLo: .byte <albumText,<(albumText+336)
 textHi: .byte >albumText,>(albumText+336)
 #import "../build/gen/album.inc"
+timesJob: FromAttic($836db00,COLLISION,$400)
 albumEnd:
 .if (albumScore != ACTOR_WORK || albumEnd > got) { .error "Results overlay too large" }
 .segment Default

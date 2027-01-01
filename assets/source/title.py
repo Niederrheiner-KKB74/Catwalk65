@@ -137,6 +137,16 @@ def controls(d, page):
         label(d, 121, 145, 'M ZUM TITEL', 10)
 
 
+def mode_bar(d, mode):
+    d.box(0, 160, 320, 8, 1)
+    d.box(80, 160, 160, 8, 30)
+    label(d, 9, 160, '↓/T', 47)
+    label(d, 33, 160, 'MODUS', 9)
+    name = ('KLASSIK', 'ENTDECKUNGSTOUR', 'ZEITRENNEN')[mode]
+    label(d, 161-4*len(name), 160, name, 8)
+    label(d, 249, 160, f'{mode+1} / 3', 45)
+
+
 def footer(d, page):
     b = d.box
     b(0, 168, 320, 24, 1)
@@ -154,7 +164,8 @@ def footer(d, page):
     name = names[page]
     label(d, 161-4*len(name), 178, name, 8)
     if page < 5:
-        label(d, 232, 173, '↑↓ H', 47, 7)
+        mode_bar(d, 0)
+        label(d, 232, 173, '↑ H', 47, 7)
         label(d, 265, 173, 'HILFE', 9, 7)
         label(d, 232, 183, 'R', 47, 7)
         label(d, 265, 183, 'REKORDE', 9, 7)

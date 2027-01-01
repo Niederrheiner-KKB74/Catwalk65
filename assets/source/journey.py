@@ -381,6 +381,11 @@ def build(gen):
     for page in range(7):
         words = art_cells(title.scene(page), ids)
         title_maps.extend(struct.pack('<960H', *(0x1000+i for i in words)))
+    for mode in (1, 2):
+        image = title.scene(0)
+        title.mode_bar(title.Painter(image), mode)
+        words = art_cells(image, ids)[800:840]
+        title_maps.extend(struct.pack('<40H', *(0x1000+i for i in words)))
     # Keep every existing room index stable. Continue in the unused
     # part of HOME, then across the two title-only DMA regions.
     assert len(ids) <= 895+129+240, f'Title overflow: {len(ids)} cells'

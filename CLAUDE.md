@@ -1,3 +1,16 @@
+# Stage 8g · Three game modes, awaiting hardware
+
+Keep Stage 8f and earlier releases intact. The approved street test on
+the MEGA65 measured 84 logical PAL lines. Use the same classic start
+for comparison. See docs/stage8g.md for controls and profile migration.
+
+Run `python3 tools/build.py` and `python3 tools/check_stage8g.py`.
+Add `--full` for the older regression and loader tests. Keep all six
+overlay binaries with the PRG and symbols during tests. Changes to
+the title, profile and results share two regions of RAM. Consult
+docs/memory_map.md before editing. The full outgoing 72 bytes must
+survive failed save verification. Never publish personal disk images.
+
 # Stage 8f · Records on drive 8, hardware approved
 
 The 20-second street test on the MEGA65 measured 84 logical PAL lines,
