@@ -1,3 +1,17 @@
+# Stage 8h · Catwalk65 1.1 RC1, awaiting hardware
+
+The last hardware reference is Stage 8g at 85 logical PAL lines.
+Keep every approved release intact. Test writable copies of CW65-8H.D81.
+Do not package personal profiles or infer approval from emulator results.
+
+Build with `python3 tools/build.py` and run `python3 tools/check_stage8h.py`.
+Use `--full` for the older suites and loader fault injection. The RC check
+compares all 17 title variants and eight room scenes to the approved 8g
+disk. Keep all six overlays with the PRG and symbols during testing.
+Only repack a changed candidate before hardware approval. See
+releases/stage8h/README.md and docs/stage8h.md for the player ZIP, profile
+transfer, build checks and MEGA65 test.
+
 # Stage 8g · Three game modes, hardware approved
 
 Both new modes passed on the MEGA65. The 20-second street test in

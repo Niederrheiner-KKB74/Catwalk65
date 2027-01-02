@@ -15,6 +15,14 @@ von [Stage 7a](docs/stage7a.md). Deshalb steht beim Laden weiterhin
 
 ## Entwicklung für Version 1.1
 
+**[Stage 8h · 1.1 RC1](docs/stage8h.md)** · [Spielpaket (ZIP)](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8h/CATWALK65-1.1-RC1.ZIP) · [CW65-8H.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8h/CW65-8H.D81) · [Spielanleitung (PDF)](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8h/Catwalk65-Spielanleitung.pdf)
+
+Dieser Teststand zeigt **1.1 RC1** beim Laden und oben rechts am Sessel.
+Die animierten Hintergründe brauchen weniger Rechenzeit. Im ZIP findest
+du neben der Diskette das zwölfseitige Handbuch, eine Kurzanleitung
+und ein optionales PC-Werkzeug für [deine Rekorde aus 8f oder 8g](docs/stage8h.md#profil-übernehmen).
+Der [Test auf dem MEGA65](docs/stage8h.md#hardwaretest) steht noch aus.
+
 **[Stage 8g · Entdeckungstour und Zeitrennen](docs/stage8g.md)** · [CW65-8G.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8g/CW65-8G.D81) · [Rennzeiten](docs/img/Catwalk65-Stage-8g-Bestzeiten.png)
 
 Am Sessel wechselst du mit **↓** oder **T** von Klassik zur

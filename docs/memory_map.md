@@ -1,3 +1,26 @@
+# Stage 8h · 1.1 RC1
+
+[PAL tests](stage8h.md) · [Build](../releases/stage8h/) · [Compositing](design.md)
+
+The following addresses are inclusive. The column loop adds 56 bytes
+to the resident program. The six overlays, profile slots, clocks and
+performance counters retain their 8g allocations.
+
+| Address | PAL build |
+|---|---|
+| $2010–$209E | Bootstrap including the new version message |
+| $2100–$71F7 | Resident game, 264 bytes before collision data |
+| $4D30–$4D31 | Chapter PAL frame counter |
+| $6A7F | Mode byte |
+| $712F, $714D | Album and record book DMA lists |
+| $71F8–$7B5A | Cold loader, relocated to $3000–$3962, 157 bytes free |
+| $B600–$B601 | Peak logical PAL lines retained on exit |
+
+The shared atlas uses 815 room cells and 435 title cells with 14 free.
+The 47 packed members still expand to 2,721,960 bytes. The disk holds
+CATWALK (23,388 bytes), CORE (538,778) and LEVEL1 (54,815) with 729
+free blocks before saving.
+
 # Stage 8g · Race clock and overlays
 
 [Controls and tests](stage8g.md) · [Build](../releases/stage8g/) · [Record format](design.md)

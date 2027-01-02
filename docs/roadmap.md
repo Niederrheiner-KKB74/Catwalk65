@@ -106,5 +106,6 @@ and return with both jump controls before laying out additional worlds.
 | [8e](stage8e.md) | Chapter results, up to five paw prints, 110 collectibles and six awards. Hardware confirmed at 84 logical PAL lines |
 | [8f](stage8f.md) | Top five with initials, chapter bests, rooms, paw prints and medals. Two alternating SEQ files on drive 8. Hardware confirmed at 84 logical PAL lines |
 | [8g](stage8g.md) | Untimed exploration and time trials with separate chapter and journey records. Both modes confirmed on hardware. Classic street test measured 85 logical PAL lines |
+| [8h](stage8h.md) | 1.1 RC1 with faster background compositing, a version label, illustrated manual, profile transfer and complete PAL regression runs. Hardware test pending |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

@@ -18,16 +18,18 @@ def verify_release(stage, target):
     base = f'releases/{stage}/'
     names = {'CATWALK.PRG', 'CATWALK65.D81'}
     # These releases include a short, stage-specific download name.
-    if stage in ('stage4e', 'stage4e1', 'stage4e2', 'stage4e3', 'stage4e4', 'stage4e5', 'stage4e6', 'stage4f', 'stage5a', 'stage5b', 'stage5c', 'stage5d', 'stage5e', 'stage5f', 'stage5f1', 'stage5g', 'stage5h', 'stage6a', 'stage6b', 'stage6b1', 'stage6c', 'stage6d', 'stage6d1', 'stage6e', 'stage6f', 'stage6g', 'stage6h', 'stage7', 'stage7a', 'stage8a', 'stage8b', 'stage8c', 'stage8d', 'stage8e', 'stage8f', 'stage8g'):
+    if stage in ('stage4e', 'stage4e1', 'stage4e2', 'stage4e3', 'stage4e4', 'stage4e5', 'stage4e6', 'stage4f', 'stage5a', 'stage5b', 'stage5c', 'stage5d', 'stage5e', 'stage5f', 'stage5f1', 'stage5g', 'stage5h', 'stage6a', 'stage6b', 'stage6b1', 'stage6c', 'stage6d', 'stage6d1', 'stage6e', 'stage6f', 'stage6g', 'stage6h', 'stage7', 'stage7a', 'stage8a', 'stage8b', 'stage8c', 'stage8d', 'stage8e', 'stage8f', 'stage8g', 'stage8h'):
         names.add('CW65-' + stage.removeprefix('stage').upper() + '.D81')
     if stage == 'stage7':
         names.add('CATWALK65-1.0-RC1.ZIP')
     if stage == 'stage7a':
         names.add('CATWALK65-1.0-RC2.ZIP')
+    if stage == 'stage8h':
+        names.update(('CATWALK65-1.1-RC1.ZIP', 'Catwalk65-Spielanleitung.pdf', 'LIESMICH.TXT'))
     lines = git('show', f'{target}:{base}SHA256SUMS').decode('ascii').splitlines()
     digests = {}
     for line in lines:
-        match = re.fullmatch(r'([a-f0-9]{64}) [ *]([A-Z0-9.-]+)', line)
+        match = re.fullmatch(r'([a-f0-9]{64}) [ *]([A-Za-z0-9.-]+)', line)
         require(match and match[2] in names and match[2] not in digests, f'{stage}: malformed SHA256SUMS')
         digests[match[2]] = match[1]
     require(digests.keys() == names, f'{stage}: incomplete SHA256SUMS')

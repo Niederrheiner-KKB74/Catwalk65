@@ -318,8 +318,9 @@ sceneCell:
  sta underSrc
  lda sceneSlot
  cmp #72
- bcs !done+
- clc
+ bcc !+
+ rts
+!:
  adc #<(SCENE_BUFFER>>6)
  sta ($fa),y
  iny
@@ -332,14 +333,19 @@ sceneCell:
  lda #>(SCENE_BUFFER>>6)
  sta ($fa),y
  CacheRun(underJob)
- ldx #63
-!pixel:
- lda LIST+64,x
- beq !transparent+
- sta LIST+128,x
-!transparent:
+ // Scan one column of the 8x8 stamp per iteration. The stamp and
+ // the copied background occupy disjoint 64-byte slots. Keep every
+ // transparent pixel and save 56 loop branches per composited tile.
+ ldx #7
+!column:
+ .for (var row=0; row<8; row++) {
+     lda LIST+64+row*8,x
+     beq !transparent+
+     sta LIST+128+row*8,x
+ !transparent:
+ }
  dex
- bpl !pixel-
+ bpl !column-
  lda sceneSlot
  lsr
  lsr

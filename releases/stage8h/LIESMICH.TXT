@@ -1,0 +1,85 @@
+CATWALK65    AMI – HEIMWEG
+Version 1.1 RC1    |    MEGA65 PAL    |    Deutsch
+
+Ein Funkeln an der Katzenklappe und plötzlich steht Ami im Wald.
+Begleite sie durch die Hinterhöfe, über die Straße und durch die
+Gärten zurück zu Toffi. In jedem Kapitel warten ein Geheimraum und
+drei goldene Fische.
+
+Schnellstart
+
+  1. Entpacke das ZIP. Du brauchst einen PAL-MEGA65 mit Attic-RAM.
+  2. Schließe den Joystick an Port 2 an. Lass beide Feuerknöpfe los.
+  3. Lege eine beschreibbare Kopie von CW65-8H.D81 in Laufwerk 8 ein.
+     Für die Übernahme deiner Rekorde lies zuerst den letzten Abschnitt.
+  4. Gib in BASIC beide Befehle ein und drücke jeweils RETURN.
+
+     LOAD "CATWALK",8
+     RUN
+
+  5. Wähle am Sessel „Geschichte“ und drücke Feuer 1.
+     Beim Laden und oben rechts im Titelbild steht 1.1 RC1.
+
+Am Sessel
+
+  Unten oder T            Spielmodus wechseln
+  Links oder rechts       Geschichte oder Startkapitel wählen
+  Feuer 1                 Auswahl starten
+  1 bis 4                 Direkt im jeweiligen Kapitel beginnen
+  Oben oder H             Hilfe öffnen
+  R                       Rekorde öffnen, mit links und rechts blättern
+  RETURN auf Seite 1      Kürzel eingeben und mit RETURN bestätigen
+  Feuer 1 im Rekordbuch   Zurück zum Sessel
+
+Spielmodi
+
+  Klassik          6:30 je Kapitel. Für die Top 5 spielst du vom Wald
+                   bis nach Hause.
+  Entdeckungstour  Zeit zum Erkunden, solange Ami noch Leben hat.
+                   Pfoten, Räume und Medaillen außer Wirbelwind zählen.
+  Zeitrennen       Die Stoppuhr zählt die aktive Spielzeit, auch die
+                   Zeit in Fehlversuchen. Das Limit von 6:30 bleibt.
+                   Vier Kapitelrekorde und die Zeit für den ganzen
+                   Heimweg findest du im Rekordbuch auf Seite 3.
+
+Unterwegs
+
+  Links oder rechts       Laufen
+  Oben oder Feuer 2       Springen
+  Oben halten             An einem Spalier klettern
+  Feuer 1                 Pfotenhieb
+  Unten                   Ducken oder am Körbchen schlafen
+  Schräg nach unten       Schleichen
+  Unten und Feuer 1       Durch eine Plattform fallen lassen
+  S                       Musik pausieren oder fortsetzen
+  M                       Lauf beenden und zum Sessel zurückkehren
+  X                       Zurück zu BASIC
+
+Am Ziel kannst du mit links oder rechts die Bedingungen für die sechs
+Medaillen ansehen. Lass Feuer 1 los und drücke erneut, um weiterzuspielen.
+In Catwalk65-Spielanleitung.pdf findest du alle Sammelziele und Tipps.
+
+Rekorde behalten
+
+Lass die D81 in Laufwerk 8. Das Spiel speichert neue Bestleistungen am
+Kapitelziel. „NUR IM RAM“ bedeutet, dass es die Speicherung nicht
+bestätigen konnte. Kontrolliere den Schreibschutz. Mit zweimal RETURN
+auf Seite 1 des Rekordbuchs kannst du das aktuelle Profil erneut sichern.
+
+Für ein Profil aus Stage 8f oder 8g behältst du die alte D81 als Sicherung.
+Kopiere mit einem D81-Werkzeug die vorhandenen SEQ-Dateien CW65-A und
+CW65-B auf eine frische Spielkopie. Eine vorhandene Datei genügt.
+
+Alternativ kannst du am PC mit Python ab 3.10 eine neue Spielkopie
+erzeugen. Lege deine bisherige D81 unter einem eigenen Namen neben die
+entpackten Dateien. CW65-8H.D81 und SHA256SUMS müssen unverändert sein.
+Beispiel für Windows im entpackten Ordner
+
+  py PROFIL.PY MEINE8G.D81 NEU.D81
+
+Das Werkzeug arbeitet lokal und überschreibt keine vorhandene Datei.
+Lege anschließend NEU.D81 ein und kontrolliere deine Werte mit R.
+Für das Spielen auf dem MEGA65 brauchst du kein Python.
+
+Projekt und Quellcode
+https://github.com/Niederrheiner-KKB74/Catwalk65

@@ -1,3 +1,24 @@
+# Stage 8h · 1.1 RC1
+
+[Player guide and PAL tests](stage8h.md) · [Build](../releases/stage8h/) · [Memory map](memory_map.md)
+
+An 8×8 stamp and its copied background occupy separate buffers. In
+`sceneCell`, X now counts down from 7 to 0. Each iteration handles all
+eight rows at that X coordinate. Transparent bytes keep the background.
+The slot check still rejects indices from 72 up and leaves carry clear
+for the address calculation on success. Each composite saves 56 loop
+iterations. DMA jobs, buffer layout and the order of stamps stay the same.
+
+The version above the door is part of the shared title artwork. All
+17 choices and guide views differ from 8g by the same 80 pixels. The
+eight room scenes, chapter data and profile formats are unchanged.
+
+The optional PROFIL.PY in the player ZIP combines transfer_profile.py
+and d81.py. It checks the clean disk against the bundled manifest and
+copies each valid CW65-A/B record without changing its generation or
+format. The game selects the newest valid record on boot. The 8g
+command still uses its own original disk as its template.
+
 # Stage 8g · Game modes and profile version 2
 
 [Controls and tests](stage8g.md) · [PAL disk](../releases/stage8g/) · [Memory map](memory_map.md)

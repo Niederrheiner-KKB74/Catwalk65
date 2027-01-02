@@ -1,0 +1,4 @@
+# Preserve binary manuals and the exact text bytes checked by the RC manifest.
+*.pdf binary
+releases/stage8h/LIESMICH.TXT text eol=lf
+releases/stage8h/SHA256SUMS text eol=lf

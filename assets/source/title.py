@@ -50,7 +50,11 @@ def sign(d):
     b(0, 0, 320, 8, 1)
     for mirror in (False, True):
         for x, y, r in ((9, 3, 0), (19, 7, 2), (36, 1, 1), (47, 10, 0)):
-            star(d, 319-x if mirror else x, y, r)
+            if not mirror or y >= 8:
+                star(d, 319-x if mirror else x, y, r)
+    # Keep the version in the sky above the door on all seven pages.
+    label(d, 275, 0, '1.1', 47, 6)
+    label(d, 298, 0, 'RC1', 9, 6)
     for y, start in enumerate((47, 47, 48, 48, 49, 50, 51, 52, 53, 54, 54, 54,
                                54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54, 54,
                                55, 55, 56, 57, 59, 61, 64, 69)):
