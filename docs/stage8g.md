@@ -2,7 +2,9 @@
 
 [CW65-8G.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8g/CW65-8G.D81) · [Testpaket und Build](../releases/stage8g/) · [Prüfsummen](../releases/stage8g/SHA256SUMS)
 
-**Der Test auf echter MEGA65-Hardware steht noch aus.**
+**[Auf dem MEGA65 bestätigt](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8g-stable) · 85 logische PAL-Rasterzeilen.**
+
+Entdeckungstour und Zeitrennen funktionierten auf dem MEGA65 einwandfrei.
 
 Nach dem Laden beginnt Catwalk65 in **Klassik**. Drücke am Sessel
 **↓** oder **T** einmal für die Entdeckungstour und zweimal für das
@@ -134,7 +136,8 @@ Profil noch einmal speichern. Siehe auch [Kürzel und Speicherstatus](stage8f.md
    PRINT PEEK(46592)+256*PEEK(46593)
    ```
 
-   Auf dem MEGA65 lag der bestätigte Wert von Stage 8f bei **84**.
+   Der Straßentest auf dem MEGA65 ergab **85 logische PAL-Rasterzeilen**,
+   eine mehr als bei [Stage 8f](stage8f.md) mit **84**.
 
 ## Prüfergebnisse
 

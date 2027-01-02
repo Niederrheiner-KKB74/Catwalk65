@@ -1,6 +1,6 @@
 # Catwalk65 roadmap
 
-The owner agreed to this sequence on 2026-12-19. [Stage 8f](stage8f.md)
+The owner agreed to this sequence on 2026-12-19. [Stage 8g](stage8g.md)
 is the hardware-confirmed baseline. The [memory and disk study](stage3h-memory.md)
 led to the RAM layout in [Stage 3h1](stage3h1.md). Stage 3j introduced
 the two data files and the revised game rules.
@@ -105,6 +105,6 @@ and return with both jump controls before laying out additional worlds.
 | [8d](stage8d.md) | Background activity at 99 locations across all four chapters. Four new CORE banks and a separate PAL clock. Confirmed on hardware, 81 logical PAL lines in the street test |
 | [8e](stage8e.md) | Chapter results, up to five paw prints, 110 collectibles and six awards. Hardware confirmed at 84 logical PAL lines |
 | [8f](stage8f.md) | Top five with initials, chapter bests, rooms, paw prints and medals. Two alternating SEQ files on drive 8. Hardware confirmed at 84 logical PAL lines |
-| 8g | Proposed next step. Exploration and time trial modes |
+| [8g](stage8g.md) | Untimed exploration and time trials with separate chapter and journey records. Both modes confirmed on hardware. Classic street test measured 85 logical PAL lines |
 
 [Release history](../README.md) · [Hardware approval](stable-tags.md)

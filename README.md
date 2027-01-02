@@ -21,7 +21,9 @@ Am Sessel wechselst du mit **↓** oder **T** von Klassik zur
 Entdeckungstour ohne Zeitlimit und weiter zum Zeitrennen.
 Mit **← →** wählst du die Geschichte oder ein Kapitel, mit **Feuer 1**
 geht es los. **↑** oder **H** öffnet die Hilfe. Die fünf Rennbestzeiten
-findest du mit **R** und **←**. Der Test auf dem MEGA65 steht noch aus.
+findest du mit **R** und **←**.
+[Beide neuen Modi sind auf dem MEGA65 bestätigt.](https://github.com/Niederrheiner-KKB74/Catwalk65/tree/stage8g-stable)
+Der Straßentest in Klassik ergab 85 logische PAL-Rasterzeilen.
 [So übernimmst du dein 8f-Profil](docs/stage8g.md#profil-aus-stage-8f-übernehmen).
 
 **[Stage 8f · Rekorde und Bestleistungen](docs/stage8f.md)** · [CW65-8F.D81](https://github.com/Niederrheiner-KKB74/Catwalk65/raw/main/releases/stage8f/CW65-8F.D81) · [Vorschau](docs/img/Catwalk65-Stage-8f-Fortschritt.png)

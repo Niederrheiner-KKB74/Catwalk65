@@ -1,8 +1,9 @@
-# Stage 8g · Three game modes, awaiting hardware
+# Stage 8g · Three game modes, hardware approved
 
-Keep Stage 8f and earlier releases intact. The approved street test on
-the MEGA65 measured 84 logical PAL lines. Use the same classic start
-for comparison. See docs/stage8g.md for controls and profile migration.
+Both new modes passed on the MEGA65. The 20-second street test in
+classic mode measured 85 logical PAL lines, up from 84 in Stage 8f.
+Use 85 as the new hardware reference. Keep releases through stage8g
+intact. See docs/stage8g.md for controls and profile migration.
 
 Run `python3 tools/build.py` and `python3 tools/check_stage8g.py`.
 Add `--full` for the older regression and loader tests. Keep all six
